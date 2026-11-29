@@ -44,38 +44,15 @@ Projet créé dans VeilleAI pour une démo B2B réaliste (entreprise réelle, so
 - Les concurrents surveillés sont des entreprises réelles : Royal Air Maroc et Turkish Airlines. L’analyse doit rester factuelle et sourcée.
 - Les plans sont actifs ; la collecte automatique dépend du cron horaire et de `next_run_at`. Nettoyage et enrichissement IA restent des déclenchements manuels dans l’état actuel du produit.
 
-## 2026-11-29 — Refonte style CSS (inspirée eco-tourism-platform-v2)
+## 2026-11-29 — Refonte style eco-tourism annulée
 
-**Objectif** : rapprocher VeilleAI du langage visuel de `eco-tourism-platform-v2/eco-tourism-platform-front` (Tailwind v4 `@theme`, Manrope, surfaces claires, tokens), tout en conservant l’identité produit VeilleAI.
+- Demande utilisateur : annuler la refonte style inspirée d’eco-tourism (fond clair importé non souhaité) et récupérer l’ancien style violet/sombre.
+- Action : restauration des fichiers frontend modifiés par le commit `30e958e` à l’état `265f074` (sauf `ProjectDetailPage.tsx` conservé pour la gestion des périmètres).
+- Résultat attendu : retour au style précédent VeilleAI.
 
-### Référence eco-tourism observée
+## 2026-11-29 — Périmètres & projets démo
 
-- `app/globals.css` : `@import "tailwindcss";` + `@theme` avec tokens `--color-*`, `--radius-*`, `--font-*`.
-- Typographie : Manrope.
-- Fond clair `#f6f8f6`, surfaces blanches/container, primaire vert `#13ec49`, textes `on-surface/on-background`, outlines doux.
-- Base : `scroll-behavior: smooth` avec `prefers-reduced-motion`.
-
-### Direction VeilleAI
-
-- Conserver Tailwind v4 + Vite/React.
-- Remplacer les couleurs inline hardcodées par des tokens CSS (`@theme` / variables).
-- Garder une UI claire professionnelle (pas sombre), avec primaire VeilleAI bleu/indigo (à confirmer visuellement), surfaces, bordures, badges, cartes, tables, boutons.
-- Appliquer progressivement : `index.css`, `Layout`, Dashboard, pages projet/analyse/enriched.
-
-### Statut
-
-- [ ] Tokens `@theme` et base CSS
-- [ ] Layout/sidebar
-- [ ] Dashboard
-- [ ] Fiche projet / analyse / enriched
-- [ ] Build + vérification visuelle + déploiement
-
-### Exécution (2026-11-29)
-
-- [x] Tokens `@theme` et base CSS ajoutés dans `frontend/src/index.css` (Manrope, surfaces claires, primary/accent, sémantiques, radius).
-- [x] `frontend/index.html` passé en `lang="fr"` + import Google Fonts Manrope.
-- [x] `Layout.tsx` refondu (sidebar claire, logo gradient, nav active soft, profil/déconnexion).
-- [x] Passe globale de remplacement des couleurs sombres hardcodées (`#0f1117/#161b27/#1e2535...`) vers variables CSS sur les pages/composants TSX.
-- [x] Corrections ciblées : texte blanc sur boutons primaires/danger.
-- [x] Build frontend OK (`vite build`, asset `index-Bmipmwz3.js`, css `index-BkZ_lYDV.css`).
-- [ ] Vérification visuelle navigateur complète + déploiement serveur + resync.
+- **Données démo nettoyées** : suppression des 20 `RawItem` et du `CollectionJob` du plan `ac6bb0d1-b6ea-4b2f-a40a-ab8397647db7` (Tunisair, concurrentiel WEEKLY) pour permettre une démonstration propre.
+- **Périmètres Tunisair** (`49fe150e-f389-4b45-bb9f-33eccee73da2`) ajoutés : `Afrique subsaharienne` (GEOGRAPHIC), `Maghreb / Turquie (concurrence)` (GEOGRAPHIC), `Transport aérien & hub` (SECTORAL).
+- **UI Modifier projet** : ajout d’une section “Périmètres” dans le modal (ajout/suppression via `/projects/:id/perimeters` et `/perimeters/:id`).
+- **Nouveau projet réel** : `Land’Or — Export agroalimentaire vers l’Afrique subsaharienne` (`c2a2c671-308f-4c48-a292-576fa113cfef`, COMMERCIAL), 3 objectifs, 3 axes, 5 hypothèses, 3 plans DAILY/WEEKLY/MONTHLY, sources RSS publiques (African Manager, Webmanagercenter, Business News, Kapitalis), périmètres géographique/sectoriel. Sources publiques uniquement ; aucune donnée interne inventée.
