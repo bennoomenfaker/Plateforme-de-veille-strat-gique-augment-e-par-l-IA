@@ -1,12 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import ReactFlow, { Background, Controls, MarkerType } from 'reactflow';
 import type { Node, Edge } from 'reactflow';
 import 'reactflow/dist/style.css';
+import {
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  BarChart, Bar,
+} from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import Layout from '../../components/layout/Layout';
-import api, { analyseService, insightService, alertsService } from '../../services/api';
+import api, { analyseService, insightService, alertsService, aiCopilotService } from '../../services/api';
 
 type Period = '7d' | '30d' | '90d' | 'custom';
 
@@ -14,6 +18,7 @@ interface Widget { id: string; label: string; visible: boolean; }
 
 const DEFAULT_WIDGETS: Widget[] = [
   { id: 'stats', label: 'Statistiques', visible: true },
+  { id: 'timeseries', label: 'Évolution temporelle', visible: true },
   { id: 'wordcloud', label: 'Nuage de mots', visible: true },
   { id: 'network', label: 'Réseau d\'entités', visible: true },
   { id: 'weak-signals', label: 'Signaux faibles', visible: true },
@@ -41,6 +46,7 @@ function loadWidgets(): Widget[] {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [period, setPeriod] = useState<Period>('30d');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -50,6 +56,11 @@ export default function DashboardPage() {
   const [widgets, setWidgets] = useState<Widget[]>(loadWidgets);
   const [showSettings, setShowSettings] = useState(false);
   const [insightProjectId, setInsightProjectId] = useState('');
+  const [generatingInsights, setGeneratingInsights] = useState(false);
+  const [insightGenResult, setInsightGenResult] = useState<string | null>(null);
+  const [selectedSignal, setSelectedSignal] = useState<any | null>(null);
+  const [signalExplanation, setSignalExplanation] = useState('');
+  const [explainingSignal, setExplainingSignal] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('dashboard-widgets', JSON.stringify(widgets));
@@ -92,7 +103,8 @@ export default function DashboardPage() {
     const cur = current?.overview?.[field] ?? 0;
     const prev = previous?.overview?.[field] ?? 0;
     if (prev === 0) return null;
-    return Math.round(((cur - prev) / prev) * 100);
+    const pct = Math.round(((cur - prev) / prev) * 100);
+    return { pct: Math.abs(pct), positive: pct >= 0 };
   };
 
   const toggleWidget = (id: string) => {
@@ -115,6 +127,62 @@ export default function DashboardPage() {
     p === '7d' ? '7 jours' : p === '30d' ? '30 jours' : p === '90d' ? '90 jours' : 'Personnalisé';
 
   const effectiveProjectId = insightProjectId || allProjects[0]?.id || '';
+
+  const generateInsights = async () => {
+    if (!effectiveProjectId) return;
+    setGeneratingInsights(true);
+    setInsightGenResult(null);
+    try {
+      const res = await insightService.generate(effectiveProjectId);
+      setInsightGenResult(res.data?.message || `${res.data?.generated ?? 0} insight(s) généré(s)`);
+      queryClient.invalidateQueries({ queryKey: ['weak-signals', effectiveProjectId] });
+      queryClient.invalidateQueries({ queryKey: ['insights', effectiveProjectId] });
+      queryClient.invalidateQueries({ queryKey: ['trends', effectiveProjectId] });
+      queryClient.invalidateQueries({ queryKey: ['anomalies', effectiveProjectId] });
+    } catch (e: any) {
+      setInsightGenResult(e?.response?.data?.message || 'Erreur lors de la génération des insights.');
+    } finally {
+      setGeneratingInsights(false);
+    }
+  };
+
+  const explainSignal = async (signal: any) => {
+    setExplainingSignal(true);
+    setSignalExplanation('');
+    try {
+      const prompt = `Tu es un expert en veille stratégique. Explique clairement ce signal faible à un décideur non technique.
+
+Signal (données calculées par l'algorithme, pas à inventer) :
+${JSON.stringify({
+  nom: signal.entity_name,
+  type: signal.entity_type,
+  score_global_0_100: Math.round((signal.score || 0) * 100),
+  nouveaute_N_0_10: Math.round((signal.novelty_score || 0) * 10),
+  croissance_C_0_10: Math.round((signal.growth_score || 0) * 10),
+  cross_source_S_0_10: Math.round((signal.cross_source_score || 0) * 10),
+  frequence_F_0_10: Math.round((signal.frequency_score || 0) * 10),
+  nb_sources: signal.source_count,
+  nb_mentions: signal.mention_count,
+  explication_heuristique: signal.explanation,
+  premier_vue: signal.first_seen_at,
+  derniere_vue: signal.last_seen_at,
+}, null, 2)}
+
+Réponds en français, format concis, avec ces sections :
+1. **Ce que cela signifie** (2-3 phrases)
+2. **Pourquoi le score est élevé/faible** (interpréter N,C,S,F)
+3. **Limites** (rappeler que c'est un indicateur heuristique basé sur les données enrichies, pas une vérité métier)
+4. **Action recommandée** (1-2 actions concrètes de veille)`;
+      const res = await aiCopilotService.suggest(prompt);
+      const sugg = res.data?.suggestions;
+      const text = typeof sugg === 'string' ? sugg : sugg?.options?.[0] || sugg?.text || JSON.stringify(sugg, null, 2);
+      setSignalExplanation(text);
+    } catch (e: any) {
+      setSignalExplanation(e?.response?.data?.message || "Impossible d'obtenir l'explication IA pour le moment.");
+    } finally {
+      setExplainingSignal(false);
+    }
+  };
 
   const { data: weakSignalsData } = useQuery({
     queryKey: ['weak-signals', effectiveProjectId],
@@ -286,6 +354,9 @@ export default function DashboardPage() {
               if (widget.id === 'stats') return (
                 <StatsWidget key="stats" current={current} previous={previous} delta={delta} />
               );
+              if (widget.id === 'timeseries') return (
+                <TimeseriesWidget key="timeseries" current={current} />
+              );
               if (widget.id === 'wordcloud') return (
                 <WordCloudWidget key="wordcloud" words={current?.wordCloud ?? []} />
               );
@@ -293,7 +364,14 @@ export default function DashboardPage() {
                 <EntityNetworkWidget key="network" network={current?.entityNetwork} />
               );
               if (widget.id === 'weak-signals') return (
-                <WeakSignalsWidget key="weak-signals" signals={weakSignalsData ?? []} />
+                <WeakSignalsWidget
+                  key="weak-signals"
+                  signals={weakSignalsData ?? []}
+                  onSelect={(s: any) => { setSelectedSignal(s); setSignalExplanation(''); }}
+                  onGenerate={generateInsights}
+                  generating={generatingInsights}
+                  generateResult={insightGenResult}
+                />
               );
               if (widget.id === 'insights-feed') return (
                 <InsightsFeedWidget key="insights-feed" insights={insightsData ?? []} anomalies={anomaliesData ?? []} />
@@ -311,10 +389,17 @@ export default function DashboardPage() {
                 Insight Engine
               </p>
               <p className="text-[10px] mt-0.5" style={{ color: '#4b5568' }}>
-                Détection de tendances, signaux faibles, anomalies
+                Détection de tendances, signaux faibles, anomalies — calcul heuristique à partir des données enrichies.
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                onClick={generateInsights}
+                disabled={!effectiveProjectId || generatingInsights}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold transition disabled:opacity-40"
+                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }}>
+                {generatingInsights ? 'Génération...' : 'Générer les insights'}
+              </button>
               <select
                 value={insightProjectId}
                 onChange={e => setInsightProjectId(e.target.value)}
@@ -402,6 +487,15 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
+        {selectedSignal && (
+          <SignalDetailModal
+            signal={selectedSignal}
+            explanation={signalExplanation}
+            explaining={explainingSignal}
+            onClose={() => { setSelectedSignal(null); setSignalExplanation(''); }}
+            onExplain={() => explainSignal(selectedSignal)}
+          />
+        )}
       </div>
     </Layout>
   );
@@ -409,22 +503,31 @@ export default function DashboardPage() {
 
 /* ─── Stats widget ─── */
 function StatsWidget({ current, previous, delta }: any) {
-  if (!current) return null;
+  if (!current) return (
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>Statistiques</p>
+      <p className="text-xs" style={{ color: '#6b7280' }}>Aucune donnée enrichie sur la période sélectionnée.</p>
+    </div>
+  );
   const items = [
     { label: 'Enrichis IA', value: current.overview?.total_enriched ?? 0, key: 'total_enriched', color: '#a78bfa' },
     { label: 'Score moyen', value: `${Math.round((current.overview?.avg_relevance ?? 0) * 100)}%`, key: 'avg_relevance', color: '#fbbf24' },
     { label: 'Entités uniques', value: current.overview?.unique_entities ?? 0, key: 'unique_entities', color: '#34d399' },
     { label: 'Analysés', value: current.overview?.sentiments_total ?? 0, key: 'sentiments_total', color: '#60a5fa' },
   ];
-
   const sentiments = current.sentiments ?? { POSITIF: 0, NEGATIF: 0, NEUTRE: 0 };
-  const total = sentiments.POSITIF + sentiments.NEGATIF + sentiments.NEUTRE || 1;
+  const total = sentiments.POSITIF + sentiments.NEGATIF + sentiments.NEUTRE;
+  const periodStart = current.overview?.period_start ? new Date(current.overview.period_start).toLocaleDateString('fr-FR') : null;
+  const periodEnd = current.overview?.period_end ? new Date(current.overview.period_end).toLocaleDateString('fr-FR') : null;
 
   return (
     <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
-        Statistiques {previous ? '(comparaison active)' : ''}
-      </p>
+      <div className="flex items-center justify-between mb-4 gap-4">
+        <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
+          Statistiques {previous ? '(comparaison active)' : ''}
+        </p>
+        {periodStart && <p className="text-[10px] text-right" style={{ color: '#4b5568' }}>Calculé depuis {current.overview?.total_enriched ?? 0} items enrichis · {periodStart} → {periodEnd}</p>}
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         {items.map(s => {
           const d = delta?.(s.key);
@@ -432,45 +535,93 @@ function StatsWidget({ current, previous, delta }: any) {
             <div key={s.key} className="rounded-xl p-4" style={{ background: '#1e2535' }}>
               <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
               <p className="text-[10px] font-bold uppercase tracking-widest mt-1" style={{ color: '#6b7280' }}>{s.label}</p>
-              {d !== null && (
-                <span className={`text-[10px] font-bold ${d >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                  {d >= 0 ? '▲' : '▼'} {Math.abs(d)}%
+              {d && (
+                <span className={`text-[10px] font-bold ${d.positive ? 'text-green-400' : 'text-red-400'}`}>
+                  {d.positive ? '▲' : '▼'} {d.pct}%
                 </span>
               )}
             </div>
           );
         })}
       </div>
-
-      {/* Sentiment bar */}
-      {total > 1 && (
+      {total > 0 ? (
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>Sentiments</p>
           <div className="flex h-4 rounded-full overflow-hidden">
-            {sentiments.POSITIF > 0 && (
-              <div style={{ width: `${(sentiments.POSITIF / total) * 100}%`, background: '#34d399', minWidth: 4 }}
-                title={`Positif: ${sentiments.POSITIF}`} />
-            )}
-            {sentiments.NEUTRE > 0 && (
-              <div style={{ width: `${(sentiments.NEUTRE / total) * 100}%`, background: '#6b7280', minWidth: 4 }}
-                title={`Neutre: ${sentiments.NEUTRE}`} />
-            )}
-            {sentiments.NEGATIF > 0 && (
-              <div style={{ width: `${(sentiments.NEGATIF / total) * 100}%`, background: '#ef4444', minWidth: 4 }}
-                title={`Négatif: ${sentiments.NEGATIF}`} />
-            )}
+            {sentiments.POSITIF > 0 && <div style={{ width: `${(sentiments.POSITIF / total) * 100}%`, background: '#34d399', minWidth: 4 }} title={`Positif: ${sentiments.POSITIF}`} />}
+            {sentiments.NEUTRE > 0 && <div style={{ width: `${(sentiments.NEUTRE / total) * 100}%`, background: '#6b7280', minWidth: 4 }} title={`Neutre: ${sentiments.NEUTRE}`} />}
+            {sentiments.NEGATIF > 0 && <div style={{ width: `${(sentiments.NEGATIF / total) * 100}%`, background: '#ef4444', minWidth: 4 }} title={`Négatif: ${sentiments.NEGATIF}`} />}
           </div>
           <div className="flex gap-4 mt-1 text-[10px]" style={{ color: '#6b7280' }}>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> Positif {sentiments.POSITIF}</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400 inline-block" /> Neutre {sentiments.NEUTRE}</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" /> Negatif {sentiments.NEGATIF}</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" /> Négatif {sentiments.NEGATIF}</span>
+          </div>
+        </div>
+      ) : <p className="text-xs" style={{ color: '#6b7280' }}>Pas encore de sentiments sur la période.</p>}
+    </div>
+  );
+}
+
+
+/* ─── Timeseries widget ─── */
+function TimeseriesWidget({ current }: { current: any }) {
+  const ts = current?.timeseries || [];
+  const topSources = current?.topSources || [];
+  if (!ts.length && !topSources.length) return (
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>Évolution temporelle</p>
+      <p className="text-xs" style={{ color: '#6b7280' }}>Pas assez de données enrichies pour afficher des séries temporelles.</p>
+    </div>
+  );
+  return (
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>Évolution temporelle</p>
+          <p className="text-[10px] mt-0.5" style={{ color: '#4b5568' }}>Volume enrichi et sentiment par jour — basé sur données DB réelles.</p>
+        </div>
+      </div>
+      {ts.length > 0 && (
+        <div className="h-64 mb-6">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={ts} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+              <defs>
+                <linearGradient id="gPos" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#34d399" stopOpacity={0.35}/><stop offset="95%" stopColor="#34d399" stopOpacity={0}/></linearGradient>
+                <linearGradient id="gNeg" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#f87171" stopOpacity={0.25}/><stop offset="95%" stopColor="#f87171" stopOpacity={0}/></linearGradient>
+                <linearGradient id="gNeu" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#9ca3af" stopOpacity={0.2}/><stop offset="95%" stopColor="#9ca3af" stopOpacity={0}/></linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e2535" />
+              <XAxis dataKey="date" tick={{ fill: '#6b7280', fontSize: 10 }} tickFormatter={d => d.slice(5)} />
+              <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} allowDecimals={false} />
+              <Tooltip contentStyle={{ background: '#111827', border: '1px solid #374151', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: '#e5e7eb' }} />
+              <Legend wrapperStyle={{ fontSize: 11, color: '#9ca3af' }} />
+              <Area type="monotone" dataKey="POSITIF" name="Positif" stroke="#34d399" fill="url(#gPos)" strokeWidth={2} />
+              <Area type="monotone" dataKey="NEUTRE" name="Neutre" stroke="#9ca3af" fill="url(#gNeu)" strokeWidth={2} />
+              <Area type="monotone" dataKey="NEGATIF" name="Négatif" stroke="#f87171" fill="url(#gNeg)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      {topSources.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>Top sources (items enrichis)</p>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={topSources} layout="vertical" margin={{ top: 0, right: 10, left: 10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e2535" />
+                <XAxis type="number" tick={{ fill: '#6b7280', fontSize: 10 }} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" tick={{ fill: '#9ca3af', fontSize: 10 }} width={120} />
+                <Tooltip contentStyle={{ background: '#111827', border: '1px solid #374151', borderRadius: 8, fontSize: 12 }} />
+                <Bar dataKey="count" name="Items" fill="#60a5fa" radius={[0,4,4,0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       )}
     </div>
   );
 }
-
 /* ─── Word cloud widget ─── */
 function WordCloudWidget({ words }: { words: { text: string; value: number }[] }) {
   if (!words || words.length === 0) return null;
@@ -682,14 +833,9 @@ function EntityNetworkWidget({ network }: { network: any }) {
 }
 
 /* ─── Weak Signals widget ─── */
-function WeakSignalsWidget({ signals }: { signals: any[] }) {
-  if (!signals || signals.length === 0) return (
-    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>Signaux faibles</p>
-      <p className="text-xs" style={{ color: '#6b7280' }}>Aucun signal faible détecté. Lancez une génération d'insights.</p>
-    </div>
-  );
-
+function WeakSignalsWidget({ signals, onSelect, onGenerate, generating, generateResult }: {
+  signals: any[]; onSelect: (s: any) => void; onGenerate: () => void; generating: boolean; generateResult: string | null;
+}) {
   const severityColor = (score: number) => {
     if (score >= 0.7) return '#ef4444';
     if (score >= 0.5) return '#f59e0b';
@@ -698,46 +844,162 @@ function WeakSignalsWidget({ signals }: { signals: any[] }) {
 
   return (
     <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
-        Signaux faibles ({signals.filter((s: any) => s.score >= 0.3).length})
-      </p>
-      <div className="space-y-2">
-        {signals.slice(0, 10).map((s: any) => (
-          <div key={s.id} className="rounded-xl p-3 flex items-center gap-3"
-            style={{ background: '#1e2535' }}>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: severityColor(s.score), color: 'white' }}>
-              {Math.round(s.score * 100)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white truncate">{s.entity_name}</p>
-              <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>
-                {s.entity_type === 'ENTITY' ? 'Entité' : 'Sujet'} · {s.source_count} source(s) · {s.mention_count} mention(s)
-              </p>
-              {s.explanation && (
-                <p className="text-[10px] mt-1 italic" style={{ color: '#6b7280' }}>{s.explanation}</p>
-              )}
-            </div>
-            <div className="flex gap-1 text-[9px] font-medium">
-              {[
-                { label: 'N', value: s.novelty_score, color: '#a78bfa' },
-                { label: 'C', value: s.growth_score, color: '#34d399' },
-                { label: 'S', value: s.cross_source_score, color: '#fbbf24' },
-                { label: 'F', value: s.frequency_score, color: '#60a5fa' },
-              ].map(m => (
-                <span key={m.label} className="w-5 h-5 rounded flex items-center justify-center"
-                  style={{ background: `${m.color}20`, color: m.color }}>
-                  {m.label}{Math.round(m.value * 10)}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
+            Signaux faibles ({signals.filter((s: any) => s.score >= 0.3).length})
+          </p>
+          <p className="text-[10px] mt-0.5" style={{ color: '#4b5568' }}>
+            Indicateurs heuristiques calculés à partir des items enrichis — cliquer pour détail + explication IA.
+          </p>
+        </div>
+        <button onClick={onGenerate} disabled={generating}
+          className="px-3 py-1.5 rounded-lg text-[10px] font-semibold disabled:opacity-40"
+          style={{ background: 'rgba(59,130,246,0.15)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.25)' }}>
+          {generating ? 'Génération...' : 'Générer'}
+        </button>
       </div>
+      {generateResult && <p className="text-[10px] mb-3" style={{ color: '#9ca3af' }}>{generateResult}</p>}
+
+      {(!signals || signals.length === 0) ? (
+        <div className="py-8 text-center rounded-xl" style={{ background: '#1e2535' }}>
+          <p className="text-xs font-medium mb-1" style={{ color: '#9ca3af' }}>Aucun signal faible détecté</p>
+          <p className="text-[10px]" style={{ color: '#6b7280' }}>Lancez une génération d'insights après avoir enrichi des données.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {signals.slice(0, 10).map((s: any) => (
+            <button key={s.id} onClick={() => onSelect(s)}
+              className="w-full text-left rounded-xl p-3 flex items-center gap-3 transition hover:opacity-90"
+              style={{ background: '#1e2535', border: '1px solid #2d3748' }}>
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
+                style={{ background: severityColor(s.score), color: 'white' }} title="Score global /100">
+                {Math.round(s.score * 100)}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white truncate">{s.entity_name}</p>
+                <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>
+                  {s.entity_type === 'ENTITY' ? 'Entité' : 'Sujet'} · {s.source_count} source(s) · {s.mention_count} mention(s)
+                </p>
+                {s.explanation && (
+                  <p className="text-[10px] mt-1 italic truncate" style={{ color: '#6b7280' }}>{s.explanation}</p>
+                )}
+              </div>
+              <div className="flex gap-1 text-[9px] font-medium shrink-0">
+                {[
+                  { label: 'N', name: 'Nouveauté', value: s.novelty_score, color: '#a78bfa' },
+                  { label: 'C', name: 'Croissance', value: s.growth_score, color: '#34d399' },
+                  { label: 'S', name: 'Sources', value: s.cross_source_score, color: '#fbbf24' },
+                  { label: 'F', name: 'Fréquence', value: s.frequency_score, color: '#60a5fa' },
+                ].map(m => (
+                  <span key={m.label} title={`${m.name}: ${Math.round(m.value * 10)}/10`}
+                    className="px-1.5 h-5 rounded flex items-center justify-center"
+                    style={{ background: `${m.color}20`, color: m.color }}>
+                    {m.label}{Math.round(m.value * 10)}
+                  </span>
+                ))}
+              </div>
+            </button>
+          ))}
+          <p className="text-[10px] pt-1" style={{ color: '#6b7280' }}>
+            Légende : N=Nouveauté, C=Croissance, S=Sources croisées, F=Fréquence (0-10). Score global = N×30% + C×30% + S×25% + F×15%.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
+
+/* ─── Signal detail modal ─── */
+function SignalDetailModal({ signal, explanation, explaining, onClose, onExplain }: {
+  signal: any; explanation: string; explaining: boolean; onClose: () => void; onExplain: () => void;
+}) {
+  const score = Math.round((signal.score || 0) * 100);
+  const metrics = [
+    { key: 'N', label: 'Nouveauté', desc: 'Apparition récente du sujet/entité', value: signal.novelty_score, color: '#a78bfa', weight: '30%' },
+    { key: 'C', label: 'Croissance', desc: 'Hausse des mentions vs période précédente', value: signal.growth_score, color: '#34d399', weight: '30%' },
+    { key: 'S', label: 'Sources croisées', desc: 'Présence sur plusieurs sources distinctes', value: signal.cross_source_score, color: '#fbbf24', weight: '25%' },
+    { key: 'F', label: 'Fréquence', desc: 'Volume de mentions dans la période courante', value: signal.frequency_score, color: '#60a5fa', weight: '15%' },
+  ];
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={onClose}>
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-auto rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #2d3748' }} onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4 mb-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>Détail signal faible</p>
+            <h3 className="text-xl font-bold text-white mt-1">{signal.entity_name}</h3>
+            <p className="text-xs mt-1" style={{ color: '#9ca3af' }}>
+              {signal.entity_type === 'ENTITY' ? 'Entité' : 'Sujet'} · {signal.source_count} source(s) · {signal.mention_count} mention(s)
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-xl flex items-center justify-center text-lg font-bold text-white"
+              style={{ background: score >= 70 ? '#ef4444' : score >= 50 ? '#f59e0b' : '#3b82f6' }}>
+              {score}
+            </div>
+            <button onClick={onClose} className="text-sm px-2 py-1 rounded-lg" style={{ color: '#9ca3af', background: '#1e2535' }}>✕</button>
+          </div>
+        </div>
+
+        <div className="rounded-xl p-4 mb-4" style={{ background: '#1e2535' }}>
+          <p className="text-xs font-semibold mb-2" style={{ color: '#9ca3af' }}>Calcul heuristique (non LLM)</p>
+          <p className="text-xs mb-3" style={{ color: '#6b7280' }}>
+            Score global = N×30% + C×30% + S×25% + F×15%. Fenêtres : 14j courant, 14–60j précédent, lookback 90j. Ce n’est pas une vérité métier.
+          </p>
+          <div className="space-y-2">
+            {metrics.map(m => {
+              const v10 = Math.round((m.value || 0) * 10);
+              return (
+                <div key={m.key}>
+                  <div className="flex justify-between text-[11px] mb-1">
+                    <span style={{ color: m.color }}><b>{m.key}</b> — {m.label} <span style={{ color: '#6b7280' }}>({m.weight})</span></span>
+                    <span style={{ color: '#d1d5db' }}>{v10}/10</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ background: '#0f1722' }}>
+                    <div className="h-full rounded-full" style={{ width: `${v10 * 10}%`, background: m.color }} />
+                  </div>
+                  <p className="text-[10px] mt-0.5" style={{ color: '#6b7280' }}>{m.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mb-4 text-xs">
+          <div className="rounded-xl p-3" style={{ background: '#1e2535' }}>
+            <p style={{ color: '#6b7280' }}>Explication heuristique</p>
+            <p className="text-white mt-1">{signal.explanation || '—'}</p>
+          </div>
+          <div className="rounded-xl p-3" style={{ background: '#1e2535' }}>
+            <p style={{ color: '#6b7280' }}>Période / détection</p>
+            <p className="text-white mt-1">Premier vu: {signal.first_seen_at ? new Date(signal.first_seen_at).toLocaleDateString('fr-FR') : '—'}</p>
+            <p className="text-white">Dernier vu: {signal.last_seen_at ? new Date(signal.last_seen_at).toLocaleDateString('fr-FR') : '—'}</p>
+          </div>
+        </div>
+
+        <div className="rounded-xl p-4" style={{ background: '#1e2535', border: '1px solid rgba(167,139,250,0.25)' }}>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="text-xs font-semibold text-white">Explication IA (Mistral/Groq/Ollama via Copilot)</p>
+              <p className="text-[10px]" style={{ color: '#6b7280' }}>L'IA interprète les métriques calculées ; elle ne remplace pas la validation métier.</p>
+            </div>
+            <button onClick={onExplain} disabled={explaining}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40"
+              style={{ background: 'linear-gradient(135deg,#8b5cf6,#6366f1)', color: 'white' }}>
+              {explaining ? 'Analyse...' : 'Expliquer avec l’IA'}
+            </button>
+          </div>
+          {explanation ? (
+            <pre className="text-xs whitespace-pre-wrap leading-relaxed" style={{ color: '#d1d5db', fontFamily: 'inherit' }}>{explanation}</pre>
+          ) : (
+            <p className="text-xs" style={{ color: '#6b7280' }}>Cliquez sur “Expliquer avec l’IA” pour obtenir une interprétation contextualisée.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 /* ─── Trends widget ─── */
 function TrendsWidget({ trends }: { trends: any }) {
   const hasData = trends?.trendingUp?.length || trends?.emerging?.length;

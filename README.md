@@ -40,6 +40,102 @@ La plateforme industrialise la **démarche de veille** en 5 temps :
 
 ## 2. Fonctionnalités
 
+### Processus de veille stratégique
+
+VeilleAI accompagne les organisations tout au long du processus de veille stratégique :
+
+1. **Cadrage** : définition de la problématique, des objectifs, des axes et des hypothèses.
+2. **Collecte** : récupération des informations depuis les flux RSS, le Web, les documents PDF et les API.
+3. **Traitement** : nettoyage, normalisation, détection de langue et déduplication.
+4. **Enrichissement par IA** : résumé, extraction d'entités, classification et évaluation de la pertinence.
+5. **Analyse et aide à la décision** : tendances, signaux faibles, anomalies, alertes et rapports.
+
+### Périmètre de responsabilité (CTO & Head of Data and AI)
+
+En tant que CTO & Head of Data and AI, le rôle couvre la conception et la réalisation du socle technologique de VeilleAI.
+
+1. **Architecture technique**
+   - Architecture Frontend / Backend.
+   - Développement des API REST.
+   - Gestion de la base de données PostgreSQL.
+   - Conteneurisation avec Docker et déploiement.
+2. **Data Engineering**
+   - Collecte multi-sources : RSS, Web, PDF et API.
+   - Extraction et structuration des informations.
+   - Nettoyage, normalisation et déduplication des données.
+3. **Intégration de l'intelligence artificielle**
+   - Intégration des modèles Mistral, Groq et Ollama.
+   - Conception et amélioration des prompts.
+   - Génération de résumés.
+   - Extraction d'entités et de thématiques.
+   - Analyse du sentiment et évaluation de la pertinence des contenus.
+4. **Moteur d'analyse stratégique**
+   - Détection de tendances.
+   - Identification de signaux faibles.
+   - Détection d'anomalies.
+   - Analyse des informations par rapport aux hypothèses de veille.
+5. **Visualisation et aide à la décision**
+   - Tableaux de bord et indicateurs clés (KPI).
+   - Graphes de relations.
+   - Alertes et rapports.
+   - Suivi des hypothèses stratégiques.
+6. **Évolutivité et sécurité**
+   - Gestion des utilisateurs et des organisations.
+   - Gestion des rôles et des accès.
+   - Authentification.
+   - Renforcement de l'isolation et de la sécurité des données.
+
+### Architecture technique (synthèse)
+
+**Sources d'information** : RSS · Web scraping · PDF · API REST
+
+**Data Engineering** : Axios · Cheerio · RSS Parser · SHA-256  
+Collecte, filtrage, nettoyage, extraction et déduplication.
+
+**Intelligence artificielle** :
+- **Mistral** : fournisseur de modèles IA.
+- **Groq** : fournisseur cloud avec mécanisme de recours.
+- **Ollama** : exécution locale de modèles.
+
+Enrichissement : résumés · entités · sentiment · pertinence · impact sur les hypothèses.
+
+**Moteur d'intelligence** : Tendances · Signaux faibles · Anomalies · Évaluation des hypothèses.
+
+**Aide à la décision** : Tableaux de bord · Alertes · Graphes · Rapports stratégiques.
+
+**Socle technologique** :
+- Frontend : React 19, TypeScript, Vite.
+- Backend : NestJS, TypeScript.
+- Base de données : PostgreSQL.
+- ORM : Prisma.
+- Déploiement : Docker, Docker Compose et Nginx.
+
+> Architecture synthétisée à partir de la documentation technique du dépôt.
+
+### Fonctionnalités à présenter en démonstration
+
+Il est préférable de montrer le fonctionnement métier de la plateforme plutôt que de consacrer trop de temps au code.
+
+1. **Tableau de bord** : indicateurs et suivi des projets de veille.
+2. **Copilote IA** : assistance au cadrage et à la formulation des hypothèses.
+3. **Analyse stratégique** : consultation des contenus enrichis et des visualisations.
+4. **Graphe stratégique** : relations entre projets, objectifs, axes et hypothèses.
+
+**Exemple métier : Tunisair**  
+Le projet de démonstration « Tunisair — Hub Tunisie–Afrique et veille concurrentielle » illustre comment une entreprise peut utiliser VeilleAI pour surveiller son environnement, ses concurrents et les opportunités de développement à partir de sources publiques.
+
+> Il faut préciser que cette démonstration repose sur des informations publiques et ne donne pas accès aux données internes de Tunisair.
+
+### Limites actuelles et perspectives d'évolution
+
+Pour présenter la solution avec crédibilité, il est important de distinguer les fonctions disponibles des automatisations qui restent à développer.
+
+D'après la documentation technique :
+- La collecte planifiée peut être automatisée avec Cron.
+- Le traitement et l'enrichissement par IA nécessitent encore un déclenchement manuel.
+- La génération des insights est également déclenchée manuellement.
+- Des améliorations restent à apporter à certains aspects de la sécurité et des tests.
+
 ### Gestion du cadrage
 - **Assistant de création de projet en 8 étapes** (Projet → Objectifs → Axes → Hypothèses → Périmètres → Plans de collecte → Parties prenantes → Révision), état conservé en `sessionStorage`.
 - Hiérarchie **Projet → Objectif (max 5) → Axe (max 5) → Hypothèse**.

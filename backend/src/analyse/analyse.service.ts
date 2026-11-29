@@ -421,16 +421,61 @@ export class AnalyseService {
     const enrichedCount = enrichedItems.length;
     const avgRelevance = enrichedCount > 0 ? totalRelevance / enrichedCount : 0;
 
+    // Time series by day for dashboard charts
+    const byDay: Record<string, { date: string; enriched: number; positif: number; negatif: number; neutre: number; relevanceSum: number; relevanceCount: number }> = {};
+    for (const item of enrichedItems) {
+      const d = new Date(item.enriched_at);
+      const key = d.toISOString().slice(0, 10);
+      if (!byDay[key]) byDay[key] = { date: key, enriched: 0, positif: 0, negatif: 0, neutre: 0, relevanceSum: 0, relevanceCount: 0 };
+      byDay[key].enriched += 1;
+      if (item.sentiment === 'POSITIF') byDay[key].positif += 1;
+      else if (item.sentiment === 'NEGATIF') byDay[key].negatif += 1;
+      else byDay[key].neutre += 1;
+      if (item.relevance_score) { byDay[key].relevanceSum += item.relevance_score; byDay[key].relevanceCount += 1; }
+    }
+    const timeseries = Object.values(byDay)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(d => ({
+        date: d.date,
+        enriched: d.enriched,
+        POSITIF: d.positif,
+        NEGATIF: d.negatif,
+        NEUTRE: d.neutre,
+        avg_relevance: d.relevanceCount ? Math.round((d.relevanceSum / d.relevanceCount) * 100) : 0,
+      }));
+
+    // Top sources from processed items linked to enriched items
+    const processedIds = enrichedItems.map(e => e.processed_item_id).filter(Boolean);
+    const sourceCounts: Record<string, number> = {};
+    if (processedIds.length) {
+      const procs = await this.prisma.processedItem.findMany({
+        where: { id: { in: processedIds } },
+        select: { source_name: true },
+      });
+      for (const p of procs) {
+        const name = p.source_name || 'Source inconnue';
+        sourceCounts[name] = (sourceCounts[name] || 0) + 1;
+      }
+    }
+    const topSources = Object.entries(sourceCounts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+
     return {
       overview: {
         total_enriched: enrichedCount,
         avg_relevance: Math.round(avgRelevance * 100) / 100,
         unique_entities: entityNames.length,
         sentiments_total: sentiments.POSITIF + sentiments.NEGATIF + sentiments.NEUTRE,
+        period_start: start.toISOString(),
+        period_end: end.toISOString(),
       },
       sentiments,
       wordCloud,
       entityNetwork: { nodes: entityNodes, edges: entityEdges },
+      timeseries,
+      topSources,
     };
   }
 
