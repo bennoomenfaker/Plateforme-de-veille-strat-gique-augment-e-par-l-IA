@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import type { CSSProperties } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import ReactFlow, {
   Background,
   Controls,
@@ -18,34 +19,63 @@ const hypStatusColors: Record<string, string> = {
   OPEN: '#3b82f6',
 };
 
+const wrapText: CSSProperties = {
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+};
+
 export default function GraphPage() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeProjectName, setActiveProjectName] = useState<string | null>(null);
+  const [noProjectFound, setNoProjectFound] = useState(false);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const projectParam = searchParams.get('projectId');
+  const lastProjectId = localStorage.getItem('veilleai:lastProjectId');
+  const activeProjectId = projectParam || lastProjectId;
+  const scope = searchParams.get('scope') === 'all' ? 'all' : (activeProjectId ? 'project' : 'all');
 
   useEffect(() => {
     fetchGraphData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProjectId, scope]);
 
   const fetchGraphData = async () => {
+    setLoading(true);
+    setNoProjectFound(false);
     try {
-      const { data: projects } = await api.get('/projects/graph');
+      const { data: allProjects } = await api.get('/projects/graph');
+      const projects: any[] = scope === 'project' && activeProjectId
+        ? (allProjects || []).filter((p: any) => p.id === activeProjectId)
+        : (allProjects || []);
+
+      setActiveProjectName(
+        scope === 'project' && projects.length > 0 ? projects[0].nom : null
+      );
+      setNoProjectFound(scope === 'project' && projects.length === 0);
+
       const allNodes: Node[] = [];
       const allEdges: Edge[] = [];
 
-      let xOffset = 0;
-
-      (projects || []).forEach((project: any, projectIndex: number) => {
-        const projectX = xOffset;
-        const projectY = 0;
+      projects.forEach((project: any, projectIndex: number) => {
+        const baseX = projectIndex * 1500;
+        const projectX = baseX;
+        const objX = baseX + 340;
+        const axeX = baseX + 720;
+        const hypX = baseX + 1100;
 
         allNodes.push({
           id: `project-${project.id}`,
           type: 'input',
-          position: { x: projectX, y: projectY },
-          data: { label: project.nom },
+          position: { x: projectX, y: 0 },
+          data: { label: project.nom, projectId: project.id },
           style: {
+            ...wrapText,
+            width: 280,
             background: '#1e293b',
             color: 'white',
             border: '2px solid #3b82f6',
@@ -57,22 +87,53 @@ export default function GraphPage() {
           sourcePosition: Position.Right,
         });
 
-        let objY = projectY + 150;
+        // Périmètres sous le projet, pour ne pas chevaucher la colonne des axes.
+        (project.perimeters || []).forEach((perim: any, idx: number) => {
+          allNodes.push({
+            id: `perim-${perim.id}`,
+            position: { x: projectX, y: 260 + idx * 110 },
+            data: {
+              label: `${perim.name || perim.value} (${perim.type === 'GEOGRAPHIC' ? 'Géo' : 'Sectoriel'})`,
+              projectId: project.id,
+            },
+            style: {
+              ...wrapText,
+              width: 260,
+              background: perim.type === 'GEOGRAPHIC' ? '#f59e0b' : '#ec4899',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '10px 14px',
+              fontSize: '12px',
+            },
+            sourcePosition: Position.Right,
+            targetPosition: Position.Left,
+          });
+          allEdges.push({
+            id: `e-proj-perim-${perim.id}`,
+            source: `project-${project.id}`,
+            target: `perim-${perim.id}`,
+            markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+          });
+        });
 
-        (project.objectives || []).forEach((obj: any, objIdx: number) => {
-          const objX = projectX + 300;
+        let objY = 0;
 
+        (project.objectives || []).forEach((obj: any) => {
           allNodes.push({
             id: `obj-${obj.id}`,
-            position: { x: objX, y: objY + objIdx * 150 },
-            data: { label: obj.content.substring(0, 40) + '...', projectId: project.id },
+            position: { x: objX, y: objY },
+            data: { label: obj.content || '(objectif sans texte)', projectId: project.id },
             style: {
+              ...wrapText,
+              width: 320,
               background: '#3b82f6',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
               padding: '10px 14px',
               fontSize: '12px',
+              lineHeight: 1.4,
             },
             sourcePosition: Position.Right,
             targetPosition: Position.Left,
@@ -85,16 +146,16 @@ export default function GraphPage() {
             markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
           });
 
-          let axeY = objY + objIdx * 150 + 60;
+          let axeY = objY + 80;
 
-          (obj.axes || []).forEach((axe: any, axeIdx: number) => {
-            const axeX = objX + 300;
-
+          (obj.axes || []).forEach((axe: any) => {
             allNodes.push({
               id: `axe-${axe.id}`,
-              position: { x: axeX, y: axeY + axeIdx * 120 },
-              data: { label: axe.name, projectId: project.id },
+              position: { x: axeX, y: axeY },
+              data: { label: axe.name || '(axe sans nom)', projectId: project.id },
               style: {
+                ...wrapText,
+                width: 260,
                 background: '#8b5cf6',
                 color: 'white',
                 border: 'none',
@@ -113,23 +174,24 @@ export default function GraphPage() {
               markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
             });
 
-            let hypY = axeY + axeIdx * 120 + 50;
+            let hypY = axeY + 60;
 
-            (axe.hypotheses || []).forEach((hyp: any, hypIdx: number) => {
-              const hypX = axeX + 300;
+            (axe.hypotheses || []).forEach((hyp: any) => {
               const color = hypStatusColors[hyp.statut] || '#6b7280';
-
               allNodes.push({
                 id: `hyp-${hyp.id}`,
-                position: { x: hypX, y: hypY + hypIdx * 100 },
-                data: { label: hyp.content.substring(0, 35) + '...', projectId: project.id },
+                position: { x: hypX, y: hypY },
+                data: { label: hyp.content || '(hypothèse sans texte)', projectId: project.id },
                 style: {
+                  ...wrapText,
+                  width: 320,
                   background: color,
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
                   padding: '8px 12px',
                   fontSize: '11px',
+                  lineHeight: 1.4,
                 },
                 sourcePosition: Position.Right,
                 targetPosition: Position.Left,
@@ -142,62 +204,67 @@ export default function GraphPage() {
                 markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
               });
 
-              hypY += 100;
+              hypY += 160;
             });
 
-            axeY += 120;
+            axeY = hypY + 40;
           });
 
-          objY += 150;
+          objY = axeY + 40;
         });
-
-        xOffset += 500;
-
-        // Perimeters for this project
-        let perimY = 0;
-
-        (project.perimeters || []).forEach((perim: any, idx: number) => {
-          const perimX = xOffset + 100;
-
-          allNodes.push({
-            id: `perim-${perim.id}`,
-            position: { x: perimX, y: perimY + idx * 100 + 150 },
-            data: { label: `${perim.name} (${perim.type === 'GEOGRAPHIC' ? 'Géo' : 'Sectoriel'})`, projectId: project.id },
-            style: {
-              background: perim.type === 'GEOGRAPHIC' ? '#f59e0b' : '#ec4899',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '10px 14px',
-              fontSize: '12px',
-            },
-            sourcePosition: Position.Left,
-            targetPosition: Position.Right,
-          });
-
-          perimY += 100;
-        });
-
-        xOffset += 200;
       });
 
       setNodes(allNodes);
       setEdges(allEdges);
     } catch (err) {
       console.error('Failed to fetch graph data:', err);
+      setNoProjectFound(true);
     } finally {
       setLoading(false);
     }
   };
 
+  const showCurrentProject = () => {
+    if (activeProjectId) setSearchParams({ projectId: activeProjectId });
+  };
+
+  const showAllProjects = () => setSearchParams({ scope: 'all' });
+
   return (
     <Layout>
       <div className="p-8">
-        <div className="mb-6">
-          <h1 className="text-xl font-bold text-white">Arborescence des projets</h1>
-          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
-            Visualisation : Projet → Objectif → Axe → Hypothèse
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-xl font-bold text-white">
+              {scope === 'project' && activeProjectName
+                ? `Arborescence — ${activeProjectName}`
+                : 'Arborescence des projets'}
+            </h1>
+            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+              Visualisation : Projet → Objectif → Axe → Hypothèse
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={showCurrentProject}
+              disabled={!activeProjectId || scope === 'project'}
+              className="text-xs font-semibold px-3 py-2 rounded-lg transition"
+              style={scope === 'project'
+                ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
+                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
+            >
+              Projet consulté
+            </button>
+            <button
+              onClick={showAllProjects}
+              className="text-xs font-semibold px-3 py-2 rounded-lg transition"
+              style={scope === 'all'
+                ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
+                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
+            >
+              Tous les projets
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -206,6 +273,22 @@ export default function GraphPage() {
             style={{ background: '#161b27', border: '1px solid #1e2535' }}
           >
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500" />
+          </div>
+        ) : noProjectFound ? (
+          <div
+            className="h-[calc(100vh-250px)] rounded-xl flex flex-col items-center justify-center gap-3"
+            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+          >
+            <p className="text-sm" style={{ color: '#9ca3af' }}>
+              Aucune arborescence disponible pour ce projet.
+            </p>
+            <button
+              onClick={showAllProjects}
+              className="text-xs font-semibold px-3 py-2 rounded-lg"
+              style={{ background: 'rgba(59,130,246,0.15)', color: '#60a5fa' }}
+            >
+              Voir tous les projets
+            </button>
           </div>
         ) : (
           <div
@@ -220,7 +303,7 @@ export default function GraphPage() {
               onNodeClick={(_, node) => {
                 const [type, id] = node.id.split('-');
                 if (type === 'project') navigate(`/projects/${id}`);
-                else if (type === 'obj' || type === 'axe' || type === 'hyp')
+                else if (type === 'obj' || type === 'axe' || type === 'hyp' || type === 'perim')
                   navigate(`/projects/${node.data.projectId}`);
               }}
             >

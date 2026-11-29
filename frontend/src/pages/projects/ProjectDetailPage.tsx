@@ -111,6 +111,11 @@ export default function ProjectDetailPage() {
     }
   }, [project]);
 
+  // Mémorise le dernier projet consulté pour que /graph s'ouvre sur son arborescence.
+  useEffect(() => {
+    if (id) localStorage.setItem('veilleai:lastProjectId', id);
+  }, [id]);
+
   // ── Mutations ────────────────────────────────────────────────────────────────
   const deleteObjectiveMutation = useMutation({
     mutationFn: (objId: string) => objectiveService.delete(id!, objId),
@@ -276,6 +281,10 @@ export default function ProjectDetailPage() {
 
   const cardStyle      = { background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem' };
   const actionBtnStyle = { color: '#6b7280', padding: '4px', borderRadius: '6px', cursor: 'pointer' };
+  const headerBtnClass = 'text-xs font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap';
+  const headerBtnStyle = (background: string, color: string, border = '#1e2535') => ({
+    background, color, border: `1px solid ${border}`,
+  });
   const inputStyle     = {
     background: '#0f1117', border: '1px solid #1e2535',
     color: 'white', borderRadius: '0.75rem',
@@ -352,177 +361,163 @@ export default function ProjectDetailPage() {
           </div>
 
           {/* ── Boutons action ──────────────────────────────────────────────── */}
-          <div className="flex gap-3 items-start flex-wrap justify-end">
-
-            {/* Bouton Modifier projet */}
-            {canCreateOrModify && <button
-              onClick={() => setShowEditModal(true)}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ border: '1px solid #1e2535', color: '#9ca3af' }}
-            >
-              <span className="flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-                Modifier
-              </span>
-            </button>}
-
-            {/* Dupliquer */}
-            {canCreateOrModify && <button
-              onClick={() => duplicateMutation.mutate()}
-              disabled={duplicateMutation.isPending}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ border: '1px solid #1e2535', color: '#9ca3af' }}
-            >
-              <span className="flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-                {duplicateMutation.isPending ? '...' : 'Dupliquer'}
-              </span>
-            </button>}
-
-            {/* Clôturer */}
-            {canCreateOrModify && project?.isActive && (
-              <button
-                onClick={() => { if (window.confirm('Clôturer ce projet ? Il sera marqué comme terminé.')) closeMutation.mutate(); }}
-                disabled={closeMutation.isPending}
-                className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-                style={{ border: '1px solid #1e2535', color: '#fbbf24' }}
-              >
-                {closeMutation.isPending ? '...' : 'Clôturer'}
-              </button>
-            )}
-
-            {/* Rouvrir (si projet clôturé) */}
-            {canCreateOrModify && !project?.isActive && project?.end_date && (
-              <button
-                onClick={() => { if (window.confirm('Rouvrir ce projet ?')) reopenMutation.mutate(); }}
-                disabled={reopenMutation.isPending}
-                className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-                style={{ border: '1px solid rgba(16,185,129,0.3)', color: '#34d399' }}
-              >
-                {reopenMutation.isPending ? '...' : 'Rouvrir'}
-              </button>
-            )}
-
-            {/* Export CSV */}
-            <button
-              onClick={async () => {
-                try {
-                  const res = await api.get(`/projects/${id}/export-csv`, { responseType: 'blob' });
-                  const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `export-${(id ?? '').slice(0, 8)}.csv`;
-                  document.body.appendChild(a);
-                  a.click();
-                  a.remove();
-                  URL.revokeObjectURL(url);
-                } catch { alert('Erreur lors de l\'export CSV'); }
-              }}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ border: '1px solid #1e2535', color: '#9ca3af' }}
-            >
-              Export CSV
-            </button>
-
-            {/* Supprimer */}
-            {canCreateOrModify && (
-              <button
-                onClick={() => { if (window.confirm('Supprimer définitivement ce projet ? Cette action est irréversible.')) deleteProjectMutation.mutate(); }}
-                disabled={deleteProjectMutation.isPending}
-                className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-                style={{ border: '1px solid rgba(239,68,68,0.3)', color: '#f87171' }}
-              >
-                {deleteProjectMutation.isPending ? '...' : 'Supprimer'}
-              </button>
-            )}
-
-            {/* Nouveau projet */}
-            <button
-              onClick={() => navigate('/projects/new')}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}
-            >
-              + Nouveau projet
-            </button>
-
-            {/* Données brutes — Sprint 3 */}
-            <Link
-              to={`/projects/${id}/raw-items`}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(16,185,129,0.15)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)' }}
-            >
-              Données brutes
-            </Link>
-
-            {/* ── SPRINT 4 — Bouton Données nettoyées ── */}
-            <Link
-              to={`/projects/${id}/processed`}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{
-                background: 'rgba(167,139,250,0.15)',
-                color: '#a78bfa',
-                border: '1px solid rgba(167,139,250,0.3)',
-              }}
-            >
-              Données nettoyées
-            </Link>
-
-            {/* Sprint 5 — Enrichissement IA */}
-        <Link
-          to={`/projects/${id}/enriched`}
-          className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-          style={{ background: "rgba(139,92,246,0.15)", color: "#a78bfa", border: "1px solid rgba(139,92,246,0.3)" }}
-        >
-          Enrichissement IA
-        </Link>
-
-        {/* Sprint 6 — Dashboard */}
-        <Link
-          to={`/projects/${id}/insights`}
-          className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-          style={{ background: "rgba(59,130,246,0.15)", color: "#60a5fa", border: "1px solid rgba(59,130,246,0.3)" }}
-        >
-          Dashboard insights
-        </Link>
-
-        {/* Sprint 7 — Analyse */}
-        <Link
-          to={`/analyse/${id}`}
-          className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-          style={{ background: "rgba(34,211,238,0.15)", color: "#22d3ee", border: "1px solid rgba(34,211,238,0.3)" }}
-        >
-          Analyse stratégique
-        </Link>
-
-        {/* Vérifier pipeline IA */}
-            {canCreateOrModify && (
-              <div className="flex flex-col items-center">
-                <button
-                  onClick={handleAnalyse}
-                  disabled={analysing}
-                  className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-                  style={{
-                    background: 'linear-gradient(135deg,#3b82f6,#6366f1)',
-                    color: 'white',
-                    opacity: analysing ? 0.5 : 1,
-                  }}
+          <div className="mt-6 space-y-3 max-w-3xl">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#4b5568' }}>
+                Explorer
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <Link
+                  to={`/graph?projectId=${id}`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
                 >
-                  {analysing ? 'Vérification...' : 'Vérifier pipeline IA'}
+                  Arborescence
+                </Link>
+                <Link
+                  to={`/projects/${id}/raw-items`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Données brutes
+                </Link>
+                <Link
+                  to={`/projects/${id}/processed`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Données nettoyées
+                </Link>
+                <Link
+                  to={`/projects/${id}/enriched`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Enrichissement IA
+                </Link>
+                <Link
+                  to={`/projects/${id}/insights`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Dashboard insights
+                </Link>
+                <Link
+                  to={`/analyse/${id}`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Analyse stratégique
+                </Link>
+              </div>
+            </div>
+
+            <div className="border-t border-[#1e2535] pt-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#4b5568' }}>
+                Gérer
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {canCreateOrModify && (
+                  <button
+                    onClick={() => setShowEditModal(true)}
+                    className={headerBtnClass}
+                    style={headerBtnStyle('#161b27', '#9ca3af')}
+                  >
+                    Modifier
+                  </button>
+                )}
+                {canCreateOrModify && (
+                  <button
+                    onClick={() => duplicateMutation.mutate()}
+                    disabled={duplicateMutation.isPending}
+                    className={headerBtnClass}
+                    style={headerBtnStyle('#161b27', '#9ca3af')}
+                  >
+                    {duplicateMutation.isPending ? '...' : 'Dupliquer'}
+                  </button>
+                )}
+                {canCreateOrModify && project?.isActive && (
+                  <button
+                    onClick={() => { if (window.confirm('Clôturer ce projet ? Il sera marqué comme terminé.')) closeMutation.mutate(); }}
+                    disabled={closeMutation.isPending}
+                    className={headerBtnClass}
+                    style={headerBtnStyle('#161b27', '#fbbf24')}
+                  >
+                    {closeMutation.isPending ? '...' : 'Clôturer'}
+                  </button>
+                )}
+                {canCreateOrModify && !project?.isActive && project?.end_date && (
+                  <button
+                    onClick={() => { if (window.confirm('Rouvrir ce projet ?')) reopenMutation.mutate(); }}
+                    disabled={reopenMutation.isPending}
+                    className={headerBtnClass}
+                    style={headerBtnStyle('rgba(16,185,129,0.1)', '#34d399', 'rgba(16,185,129,0.2)')}
+                  >
+                    {reopenMutation.isPending ? '...' : 'Rouvrir'}
+                  </button>
+                )}
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await api.get(`/projects/${id}/export-csv`, { responseType: 'blob' });
+                      const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `export-${(id ?? '').slice(0, 8)}.csv`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                    } catch { alert('Erreur lors de l\'export CSV'); }
+                  }}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Export CSV
                 </button>
-                {analyseMsg && (
-                  <span className="text-[10px] mt-1"
-                    style={{ color: analyseMsg.includes('Erreur') ? '#f87171' : '#34d399' }}>
-                    {analyseMsg}
-                  </span>
+                <button
+                  onClick={() => navigate('/projects/new')}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('rgba(59,130,246,0.1)', '#60a5fa', 'rgba(59,130,246,0.2)')}
+                >
+                  + Nouveau projet
+                </button>
+                {canCreateOrModify && (
+                  <div className="flex flex-col">
+                    <button
+                      onClick={handleAnalyse}
+                      disabled={analysing}
+                      className={headerBtnClass}
+                      style={{
+                        background: 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                        color: 'white',
+                        opacity: analysing ? 0.5 : 1,
+                      }}
+                    >
+                      {analysing ? 'Vérification...' : 'Vérifier pipeline IA'}
+                    </button>
+                    {analyseMsg && (
+                      <span className="text-[10px] mt-1" style={{ color: analyseMsg.includes('Erreur') ? '#f87171' : '#34d399' }}>
+                        {analyseMsg}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {canCreateOrModify && (
+                  <span className="mx-0.5 h-5 w-px" style={{ background: '#1e2535' }} aria-hidden="true" />
+                )}
+                {canCreateOrModify && (
+                  <button
+                    onClick={() => { if (window.confirm('Supprimer définitivement ce projet ? Cette action est irréversible.')) deleteProjectMutation.mutate(); }}
+                    disabled={deleteProjectMutation.isPending}
+                    className={headerBtnClass}
+                    style={headerBtnStyle('rgba(239,68,68,0.08)', '#f87171', 'rgba(239,68,68,0.25)')}
+                  >
+                    {deleteProjectMutation.isPending ? '...' : 'Supprimer'}
+                  </button>
                 )}
               </div>
-            )}
+            </div>
           </div>
         </div>
 
@@ -797,7 +792,7 @@ export default function ProjectDetailPage() {
                           className="flex-1 text-sm font-semibold bg-transparent border rounded-lg px-2 py-1 text-white outline-none"
                           style={{ borderColor: '#3b82f6' }} autoFocus />
                       ) : (
-                        <p className="text-sm font-semibold text-white truncate">{obj.content}</p>
+                        <p className="text-sm font-semibold text-white leading-snug break-words">{obj.content}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0 ml-3">
@@ -894,9 +889,9 @@ export default function ProjectDetailPage() {
                               </div>
                             ) : (
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-white truncate">{axe.name}</p>
+                                <p className="text-sm font-medium text-white leading-snug break-words">{axe.name}</p>
                                 {axe.description && (
-                                  <p className="text-xs truncate mt-0.5" style={{ color: '#9ca3af' }}>{axe.description}</p>
+                                  <p className="text-xs leading-snug break-words mt-0.5" style={{ color: '#9ca3af' }}>{axe.description}</p>
                                 )}
                               </div>
                             )}
@@ -986,7 +981,7 @@ export default function ProjectDetailPage() {
                                       className="flex-1 text-sm bg-transparent border rounded-lg px-2 py-1 text-white outline-none"
                                       style={{ borderColor: '#34d399' }} autoFocus />
                                   ) : (
-                                    <p className="text-sm text-white truncate">{hyp.content}</p>
+                                    <p className="text-sm text-white leading-snug break-words">{hyp.content}</p>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0 ml-3">
@@ -1051,7 +1046,7 @@ export default function ProjectDetailPage() {
                                         <svg className="w-3 h-3 shrink-0" style={{ color: '#a5b4fc' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                         </svg>
-                                        <p className="text-xs text-white truncate group-hover:text-blue-400 transition-colors">
+                                        <p className="text-xs text-white leading-snug break-words group-hover:text-blue-400 transition-colors">
                                           {plan.question}
                                         </p>
                                       </Link>
@@ -1347,8 +1342,8 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                 <div className="p-4 space-y-4">
                   {objectives.map((obj: any) => (
                     <div key={obj.id}>
-                      <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#60a5fa' }}>
-                        {obj.content?.substring(0, 60)}{obj.content?.length > 60 ? '...' : ''}
+                      <p className="text-xs font-bold leading-relaxed break-words mb-2" style={{ color: '#60a5fa' }}>
+                        {obj.content}
                       </p>
                       {obj.axes?.map((axe: any) => (
                         <div key={axe.id} className="ml-4 mb-3">
@@ -1357,8 +1352,8 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                           </p>
                           {axe.hypotheses?.map((hyp: any) => (
                             <div key={hyp.id} className="ml-4 mb-2">
-                              <p className="text-xs font-medium mb-2" style={{ color: '#34d399' }}>
-                                {hyp.content?.substring(0, 70)}{hyp.content?.length > 70 ? '...' : ''}
+                              <p className="text-xs font-medium leading-relaxed break-words mb-2" style={{ color: '#34d399' }}>
+                                {hyp.content}
                               </p>
                               {hyp.collection_plans && hyp.collection_plans.length > 0 ? (
                                 <div className="space-y-1.5 ml-4">
@@ -1371,7 +1366,7 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                                           style={{ background: 'rgba(99,102,241,0.15)', color: '#a5b4fc' }}>
                                           PLAN
                                         </span>
-                                        <p className="text-xs font-medium text-white truncate group-hover:text-blue-400 transition">
+                                        <p className="text-xs font-medium text-white leading-snug break-words group-hover:text-blue-400 transition">
                                           {plan.question}
                                         </p>
                                       </div>
