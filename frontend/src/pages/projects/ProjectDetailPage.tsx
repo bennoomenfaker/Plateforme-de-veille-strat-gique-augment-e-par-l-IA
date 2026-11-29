@@ -77,6 +77,7 @@ export default function ProjectDetailPage() {
     description: '',
     problematique: '',
     monitoring_type: 'STRATEGIC',
+    keywords: '' as string,
   });
   const [newPerimeter, setNewPerimeter] = useState({ name: '', type: 'GEOGRAPHIC', value: '' });
 
@@ -108,6 +109,7 @@ export default function ProjectDetailPage() {
         description:     project.description     || '',
         problematique:   project.problematique   || '',
         monitoring_type: project.monitoring_type || 'TECHNOLOGICAL',
+        keywords:        (project.keywords || []).join(', '),
       });
     }
   }, [project]);
@@ -203,8 +205,13 @@ export default function ProjectDetailPage() {
   });
 
   const updateProjectMutation = useMutation({
-    mutationFn: (data: typeof editForm) =>
-      api.put(`/projects/${id}`, data).then(r => r.data),
+    mutationFn: (data: typeof editForm) => {
+      const payload = {
+        ...data,
+        keywords: data.keywords.split(',').map(k => k.trim()).filter(Boolean),
+      };
+      return api.put(`/projects/${id}`, payload).then(r => r.data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['project', id] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
@@ -608,6 +615,18 @@ export default function ProjectDetailPage() {
                       <option key={t.value} value={t.value}>{t.label}</option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
+                    style={{ color: '#9ca3af' }}>Mots-clés du projet</label>
+                  <input
+                    value={editForm.keywords}
+                    onChange={e => setEditForm({ ...editForm, keywords: e.target.value })}
+                    style={inputStyle}
+                    placeholder="Ex: Land’Or, export agroalimentaire, Afrique subsaharienne (séparés par des virgules)"
+                  />
+                  <p className="text-[10px] mt-1" style={{ color: '#6b7280' }}>Séparés par des virgules. Affichés sur la carte projet.</p>
                 </div>
 
                 <div>

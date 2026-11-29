@@ -75,7 +75,7 @@ export default function CreateProjectWizard() {
   const [perimeters,  setPerimeters]  = useState(session?.perimeters  ?? []);
   const [plans,       setPlans]       = useState(session?.plans       ?? []);
   const [projectForm, setProjectForm] = useState(session?.projectForm ?? {
-    nom: '', description: '', problematique: '', monitoring_type: 'STRATEGIC', folder_id: '',
+    nom: '', description: '', problematique: '', monitoring_type: 'STRATEGIC', folder_id: '', keywords: '',
   });
 
   const [objForm,    setObjForm]    = useState({ content: '' });
@@ -116,6 +116,7 @@ export default function CreateProjectWizard() {
         problematique: projectForm.problematique,
         monitoring_type: projectForm.monitoring_type,
         folder_id: projectForm.folder_id || null,
+        keywords: String(projectForm.keywords || '').split(',').map((k: string) => k.trim()).filter(Boolean),
       });
       setProjectId(res.data.id);
       setStep(2);
@@ -360,6 +361,13 @@ Réponds uniquement au format JSON : { "options": ["option 1", "option 2", "opti
                   onChange={e => setProjectForm({ ...projectForm, monitoring_type: e.target.value })}>
                   {MONITORING_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
+              </div>
+              <div className="md:col-span-2">
+                {label('Mots-clés du projet (affichés sur la carte projet)')}
+                <input style={inputStyle} value={projectForm.keywords || ''}
+                  onChange={e => setProjectForm({ ...projectForm, keywords: e.target.value })}
+                  placeholder="Ex: Land’Or, export agroalimentaire, Afrique subsaharienne (séparés par des virgules)" />
+                <p className="text-[10px] mt-1" style={{ color: '#6b7280' }}>Séparez les mots-clés par des virgules. Ils s’affichent sur la carte projet.</p>
               </div>
             </div>
             <div className="flex justify-end mt-6">
