@@ -61,7 +61,7 @@ export default function SuggestionPanel({ prompt, label = 'Suggestions IA', onSe
       {error && <p className="mt-1.5 text-xs" style={{ color: '#f87171' }}>{error}</p>}
 
       {open && options.length > 0 && !loading && (
-        <div className="mt-2 rounded-xl p-2" style={{ background: '#0f1117', border: '1px solid rgba(139,92,246,0.2)' }}>
+        <div className="mt-2 rounded-xl p-2" style={{ background: 'var(--color-background)', border: '1px solid rgba(139,92,246,0.2)' }}>
           <div className="flex flex-wrap gap-1.5">
             {options.map((opt, i) => (
               <button key={i} type="button" onClick={() => { onSelect(opt); setOpen(false); setOptions([]); }}

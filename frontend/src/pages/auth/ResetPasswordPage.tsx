@@ -39,29 +39,29 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: '#0f1117' }}>
+      style={{ background: 'var(--color-background)' }}>
       <div className="w-full max-w-md">
 
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
             style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
-            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-6 h-6 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-white">Nouveau mot de passe</h1>
-          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+          <h1 className="text-2xl font-bold text-[var(--color-text)]">Nouveau mot de passe</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
             Choisissez un nouveau mot de passe sécurisé
           </p>
         </div>
 
-        <div className="rounded-2xl p-8" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+        <div className="rounded-2xl p-8" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
           {success ? (
             <div className="text-center py-4">
               <div className="text-5xl mb-4">✅</div>
-              <p className="text-white font-semibold mb-2">Mot de passe réinitialisé !</p>
-              <p className="text-sm mb-6" style={{ color: '#6b7280' }}>
+              <p className="text-[var(--color-text)] font-semibold mb-2">Mot de passe réinitialisé !</p>
+              <p className="text-sm mb-6" style={{ color: 'var(--color-muted)' }}>
                 Vous allez être redirigé vers la page de connexion.
               </p>
               <Link to="/login"
@@ -74,7 +74,7 @@ export default function ResetPasswordPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ color: '#9ca3af' }}>Nouveau mot de passe</label>
+                  style={{ color: 'var(--color-muted)' }}>Nouveau mot de passe</label>
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
@@ -84,8 +84,8 @@ export default function ResetPasswordPage() {
                     placeholder="Minimum 12 caractères"
                     className="w-full outline-none"
                     style={{
-                      background: '#0f1117', border: '1px solid #1e2535',
-                      borderRadius: '0.75rem', color: 'white',
+                      background: 'var(--color-background)', border: '1px solid var(--color-border)',
+                      borderRadius: '0.75rem', color: 'var(--color-text)',
                       padding: '0.625rem 2.5rem 0.625rem 1rem', fontSize: '0.875rem',
                     }}
                   />
@@ -106,11 +106,11 @@ export default function ResetPasswordPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-xs mt-1.5" style={{ color: '#6b7280' }}>{PASSWORD_HELP}</p>
+                <p className="text-xs mt-1.5" style={{ color: 'var(--color-muted)' }}>{PASSWORD_HELP}</p>
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ color: '#9ca3af' }}>Confirmer le mot de passe</label>
+                  style={{ color: 'var(--color-muted)' }}>Confirmer le mot de passe</label>
                 <div className="relative">
                   <input
                     type={showConfirm ? 'text' : 'password'}
@@ -120,8 +120,8 @@ export default function ResetPasswordPage() {
                     placeholder="Confirmez le mot de passe"
                     className="w-full outline-none"
                     style={{
-                      background: '#0f1117', border: '1px solid #1e2535',
-                      borderRadius: '0.75rem', color: 'white',
+                      background: 'var(--color-background)', border: '1px solid var(--color-border)',
+                      borderRadius: '0.75rem', color: 'var(--color-text)',
                       padding: '0.625rem 2.5rem 0.625rem 1rem', fontSize: '0.875rem',
                     }}
                   />
@@ -149,12 +149,12 @@ export default function ResetPasswordPage() {
               )}
 
               <button type="submit" disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)] disabled:opacity-50"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                 {loading ? 'Réinitialisation...' : 'Réinitialiser le mot de passe'}
               </button>
               <div className="text-center pt-2">
-                <Link to="/login" className="text-xs" style={{ color: '#6b7280' }}>
+                <Link to="/login" className="text-xs" style={{ color: 'var(--color-muted)' }}>
                   ← Retour à la connexion
                 </Link>
               </div>

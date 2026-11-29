@@ -30,15 +30,15 @@ const SUGGESTED_RSS = [
 ];
 
 const cardStyle = {
-  background: '#161b27',
-  border: '1px solid #1e2535',
+  background: 'var(--color-surface)',
+  border: '1px solid var(--color-border)',
   borderRadius: '1rem',
 };
 
 const inputStyle: React.CSSProperties = {
-  background: '#0f1117',
-  border: '1px solid #1e2535',
-  color: 'white',
+  background: 'var(--color-background)',
+  border: '1px solid var(--color-border)',
+  color: 'var(--color-text)',
   borderRadius: '0.5rem',
   padding: '0.5rem 0.75rem',
   fontSize: '0.8125rem',
@@ -347,7 +347,7 @@ export default function CollectionPlanDetailPage() {
   if (planLoading) {
     return (
       <Layout>
-        <div className="p-8 text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
+        <div className="p-8 text-sm" style={{ color: 'var(--color-muted)' }}>Chargement...</div>
       </Layout>
     );
   }
@@ -365,18 +365,18 @@ export default function CollectionPlanDetailPage() {
       <div className="p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#6b7280' }}>
-          <Link to="/projects" className="hover:text-white transition">Projets</Link>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--color-muted)' }}>
+          <Link to="/projects" className="hover:text-[var(--color-text)] transition">Projets</Link>
           <span>/</span>
-          <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
+          <Link to={`/projects/${projectId}`} className="hover:text-[var(--color-text)] transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#e5e7eb' }}>Plan de collecte</span>
+          <span style={{ color: 'var(--color-text)' }}>Plan de collecte</span>
         </div>
 
         {/* Header */}
         <div className="flex items-start justify-between mb-8">
           <div className="flex-1">
-            <h1 className="text-xl font-bold text-white mb-3 leading-snug max-w-3xl">
+            <h1 className="text-xl font-bold text-[var(--color-text)] mb-3 leading-snug max-w-3xl">
               {plan.question}
             </h1>
             <div className="flex flex-wrap items-center gap-3">
@@ -387,17 +387,17 @@ export default function CollectionPlanDetailPage() {
               <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                 style={plan.is_active
                   ? { background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }
-                  : { background: 'rgba(107,114,128,0.1)', color: '#9ca3af', border: '1px solid rgba(107,114,128,0.2)' }
+                  : { background: 'rgba(107,114,128,0.1)', color: 'var(--color-muted)', border: '1px solid rgba(107,114,128,0.2)' }
                 }>
                 {plan.is_active ? 'Actif' : 'Inactif'}
               </span>
               {plan.last_run_at && (
-                <span className="text-xs" style={{ color: '#6b7280' }}>
+                <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                   Dernier run : {formatDate(plan.last_run_at)}
                 </span>
               )}
               {plan.next_run_at && (
-                <span className="text-xs" style={{ color: '#6b7280' }}>
+                <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                   Prochain : {formatDate(plan.next_run_at)}
                 </span>
               )}
@@ -411,8 +411,8 @@ export default function CollectionPlanDetailPage() {
               disabled={running}
               className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl transition"
               style={{
-                background: running ? '#1e2535' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
-                color: running ? '#6b7280' : 'white',
+                background: running ? 'var(--color-border)' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                color: running ? 'var(--color-muted)' : 'white',
                 cursor: running ? 'not-allowed' : 'pointer',
               }}>
               {running ? (
@@ -446,18 +446,18 @@ export default function CollectionPlanDetailPage() {
 
         {/* Progress bar collecte */}
         {running && collectionProgress && collectionProgress.totalSources > 0 && (
-          <div className="mb-6 rounded-2xl p-5" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+          <div className="mb-6 rounded-2xl p-5" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs font-semibold" style={{ color: '#60a5fa' }}>
                 Collecte en cours... {collectionProgress.currentSource && (
-                  <span style={{ color: '#6b7280' }}>— {collectionProgress.currentSource}</span>
+                  <span style={{ color: 'var(--color-muted)' }}>— {collectionProgress.currentSource}</span>
                 )}
               </p>
-              <span className="text-xs font-bold" style={{ color: '#9ca3af' }}>
+              <span className="text-xs font-bold" style={{ color: 'var(--color-muted)' }}>
                 {Math.round((collectionProgress.processedSources / collectionProgress.totalSources) * 100)}%
               </span>
             </div>
-            <div className="h-3 rounded-full overflow-hidden" style={{ background: '#1e2535' }}>
+            <div className="h-3 rounded-full overflow-hidden" style={{ background: 'var(--color-border)' }}>
               <div className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.round((collectionProgress.processedSources / collectionProgress.totalSources) * 100)}%`,
@@ -465,7 +465,7 @@ export default function CollectionPlanDetailPage() {
                 }} />
             </div>
             <div className="flex items-center justify-between mt-2">
-              <div className="flex gap-4 text-[10px]" style={{ color: '#6b7280' }}>
+              <div className="flex gap-4 text-[10px]" style={{ color: 'var(--color-muted)' }}>
                 <span>{collectionProgress.processedSources}/{collectionProgress.totalSources} sources</span>
                 <span>{collectionProgress.collected} collectés</span>
                 <span>{collectionProgress.duplicates} doublons</span>
@@ -483,16 +483,16 @@ export default function CollectionPlanDetailPage() {
             { label: 'Donnees collectees', value: rawData?.total || 0,        color: '#34d399', bg: 'rgba(16,185,129,0.1)'  },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl flex items-center gap-4"
-              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
               <div className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold"
                 style={{ background: stat.bg, color: stat.color }}>
                 {stat.value}
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>
                   {stat.label}
                 </p>
-                <p className="text-sm font-semibold text-white">Total</p>
+                <p className="text-sm font-semibold text-[var(--color-text)]">Total</p>
               </div>
             </div>
           ))}
@@ -506,8 +506,8 @@ export default function CollectionPlanDetailPage() {
               onClick={() => setActiveTab(tab.key as any)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
+                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }
               }>
               {tab.label}
             </button>
@@ -521,8 +521,8 @@ export default function CollectionPlanDetailPage() {
             {/* Sources */}
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4 flex items-center justify-between"
-                style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Sources configurees</h2>
+                style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Sources configurees</h2>
                 <div className="flex items-center gap-2">
                   <span className="text-xs px-2 py-0.5 rounded-full"
                     style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa' }}>
@@ -531,7 +531,7 @@ export default function CollectionPlanDetailPage() {
                   <button
                     onClick={() => { setShowAddSource(!showAddSource); setAddSourceMsg(''); }}
                     className="text-xs font-bold px-3 py-1.5 rounded-lg transition"
-                    style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }}>
+                    style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }}>
                     {showAddSource ? 'Fermer' : '+ Ajouter'}
                   </button>
                 </div>
@@ -539,7 +539,7 @@ export default function CollectionPlanDetailPage() {
 
               {/* Formulaire ajout source */}
               {showAddSource && (
-                <div className="p-4" style={{ borderBottom: '1px solid #1e2535', background: 'rgba(59,130,246,0.03)' }}>
+                <div className="p-4" style={{ borderBottom: '1px solid var(--color-border)', background: 'rgba(59,130,246,0.03)' }}>
                   <p className="text-xs font-semibold mb-3" style={{ color: '#60a5fa' }}>
                     Nouvelle source
                   </p>
@@ -581,7 +581,7 @@ export default function CollectionPlanDetailPage() {
                       <input value={newSource.document_note} onChange={e => setNewSource({ ...newSource, document_note: e.target.value })} placeholder="Référence document / instructions" style={inputStyle} />
                     )}
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#9ca3af' }}>Fréquence</label>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-muted)' }}>Fréquence</label>
                       <select value={newSource.frequency} onChange={e => setNewSource({ ...newSource, frequency: e.target.value })} style={inputStyle}>
                         <option value="ON_DEMAND">À la demande</option>
                         <option value="DAILY">Quotidienne</option>
@@ -593,7 +593,7 @@ export default function CollectionPlanDetailPage() {
 
                   {/* Suggestions */}
                   <div className="mb-3">
-                    <p className="text-[10px] font-semibold mb-2" style={{ color: '#4b5568' }}>
+                    <p className="text-[10px] font-semibold mb-2" style={{ color: 'var(--color-subtle)' }}>
                       Suggestions (cliquez pour remplir) :
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -602,7 +602,7 @@ export default function CollectionPlanDetailPage() {
                           key={s.url}
                           onClick={() => setNewSource({ ...newSource, source_label: s.label, source_url: s.url })}
                           className="text-[10px] px-2 py-1 rounded-lg transition hover:opacity-80"
-                          style={{ background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}>
+                          style={{ background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}>
                           {s.label}
                         </button>
                       ))}
@@ -620,14 +620,14 @@ export default function CollectionPlanDetailPage() {
                     <button
                       onClick={handleAddSource}
                       disabled={addingSource}
-                      className="flex-1 py-2 rounded-lg text-xs font-bold text-white transition"
+                      className="flex-1 py-2 rounded-lg text-xs font-bold text-[var(--color-text)] transition"
                       style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', opacity: addingSource ? 0.5 : 1 }}>
                       {addingSource ? 'Ajout...' : 'Ajouter la source'}
                     </button>
                     <button
                       onClick={() => { setShowAddSource(false); setAddSourceMsg(''); }}
                       className="px-4 py-2 rounded-lg text-xs font-medium transition"
-                      style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>
+                      style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>
                       Annuler
                     </button>
                   </div>
@@ -636,7 +636,7 @@ export default function CollectionPlanDetailPage() {
 
               {/* Message succes */}
               {!showAddSource && addSourceMsg.includes('succes') && (
-                <div className="px-4 py-2" style={{ background: 'rgba(16,185,129,0.08)', borderBottom: '1px solid #1e2535' }}>
+                <div className="px-4 py-2" style={{ background: 'rgba(16,185,129,0.08)', borderBottom: '1px solid var(--color-border)' }}>
                   <p className="text-xs" style={{ color: '#34d399' }}>{addSourceMsg}</p>
                 </div>
               )}
@@ -645,10 +645,10 @@ export default function CollectionPlanDetailPage() {
               <div className="p-4 space-y-2">
                 {(!plan.sources || plan.sources.length === 0) ? (
                   <div className="py-8 text-center">
-                    <p className="text-xs mb-3" style={{ color: '#6b7280' }}>Aucune source configuree</p>
+                    <p className="text-xs mb-3" style={{ color: 'var(--color-muted)' }}>Aucune source configuree</p>
                     <button
                       onClick={() => setShowAddSource(true)}
-                      className="text-xs font-bold px-4 py-2 rounded-lg text-white"
+                      className="text-xs font-bold px-4 py-2 rounded-lg text-[var(--color-text)]"
                       style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                       Ajouter une source
                     </button>
@@ -659,19 +659,19 @@ export default function CollectionPlanDetailPage() {
                     return (
                       <div key={src.id}
                         className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
-                        style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                        style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)' }}>
                         <span className="text-xs font-bold px-2 py-0.5 rounded-md shrink-0"
                           style={{ background: srcStyle.bg, color: srcStyle.color, border: `1px solid ${srcStyle.border}` }}>
                           {src.source_type}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-white truncate">{src.source_label}</p>
-                          <p className="text-[10px] truncate" style={{ color: '#6b7280' }}>{src.source_url}</p>
+                          <p className="text-xs font-semibold text-[var(--color-text)] truncate">{src.source_label}</p>
+                          <p className="text-[10px] truncate" style={{ color: 'var(--color-muted)' }}>{src.source_url}</p>
                         </div>
                         <button
                           onClick={() => removeSourceMutation.mutate(src.id)}
                           className="p-1 rounded-lg shrink-0 transition hover:bg-red-500/10"
-                          style={{ color: '#6b7280' }}>
+                          style={{ color: 'var(--color-muted)' }}>
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
                           </svg>
@@ -686,8 +686,8 @@ export default function CollectionPlanDetailPage() {
             {/* Mots-cles — avec ajout inline */}
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4 flex items-center justify-between"
-                style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Mots-cles</h2>
+                style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Mots-cles</h2>
                 <span className="text-xs px-2 py-0.5 rounded-full"
                   style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc' }}>
                   {plan.keywords?.length || 0}
@@ -713,9 +713,9 @@ export default function CollectionPlanDetailPage() {
                   <button
                     onClick={handleAddKeyword}
                     disabled={addingKeyword || !newKeyword.trim()}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white transition"
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--color-text)] transition"
                     style={{
-                      background: !newKeyword.trim() ? '#1e2535' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                      background: !newKeyword.trim() ? 'var(--color-border)' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
                       opacity: addingKeyword ? 0.5 : 1,
                     }}>
                     +
@@ -740,7 +740,7 @@ export default function CollectionPlanDetailPage() {
                         </span>
                       ))}
                     {!plan.keywords?.some((k: any) => k.keyword_type === 'INCLUDE' || k.keyword_type === 'PRINCIPAL') && (
-                      <span className="text-xs" style={{ color: '#4b5568' }}>Aucun</span>
+                      <span className="text-xs" style={{ color: 'var(--color-subtle)' }}>Aucun</span>
                     )}
                   </div>
                 </div>
@@ -763,7 +763,7 @@ export default function CollectionPlanDetailPage() {
                         </span>
                       ))}
                     {!plan.keywords?.some((k: any) => k.keyword_type === 'EXCLUDE') && (
-                      <span className="text-xs" style={{ color: '#4b5568' }}>Aucun</span>
+                      <span className="text-xs" style={{ color: 'var(--color-subtle)' }}>Aucun</span>
                     )}
                   </div>
                 </div>
@@ -772,8 +772,8 @@ export default function CollectionPlanDetailPage() {
 
             {/* Temporalite */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Temporalite</h2>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Temporalite</h2>
               </div>
               <div className="p-4 space-y-3">
                 {[
@@ -784,9 +784,9 @@ export default function CollectionPlanDetailPage() {
                   { label: 'Prochain run',       value: formatDate(plan.next_run_at)           },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center justify-between py-2"
-                    style={{ borderBottom: i < 4 ? '1px solid #1e2535' : 'none' }}>
-                    <p className="text-xs font-medium" style={{ color: '#6b7280' }}>{item.label}</p>
-                    <p className="text-xs font-semibold text-white">{item.value}</p>
+                    style={{ borderBottom: i < 4 ? '1px solid var(--color-border)' : 'none' }}>
+                    <p className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>{item.label}</p>
+                    <p className="text-xs font-semibold text-[var(--color-text)]">{item.value}</p>
                   </div>
                 ))}
               </div>
@@ -794,15 +794,15 @@ export default function CollectionPlanDetailPage() {
 
             {/* Dernier job */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Dernier job</h2>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Dernier job</h2>
               </div>
               <div className="p-4">
                 {jobs.length === 0 ? (
                   <div className="py-8 text-center">
-                    <p className="text-xs mb-4" style={{ color: '#6b7280' }}>Aucun job execute</p>
+                    <p className="text-xs mb-4" style={{ color: 'var(--color-muted)' }}>Aucun job execute</p>
                     <button onClick={handleRun} disabled={running}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-white"
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-[var(--color-text)]"
                       style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                       Lancer le premier run
                     </button>
@@ -817,7 +817,7 @@ export default function CollectionPlanDetailPage() {
                           style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
                           {s.label}
                         </span>
-                        <span className="text-xs" style={{ color: '#6b7280' }}>
+                        <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                           {formatDate(lastJob.created_at)}
                         </span>
                       </div>
@@ -829,22 +829,22 @@ export default function CollectionPlanDetailPage() {
                           { label: 'Trigger', value: lastJob.trigger_type            },
                         ].map((item, i) => (
                           <div key={i} className="flex justify-between py-1.5"
-                            style={{ borderBottom: '1px solid #1e2535' }}>
-                            <span className="text-xs" style={{ color: '#6b7280' }}>{item.label}</span>
-                            <span className="text-xs font-semibold text-white">{item.value}</span>
+                            style={{ borderBottom: '1px solid var(--color-border)' }}>
+                            <span className="text-xs" style={{ color: 'var(--color-muted)' }}>{item.label}</span>
+                            <span className="text-xs font-semibold text-[var(--color-text)]">{item.value}</span>
                           </div>
                         ))}
                       </div>
                       {lastJob.logs && typeof lastJob.logs === 'object' && (
-                        <div className="mt-3 p-3 rounded-xl" style={{ background: '#0f1117' }}>
-                          <p className="text-[10px] font-semibold mb-1.5" style={{ color: '#6b7280' }}>RESUME</p>
+                        <div className="mt-3 p-3 rounded-xl" style={{ background: 'var(--color-background)' }}>
+                          <p className="text-[10px] font-semibold mb-1.5" style={{ color: 'var(--color-muted)' }}>RESUME</p>
                           <div className="flex gap-4">
                             {(lastJob.logs as any).collected !== undefined && (
                               <div className="text-center">
                                 <p className="text-lg font-bold" style={{ color: '#34d399' }}>
                                   {(lastJob.logs as any).collected}
                                 </p>
-                                <p className="text-[10px]" style={{ color: '#6b7280' }}>Collectes</p>
+                                <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>Collectes</p>
                               </div>
                             )}
                             {(lastJob.logs as any).duplicates !== undefined && (
@@ -852,7 +852,7 @@ export default function CollectionPlanDetailPage() {
                                 <p className="text-lg font-bold" style={{ color: '#fbbf24' }}>
                                   {(lastJob.logs as any).duplicates}
                                 </p>
-                                <p className="text-[10px]" style={{ color: '#6b7280' }}>Doublons</p>
+                                <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>Doublons</p>
                               </div>
                             )}
                             {(lastJob.logs as any).error && (
@@ -875,8 +875,8 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'jobs' && (
           <div style={cardStyle} className="overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
-              style={{ borderBottom: '1px solid #1e2535' }}>
-              <h2 className="text-sm font-bold text-white">Historique des jobs</h2>
+              style={{ borderBottom: '1px solid var(--color-border)' }}>
+              <h2 className="text-sm font-bold text-[var(--color-text)]">Historique des jobs</h2>
               <button onClick={() => refetchJobs()}
                 className="text-xs px-3 py-1.5 rounded-lg transition"
                 style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>
@@ -885,8 +885,8 @@ export default function CollectionPlanDetailPage() {
             </div>
             {jobs.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>Aucun job execute</p>
-                <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
+                <p className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>Aucun job execute</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--color-subtle)' }}>
                   Lancez une collecte pour voir les jobs ici
                 </p>
               </div>
@@ -897,7 +897,7 @@ export default function CollectionPlanDetailPage() {
                   const logs = job.logs as any;
                   return (
                     <div key={job.id} className="px-5 py-4"
-                      style={{ borderBottom: '1px solid #1e2535' }}>
+                      style={{ borderBottom: '1px solid var(--color-border)' }}>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-3">
                           <span className="text-xs font-bold px-2.5 py-1 rounded-full"
@@ -905,16 +905,16 @@ export default function CollectionPlanDetailPage() {
                             {s.label}
                           </span>
                           <div>
-                            <p className="text-xs font-mono" style={{ color: '#6b7280' }}>
+                            <p className="text-xs font-mono" style={{ color: 'var(--color-muted)' }}>
                               #{job.id.slice(0, 8)}...
                             </p>
-                            <p className="text-[10px] mt-0.5" style={{ color: '#4b5568' }}>
+                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-subtle)' }}>
                               {job.trigger_type} · {formatDate(job.created_at)}
                             </p>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs font-semibold text-white">
+                          <p className="text-xs font-semibold text-[var(--color-text)]">
                             Duree : {formatDuration(job.started_at, job.finished_at)}
                           </p>
                           {logs?.collected !== undefined && (
@@ -933,7 +933,7 @@ export default function CollectionPlanDetailPage() {
                         <div className="mt-3 flex flex-wrap gap-2">
                           {logs.sources.map((src: any, i: number) => (
                             <span key={i} className="text-[10px] px-2 py-0.5 rounded-md"
-                              style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}>
+                              style={{ background: 'var(--color-background)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
                               {src.source} · {src.items} items
                             </span>
                           ))}
@@ -951,10 +951,10 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'rawdata' && (
           <div style={cardStyle} className="overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
-              style={{ borderBottom: '1px solid #1e2535' }}>
+              style={{ borderBottom: '1px solid var(--color-border)' }}>
               <div>
-                <h2 className="text-sm font-bold text-white">Donnees brutes collectees</h2>
-                <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Donnees brutes collectees</h2>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
                   {rawData?.total || 0} item(s) au total
                 </p>
               </div>
@@ -967,12 +967,12 @@ export default function CollectionPlanDetailPage() {
 
             {rawItems.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>Aucune donnee collectee</p>
-                <p className="text-xs mt-1 mb-6" style={{ color: '#4b5568' }}>
+                <p className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>Aucune donnee collectee</p>
+                <p className="text-xs mt-1 mb-6" style={{ color: 'var(--color-subtle)' }}>
                   Ajoutez une source puis lancez la collecte
                 </p>
                 <button onClick={() => { setActiveTab('overview'); setShowAddSource(true); }}
-                  className="px-5 py-2 rounded-xl text-sm font-bold text-white"
+                  className="px-5 py-2 rounded-xl text-sm font-bold text-[var(--color-text)]"
                   style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                   Ajouter une source
                 </button>
@@ -983,15 +983,15 @@ export default function CollectionPlanDetailPage() {
                   {rawItems.map((item) => {
                     const style = SOURCE_TYPE_COLORS[item.source_type?.toUpperCase()] || SOURCE_TYPE_COLORS.RSS;
                     return (
-                      <div key={item.id} className="px-5 py-4 hover:bg-white/5 transition"
-                        style={{ borderBottom: '1px solid #1e2535' }}>
+                      <div key={item.id} className="px-5 py-4 hover:bg-[var(--color-surface-low)] transition"
+                        style={{ borderBottom: '1px solid var(--color-border)' }}>
                         <div className="flex items-start gap-3">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 mt-0.5"
                             style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}>
                             {item.source_type}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-white leading-snug mb-1 line-clamp-2">
+                            <p className="text-sm font-semibold text-[var(--color-text)] leading-snug mb-1 line-clamp-2">
                               {item.title || 'Sans titre'}
                             </p>
                             {item.article_url && (
@@ -1002,15 +1002,15 @@ export default function CollectionPlanDetailPage() {
                               </a>
                             )}
                             {item.file_path && (
-                              <p className="text-xs truncate" style={{ color: '#6b7280' }}>
+                              <p className="text-xs truncate" style={{ color: 'var(--color-muted)' }}>
                                 {item.file_path.split('/').pop()}
                               </p>
                             )}
                             <div className="flex items-center gap-3 mt-1.5">
-                              <span className="text-[10px]" style={{ color: '#4b5568' }}>
+                              <span className="text-[10px]" style={{ color: 'var(--color-subtle)' }}>
                                 Source : {item.source_name || '—'}
                               </span>
-                              <span className="text-[10px]" style={{ color: '#4b5568' }}>
+                              <span className="text-[10px]" style={{ color: 'var(--color-subtle)' }}>
                                 Collecte : {formatDate(item.fetched_at)}
                               </span>
                             </div>
@@ -1023,19 +1023,19 @@ export default function CollectionPlanDetailPage() {
 
                 {rawData && rawData.totalPages > 1 && (
                   <div className="px-5 py-4 flex items-center justify-between"
-                    style={{ borderTop: '1px solid #1e2535' }}>
+                    style={{ borderTop: '1px solid var(--color-border)' }}>
                     <button
                       onClick={() => setRawPage(p => Math.max(1, p - 1))}
                       disabled={rawPage === 1}
                       className="text-xs px-3 py-1.5 rounded-lg transition"
                       style={{
-                        background: rawPage === 1 ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                        color: rawPage === 1 ? '#4b5568' : '#60a5fa',
-                        border: '1px solid #1e2535',
+                        background: rawPage === 1 ? 'var(--color-border)' : 'rgba(59,130,246,0.1)',
+                        color: rawPage === 1 ? 'var(--color-subtle)' : '#60a5fa',
+                        border: '1px solid var(--color-border)',
                       }}>
                       Precedent
                     </button>
-                    <span className="text-xs" style={{ color: '#6b7280' }}>
+                    <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       Page {rawData.page} / {rawData.totalPages}
                     </span>
                     <button
@@ -1043,9 +1043,9 @@ export default function CollectionPlanDetailPage() {
                       disabled={rawPage === rawData.totalPages}
                       className="text-xs px-3 py-1.5 rounded-lg transition"
                       style={{
-                        background: rawPage === rawData.totalPages ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                        color: rawPage === rawData.totalPages ? '#4b5568' : '#60a5fa',
-                        border: '1px solid #1e2535',
+                        background: rawPage === rawData.totalPages ? 'var(--color-border)' : 'rgba(59,130,246,0.1)',
+                        color: rawPage === rawData.totalPages ? 'var(--color-subtle)' : '#60a5fa',
+                        border: '1px solid var(--color-border)',
                       }}>
                       Suivant
                     </button>
@@ -1060,16 +1060,16 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'upload' && (
           <div className="space-y-6">
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Uploader un PDF</h2>
-                <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Uploader un PDF</h2>
+                <p className="text-xs mt-1" style={{ color: 'var(--color-muted)' }}>
                   Le fichier sera ajoute aux donnees brutes du plan
                 </p>
               </div>
               <div className="p-6">
                 <div
                   className="rounded-2xl p-8 text-center transition"
-                  style={{ border: '2px dashed #1e2535', background: '#0f1117' }}
+                  style={{ border: '2px dashed var(--color-border)', background: 'var(--color-background)' }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -1090,8 +1090,8 @@ export default function CollectionPlanDetailPage() {
                   </div>
                   {uploadFile ? (
                     <div>
-                      <p className="text-sm font-semibold text-white mb-1">{uploadFile.name}</p>
-                      <p className="text-xs" style={{ color: '#6b7280' }}>
+                      <p className="text-sm font-semibold text-[var(--color-text)] mb-1">{uploadFile.name}</p>
+                      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
                         {(uploadFile.size / 1024 / 1024).toFixed(2)} MB
                       </p>
                       <button onClick={() => setUploadFile(null)}
@@ -1101,8 +1101,8 @@ export default function CollectionPlanDetailPage() {
                     </div>
                   ) : (
                     <div>
-                      <p className="text-sm font-semibold text-white mb-1">Glissez un PDF ici</p>
-                      <p className="text-xs mb-4" style={{ color: '#6b7280' }}>ou</p>
+                      <p className="text-sm font-semibold text-[var(--color-text)] mb-1">Glissez un PDF ici</p>
+                      <p className="text-xs mb-4" style={{ color: 'var(--color-muted)' }}>ou</p>
                       <label className="cursor-pointer">
                         <input type="file" accept=".pdf" className="hidden"
                           onChange={(e) => {
@@ -1110,7 +1110,7 @@ export default function CollectionPlanDetailPage() {
                             if (file) { setUploadFile(file); setUploadMsg(''); }
                           }}
                         />
-                        <span className="inline-block text-sm font-bold px-5 py-2.5 rounded-xl text-white cursor-pointer"
+                        <span className="inline-block text-sm font-bold px-5 py-2.5 rounded-xl text-[var(--color-text)] cursor-pointer"
                           style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                           Parcourir...
                         </span>
@@ -1129,8 +1129,8 @@ export default function CollectionPlanDetailPage() {
                 <button onClick={handleUpload} disabled={!uploadFile || uploading}
                   className="w-full mt-4 py-2.5 rounded-xl text-sm font-bold transition"
                   style={{
-                    background: !uploadFile || uploading ? '#1e2535' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
-                    color: !uploadFile || uploading ? '#4b5568' : 'white',
+                    background: !uploadFile || uploading ? 'var(--color-border)' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                    color: !uploadFile || uploading ? 'var(--color-subtle)' : 'white',
                     cursor: !uploadFile || uploading ? 'not-allowed' : 'pointer',
                   }}>
                   {uploading ? 'Upload en cours...' : 'Uploader le PDF'}
@@ -1140,18 +1140,18 @@ export default function CollectionPlanDetailPage() {
 
             {/* Liste PDFs */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">PDFs uploades ({uploads.length})</h2>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
+                <h2 className="text-sm font-bold text-[var(--color-text)]">PDFs uploades ({uploads.length})</h2>
               </div>
               {uploads.length === 0 ? (
                 <div className="py-10 text-center">
-                  <p className="text-xs" style={{ color: '#6b7280' }}>Aucun PDF uploade pour ce plan</p>
+                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>Aucun PDF uploade pour ce plan</p>
                 </div>
               ) : (
                 <div>
                   {uploads.map((item) => (
                     <div key={item.id} className="px-5 py-3 flex items-center gap-3"
-                      style={{ borderBottom: '1px solid #1e2535' }}>
+                      style={{ borderBottom: '1px solid var(--color-border)' }}>
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                         style={{ background: 'rgba(239,68,68,0.1)' }}>
                         <svg className="w-4 h-4" style={{ color: '#f87171' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1160,8 +1160,8 @@ export default function CollectionPlanDetailPage() {
                         </svg>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-white truncate">{item.title}</p>
-                        <p className="text-xs" style={{ color: '#6b7280' }}>
+                        <p className="text-sm font-semibold text-[var(--color-text)] truncate">{item.title}</p>
+                        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
                           Uploade le {formatDate(item.fetched_at)}
                         </p>
                       </div>

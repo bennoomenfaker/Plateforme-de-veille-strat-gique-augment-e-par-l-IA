@@ -15,13 +15,13 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(false);
 
   const inputStyle: React.CSSProperties = {
-    background: '#0f1117', border: '1px solid #1e2535',
-    borderRadius: '0.75rem', color: 'white', width: '100%',
+    background: 'var(--color-background)', border: '1px solid var(--color-border)',
+    borderRadius: '0.75rem', color: 'var(--color-text)', width: '100%',
     padding: '0.625rem 1rem', fontSize: '0.875rem', outline: 'none',
   };
 
   const cardStyle: React.CSSProperties = {
-    background: '#161b27', border: '1px solid #1e2535',
+    background: 'var(--color-surface)', border: '1px solid var(--color-border)',
     borderRadius: '1rem', padding: '1.5rem',
   };
 
@@ -96,8 +96,8 @@ export default function ProfilePage() {
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-widest mb-2"
             style={{ color: '#3b82f6' }}>Mon compte</p>
-          <h1 className="text-2xl font-bold text-white">Profil</h1>
-          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+          <h1 className="text-2xl font-bold text-[var(--color-text)]">Profil</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
             Gérez vos informations personnelles
           </p>
         </div>
@@ -124,7 +124,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold text-white shrink-0 overflow-hidden relative group"
+              className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold text-[var(--color-text)] shrink-0 overflow-hidden relative group"
               style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}
             >
               {avatarSrc ? (
@@ -136,8 +136,8 @@ export default function ProfilePage() {
             </button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
             <div>
-              <p className="text-white font-bold text-lg">{user?.nom}</p>
-              <p className="text-sm" style={{ color: '#6b7280' }}>{user?.email}</p>
+              <p className="text-[var(--color-text)] font-bold text-lg">{user?.nom}</p>
+              <p className="text-sm" style={{ color: 'var(--color-muted)' }}>{user?.email}</p>
               <span className="inline-block text-xs px-2.5 py-0.5 rounded-full mt-1"
                 style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc',
                          border: '1px solid rgba(99,102,241,0.2)' }}>
@@ -149,7 +149,7 @@ export default function ProfilePage() {
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#9ca3af' }}>Nom complet</label>
+                style={{ color: 'var(--color-muted)' }}>Nom complet</label>
               <input
                 style={inputStyle}
                 value={nom}
@@ -159,7 +159,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#9ca3af' }}>Email</label>
+                style={{ color: 'var(--color-muted)' }}>Email</label>
               <input
                 style={{ ...inputStyle, opacity: 0.5, cursor: 'not-allowed' }}
                 value={user?.email ?? ''}
@@ -169,7 +169,7 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2 rounded-xl text-sm font-bold text-white transition"
+              className="px-5 py-2 rounded-xl text-sm font-bold text-[var(--color-text)] transition"
               style={{
                 background: 'linear-gradient(135deg,#3b82f6,#6366f1)',
                 opacity: loading ? 0.6 : 1,
@@ -182,18 +182,18 @@ export default function ProfilePage() {
         {/* Changer mot de passe */}
         <div style={cardStyle}>
           <div className="flex items-center gap-2 mb-4">
-            <svg className="w-4 h-4" style={{ color: '#6b7280' }} fill="none"
+            <svg className="w-4 h-4" style={{ color: 'var(--color-muted)' }} fill="none"
               stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
-            <h2 className="text-sm font-bold text-white">Changer le mot de passe</h2>
+            <h2 className="text-sm font-bold text-[var(--color-text)]">Changer le mot de passe</h2>
           </div>
 
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#9ca3af' }}>Mot de passe actuel</label>
+                style={{ color: 'var(--color-muted)' }}>Mot de passe actuel</label>
               <input
                 type="password"
                 style={inputStyle}
@@ -204,7 +204,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#9ca3af' }}>Nouveau mot de passe</label>
+                style={{ color: 'var(--color-muted)' }}>Nouveau mot de passe</label>
               <input
                 type="password"
                 style={inputStyle}
@@ -212,12 +212,12 @@ export default function ProfilePage() {
                 onChange={e => setNewPassword(e.target.value)}
                 placeholder="••••••••"
               />
-              <p className="text-xs mt-1.5" style={{ color: '#6b7280' }}>{PASSWORD_HELP}</p>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--color-muted)' }}>{PASSWORD_HELP}</p>
             </div>
             <button
               type="submit"
               disabled={loading || !currentPassword || !newPassword}
-              className="px-5 py-2 rounded-xl text-sm font-bold text-white transition"
+              className="px-5 py-2 rounded-xl text-sm font-bold text-[var(--color-text)] transition"
               style={{
                 background: 'linear-gradient(135deg,#7c3aed,#a78bfa)',
                 opacity: (loading || !currentPassword || !newPassword) ? 0.5 : 1,

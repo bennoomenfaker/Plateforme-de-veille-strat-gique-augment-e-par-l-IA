@@ -43,9 +43,9 @@ export default function ProjectRawItemsPage() {
   };
 
   const inputStyle: React.CSSProperties = {
-    background: '#0f1117',
-    border: '1px solid #1e2535',
-    color: 'white',
+    background: 'var(--color-background)',
+    border: '1px solid var(--color-border)',
+    color: 'var(--color-text)',
     borderRadius: '0.75rem',
     padding: '0.5rem 1rem',
     fontSize: '0.8125rem',
@@ -57,18 +57,18 @@ export default function ProjectRawItemsPage() {
       <div className="p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#6b7280' }}>
-          <Link to="/projects" className="hover:text-white transition">Projets</Link>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--color-muted)' }}>
+          <Link to="/projects" className="hover:text-[var(--color-text)] transition">Projets</Link>
           <span>/</span>
-          <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
+          <Link to={`/projects/${projectId}`} className="hover:text-[var(--color-text)] transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#e5e7eb' }}>Donnees brutes</span>
+          <span style={{ color: 'var(--color-text)' }}>Donnees brutes</span>
         </div>
 
         <div className="flex items-end justify-between mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white">Donnees brutes collectees</h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">Donnees brutes collectees</h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
               {data?.total || 0} item(s) au total
             </p>
           </div>
@@ -94,8 +94,8 @@ export default function ProjectRawItemsPage() {
                 onClick={() => setFilter(type)}
                 className="text-xs font-semibold px-3 py-1.5 rounded-xl transition"
                 style={filter === type
-                  ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                  : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
+                  ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                  : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }
                 }>
                 {type === 'ALL' ? 'Tous' : type}
               </button>
@@ -104,19 +104,19 @@ export default function ProjectRawItemsPage() {
         </div>
 
         {/* Table */}
-        <div style={{ background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem' }}
+        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '1rem' }}
           className="overflow-hidden">
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>
+            <div className="py-16 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
               Chargement...
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>
+              <p className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
                 {search || filter !== 'ALL' ? 'Aucun resultat pour ce filtre' : 'Aucune donnee collectee'}
               </p>
-              <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
+              <p className="text-xs mt-1" style={{ color: 'var(--color-subtle)' }}>
                 {!search && filter === 'ALL' && 'Lancez une collecte depuis un plan pour voir les donnees ici'}
               </p>
             </div>
@@ -126,9 +126,9 @@ export default function ProjectRawItemsPage() {
               <div className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: '80px 1fr 140px 140px 100px',
-                  color: '#4b5568',
-                  borderBottom: '1px solid #1e2535',
-                  background: '#0f1117'
+                  color: 'var(--color-subtle)',
+                  borderBottom: '1px solid var(--color-border)',
+                  background: 'var(--color-background)'
                 }}>
                 <span>Type</span>
                 <span>Titre / URL</span>
@@ -141,10 +141,10 @@ export default function ProjectRawItemsPage() {
                 const style = SOURCE_TYPE_COLORS[item.source_type?.toUpperCase()] || SOURCE_TYPE_COLORS.RSS;
                 return (
                   <div key={item.id}
-                    className="grid px-5 py-4 items-start hover:bg-white/5 transition"
+                    className="grid px-5 py-4 items-start hover:bg-[var(--color-surface-low)] transition"
                     style={{
                       gridTemplateColumns: '80px 1fr 140px 140px 100px',
-                      borderBottom: '1px solid #1e2535'
+                      borderBottom: '1px solid var(--color-border)'
                     }}>
                     <div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md"
@@ -153,7 +153,7 @@ export default function ProjectRawItemsPage() {
                       </span>
                     </div>
                     <div className="min-w-0 pr-4">
-                      <p className="text-sm font-semibold text-white leading-snug mb-1 line-clamp-2">
+                      <p className="text-sm font-semibold text-[var(--color-text)] leading-snug mb-1 line-clamp-2">
                         {item.title || 'Sans titre'}
                       </p>
                       {item.article_url && (
@@ -164,18 +164,18 @@ export default function ProjectRawItemsPage() {
                         </a>
                       )}
                       {item.file_path && (
-                        <p className="text-xs truncate" style={{ color: '#6b7280' }}>
+                        <p className="text-xs truncate" style={{ color: 'var(--color-muted)' }}>
                           {item.file_path.split('/').pop()}
                         </p>
                       )}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       {item.source_name || '—'}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       {formatDate(item.fetched_at)}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       {formatDate(item.published_at)}
                     </div>
                   </div>
@@ -185,19 +185,19 @@ export default function ProjectRawItemsPage() {
               {/* Pagination */}
               {data && data.totalPages > 1 && (
                 <div className="px-5 py-4 flex items-center justify-between"
-                  style={{ borderTop: '1px solid #1e2535' }}>
+                  style={{ borderTop: '1px solid var(--color-border)' }}>
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
                     className="text-xs px-3 py-1.5 rounded-lg transition"
                     style={{
-                      background: page === 1 ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                      color: page === 1 ? '#4b5568' : '#60a5fa',
-                      border: '1px solid #1e2535',
+                      background: page === 1 ? 'var(--color-border)' : 'rgba(59,130,246,0.1)',
+                      color: page === 1 ? 'var(--color-subtle)' : '#60a5fa',
+                      border: '1px solid var(--color-border)',
                     }}>
                     Precedent
                   </button>
-                  <span className="text-xs" style={{ color: '#6b7280' }}>
+                  <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                     Page {data.page} / {data.totalPages} · {data.total} items
                   </span>
                   <button
@@ -205,9 +205,9 @@ export default function ProjectRawItemsPage() {
                     disabled={page === data.totalPages}
                     className="text-xs px-3 py-1.5 rounded-lg transition"
                     style={{
-                      background: page === data.totalPages ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                      color: page === data.totalPages ? '#4b5568' : '#60a5fa',
-                      border: '1px solid #1e2535',
+                      background: page === data.totalPages ? 'var(--color-border)' : 'rgba(59,130,246,0.1)',
+                      color: page === data.totalPages ? 'var(--color-subtle)' : '#60a5fa',
+                      border: '1px solid var(--color-border)',
                     }}>
                     Suivant
                   </button>

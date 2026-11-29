@@ -95,11 +95,11 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
                   {c.type === 'remove' ? 'SUPPR' : c.type === 'replace' ? 'REMPL' : 'MODIF'}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold" style={{ color: '#d1d5db' }}>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--color-text)' }}>
                     {c.element} {c.index ? `#${c.index}` : ''}
                   </p>
                   {c.original && (
-                    <p className="text-xs line-through" style={{ color: '#6b7280' }}>{c.original}</p>
+                    <p className="text-xs line-through" style={{ color: 'var(--color-muted)' }}>{c.original}</p>
                   )}
                   <p className="text-xs" style={{ color: '#34d399' }}>{c.correction}</p>
                   {c.raison && (
@@ -164,7 +164,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)}
                 placeholder="Décrivez le sujet de veille en quelques phrases..."
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#0f1117', border: '1px solid #1e2535', color: 'white', resize: 'none' }} />
+                style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)', color: 'var(--color-text)', resize: 'none' }} />
             </div>
           )}
 
@@ -173,12 +173,12 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={2} value={instruction} onChange={e => setInstruction(e.target.value)}
                 placeholder='Ex: "améliore la problématique" ou "rends les hypothèses plus simples"...'
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#0f1117', border: '1px solid #1e2535', color: 'white', resize: 'none' }} />
+                style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)', color: 'var(--color-text)', resize: 'none' }} />
             </div>
           )}
 
           <button onClick={handleSubmit} disabled={loading || (mode === 'generate' && !description) || (mode === 'chat' && !instruction)}
-            className="w-full py-2 rounded-xl text-sm font-bold text-white transition"
+            className="w-full py-2 rounded-xl text-sm font-bold text-[var(--color-text)] transition"
             style={{
               background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)',
               opacity: loading || (mode === 'generate' && !description) || (mode === 'chat' && !instruction) ? 0.5 : 1,
@@ -189,7 +189,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
           {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
 
           {result && mode === 'generate' && hasContent(result) && (
-            <div className="space-y-2 text-xs" style={{ color: '#d1d5db' }}>
+            <div className="space-y-2 text-xs" style={{ color: 'var(--color-text)' }}>
               {renderField('Nom', result.project_name)}
               {renderField('Problématique', result.problematique)}
               {renderField('Objectif', result.objectif)}
@@ -201,14 +201,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
           )}
 
           {result && mode !== 'generate' && (
-            <div className="space-y-2 text-xs" style={{ color: '#d1d5db' }}>
+            <div className="space-y-2 text-xs" style={{ color: 'var(--color-text)' }}>
               {result.error ? (
                 <div className="p-3 rounded-xl" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
                   <p className="font-semibold" style={{ color: '#f87171' }}>Erreur : {result.error}</p>
                   {result.raw && (
                     <details className="mt-2">
-                      <summary className="text-xs cursor-pointer" style={{ color: '#9ca3af' }}>Voir la réponse brute</summary>
-                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: '#0f1117', color: '#9ca3af', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
+                      <summary className="text-xs cursor-pointer" style={{ color: 'var(--color-muted)' }}>Voir la réponse brute</summary>
+                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: 'var(--color-background)', color: 'var(--color-muted)', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
                     </details>
                   )}
                 </div>

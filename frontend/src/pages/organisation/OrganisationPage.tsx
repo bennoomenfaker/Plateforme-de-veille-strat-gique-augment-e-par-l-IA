@@ -37,7 +37,7 @@ export default function OrganisationPage() {
   });
 
   const inputStyle = {
-    background:'#0f1117', border:'1px solid #1e2535', color:'white',
+    background:'var(--color-background)', border:'1px solid var(--color-border)', color:'white',
     borderRadius:'0.75rem', padding:'0.625rem 1rem', fontSize:'0.875rem',
     width:'100%', outline:'none'
   };
@@ -51,7 +51,7 @@ export default function OrganisationPage() {
   const roleStyle = (role: string) => {
     if (role === 'PROPRIETAIRE') return {background:'rgba(245,158,11,0.1)', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.2)'};
     if (role === 'EQUIPE_VEILLE') return {background:'rgba(59,130,246,0.1)', color:'#60a5fa', border:'1px solid rgba(59,130,246,0.2)'};
-    return {background:'rgba(107,114,128,0.1)', color:'#9ca3af', border:'1px solid rgba(107,114,128,0.2)'};
+    return {background:'rgba(107,114,128,0.1)', color:'var(--color-muted)', border:'1px solid rgba(107,114,128,0.2)'};
   };
 
   const statusStyle = (status: string) => {
@@ -60,7 +60,7 @@ export default function OrganisationPage() {
     return {background:'rgba(245,158,11,0.1)', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.2)'};
   };
 
-  if (isLoading) return <Layout><div className="p-8 text-sm" style={{color:'#6b7280'}}>Chargement...</div></Layout>;
+  if (isLoading) return <Layout><div className="p-8 text-sm" style={{color:'var(--color-muted)'}}>Chargement...</div></Layout>;
 
   if (!org) return (
     <Layout>
@@ -71,8 +71,8 @@ export default function OrganisationPage() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </div>
-        <h2 className="text-xl font-bold text-white mb-2">Aucune organisation</h2>
-        <p className="text-sm" style={{color:'#6b7280'}}>Vous n'appartenez à aucune organisation pour l'instant.</p>
+        <h2 className="text-xl font-bold text-[var(--color-text)] mb-2">Aucune organisation</h2>
+        <p className="text-sm" style={{color:'var(--color-muted)'}}>Vous n'appartenez à aucune organisation pour l'instant.</p>
       </div>
     </Layout>
   );
@@ -84,8 +84,8 @@ export default function OrganisationPage() {
           <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#3b82f6'}}>Gestion</p>
           <div className="flex items-end justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-white">{org.nom}</h1>
-              <p className="text-sm mt-1" style={{color:'#6b7280'}}>
+              <h1 className="text-2xl font-bold text-[var(--color-text)]">{org.nom}</h1>
+              <p className="text-sm mt-1" style={{color:'var(--color-muted)'}}>
                 {org.members?.length || 0} membre(s) · {org.projects?.length || 0} projet(s)
               </p>
             </div>
@@ -107,11 +107,11 @@ export default function OrganisationPage() {
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4"
             style={{background:'rgba(0,0,0,0.8)', backdropFilter:'blur(4px)'}}>
             <div className="w-full max-w-md rounded-2xl overflow-hidden"
-              style={{background:'#161b27', border:'1px solid #1e2535'}}>
+              style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
               <div className="px-6 py-5 flex items-center justify-between"
                 style={{background:'linear-gradient(135deg,#1d4ed8,#4f46e5)'}}>
                 <div>
-                  <h2 className="text-base font-bold text-white">Inviter un collaborateur</h2>
+                  <h2 className="text-base font-bold text-[var(--color-text)]">Inviter un collaborateur</h2>
                   <p className="text-xs mt-0.5" style={{color:'rgba(255,255,255,0.6)'}}>Un email d'invitation sera généré</p>
                 </div>
                 <button onClick={() => setShowInviteForm(false)} style={{color:'rgba(255,255,255,0.7)'}}>
@@ -122,7 +122,7 @@ export default function OrganisationPage() {
               </div>
               <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#9ca3af'}}>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'var(--color-muted)'}}>
                     Email du collaborateur
                   </label>
                   <input type="email" value={inviteForm.email}
@@ -130,7 +130,7 @@ export default function OrganisationPage() {
                     style={inputStyle} placeholder="collaborateur@exemple.com" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#9ca3af'}}>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'var(--color-muted)'}}>
                     Rôle
                   </label>
                   <select value={inviteForm.role}
@@ -143,7 +143,7 @@ export default function OrganisationPage() {
                 <div className="flex gap-3 pt-2">
                   <button onClick={() => setShowInviteForm(false)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-                    style={{border:'1px solid #1e2535', color:'#9ca3af'}}>
+                    style={{border:'1px solid var(--color-border)', color:'var(--color-muted)'}}>
                     Annuler
                   </button>
                   <button onClick={() => inviteMutation.mutate(inviteForm)}
@@ -165,24 +165,24 @@ export default function OrganisationPage() {
         )}
 
         {isOwner && org.join_codes && (
-          <div className="mb-6 p-4 rounded-2xl" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <p className="text-sm font-bold text-white mb-2">Codes confidentiels (adhésion)</p>
-            <p className="text-xs mb-3" style={{color:'#6b7280'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
+          <div className="mb-6 p-4 rounded-2xl" style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
+            <p className="text-sm font-bold text-[var(--color-text)] mb-2">Codes confidentiels (adhésion)</p>
+            <p className="text-xs mb-3" style={{color:'var(--color-muted)'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
             <div className="flex flex-wrap gap-4 text-sm">
-              <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
-              <span style={{color:'#9ca3af'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+              <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-[var(--color-text)] font-mono">{org.join_codes.equipe_veille}</strong></span>
+              <span style={{color:'var(--color-muted)'}}>Lecteur: <strong className="text-[var(--color-text)] font-mono">{org.join_codes.lecteur}</strong></span>
             </div>
           </div>
         )}
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 p-1 rounded-xl w-fit" style={{background:'#161b27', border:'1px solid #1e2535'}}>
+        <div className="flex gap-1 mb-6 p-1 rounded-xl w-fit" style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
           {[['members','Membres'],['invitations','Invitations']].map(([tab, label]) => (
             <button key={tab} onClick={() => setActiveTab(tab as any)}
               className="px-4 py-2 rounded-lg text-sm font-semibold transition"
               style={activeTab === tab
                 ? {background:'linear-gradient(135deg,#3b82f6,#6366f1)', color:'white'}
-                : {color:'#6b7280'}
+                : {color:'var(--color-muted)'}
               }>
               {label}
             </button>
@@ -190,22 +190,22 @@ export default function OrganisationPage() {
         </div>
 
         {activeTab === 'members' && (
-          <div className="rounded-2xl overflow-hidden" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <div className="px-6 py-4" style={{borderBottom:'1px solid #1e2535'}}>
-              <h2 className="text-sm font-bold text-white">Membres de l'organisation</h2>
+          <div className="rounded-2xl overflow-hidden" style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
+            <div className="px-6 py-4" style={{borderBottom:'1px solid var(--color-border)'}}>
+              <h2 className="text-sm font-bold text-[var(--color-text)]">Membres de l'organisation</h2>
             </div>
             <div>
               {org.members?.map((m: any, i: number) => (
                 <div key={m.id} className="flex items-center justify-between px-6 py-4"
-                  style={{borderBottom: i < org.members.length-1 ? '1px solid #1e2535' : 'none'}}>
+                  style={{borderBottom: i < org.members.length-1 ? '1px solid var(--color-border)' : 'none'}}>
                   <div className="flex items-center gap-4">
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-[var(--color-text)] shrink-0"
                       style={{background:'linear-gradient(135deg,#3b82f6,#6366f1)'}}>
                       {m.user?.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-white">{m.user?.nom}</p>
-                      <p className="text-xs" style={{color:'#6b7280'}}>{m.user?.email}</p>
+                      <p className="text-sm font-semibold text-[var(--color-text)]">{m.user?.nom}</p>
+                      <p className="text-xs" style={{color:'var(--color-muted)'}}>{m.user?.email}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
@@ -227,20 +227,20 @@ export default function OrganisationPage() {
         )}
 
         {activeTab === 'invitations' && (
-          <div className="rounded-2xl overflow-hidden" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <div className="px-6 py-4" style={{borderBottom:'1px solid #1e2535'}}>
-              <h2 className="text-sm font-bold text-white">Historique des invitations</h2>
+          <div className="rounded-2xl overflow-hidden" style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
+            <div className="px-6 py-4" style={{borderBottom:'1px solid var(--color-border)'}}>
+              <h2 className="text-sm font-bold text-[var(--color-text)]">Historique des invitations</h2>
             </div>
             <div>
               {!invitations || invitations.length === 0 ? (
-                <p className="p-8 text-sm text-center" style={{color:'#6b7280'}}>Aucune invitation envoyée</p>
+                <p className="p-8 text-sm text-center" style={{color:'var(--color-muted)'}}>Aucune invitation envoyée</p>
               ) : (
                 invitations.map((inv: any, i: number) => (
                   <div key={inv.id} className="flex items-center justify-between px-6 py-4"
-                    style={{borderBottom: i < invitations.length-1 ? '1px solid #1e2535' : 'none'}}>
+                    style={{borderBottom: i < invitations.length-1 ? '1px solid var(--color-border)' : 'none'}}>
                     <div>
-                      <p className="text-sm font-semibold text-white">{inv.email}</p>
-                      <p className="text-xs mt-0.5" style={{color:'#6b7280'}}>
+                      <p className="text-sm font-semibold text-[var(--color-text)]">{inv.email}</p>
+                      <p className="text-xs mt-0.5" style={{color:'var(--color-muted)'}}>
                         {roleLabel(inv.role)} · Expire le {new Date(inv.expires_at).toLocaleDateString('fr-FR')}
                       </p>
                     </div>

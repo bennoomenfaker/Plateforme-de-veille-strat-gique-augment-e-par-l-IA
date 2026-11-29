@@ -45,8 +45,8 @@ export default function AlertesPage() {
         <div className="flex items-end justify-between mb-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>Notifications</p>
-            <h1 className="text-2xl font-bold text-white">Alertes</h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">Alertes</h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
               {unread > 0 ? `${unread} alerte(s) non lue(s)` : 'Toutes les alertes sont lues'}
             </p>
           </div>
@@ -61,9 +61,9 @@ export default function AlertesPage() {
           )}
         </div>
 
-        <div className="rounded-2xl overflow-hidden" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+        <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
+            <div className="py-16 text-center text-sm" style={{ color: 'var(--color-muted)' }}>Chargement...</div>
           ) : alerts.length === 0 ? (
             <div className="py-20 text-center">
               <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
@@ -73,8 +73,8 @@ export default function AlertesPage() {
                     d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                 </svg>
               </div>
-              <p className="font-semibold text-white mb-1">Aucune alerte</p>
-              <p className="text-sm" style={{ color: '#6b7280' }}>Les alertes apparaissent automatiquement lors de la collecte</p>
+              <p className="font-semibold text-[var(--color-text)] mb-1">Aucune alerte</p>
+              <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Les alertes apparaissent automatiquement lors de la collecte</p>
             </div>
           ) : (
             alerts.map((alert: any, i: number) => {
@@ -83,11 +83,11 @@ export default function AlertesPage() {
                 <div key={alert.id}
                   className="flex items-start gap-4 px-6 py-4 transition"
                   style={{
-                    borderBottom: i < alerts.length - 1 ? '1px solid #1e2535' : 'none',
+                    borderBottom: i < alerts.length - 1 ? '1px solid var(--color-border)' : 'none',
                     background: alert.isRead ? 'transparent' : 'rgba(59,130,246,0.03)',
                   }}>
                   <div className="w-2 h-2 rounded-full mt-2 shrink-0"
-                    style={{ background: alert.isRead ? '#374151' : type.color }} />
+                    style={{ background: alert.isRead ? '#94a3b8' : type.color }} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
@@ -97,13 +97,13 @@ export default function AlertesPage() {
                       {alert.project?.nom && (
                         <Link to={`/projects/${alert.projectId}`}
                           className="text-[10px] font-medium hover:underline"
-                          style={{ color: '#6b7280' }}>
+                          style={{ color: 'var(--color-muted)' }}>
                           {alert.project.nom}
                         </Link>
                       )}
                     </div>
-                    <p className="text-sm text-white">{cleanMsg(alert.message)}</p>
-                    <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
+                    <p className="text-sm text-[var(--color-text)]">{cleanMsg(alert.message)}</p>
+                    <p className="text-xs mt-1" style={{ color: 'var(--color-subtle)' }}>
                       {new Date(alert.createdAt).toLocaleDateString('fr-FR', {
                         day: '2-digit', month: 'long', year: 'numeric',
                         hour: '2-digit', minute: '2-digit',
@@ -114,7 +114,7 @@ export default function AlertesPage() {
                     <button
                       onClick={() => markReadMutation.mutate(alert.id)}
                       className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition"
-                      style={{ background: '#1e2535', color: '#6b7280', border: '1px solid #2d3748' }}>
+                      style={{ background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}>
                       Lu
                     </button>
                   )}

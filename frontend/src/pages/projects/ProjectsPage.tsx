@@ -48,8 +48,8 @@ export default function ProjectsPage() {
         <div className="flex items-end justify-between mb-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#3b82f6'}}>Gestion</p>
-            <h1 className="text-2xl font-bold text-white">Projets de veille</h1>
-            <p className="text-sm mt-1" style={{color:'#6b7280'}}>{allProjects.length} projet(s)</p>
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">Projets de veille</h1>
+            <p className="text-sm mt-1" style={{color:'var(--color-muted)'}}>{allProjects.length} projet(s)</p>
           </div>
           {canCreateOrModify && tab === 'active' && (
             <button
@@ -69,34 +69,34 @@ export default function ProjectsPage() {
           <button onClick={() => setTab('active')}
             className="px-4 py-2 rounded-xl text-sm font-semibold transition"
             style={tab === 'active'
-              ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-              : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
+              ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+              : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }
             }>
             Actifs
           </button>
           <button onClick={() => setTab('closed')}
             className="px-4 py-2 rounded-xl text-sm font-semibold transition"
             style={tab === 'closed'
-              ? { background: 'linear-gradient(135deg,#f59e0b,#d97706)', color: 'white' }
-              : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
+              ? { background: 'linear-gradient(135deg,#f59e0b,#d97706)', color: 'var(--color-text)' }
+              : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }
             }>
             Clôturés / Archivés
           </button>
         </div>
 
         {isLoading ? (
-          <div className="text-center py-16 text-sm" style={{color:'#6b7280'}}>Chargement...</div>
+          <div className="text-center py-16 text-sm" style={{color:'var(--color-muted)'}}>Chargement...</div>
         ) : allProjects.length === 0 ? (
-          <div className="rounded-2xl py-20 text-center" style={{background:'#161b27', border:'1px solid #1e2535'}}>
+          <div className="rounded-2xl py-20 text-center" style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5" style={{background:'rgba(59,130,246,0.1)'}}>
               <svg className="w-6 h-6" style={{color:'#3b82f6'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
               </svg>
             </div>
-            <p className="font-semibold mb-1 text-white">
+            <p className="font-semibold mb-1 text-[var(--color-text)]">
               {tab === 'active' ? "Aucun projet actif" : "Aucun projet clôturé ou archivé"}
             </p>
-            <p className="text-sm mb-6" style={{color:'#6b7280'}}>
+            <p className="text-sm mb-6" style={{color:'var(--color-muted)'}}>
               {tab === 'active'
                 ? (canCreateOrModify ? 'Créez votre premier projet de veille' : 'Aucun projet disponible pour le moment')
                 : 'Les projets clôturés et archivés apparaîtront ici'}
@@ -113,8 +113,8 @@ export default function ProjectsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {allProjects.map(project => (
               <div key={project.id} className="rounded-2xl overflow-hidden transition group hover:scale-[1.01]"
-                style={{background:'#161b27', border:'1px solid #1e2535'}}>
-                <div className="h-1" style={{background: project.isActive ? 'linear-gradient(90deg,#3b82f6,#6366f1)' : project.end_date ? 'linear-gradient(90deg,#f59e0b,#d97706)' : 'linear-gradient(90deg,#6b7280,#4b5563)'}}></div>
+                style={{background:'var(--color-surface)', border:'1px solid var(--color-border)'}}>
+                <div className="h-1" style={{background: project.isActive ? 'linear-gradient(90deg,#3b82f6,#6366f1)' : project.end_date ? 'linear-gradient(90deg,#f59e0b,#d97706)' : 'linear-gradient(90deg,var(--color-muted),#4b5563)'}}></div>
                 <div className="p-5">
                   <div className="flex items-start justify-between mb-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -128,13 +128,13 @@ export default function ProjectsPage() {
                         ? {background:'rgba(16,185,129,0.1)', color:'#34d399', border:'1px solid rgba(16,185,129,0.2)'}
                         : project.end_date
                           ? {background:'rgba(251,191,36,0.1)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.2)'}
-                          : {background:'rgba(107,114,128,0.1)', color:'#9ca3af', border:'1px solid rgba(107,114,128,0.2)'}
+                          : {background:'rgba(107,114,128,0.1)', color:'var(--color-muted)', border:'1px solid rgba(107,114,128,0.2)'}
                       }>
                       {project.isActive ? 'Actif' : project.end_date ? 'Clôturé' : 'Archivé'}
                     </span>
                   </div>
-                  <h3 className="font-bold text-white mb-1 group-hover:text-blue-400 transition text-sm">{project.nom}</h3>
-                  <p className="text-xs mb-3 line-clamp-2" style={{color:'#6b7280', lineHeight:'1.6'}}>
+                  <h3 className="font-bold text-[var(--color-text)] mb-1 group-hover:text-blue-400 transition text-sm">{project.nom}</h3>
+                  <p className="text-xs mb-3 line-clamp-2" style={{color:'var(--color-muted)', lineHeight:'1.6'}}>
                     {project.description || 'Aucune description'}
                   </p>
                   <div className="flex flex-wrap gap-1.5 mb-4 min-h-5">
@@ -145,7 +145,7 @@ export default function ProjectsPage() {
                       </span>
                     ))}
                   </div>
-                  <div className="flex gap-2 pt-3" style={{borderTop:'1px solid #1e2535'}}>
+                  <div className="flex gap-2 pt-3" style={{borderTop:'1px solid var(--color-border)'}}>
                     <button onClick={() => navigate(`/projects/${project.id}`)}
                       className="flex-1 text-center py-2 rounded-xl text-sm font-bold transition"
                       style={{background:'linear-gradient(135deg,#3b82f6,#6366f1)', color:'white'}}>
@@ -154,7 +154,7 @@ export default function ProjectsPage() {
                     {canCreateOrModify && project.isActive && (
                       <button onClick={() => archiveMutation.mutate(project.id)}
                         className="px-3 py-2 rounded-xl transition"
-                        style={{border:'1px solid #1e2535', color:'#6b7280'}}>
+                        style={{border:'1px solid var(--color-border)', color:'var(--color-muted)'}}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
                         </svg>

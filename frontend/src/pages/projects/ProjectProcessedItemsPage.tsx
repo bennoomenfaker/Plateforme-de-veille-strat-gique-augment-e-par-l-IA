@@ -71,8 +71,8 @@ export default function ProjectProcessedItemsPage() {
   };
 
   const cardStyle: React.CSSProperties = {
-    background: '#161b27',
-    border: '1px solid #1e2535',
+    background: 'var(--color-surface)',
+    border: '1px solid var(--color-border)',
     borderRadius: '1rem',
     padding: '1.25rem',
   };
@@ -92,19 +92,19 @@ export default function ProjectProcessedItemsPage() {
         )}
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#6b7280' }}>
-          <Link to="/projects" className="hover:text-white transition">Projets</Link>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--color-muted)' }}>
+          <Link to="/projects" className="hover:text-[var(--color-text)] transition">Projets</Link>
           <span>/</span>
-          <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
+          <Link to={`/projects/${projectId}`} className="hover:text-[var(--color-text)] transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#e5e7eb' }}>Données nettoyées</span>
+          <span style={{ color: 'var(--color-text)' }}>Données nettoyées</span>
         </div>
 
         {/* Header */}
         <div className="flex items-end justify-between mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white">Données nettoyées</h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">Données nettoyées</h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
               Résultat du processing — Sprint 4
             </p>
           </div>
@@ -114,9 +114,9 @@ export default function ProjectProcessedItemsPage() {
             className="text-sm font-semibold px-5 py-2.5 rounded-xl transition"
             style={{
               background: processMutation.isPending
-                ? '#1e2535'
+                ? 'var(--color-border)'
                 : 'linear-gradient(135deg, #3b82f6, #6366f1)',
-              color: processMutation.isPending ? '#6b7280' : 'white',
+              color: processMutation.isPending ? 'var(--color-muted)' : 'white',
               cursor: processMutation.isPending ? 'not-allowed' : 'pointer',
             }}>
             {processMutation.isPending ? 'Processing en cours...' : 'Lancer le processing'}
@@ -133,7 +133,7 @@ export default function ProjectProcessedItemsPage() {
               { label: 'Complétion', value: `${stats.completion_rate}%`, color: '#a78bfa' },
             ].map((s) => (
               <div key={s.label} style={cardStyle}>
-                <p className="text-xs mb-1" style={{ color: '#6b7280' }}>{s.label}</p>
+                <p className="text-xs mb-1" style={{ color: 'var(--color-muted)' }}>{s.label}</p>
                 <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
               </div>
             ))}
@@ -143,7 +143,7 @@ export default function ProjectProcessedItemsPage() {
         {/* Langues détectées */}
         {stats?.by_language && stats.by_language.length > 0 && (
           <div style={{ ...cardStyle, marginBottom: '1.5rem' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#4b5568' }}>
+            <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--color-subtle)' }}>
               Langues détectées
             </p>
             <div className="flex flex-wrap gap-2">
@@ -151,8 +151,8 @@ export default function ProjectProcessedItemsPage() {
                 onClick={() => { setLangFilter(''); setPage(1); }}
                 className="text-xs px-3 py-1 rounded-lg transition"
                 style={langFilter === ''
-                  ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                  : { background: '#0f1117', color: '#6b7280', border: '1px solid #1e2535' }}>
+                  ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                  : { background: 'var(--color-background)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
                 Toutes
               </button>
               {stats.by_language.map((l: any) => (
@@ -161,8 +161,8 @@ export default function ProjectProcessedItemsPage() {
                   onClick={() => { setLangFilter(l.language); setPage(1); }}
                   className="text-xs px-3 py-1 rounded-lg transition"
                   style={langFilter === l.language
-                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                    : { background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}>
+                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                    : { background: 'var(--color-background)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
                   {LANG_FLAGS[l.language] || '🌐'} {l.language?.toUpperCase()} ({l.count})
                 </button>
               ))}
@@ -178,26 +178,26 @@ export default function ProjectProcessedItemsPage() {
               onClick={() => { setTypeFilter(type); setPage(1); }}
               className="text-xs font-semibold px-3 py-1.5 rounded-xl transition"
               style={typeFilter === type
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
+                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
               {type === '' ? 'Tous' : type}
             </button>
           ))}
         </div>
 
         {/* Liste items */}
-        <div style={{ background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem' }}
+        <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '1rem' }}
           className="overflow-hidden">
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
+            <div className="py-16 text-center text-sm" style={{ color: 'var(--color-muted)' }}>Chargement...</div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">🧹</p>
-              <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>
+              <p className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
                 Aucun item traité
               </p>
-              <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
+              <p className="text-xs mt-1" style={{ color: 'var(--color-subtle)' }}>
                 Lancez le processing pour nettoyer vos données brutes
               </p>
             </div>
@@ -207,9 +207,9 @@ export default function ProjectProcessedItemsPage() {
               <div className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: '80px 1fr 60px 80px 100px',
-                  color: '#4b5568',
-                  borderBottom: '1px solid #1e2535',
-                  background: '#0f1117',
+                  color: 'var(--color-subtle)',
+                  borderBottom: '1px solid var(--color-border)',
+                  background: 'var(--color-background)',
                 }}>
                 <span>Type</span>
                 <span>Titre / Extrait</span>
@@ -224,10 +224,10 @@ export default function ProjectProcessedItemsPage() {
                   <div
                     key={item.id}
                     onClick={() => setSelectedItem(item)}
-                    className="grid px-5 py-4 items-start hover:bg-white/5 transition cursor-pointer"
+                    className="grid px-5 py-4 items-start hover:bg-[var(--color-surface-low)] transition cursor-pointer"
                     style={{
                       gridTemplateColumns: '80px 1fr 60px 80px 100px',
-                      borderBottom: '1px solid #1e2535',
+                      borderBottom: '1px solid var(--color-border)',
                     }}>
                     <div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md"
@@ -236,20 +236,20 @@ export default function ProjectProcessedItemsPage() {
                       </span>
                     </div>
                     <div className="min-w-0 pr-4">
-                      <p className="text-sm font-semibold text-white leading-snug mb-1 line-clamp-1">
+                      <p className="text-sm font-semibold text-[var(--color-text)] leading-snug mb-1 line-clamp-1">
                         {item.title || 'Sans titre'}
                       </p>
-                      <p className="text-xs line-clamp-2" style={{ color: '#6b7280' }}>
+                      <p className="text-xs line-clamp-2" style={{ color: 'var(--color-muted)' }}>
                         {item.content_excerpt || 'Aucun extrait'}
                       </p>
                     </div>
                     <div className="text-lg text-center">
                       {LANG_FLAGS[item.language] || '🌐'}
                     </div>
-                    <div className="text-xs" style={{ color: '#9ca3af' }}>
+                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       {item.word_count?.toLocaleString() || 0} mots
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                       {formatDate(item.processed_at)}
                     </div>
                   </div>
@@ -259,18 +259,18 @@ export default function ProjectProcessedItemsPage() {
               {/* Pagination */}
               {data && data.totalPages > 1 && (
                 <div className="px-5 py-4 flex items-center justify-between"
-                  style={{ borderTop: '1px solid #1e2535' }}>
+                  style={{ borderTop: '1px solid var(--color-border)' }}>
                   <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
                     className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ background: '#0f1117', color: page === 1 ? '#4b5568' : '#60a5fa', border: '1px solid #1e2535' }}>
+                    style={{ background: 'var(--color-background)', color: page === 1 ? 'var(--color-subtle)' : '#60a5fa', border: '1px solid var(--color-border)' }}>
                     Précédent
                   </button>
-                  <span className="text-xs" style={{ color: '#6b7280' }}>
+                  <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
                     Page {data.page} / {data.totalPages} · {data.total} items
                   </span>
                   <button onClick={() => setPage(p => Math.min(data.totalPages, p + 1))} disabled={page === data.totalPages}
                     className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ background: '#0f1117', color: page === data.totalPages ? '#4b5568' : '#60a5fa', border: '1px solid #1e2535' }}>
+                    style={{ background: 'var(--color-background)', color: page === data.totalPages ? 'var(--color-subtle)' : '#60a5fa', border: '1px solid var(--color-border)' }}>
                     Suivant
                   </button>
                 </div>
@@ -289,8 +289,8 @@ export default function ProjectProcessedItemsPage() {
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: '#161b27',
-              border: '1px solid #1e2535',
+              background: 'var(--color-surface)',
+              border: '1px solid var(--color-border)',
               borderRadius: '1.25rem',
               maxWidth: '700px',
               width: '100%',
@@ -299,29 +299,29 @@ export default function ProjectProcessedItemsPage() {
               padding: '2rem',
             }}>
             <div className="flex justify-between items-start mb-4">
-              <h2 className="text-lg font-bold text-white pr-4 leading-tight">
+              <h2 className="text-lg font-bold text-[var(--color-text)] pr-4 leading-tight">
                 {selectedItem.title || 'Sans titre'}
               </h2>
               <button onClick={() => setSelectedItem(null)}
-                style={{ color: '#6b7280', fontSize: '1.5rem', lineHeight: 1 }}>×</button>
+                style={{ color: 'var(--color-muted)', fontSize: '1.5rem', lineHeight: 1 }}>×</button>
             </div>
 
             <div className="flex flex-wrap gap-2 mb-4">
               {selectedItem.source_type && (
                 <span className="text-xs px-2 py-0.5 rounded-md font-bold"
-                  style={SOURCE_COLORS[selectedItem.source_type] || { background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}>
+                  style={SOURCE_COLORS[selectedItem.source_type] || { background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}>
                   {selectedItem.source_type}
                 </span>
               )}
               {selectedItem.language && (
                 <span className="text-xs px-2 py-0.5 rounded-md"
-                  style={{ background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}>
+                  style={{ background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}>
                   {LANG_FLAGS[selectedItem.language] || '🌐'} {selectedItem.language?.toUpperCase()}
                 </span>
               )}
               {selectedItem.word_count > 0 && (
                 <span className="text-xs px-2 py-0.5 rounded-md"
-                  style={{ background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}>
+                  style={{ background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}>
                   {selectedItem.word_count.toLocaleString()} mots
                 </span>
               )}
@@ -335,13 +335,13 @@ export default function ProjectProcessedItemsPage() {
               </a>
             )}
 
-            <div style={{ background: '#0f1117', borderRadius: '0.75rem', padding: '1rem', maxHeight: '40vh', overflow: 'auto' }}>
-              <p className="text-sm leading-relaxed" style={{ color: '#d1d5db', whiteSpace: 'pre-wrap' }}>
+            <div style={{ background: 'var(--color-background)', borderRadius: '0.75rem', padding: '1rem', maxHeight: '40vh', overflow: 'auto' }}>
+              <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text)', whiteSpace: 'pre-wrap' }}>
                 {selectedItem.content_clean || selectedItem.content_excerpt || 'Aucun contenu'}
               </p>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-xs" style={{ color: '#6b7280' }}>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-xs" style={{ color: 'var(--color-muted)' }}>
               <div>Source : {selectedItem.source_name || '—'}</div>
               <div>Traité : {formatDate(selectedItem.processed_at)}</div>
               <div>Publié : {formatDate(selectedItem.published_at)}</div>

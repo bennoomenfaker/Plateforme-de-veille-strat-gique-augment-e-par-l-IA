@@ -69,3 +69,13 @@ Projet créé dans VeilleAI pour une démo B2B réaliste (entreprise réelle, so
 - [ ] Dashboard
 - [ ] Fiche projet / analyse / enriched
 - [ ] Build + vérification visuelle + déploiement
+
+### Exécution (2026-11-29)
+
+- [x] Tokens `@theme` et base CSS ajoutés dans `frontend/src/index.css` (Manrope, surfaces claires, primary/accent, sémantiques, radius).
+- [x] `frontend/index.html` passé en `lang="fr"` + import Google Fonts Manrope.
+- [x] `Layout.tsx` refondu (sidebar claire, logo gradient, nav active soft, profil/déconnexion).
+- [x] Passe globale de remplacement des couleurs sombres hardcodées (`#0f1117/#161b27/#1e2535...`) vers variables CSS sur les pages/composants TSX.
+- [x] Corrections ciblées : texte blanc sur boutons primaires/danger.
+- [x] Build frontend OK (`vite build`, asset `index-Bmipmwz3.js`, css `index-BkZ_lYDV.css`).
+- [ ] Vérification visuelle navigateur complète + déploiement serveur + resync.
