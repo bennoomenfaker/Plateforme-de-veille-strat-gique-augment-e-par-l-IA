@@ -191,7 +191,7 @@ export default function InvitationPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-teal-600 hover:bg-teal-700 text-[var(--color-text)] font-semibold py-2.5 rounded-lg transition disabled:opacity-50"
+            className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50"
           >
             {loading ? 'Validation...' : 'Rejoindre l\'organisation'}
           </button>

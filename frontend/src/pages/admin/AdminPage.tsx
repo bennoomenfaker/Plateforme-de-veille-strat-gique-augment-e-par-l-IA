@@ -89,7 +89,7 @@ export default function AdminPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-orgs'] }),
   });
 
-  const sideStyle = { background: 'var(--color-surface)', border: '1px solid var(--color-border)' };
+  const sideStyle = { background: '#161b27', border: '1px solid #1e2535' };
 
   const tabItems: { key: Tab; label: string; icon: string }[] = [
     { key: 'dashboard', label: 'Vue globale', icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z' },
@@ -101,24 +101,24 @@ export default function AdminPage() {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex" style={{ background: 'var(--color-background)' }}>
+      <div className="min-h-screen flex" style={{ background: '#0f1117' }}>
         <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12" style={{ background: 'linear-gradient(135deg,#1e1b4b,#312e81)' }}>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.15)' }}>
-              <svg className="w-4 h-4 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
             </div>
-            <span className="text-[var(--color-text)] font-bold text-xl">VeilleAI Admin</span>
+            <span className="text-white font-bold text-xl">VeilleAI Admin</span>
           </div>
           <div>
-            <h2 className="text-3xl font-bold text-[var(--color-text)] mb-4">Panneau d'administration</h2>
+            <h2 className="text-3xl font-bold text-white mb-4">Panneau d'administration</h2>
             <p className="text-indigo-200 text-sm">Accès réservé aux super administrateurs de la plateforme.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {['Gestion utilisateurs', 'Supervision pipeline', 'Logs activités', 'Quotas & facturation'].map(f => (
               <div key={f} className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                <p className="text-[var(--color-text)] text-xs font-medium">{f}</p>
+                <p className="text-white text-xs font-medium">{f}</p>
               </div>
             ))}
           </div>
@@ -127,8 +127,8 @@ export default function AdminPage() {
         <div className="flex-1 flex items-center justify-center p-8">
           <div className="w-full max-w-sm">
             <div className="mb-8">
-              <h1 className="text-2xl font-bold text-[var(--color-text)] mb-1">Connexion Admin</h1>
-              <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Accès super administrateur uniquement</p>
+              <h1 className="text-2xl font-bold text-white mb-1">Connexion Admin</h1>
+              <p className="text-sm" style={{ color: '#6b7280' }}>Accès super administrateur uniquement</p>
             </div>
 
             {loginError && (
@@ -139,32 +139,32 @@ export default function AdminPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-muted)' }}>Email</label>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: '#9ca3af' }}>Email</label>
                 <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  className="w-full rounded-xl px-4 py-2.5 text-sm text-[var(--color-text)] focus:outline-none"
-                  style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none"
+                  style={{ background: '#161b27', border: '1px solid #1e2535' }}
                   placeholder="admin@veille.com"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--color-muted)' }}>Mot de passe</label>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: '#9ca3af' }}>Mot de passe</label>
                 <input
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleLogin()}
-                  className="w-full rounded-xl px-4 py-2.5 text-sm text-[var(--color-text)] focus:outline-none"
-                  style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none"
+                  style={{ background: '#161b27', border: '1px solid #1e2535' }}
                   placeholder="••••••••"
                 />
               </div>
               <button
                 onClick={handleLogin}
                 disabled={loginLoading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)] mt-2"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white mt-2"
                 style={{ background: 'linear-gradient(135deg,#4f46e5,#7c3aed)', opacity: loginLoading ? 0.5 : 1 }}
               >
                 {loginLoading ? 'Connexion...' : 'Accéder au panneau'}
@@ -174,7 +174,7 @@ export default function AdminPage() {
             <button
               onClick={() => navigate('/dashboard')}
               className="w-full mt-3 py-2 text-sm"
-              style={{ color: 'var(--color-muted)' }}
+              style={{ color: '#6b7280' }}
             >
               Retour à l'application
             </button>
@@ -185,16 +185,16 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex h-screen" style={{ background: 'var(--color-background)' }}>
-      <aside className="w-56 flex flex-col border-r" style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}>
-        <div className="px-5 py-5 border-b" style={{ borderColor: 'var(--color-border)' }}>
+    <div className="flex h-screen" style={{ background: '#0f1117' }}>
+      <aside className="w-56 flex flex-col border-r" style={{ background: '#161b27', borderColor: '#1e2535' }}>
+        <div className="px-5 py-5 border-b" style={{ borderColor: '#1e2535' }}>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#4f46e5,#7c3aed)' }}>
-              <svg className="w-3.5 h-3.5 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
             </div>
-            <span className="font-bold text-[var(--color-text)] text-sm">Super Admin</span>
+            <span className="font-bold text-white text-sm">Super Admin</span>
           </div>
         </div>
 
@@ -204,7 +204,7 @@ export default function AdminPage() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition text-left"
               style={tab === item.key
                 ? { background: 'rgba(79,70,229,0.2)', color: '#a5b4fc', borderLeft: '2px solid #6366f1' }
-                : { color: 'var(--color-muted)' }
+                : { color: '#6b7280' }
               }>
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
@@ -214,10 +214,10 @@ export default function AdminPage() {
           ))}
         </nav>
 
-        <div className="px-3 py-4 border-t" style={{ borderColor: 'var(--color-border)' }}>
+        <div className="px-3 py-4 border-t" style={{ borderColor: '#1e2535' }}>
           <button onClick={() => navigate('/dashboard')}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium mb-1"
-            style={{ color: 'var(--color-muted)' }}>
+            style={{ color: '#9ca3af' }}>
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
             </svg>
@@ -238,7 +238,7 @@ export default function AdminPage() {
         {tab === 'dashboard' && dashboard && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-8">Vue globale</h1>
+            <h1 className="text-2xl font-bold text-white mb-8">Vue globale</h1>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
               {[
                 { label: 'Utilisateurs', value: dashboard.stats?.totalUsers, color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.2)' },
@@ -254,20 +254,20 @@ export default function AdminPage() {
               ))}
             </div>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
-              <div className="px-6 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
-                <h2 className="text-sm font-bold text-[var(--color-text)]">Utilisateurs récents</h2>
+              <div className="px-6 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
+                <h2 className="text-sm font-bold text-white">Utilisateurs récents</h2>
               </div>
               {dashboard.recentUsers?.map((u: any, i: number) => (
                 <div key={u.id} className="px-6 py-3.5 flex items-center justify-between"
-                  style={{ borderBottom: i < dashboard.recentUsers.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                  style={{ borderBottom: i < dashboard.recentUsers.length - 1 ? '1px solid #1e2535' : 'none' }}>
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-text)] text-xs font-bold"
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold"
                       style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                       {u.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-[var(--color-text)]">{u.nom}</p>
-                      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{u.email}</p>
+                      <p className="text-sm font-medium text-white">{u.nom}</p>
+                      <p className="text-xs" style={{ color: '#6b7280' }}>{u.email}</p>
                     </div>
                   </div>
                   <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
@@ -286,23 +286,23 @@ export default function AdminPage() {
         {tab === 'users' && users && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-8">Utilisateurs ({users.total})</h1>
+            <h1 className="text-2xl font-bold text-white mb-8">Utilisateurs ({users.total})</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {users.data?.map((u: any, i: number) => (
                 <div key={u.id} className="px-6 py-4 flex items-center justify-between"
-                  style={{ borderBottom: i < users.data.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                  style={{ borderBottom: i < users.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--color-text)] text-sm font-bold"
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-bold"
                       style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                       {u.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[var(--color-text)]">{u.nom}</p>
-                      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{u.email}</p>
+                      <p className="text-sm font-semibold text-white">{u.nom}</p>
+                      <p className="text-xs" style={{ color: '#6b7280' }}>{u.email}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs" style={{ color: 'var(--color-subtle)' }}>{new Date(u.created_at).toLocaleDateString('fr-FR')}</span>
+                    <span className="text-xs" style={{ color: '#4b5568' }}>{new Date(u.created_at).toLocaleDateString('fr-FR')}</span>
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                       style={u.type_utilisateur === 'INDIVIDUEL'
                         ? { background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }
@@ -330,14 +330,14 @@ export default function AdminPage() {
         {tab === 'organisations' && orgs && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-8">Organisations ({orgs.total})</h1>
+            <h1 className="text-2xl font-bold text-white mb-8">Organisations ({orgs.total})</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {orgs.data?.map((o: any, i: number) => (
                 <div key={o.id} className="px-6 py-4 flex items-center justify-between"
-                  style={{ borderBottom: i < orgs.data.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                  style={{ borderBottom: i < orgs.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
                   <div>
-                    <p className="text-sm font-semibold text-[var(--color-text)]">{o.nom}</p>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                    <p className="text-sm font-semibold text-white">{o.nom}</p>
+                    <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
                       Propriétaire : {o.owner?.nom} · {o.owner?.email}
                     </p>
                   </div>
@@ -380,22 +380,22 @@ export default function AdminPage() {
         {tab === 'logs' && logs && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-8">Logs d'activités</h1>
+            <h1 className="text-2xl font-bold text-white mb-8">Logs d'activités</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {logs.data?.map((l: any, i: number) => (
                 <div key={l.id} className="px-6 py-3.5 flex items-center justify-between"
-                  style={{ borderBottom: i < logs.data.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                  style={{ borderBottom: i < logs.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
                   <div className="flex items-center gap-3">
                     <span className="text-xs px-2.5 py-1 rounded-lg font-bold"
                       style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)', fontFamily: 'monospace' }}>
                       {l.action}
                     </span>
                     <div>
-                      <p className="text-sm text-[var(--color-text)]">{l.user?.nom}</p>
-                      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{l.user?.email}</p>
+                      <p className="text-sm text-white">{l.user?.nom}</p>
+                      <p className="text-xs" style={{ color: '#6b7280' }}>{l.user?.email}</p>
                     </div>
                   </div>
-                  <p className="text-xs" style={{ color: 'var(--color-subtle)' }}>
+                  <p className="text-xs" style={{ color: '#4b5568' }}>
                     {new Date(l.created_at).toLocaleString('fr-FR')}
                   </p>
                 </div>
@@ -407,8 +407,8 @@ export default function AdminPage() {
         {tab === 'pipeline' && pipeline && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-2">Pipeline de données</h1>
-            <p className="text-sm mb-8" style={{ color: 'var(--color-muted)' }}>
+            <h1 className="text-2xl font-bold text-white mb-2">Pipeline de données</h1>
+            <p className="text-sm mb-8" style={{ color: '#6b7280' }}>
               Collecte → Traitement → Enrichissement IA (pipeline moderne)
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -434,9 +434,9 @@ export default function AdminPage() {
                 { label: "Taux d'enrichissement IA", value: `${pipeline.pipeline?.enrichmentRate ?? 0}%`, color: '#a78bfa' },
               ].map(s => (
                 <div key={s.label} className="rounded-2xl p-6 text-center"
-                  style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+                  style={{ background: '#161b27', border: '1px solid #1e2535' }}>
                   <p className="text-3xl font-bold mb-1" style={{ color: s.color }}>{s.value}</p>
-                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>{s.label}</p>
+                  <p className="text-xs" style={{ color: '#6b7280' }}>{s.label}</p>
                 </div>
               ))}
             </div>

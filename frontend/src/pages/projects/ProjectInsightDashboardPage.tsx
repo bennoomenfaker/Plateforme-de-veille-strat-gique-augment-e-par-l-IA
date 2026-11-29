@@ -10,7 +10,7 @@ import api, { aiEnrichmentService, processingService, reportsService } from '../
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
 
 const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
-  OPEN:                { label: 'Ouverte',        color: 'var(--color-muted)' },
+  OPEN:                { label: 'Ouverte',        color: '#9ca3af' },
   PARTIALLY_SUPPORTED: { label: 'Part. supportée', color: '#fbbf24' },
   SUPPORTED:           { label: 'Supportée',       color: '#34d399' },
   CONTRADICTED:        { label: 'Contredite',      color: '#f87171' },
@@ -19,8 +19,8 @@ const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
 
 const CHART_COLORS = ['#3b82f6','#34d399','#f87171','#fbbf24','#a78bfa','#60a5fa','#fb923c'];
 const TOOLTIP_STYLE = {
-  background: 'var(--color-border)', border: '1px solid #94a3b8',
-  borderRadius: '0.5rem', color: 'var(--color-text)', fontSize: '0.75rem',
+  background: '#1e2535', border: '1px solid #374151',
+  borderRadius: '0.5rem', color: '#e5e7eb', fontSize: '0.75rem',
 };
 
 export default function ProjectInsightDashboardPage() {
@@ -179,7 +179,7 @@ export default function ProjectInsightDashboardPage() {
   }
 
   const cardStyle: React.CSSProperties = {
-    background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '1rem',
+    background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem',
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -191,7 +191,7 @@ export default function ProjectInsightDashboardPage() {
         {/* Breadcrumb */}
         <div className="mb-1">
           <Link to={`/projects/${projectId}`} className="text-xs font-medium"
-            style={{ color: 'var(--color-muted)' }}>
+            style={{ color: '#6b7280' }}>
             ← Retour au projet
           </Link>
         </div>
@@ -200,14 +200,14 @@ export default function ProjectInsightDashboardPage() {
         <div className="flex items-start justify-between mb-8">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold text-[var(--color-text)]">Dashboard Stratégique</h1>
+              <h1 className="text-2xl font-bold text-white">Dashboard Stratégique</h1>
               <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                 style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa',
                          border: '1px solid rgba(59,130,246,0.2)' }}>
                 Sprint 6
               </span>
             </div>
-            <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+            <p className="text-sm" style={{ color: '#6b7280' }}>
               {project?.nom} · Vue décisionnelle consolidée
             </p>
           </div>
@@ -274,14 +274,14 @@ export default function ProjectInsightDashboardPage() {
               color: '#fbbf24', bg: 'rgba(251,191,36,0.1)' },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl"
-              style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-bold"
                   style={{ background: stat.bg, color: stat.color }}>
                   {stat.count}
                 </div>
                 <p className="text-[10px] font-bold uppercase tracking-widest"
-                  style={{ color: 'var(--color-muted)' }}>{stat.label}</p>
+                  style={{ color: '#6b7280' }}>{stat.label}</p>
               </div>
             </div>
           ))}
@@ -299,8 +299,8 @@ export default function ProjectInsightDashboardPage() {
               onClick={() => setActiveTab(tab.key as any)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
-                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
+                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
               {tab.label}
             </button>
           ))}
@@ -314,16 +314,16 @@ export default function ProjectInsightDashboardPage() {
               {/* Évolution temporelle */}
               <div style={{ ...cardStyle, padding: '1.5rem' }}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: 'var(--color-subtle)' }}>Insights par jour — 14 derniers jours</p>
+                  style={{ color: '#4b5568' }}>Insights par jour — 14 derniers jours</p>
                 {itemsByDay.length === 0 ? (
                   <div className="h-44 flex items-center justify-center text-sm"
-                    style={{ color: 'var(--color-subtle)' }}>Aucune donnée</div>
+                    style={{ color: '#4b5568' }}>Aucune donnée</div>
                 ) : (
                   <ResponsiveContainer width="100%" height={176}>
                     <LineChart data={itemsByDay}>
-                      <XAxis dataKey="date" tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
+                      <XAxis dataKey="date" tick={{ fill: '#6b7280', fontSize: 10 }}
                         axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
+                      <YAxis tick={{ fill: '#6b7280', fontSize: 10 }}
                         axisLine={false} tickLine={false} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Line type="monotone" dataKey="count" stroke="#6366f1"
@@ -336,10 +336,10 @@ export default function ProjectInsightDashboardPage() {
               {/* Distribution impact */}
               <div style={{ ...cardStyle, padding: '1.5rem' }}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: 'var(--color-subtle)' }}>Distribution de l'impact IA</p>
+                  style={{ color: '#4b5568' }}>Distribution de l'impact IA</p>
                 {impactPie.length === 0 ? (
                   <div className="h-44 flex items-center justify-center text-sm"
-                    style={{ color: 'var(--color-subtle)' }}>Lancez l'enrichissement IA</div>
+                    style={{ color: '#4b5568' }}>Lancez l'enrichissement IA</div>
                 ) : (
                   <ResponsiveContainer width="100%" height={176}>
                     <PieChart>
@@ -350,7 +350,7 @@ export default function ProjectInsightDashboardPage() {
                         ))}
                       </Pie>
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
-                      <Legend wrapperStyle={{ fontSize: '10px', color: 'var(--color-muted)' }}
+                      <Legend wrapperStyle={{ fontSize: '10px', color: '#9ca3af' }}
                         iconType="circle" iconSize={8} />
                     </PieChart>
                   </ResponsiveContainer>
@@ -363,17 +363,17 @@ export default function ProjectInsightDashboardPage() {
               {/* Top sources */}
               <div style={{ ...cardStyle, padding: '1.5rem' }}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: 'var(--color-subtle)' }}>Top sources</p>
+                  style={{ color: '#4b5568' }}>Top sources</p>
                 {topSources.length === 0 ? (
                   <div className="h-44 flex items-center justify-center text-sm"
-                    style={{ color: 'var(--color-subtle)' }}>Aucune source</div>
+                    style={{ color: '#4b5568' }}>Aucune source</div>
                 ) : (
                   <ResponsiveContainer width="100%" height={176}>
                     <BarChart data={topSources} layout="vertical">
-                      <XAxis type="number" tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
+                      <XAxis type="number" tick={{ fill: '#6b7280', fontSize: 10 }}
                         axisLine={false} tickLine={false} />
                       <YAxis dataKey="name" type="category" width={90}
-                        tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
+                        tick={{ fill: '#9ca3af', fontSize: 10 }}
                         axisLine={false} tickLine={false} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
                       <Bar dataKey="count" radius={[0, 4, 4, 0]} name="Articles">
@@ -389,7 +389,7 @@ export default function ProjectInsightDashboardPage() {
               {/* Pipeline */}
               <div style={{ ...cardStyle, padding: '1.5rem' }}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-4"
-                  style={{ color: 'var(--color-subtle)' }}>État du pipeline</p>
+                  style={{ color: '#4b5568' }}>État du pipeline</p>
                 <div className="space-y-4">
                   {[
                     { icon: '📦', label: 'Collecte',          value: procStats?.total_raw ?? 0,       color: '#60a5fa' },
@@ -401,10 +401,10 @@ export default function ProjectInsightDashboardPage() {
                     return (
                       <div key={i}>
                         <div className="flex justify-between items-center mb-1 text-xs">
-                          <span style={{ color: 'var(--color-muted)' }}>{bar.icon} {bar.label}</span>
+                          <span style={{ color: '#9ca3af' }}>{bar.icon} {bar.label}</span>
                           <span style={{ color: bar.color }}>{bar.value.toLocaleString()} ({pct}%)</span>
                         </div>
-                        <div className="h-2 rounded-full" style={{ background: 'var(--color-border)' }}>
+                        <div className="h-2 rounded-full" style={{ background: '#1e2535' }}>
                           <div className="h-2 rounded-full transition-all duration-700"
                             style={{ width: `${pct}%`, background: bar.color }} />
                         </div>
@@ -414,7 +414,7 @@ export default function ProjectInsightDashboardPage() {
                 </div>
 
                 <div className="mt-5 pt-4 grid grid-cols-3 gap-3 text-center"
-                  style={{ borderTop: '1px solid var(--color-border)' }}>
+                  style={{ borderTop: '1px solid #1e2535' }}>
                   {[
                     { label: 'En attente',  value: procStats?.pending ?? 0,
                       color: '#fbbf24' },
@@ -425,7 +425,7 @@ export default function ProjectInsightDashboardPage() {
                   ].map((s, i) => (
                     <div key={i}>
                       <p className="text-xl font-bold" style={{ color: s.color }}>{s.value}</p>
-                      <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>{s.label}</p>
+                      <p className="text-[10px]" style={{ color: '#6b7280' }}>{s.label}</p>
                     </div>
                   ))}
                 </div>
@@ -435,8 +435,8 @@ export default function ProjectInsightDashboardPage() {
             {/* Top insights */}
             {topItems.length > 0 && (
               <div style={{ ...cardStyle, overflow: 'hidden' }}>
-                <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <h2 className="text-sm font-bold text-[var(--color-text)]">Insights haute pertinence</h2>
+                <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
+                  <h2 className="text-sm font-bold text-white">Insights haute pertinence</h2>
                 </div>
                 {topItems.map((item: any, i: number) => {
                   const cfg = IMPACT_CFG[item.hypothesis_impact as HypothesisImpact] ?? IMPACT_CFG.OPEN;
@@ -444,14 +444,14 @@ export default function ProjectInsightDashboardPage() {
                   return (
                     <div key={item.id}
                       className="px-5 py-4 flex items-center gap-4"
-                      style={{ borderBottom: i < topItems.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                      style={{ borderBottom: i < topItems.length - 1 ? '1px solid #1e2535' : 'none' }}>
                       <span className="text-lg font-bold w-5 shrink-0"
-                        style={{ color: 'var(--color-subtle)' }}>{i + 1}</span>
+                        style={{ color: '#4b5568' }}>{i + 1}</span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-[var(--color-text)] line-clamp-1">
+                        <p className="text-sm font-semibold text-white line-clamp-1">
                           {item.title ?? item.processed_item?.title ?? 'Sans titre'}
                         </p>
-                        <p className="text-xs line-clamp-1 mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                        <p className="text-xs line-clamp-1 mt-0.5" style={{ color: '#6b7280' }}>
                           {item.summary ?? 'Aucun résumé'}
                         </p>
                       </div>
@@ -461,7 +461,7 @@ export default function ProjectInsightDashboardPage() {
                         {cfg.label}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="w-14 h-1.5 rounded-full" style={{ background: 'var(--color-border)' }}>
+                        <div className="w-14 h-1.5 rounded-full" style={{ background: '#1e2535' }}>
                           <div className="h-1.5 rounded-full"
                             style={{ width: `${pct}%`, background: '#34d399' }} />
                         </div>
@@ -489,7 +489,7 @@ export default function ProjectInsightDashboardPage() {
                       style={{ background: `${cfg.color}10`, border: `1px solid ${cfg.color}30` }}>
                       <p className="text-2xl font-bold" style={{ color: cfg.color }}>{count}</p>
                       <p className="text-[10px] font-bold uppercase tracking-wider mt-1"
-                        style={{ color: 'var(--color-muted)' }}>{cfg.label}</p>
+                        style={{ color: '#6b7280' }}>{cfg.label}</p>
                     </div>
                   );
                 })}
@@ -498,29 +498,29 @@ export default function ProjectInsightDashboardPage() {
             {/* Arborescence objectifs > axes > hypothèses */}
             {objectives.length === 0 ? (
               <div className="rounded-2xl py-12 text-center" style={cardStyle}>
-                <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Aucun objectif défini</p>
+                <p className="text-sm" style={{ color: '#6b7280' }}>Aucun objectif défini</p>
               </div>
             ) : (
               objectives.map((obj: any) => (
                 <div key={obj.id} style={cardStyle} className="overflow-hidden">
                   <div className="px-5 py-4 flex items-center gap-3"
-                    style={{ borderBottom: '1px solid var(--color-border)' }}>
+                    style={{ borderBottom: '1px solid #1e2535' }}>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full shrink-0"
                       style={{ background: 'rgba(59,130,246,0.15)', color: '#60a5fa',
                                border: '1px solid rgba(59,130,246,0.2)' }}>
                       Objectif {obj.priority}
                     </span>
-                    <p className="text-sm font-semibold text-[var(--color-text)]">{obj.content}</p>
+                    <p className="text-sm font-semibold text-white">{obj.content}</p>
                   </div>
 
                   {(obj.axes ?? []).map((axe: any) => (
                     <div key={axe.id}>
                       <div className="px-8 py-3 flex items-center gap-3"
-                        style={{ borderBottom: '1px solid var(--color-border)',
+                        style={{ borderBottom: '1px solid #1e2535',
                                  background: 'rgba(99,102,241,0.03)' }}>
                         <span className="text-xs font-bold px-2 py-0.5 rounded-full"
                           style={{ background: 'rgba(99,102,241,0.15)', color: '#a5b4fc' }}>Axe</span>
-                        <p className="text-sm font-medium text-[var(--color-text)]">{axe.name}</p>
+                        <p className="text-sm font-medium text-white">{axe.name}</p>
                       </div>
 
                       {(axe.hypotheses ?? []).map((hyp: any) => {
@@ -531,14 +531,14 @@ export default function ProjectInsightDashboardPage() {
                         const evCnt = eva?.evidence_count ?? 0;
                         return (
                           <div key={hyp.id}
-                            className="flex items-center gap-4 px-12 py-4 hover:bg-[var(--color-surface-low)] transition"
-                            style={{ borderBottom: '1px solid var(--color-border)',
+                            className="flex items-center gap-4 px-12 py-4 hover:bg-white/5 transition"
+                            style={{ borderBottom: '1px solid #1e2535',
                                      background: 'rgba(16,185,129,0.02)' }}>
                             <div className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ background: cfg.color, boxShadow: `0 0 6px ${cfg.color}` }} />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-[var(--color-text)] line-clamp-2">{hyp.content}</p>
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                              <p className="text-sm text-white line-clamp-2">{hyp.content}</p>
+                              <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
                                 {evCnt} preuve{evCnt > 1 ? 's' : ''} ·{' '}
                                 {hyp.collection_plans?.length ?? 0} plan{(hyp.collection_plans?.length ?? 0) > 1 ? 's' : ''}
                               </p>
@@ -549,7 +549,7 @@ export default function ProjectInsightDashboardPage() {
                               {cfg.label}
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <div className="w-16 h-1.5 rounded-full" style={{ background: 'var(--color-border)' }}>
+                              <div className="w-16 h-1.5 rounded-full" style={{ background: '#1e2535' }}>
                                 <div className="h-1.5 rounded-full transition-all"
                                   style={{ width: `${Math.round(conf * 100)}%`, background: cfg.color }} />
                               </div>
@@ -574,22 +574,22 @@ export default function ProjectInsightDashboardPage() {
           <div className="space-y-6">
             <div style={{ ...cardStyle, padding: '1.5rem' }}>
               <p className="text-xs font-bold uppercase tracking-widest mb-4"
-                style={{ color: 'var(--color-subtle)' }}>Synthèse décisionnelle</p>
+                style={{ color: '#4b5568' }}>Synthèse décisionnelle</p>
               <ul className="space-y-3">
                 {syntheseLines.map((line, i) => (
-                  <li key={i} className="flex gap-3 text-sm" style={{ color: 'var(--color-text)' }}>
+                  <li key={i} className="flex gap-3 text-sm" style={{ color: '#d1d5db' }}>
                     <span style={{ color: '#60a5fa' }}>•</span>
                     <span>{line}</span>
                   </li>
                 ))}
               </ul>
               <div className="mt-6 grid grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl" style={{ background: 'var(--color-background)' }}>
-                  <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--color-muted)' }}>Taux de traitement</p>
+                <div className="p-4 rounded-xl" style={{ background: '#0f1117' }}>
+                  <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: '#6b7280' }}>Taux de traitement</p>
                   <p className="text-2xl font-bold" style={{ color: '#34d399' }}>{completionPct}%</p>
                 </div>
-                <div className="p-4 rounded-xl" style={{ background: 'var(--color-background)' }}>
-                  <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--color-muted)' }}>Taux d'enrichissement IA</p>
+                <div className="p-4 rounded-xl" style={{ background: '#0f1117' }}>
+                  <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: '#6b7280' }}>Taux d'enrichissement IA</p>
                   <p className="text-2xl font-bold" style={{ color: '#a78bfa' }}>{enrichmentPct}%</p>
                 </div>
               </div>
@@ -603,22 +603,22 @@ export default function ProjectInsightDashboardPage() {
             </div>
 
             <div style={{ ...cardStyle, overflow: 'hidden' }}>
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--color-border)' }}>
-                <h2 className="text-sm font-bold text-[var(--color-text)]">Derniers jobs d'enrichissement IA</h2>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
+                <h2 className="text-sm font-bold text-white">Derniers jobs d'enrichissement IA</h2>
               </div>
               {!enrichmentJobs?.length ? (
-                <div className="py-10 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
+                <div className="py-10 text-center text-sm" style={{ color: '#6b7280' }}>
                   Aucun job d'enrichissement enregistré
                 </div>
               ) : (
                 enrichmentJobs.map((job: any, i: number) => (
                   <div key={job.id} className="px-5 py-4 flex items-center justify-between gap-4"
-                    style={{ borderBottom: i < enrichmentJobs.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                    style={{ borderBottom: i < enrichmentJobs.length - 1 ? '1px solid #1e2535' : 'none' }}>
                     <div>
-                      <p className="text-sm font-medium text-[var(--color-text)]">
+                      <p className="text-sm font-medium text-white">
                         {job.status} · {job.processed ?? 0} traités · {job.failed ?? 0} erreurs
                       </p>
-                      <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                      <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
                         {job.created_at
                           ? new Date(job.created_at).toLocaleString('fr-FR')
                           : '—'}
@@ -644,12 +644,12 @@ export default function ProjectInsightDashboardPage() {
             {feedItems.length === 0 ? (
               <div className="rounded-2xl py-16 text-center" style={cardStyle}>
                 <p className="text-4xl mb-3">📰</p>
-                <p className="text-sm font-medium text-[var(--color-text)] mb-1">Aucun insight disponible</p>
-                <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>
+                <p className="text-sm font-medium text-white mb-1">Aucun insight disponible</p>
+                <p className="text-xs mb-5" style={{ color: '#6b7280' }}>
                   Lancez l'enrichissement IA pour générer des insights
                 </p>
                 <Link to={`/projects/${projectId}/enriched`}
-                  className="inline-block text-sm font-semibold px-5 py-2 rounded-xl text-[var(--color-text)]"
+                  className="inline-block text-sm font-semibold px-5 py-2 rounded-xl text-white"
                   style={{ background: 'linear-gradient(135deg,#7c3aed,#a78bfa)' }}>
                   Enrichissement IA →
                 </Link>
@@ -657,10 +657,10 @@ export default function ProjectInsightDashboardPage() {
             ) : (
               <div style={{ ...cardStyle, overflow: 'hidden' }}>
                 <div className="px-5 py-4 flex items-start justify-between gap-4"
-                  style={{ borderBottom: '1px solid var(--color-border)' }}>
+                  style={{ borderBottom: '1px solid #1e2535' }}>
                   <div>
-                    <h2 className="text-sm font-bold text-[var(--color-text)]">Flux d'insights</h2>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                    <h2 className="text-sm font-bold text-white">Flux d'insights</h2>
+                    <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
                       {filteredFeedItems.length} résultat(s) affiché(s) sur {feedItems.length}
                     </p>
                   </div>
@@ -673,16 +673,16 @@ export default function ProjectInsightDashboardPage() {
                 </div>
 
                 <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-3"
-                  style={{ borderBottom: '1px solid var(--color-border)', background: 'var(--color-background)' }}>
+                  style={{ borderBottom: '1px solid #1e2535', background: '#0f1117' }}>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--color-subtle)' }}>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#4b5568' }}>
                       Source
                     </label>
                     <select
                       value={sourceFilter}
                       onChange={(e) => setSourceFilter(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg text-xs outline-none"
-                      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                      style={{ background: '#161b27', border: '1px solid #1e2535', color: 'white' }}
                     >
                       <option value="ALL">Toutes les sources</option>
                       {sourceOptions.map((source) => (
@@ -692,14 +692,14 @@ export default function ProjectInsightDashboardPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--color-subtle)' }}>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#4b5568' }}>
                       Score minimum
                     </label>
                     <select
                       value={minScore}
                       onChange={(e) => setMinScore(Number(e.target.value))}
                       className="w-full px-3 py-2 rounded-lg text-xs outline-none"
-                      style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+                      style={{ background: '#161b27', border: '1px solid #1e2535', color: 'white' }}
                     >
                       <option value={0}>0%</option>
                       <option value={20}>20%</option>
@@ -713,7 +713,7 @@ export default function ProjectInsightDashboardPage() {
                     <button
                       onClick={() => { setSourceFilter('ALL'); setMinScore(0); }}
                       className="w-full text-xs font-semibold px-3 py-2 rounded-lg transition"
-                      style={{ background: 'var(--color-border)', color: 'var(--color-muted)', border: '1px solid var(--color-border-strong)' }}
+                      style={{ background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}
                     >
                       Réinitialiser
                     </button>
@@ -722,8 +722,8 @@ export default function ProjectInsightDashboardPage() {
 
                 {filteredFeedItems.length === 0 ? (
                   <div className="py-16 text-center">
-                    <p className="text-sm font-medium text-[var(--color-text)] mb-1">Aucun résultat pour ces filtres</p>
-                    <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <p className="text-sm font-medium text-white mb-1">Aucun résultat pour ces filtres</p>
+                    <p className="text-xs" style={{ color: '#6b7280' }}>
                       Ajustez la source ou le score minimum
                     </p>
                   </div>
@@ -733,15 +733,15 @@ export default function ProjectInsightDashboardPage() {
                     const pct = Math.round((item.relevance_score ?? 0) * 100);
                     return (
                       <div key={item.id}
-                        className="px-5 py-4 flex items-start gap-3 hover:bg-[var(--color-surface-low)] transition"
-                        style={{ borderBottom: i < filteredFeedItems.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                        className="px-5 py-4 flex items-start gap-3 hover:bg-white/5 transition"
+                        style={{ borderBottom: i < filteredFeedItems.length - 1 ? '1px solid #1e2535' : 'none' }}>
                         <div className="w-2 h-2 rounded-full mt-2 shrink-0"
                           style={{ background: cfg.color, boxShadow: `0 0 4px ${cfg.color}` }} />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-[var(--color-text)] line-clamp-1 mb-1">
+                          <p className="text-sm font-semibold text-white line-clamp-1 mb-1">
                             {item.title ?? item.processed_item?.title ?? 'Sans titre'}
                           </p>
-                          <p className="text-xs line-clamp-2" style={{ color: 'var(--color-muted)' }}>
+                          <p className="text-xs line-clamp-2" style={{ color: '#6b7280' }}>
                             {item.summary ?? item.answer ?? 'Aucun résumé'}
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -757,7 +757,7 @@ export default function ProjectInsightDashboardPage() {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="text-sm font-bold mb-1" style={{ color: '#34d399' }}>{pct}%</p>
-                          <p className="text-[10px] mb-1" style={{ color: 'var(--color-subtle)' }}>
+                          <p className="text-[10px] mb-1" style={{ color: '#4b5568' }}>
                             {item.enriched_at
                               ? new Date(item.enriched_at).toLocaleDateString('fr-FR',
                                   { day: '2-digit', month: '2-digit', year: 'numeric' })

@@ -35,14 +35,14 @@ export default function RegisterPage() {
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-indigo-700 flex-col justify-between p-12">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-            <svg className="w-4 h-4 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
-          <span className="text-[var(--color-text)] font-bold text-xl">VeilleAI</span>
+          <span className="text-white font-bold text-xl">VeilleAI</span>
         </div>
         <div>
-          <h2 className="text-3xl font-bold text-[var(--color-text)] mb-4 leading-tight">
+          <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
             Commencez votre veille stratégique dès aujourd'hui
           </h2>
           <p className="text-blue-100 text-sm leading-relaxed">
@@ -52,7 +52,7 @@ export default function RegisterPage() {
         <div className="grid grid-cols-3 gap-4">
           {['Gratuit', 'Illimité', 'Temps réel'].map(f => (
             <div key={f} className="bg-white/10 rounded-xl p-4">
-              <p className="text-[var(--color-text)] text-sm font-medium">{f}</p>
+              <p className="text-white text-sm font-medium">{f}</p>
             </div>
           ))}
         </div>
@@ -61,7 +61,7 @@ export default function RegisterPage() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-1">Créer un compte</h1>
+            <h1 className="text-2xl font-bold text-white mb-1">Créer un compte</h1>
             <p className="text-slate-400 text-sm">Compte individuel — usage personnel</p>
           </div>
 
@@ -70,14 +70,14 @@ export default function RegisterPage() {
               <label className="block text-sm font-medium text-slate-300 mb-1.5">Nom complet</label>
               <input type="text" value={form.nom}
                 onChange={e => setForm({ ...form, nom: e.target.value })}
-                className="w-full bg-slate-800 border border-slate-700 text-[var(--color-text)] rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
+                className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
                 placeholder="Votre nom" required />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1.5">Email</label>
               <input type="email" value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
-                className="w-full bg-slate-800 border border-slate-700 text-[var(--color-text)] rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
+                className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
                 placeholder="vous@exemple.com" required />
             </div>
             <p className="text-xs text-slate-500">

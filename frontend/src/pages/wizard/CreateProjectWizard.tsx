@@ -97,12 +97,12 @@ export default function CreateProjectWizard() {
   }, [step, projectId, objectives, axes, hypotheses, perimeters, plans]);
 
   const inputStyle: React.CSSProperties = {
-    background: 'var(--color-background)', border: '1px solid var(--color-border)', color: 'var(--color-text)',
+    background: '#0f1117', border: '1px solid #1e2535', color: 'white',
     borderRadius: '0.75rem', padding: '0.625rem 1rem', fontSize: '0.875rem',
     width: '100%', outline: 'none',
   };
   const cardStyle: React.CSSProperties = {
-    background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '1rem', padding: '1.5rem',
+    background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem', padding: '1.5rem',
   };
 
   // ── Handlers ────────────────────────────────────────────────────────────────
@@ -270,7 +270,7 @@ export default function CreateProjectWizard() {
   );
 
   const label = (text: string) => (
-    <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--color-muted)' }}>{text}</label>
+    <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#9ca3af' }}>{text}</label>
   );
 
   return (
@@ -278,8 +278,8 @@ export default function CreateProjectWizard() {
       <div className="p-8 max-w-4xl mx-auto">
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>Sprint 2</p>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">Nouveau projet de veille</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>Configurez votre projet étape par étape</p>
+          <h1 className="text-2xl font-bold text-white">Nouveau projet de veille</h1>
+          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>Configurez votre projet étape par étape</p>
         </div>
 
         {/* Stepper */}
@@ -289,17 +289,17 @@ export default function CreateProjectWizard() {
               <div className="flex flex-col items-center">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
                   style={step === s.id
-                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
+                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
                     : step > s.id
                       ? { background: 'rgba(16,185,129,0.2)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)' }
-                      : { background: 'var(--color-border)', color: 'var(--color-muted)' }
+                      : { background: '#1e2535', color: '#6b7280' }
                   }>
                   {step > s.id ? '✓' : s.id}
                 </div>
-                <p className="text-xs mt-1 hidden md:block" style={{ color: step === s.id ? '#60a5fa' : 'var(--color-muted)' }}>{s.label}</p>
+                <p className="text-xs mt-1 hidden md:block" style={{ color: step === s.id ? '#60a5fa' : '#6b7280' }}>{s.label}</p>
               </div>
               {i < STEPS.length - 1 && (
-                <div className="w-6 h-0.5 mb-4" style={{ background: step > s.id ? '#34d399' : 'var(--color-border)' }} />
+                <div className="w-6 h-0.5 mb-4" style={{ background: step > s.id ? '#34d399' : '#1e2535' }} />
               )}
             </div>
           ))}
@@ -314,7 +314,7 @@ export default function CreateProjectWizard() {
         {/* ── STEP 1 : PROJET ── */}
         {step === 1 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-6">Informations du projet</h2>
+            <h2 className="text-lg font-bold text-white mb-6">Informations du projet</h2>
             <div className="mb-4">
               <ProjectCopilot mode="generate"
                 onGenerated={(data) => {
@@ -364,7 +364,7 @@ Réponds uniquement au format JSON : { "options": ["option 1", "option 2", "opti
             </div>
             <div className="flex justify-end mt-6">
               <button onClick={handleCreateProject} disabled={loading}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', opacity: loading ? 0.5 : 1 }}>
                 {loading ? 'Création...' : 'Créer le projet →'}
               </button>
@@ -375,15 +375,15 @@ Réponds uniquement au format JSON : { "options": ["option 1", "option 2", "opti
         {/* ── STEP 2 : OBJECTIFS ── */}
         {step === 2 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Objectifs stratégiques</h2>
-            <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>Définissez le "pourquoi" de votre veille (max 5 objectifs)</p>
+            <h2 className="text-lg font-bold text-white mb-2">Objectifs stratégiques</h2>
+            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Définissez le "pourquoi" de votre veille (max 5 objectifs)</p>
             <div className="space-y-2 mb-5">
               {objectives.map((obj: any, i: number) => (
                 <div key={obj.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
                   style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.15)' }}>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full shrink-0"
                     style={{ background: 'rgba(59,130,246,0.2)', color: '#60a5fa' }}>O{i + 1}</span>
-                  <p className="text-sm text-[var(--color-text)] flex-1">{obj.content}</p>
+                  <p className="text-sm text-white flex-1">{obj.content}</p>
                   <DeleteBtn onClick={() => handleDeleteObjective(obj.id)} />
                 </div>
               ))}
@@ -409,7 +409,7 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                   placeholder="Ex: Surveiller les tendances IA en Europe"
                   onKeyDown={e => e.key === 'Enter' && handleAddObjective()} />
                 <button onClick={handleAddObjective} disabled={loading}
-                  className="px-4 py-2 rounded-xl text-sm font-bold text-[var(--color-text)] shrink-0"
+                  className="px-4 py-2 rounded-xl text-sm font-bold text-white shrink-0"
                   style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>+ Ajouter</button>
               </div>
               </>
@@ -420,10 +420,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
               </p>
             )}
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={next} disabled={objectives.length === 0}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
-                style={{ background: objectives.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : 'var(--color-border)', opacity: objectives.length === 0 ? 0.5 : 1 }}>
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
+                style={{ background: objectives.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: objectives.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -433,8 +433,8 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
         {/* ── STEP 3 : AXES ── */}
         {step === 3 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Axes d'analyse</h2>
-            <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>Associez des axes à chaque objectif (max 5 par objectif)</p>
+            <h2 className="text-lg font-bold text-white mb-2">Axes d'analyse</h2>
+            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Associez des axes à chaque objectif (max 5 par objectif)</p>
             <div className="space-y-4 mb-5">
               {objectives.map((obj: any, oi: number) => {
                 const objAxes = axes.filter((a: any) => a.objective_id === obj.id);
@@ -451,9 +451,9 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                         <div key={axe.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
                           style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)' }}>
                           <div className="flex-1">
-                            <p className="text-sm font-semibold text-[var(--color-text)]">{axe.name}</p>
+                            <p className="text-sm font-semibold text-white">{axe.name}</p>
                             {axe.description && (
-                              <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>{axe.description}</p>
+                              <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>{axe.description}</p>
                             )}
                           </div>
                           <DeleteBtn onClick={() => handleDeleteAxe(axe.id, axe.objective_id)} />
@@ -506,16 +506,16 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
                   placeholder="Description optionnelle" />
               </div>
               <button onClick={handleAddAxe} disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                 + Ajouter l'axe
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={next} disabled={axes.length === 0}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
-                style={{ background: axes.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : 'var(--color-border)', opacity: axes.length === 0 ? 0.5 : 1 }}>
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
+                style={{ background: axes.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: axes.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -525,8 +525,8 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
         {/* ── STEP 4 : HYPOTHÈSES ── */}
         {step === 4 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Hypothèses stratégiques</h2>
-            <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>Suppositions à tester par la collecte</p>
+            <h2 className="text-lg font-bold text-white mb-2">Hypothèses stratégiques</h2>
+            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Suppositions à tester par la collecte</p>
             <div className="space-y-2 mb-5">
               {hypotheses.map((hyp: any) => {
                 const axe = axes.find((a: any) => a.id === hyp.axis_id);
@@ -535,7 +535,7 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
                     style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)' }}>
                     <div className="flex-1">
                       <p className="text-xs mb-0.5" style={{ color: '#34d399' }}>Axe : {axe?.name}</p>
-                      <p className="text-sm text-[var(--color-text)]">{hyp.content}</p>
+                      <p className="text-sm text-white">{hyp.content}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <RefineButton hypothesis={hyp.content}
@@ -582,16 +582,16 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
                   placeholder="Ex: Les LLM vont dominer le marché IA en 2026" />
               </div>
               <button onClick={handleAddHypothesis} disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                 + Ajouter l'hypothèse
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={next} disabled={hypotheses.length === 0}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
-                style={{ background: hypotheses.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : 'var(--color-border)', opacity: hypotheses.length === 0 ? 0.5 : 1 }}>
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
+                style={{ background: hypotheses.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: hypotheses.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -601,8 +601,8 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
         {/* ── STEP 5 : PÉRIMÈTRES ── */}
         {step === 5 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Périmètres</h2>
-            <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>Définissez les périmètres géographiques et sectoriels</p>
+            <h2 className="text-lg font-bold text-white mb-2">Périmètres</h2>
+            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Définissez les périmètres géographiques et sectoriels</p>
             <div className="space-y-2 mb-5">
               {perimeters.map((p: any) => (
                 <div key={p.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
@@ -612,7 +612,7 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
                       ? { background: 'rgba(59,130,246,0.15)', color: '#60a5fa' }
                       : { background: 'rgba(139,92,246,0.15)', color: '#a78bfa' }
                     }>{p.type === 'GEOGRAPHIC' ? 'GEO' : 'SEC'}</span>
-                  <p className="text-sm text-[var(--color-text)] flex-1">{p.name}</p>
+                  <p className="text-sm text-white flex-1">{p.name}</p>
                   <DeleteBtn onClick={() => handleDeletePerimeter(p.id)} />
                 </div>
               ))}
@@ -635,15 +635,15 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
                 </div>
               </div>
               <button onClick={handleAddPerimeter} disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                 + Ajouter le périmètre
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={next}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
                 Suivant →
               </button>
@@ -654,15 +654,15 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
         {/* ── STEP 6 : PLANS DE COLLECTE ── */}
         {step === 6 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Plans de collecte</h2>
-            <p className="text-xs mb-5" style={{ color: 'var(--color-muted)' }}>Configurez les questions et stratégies de collecte par hypothèse</p>
+            <h2 className="text-lg font-bold text-white mb-2">Plans de collecte</h2>
+            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Configurez les questions et stratégies de collecte par hypothèse</p>
             <div className="space-y-2 mb-5">
               {plans.map((plan: any) => (
                 <div key={plan.id} className="flex items-start gap-3 px-4 py-3 rounded-xl"
                   style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.15)' }}>
                     <div className="flex-1">
-                      <p className="text-sm font-semibold text-[var(--color-text)] mb-1">{plan.question}</p>
-                      <div className="flex gap-3 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      <p className="text-sm font-semibold text-white mb-1">{plan.question}</p>
+                      <div className="flex gap-3 text-xs" style={{ color: '#6b7280' }}>
                         <span>{plan.frequency}</span>
                         <span>{plan.sources?.length || 0} source(s)</span>
                         <span>{plan.keywords?.length || 0} mot(s)-clé(s)</span>
@@ -728,15 +728,15 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
               </div>
 
               {/* Sources */}
-              <div className="rounded-xl p-4" style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)' }}>
+              <div className="rounded-xl p-4" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
                 {label('Sources de collecte')}
                 <div className="space-y-2 mb-3">
                   {planForm.sources.map((s: any, i: number) => (
                     <div key={i} className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg"
                       style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.15)' }}>
                       <span className="font-bold shrink-0" style={{ color: '#60a5fa' }}>{s.source_type}</span>
-                      <span className="text-[var(--color-text)] shrink-0">{s.source_label}</span>
-                      {s.source_url && <span className="truncate flex-1" style={{ color: 'var(--color-muted)' }}>{s.source_url}</span>}
+                      <span className="text-white shrink-0">{s.source_label}</span>
+                      {s.source_url && <span className="truncate flex-1" style={{ color: '#6b7280' }}>{s.source_url}</span>}
                       <button onClick={() => setPlanForm({ ...planForm, sources: planForm.sources.filter((_: any, j: number) => j !== i) })}
                         style={{ color: '#ef4444' }}>×</button>
                     </div>
@@ -789,13 +789,13 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                       setPlanForm({ ...planForm, sources: [...planForm.sources, { ...sourceForm }] });
                       setSourceForm({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY' });
                     }
-                  }} className="w-full py-2 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                  }} className="w-full py-2 rounded-xl text-sm font-bold text-white"
                     style={{ background: '#3b82f6' }}>+ Ajouter la source</button>
                 </div>
               </div>
 
               {/* Mots-clés */}
-              <div className="rounded-xl p-4" style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)' }}>
+              <div className="rounded-xl p-4" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
                 {label('Mots-clés de filtrage')}
                 <div className="grid grid-cols-2 gap-4 mb-3">
                   <div>
@@ -845,22 +845,22 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                       setPlanForm({ ...planForm, keywords: [...planForm.keywords, { ...kwForm }] });
                       setKwForm({ keyword: '', keyword_type: kwForm.keyword_type });
                     }
-                  }} className="px-3 py-2 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                  }} className="px-3 py-2 rounded-xl text-sm font-bold text-white"
                     style={{ background: '#6366f1' }}>+</button>
                 </div>
               </div>
 
               <button onClick={handleCreatePlan} disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', opacity: loading ? 0.5 : 1 }}>
                 {loading ? 'Création...' : '+ Créer le plan de collecte'}
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={next} disabled={plans.length === 0}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
-                style={{ background: plans.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : 'var(--color-border)', opacity: plans.length === 0 ? 0.5 : 1 }}>
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
+                style={{ background: plans.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: plans.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -870,16 +870,16 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
         {/* ── STEP 7 : STAKEHOLDERS ── */}
         {step === 7 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-2">Parties prenantes</h2>
-            <p className="text-xs mb-6" style={{ color: 'var(--color-muted)' }}>Optionnel — peuvent être ajoutés depuis la page du projet</p>
-            <div className="rounded-xl p-4 text-center" style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)' }}>
-              <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+            <h2 className="text-lg font-bold text-white mb-2">Parties prenantes</h2>
+            <p className="text-xs mb-6" style={{ color: '#6b7280' }}>Optionnel — peuvent être ajoutés depuis la page du projet</p>
+            <div className="rounded-xl p-4 text-center" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <p className="text-sm" style={{ color: '#6b7280' }}>
                 Les stakeholders peuvent être ajoutés depuis la page du projet après sa création.
               </p>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
-              <button onClick={next} className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={next} className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>Suivant →</button>
             </div>
           </div>
@@ -888,7 +888,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
         {/* ── STEP 8 : RÉVISION ── */}
         {step === 8 && (
           <div style={cardStyle}>
-            <h2 className="text-lg font-bold text-[var(--color-text)] mb-6">Révision du projet</h2>
+            <h2 className="text-lg font-bold text-white mb-6">Révision du projet</h2>
             <div className="space-y-3">
               {[
                 { label: 'Projet',           value: projectForm.nom,                                                         color: '#60a5fa' },
@@ -900,8 +900,8 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                 { label: 'Plans de collecte',count: plans.length,       color: '#34d399' },
               ].map((item: any, i: number) => (
                 <div key={i} className="flex items-center justify-between px-4 py-3 rounded-xl"
-                  style={{ background: 'var(--color-background)', border: '1px solid var(--color-border)' }}>
-                  <p className="text-sm font-medium text-[var(--color-text)]">{item.label}</p>
+                  style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                  <p className="text-sm font-medium text-white">{item.label}</p>
                   {item.value
                     ? <p className="text-sm font-bold" style={{ color: item.color }}>{item.value}</p>
                     : <span className="text-sm font-bold px-3 py-1 rounded-full"
@@ -914,12 +914,12 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
             </div>
             <div className="mt-5 p-4 rounded-xl" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
               <p className="text-sm font-semibold" style={{ color: '#34d399' }}>Projet prêt pour la collecte</p>
-              <p className="text-xs mt-1" style={{ color: 'var(--color-muted)' }}>Vous pouvez maintenant lancer la collecte depuis la page du projet.</p>
+              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>Vous pouvez maintenant lancer la collecte depuis la page du projet.</p>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--color-border)', color: 'var(--color-muted)' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
               <button onClick={handleFinish}
-                className="px-6 py-2.5 rounded-xl text-sm font-bold text-[var(--color-text)]"
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#10b981,#059669)' }}>
                 Accéder au projet →
               </button>

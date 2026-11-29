@@ -10,7 +10,7 @@ import { analyseService, reportsService } from '../../services/api';
 import type { HypothesisImpact } from '../../types';
 
 const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
-  OPEN:                { label: 'Ouverte',           color: 'var(--color-muted)' },
+  OPEN:                { label: 'Ouverte',           color: '#9ca3af' },
   PARTIALLY_SUPPORTED: { label: 'Part. supportée',   color: '#fbbf24' },
   SUPPORTED:           { label: 'Supportée',         color: '#34d399' },
   CONTRADICTED:        { label: 'Contredite',        color: '#f87171' },
@@ -18,8 +18,8 @@ const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
 };
 
 const TOOLTIP_STYLE = {
-  background: 'var(--color-border)', border: '1px solid #94a3b8',
-  borderRadius: '0.5rem', color: 'var(--color-text)', fontSize: '0.75rem',
+  background: '#1e2535', border: '1px solid #374151',
+  borderRadius: '0.5rem', color: '#e5e7eb', fontSize: '0.75rem',
 };
 
 type SentimentFilter = 'TOUS' | 'POSITIF' | 'NEGATIF' | 'NEUTRE';
@@ -61,7 +61,7 @@ export default function AnalysePage() {
   const sentimentPie = [
     { name: 'Positif', value: stats?.POSITIF ?? dashboard?.sentiments?.POSITIF ?? 0, color: '#34d399' },
     { name: 'Négatif', value: stats?.NEGATIF ?? dashboard?.sentiments?.NEGATIF ?? 0, color: '#f87171' },
-    { name: 'Neutre', value: stats?.NEUTRE ?? dashboard?.sentiments?.NEUTRE ?? 0, color: 'var(--color-muted)' },
+    { name: 'Neutre', value: stats?.NEUTRE ?? dashboard?.sentiments?.NEUTRE ?? 0, color: '#9ca3af' },
   ].filter(d => d.value > 0);
 
   const impactBar = Object.entries(IMPACT_CFG).map(([key, cfg]) => ({
@@ -87,14 +87,14 @@ export default function AnalysePage() {
   };
 
   const cardStyle: React.CSSProperties = {
-    background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '1rem',
+    background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem',
   };
 
   return (
     <Layout>
       <div className="p-8 max-w-6xl mx-auto">
         <div className="mb-1">
-          <Link to={`/projects/${projectId}`} className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+          <Link to={`/projects/${projectId}`} className="text-xs font-medium" style={{ color: '#6b7280' }}>
             ← Retour au projet
           </Link>
         </div>
@@ -102,13 +102,13 @@ export default function AnalysePage() {
         <div className="flex items-start justify-between mb-8">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold text-[var(--color-text)]">Analyse stratégique</h1>
+              <h1 className="text-2xl font-bold text-white">Analyse stratégique</h1>
               <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                 style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>
                 Sprint 7
               </span>
             </div>
-            <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+            <p className="text-sm" style={{ color: '#6b7280' }}>
               Synthèse IA, hypothèses, entités et tendances sémantiques
             </p>
           </div>
@@ -137,7 +137,7 @@ export default function AnalysePage() {
           ].map(s => (
             <div key={s.label} className="rounded-2xl p-4" style={cardStyle}>
               <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest mt-1" style={{ color: 'var(--color-muted)' }}>{s.label}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest mt-1" style={{ color: '#6b7280' }}>{s.label}</p>
             </div>
           ))}
         </div>
@@ -145,11 +145,11 @@ export default function AnalysePage() {
         {/* Graphiques */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <div style={{ ...cardStyle, padding: '1.5rem' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-subtle)' }}>
+            <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#4b5568' }}>
               Répartition des sentiments
             </p>
             {sentimentPie.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-sm" style={{ color: 'var(--color-subtle)' }}>
+              <div className="h-44 flex items-center justify-center text-sm" style={{ color: '#4b5568' }}>
                 Aucune donnée
               </div>
             ) : (
@@ -161,25 +161,25 @@ export default function AnalysePage() {
                     ))}
                   </Pie>
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Legend wrapperStyle={{ fontSize: '10px', color: 'var(--color-muted)' }} iconType="circle" iconSize={8} />
+                  <Legend wrapperStyle={{ fontSize: '10px', color: '#9ca3af' }} iconType="circle" iconSize={8} />
                 </PieChart>
               </ResponsiveContainer>
             )}
           </div>
 
           <div style={{ ...cardStyle, padding: '1.5rem' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-subtle)' }}>
+            <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#4b5568' }}>
               Impact sur les hypothèses
             </p>
             {impactBar.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-sm" style={{ color: 'var(--color-subtle)' }}>
+              <div className="h-44 flex items-center justify-center text-sm" style={{ color: '#4b5568' }}>
                 Lancez l'enrichissement IA
               </div>
             ) : (
               <ResponsiveContainer width="100%" height={176}>
                 <BarChart data={impactBar}>
-                  <XAxis dataKey="name" tick={{ fill: 'var(--color-muted)', fontSize: 9 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: 'var(--color-muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="name" tick={{ fill: '#6b7280', fontSize: 9 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: '#6b7280', fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                     {impactBar.map((entry, i) => (
@@ -203,8 +203,8 @@ export default function AnalysePage() {
               onClick={() => setActiveTab(tab.key as typeof activeTab)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
-                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
+                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
               {tab.label}
             </button>
           ))}
@@ -213,23 +213,23 @@ export default function AnalysePage() {
         {activeTab === 'hypotheses' && (
           <div style={{ ...cardStyle, overflow: 'hidden' }} className="mb-6">
             {dashLoading ? (
-              <div className="py-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>Chargement...</div>
+              <div className="py-12 text-center text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
             ) : hypotheses.length === 0 ? (
-              <div className="py-12 text-center text-sm" style={{ color: 'var(--color-muted)' }}>Aucune hypothèse évaluée</div>
+              <div className="py-12 text-center text-sm" style={{ color: '#6b7280' }}>Aucune hypothèse évaluée</div>
             ) : (
               hypotheses.map((hyp: any, i: number) => {
                 const cfg = IMPACT_CFG[hyp.status as HypothesisImpact] ?? IMPACT_CFG.OPEN;
                 const conf = Math.round((hyp.confidence ?? 0) * 100);
                 return (
                   <div key={hyp.id} className="px-6 py-4"
-                    style={{ borderBottom: i < hypotheses.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                    style={{ borderBottom: i < hypotheses.length - 1 ? '1px solid #1e2535' : 'none' }}>
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
-                        <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: 'var(--color-muted)' }}>
+                        <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: '#6b7280' }}>
                           {hyp.objective} · {hyp.axe}
                         </p>
-                        <p className="text-sm text-[var(--color-text)]">{hyp.content}</p>
-                        <p className="text-xs mt-1" style={{ color: 'var(--color-muted)' }}>
+                        <p className="text-sm text-white">{hyp.content}</p>
+                        <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
                           {hyp.evidence_count} preuve(s) · {hyp.support_count} pour · {hyp.against_count} contre
                         </p>
                       </div>
@@ -251,11 +251,11 @@ export default function AnalysePage() {
         {activeTab === 'entities' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div style={{ ...cardStyle, padding: '1.5rem' }}>
-              <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-subtle)' }}>
+              <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#4b5568' }}>
                 Top entités
               </p>
               {topEntities.length === 0 ? (
-                <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Aucune entité extraite</p>
+                <p className="text-sm" style={{ color: '#6b7280' }}>Aucune entité extraite</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {topEntities.map((e: { name: string; count: number }) => (
@@ -268,11 +268,11 @@ export default function AnalysePage() {
               )}
             </div>
             <div style={{ ...cardStyle, padding: '1.5rem' }}>
-              <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-subtle)' }}>
+              <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#4b5568' }}>
                 Top sujets
               </p>
               {topTopics.length === 0 ? (
-                <p className="text-sm" style={{ color: 'var(--color-muted)' }}>Aucun sujet identifié</p>
+                <p className="text-sm" style={{ color: '#6b7280' }}>Aucun sujet identifié</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {topTopics.map((t: { name: string; count: number }) => (
@@ -294,8 +294,8 @@ export default function AnalysePage() {
                 <button key={f} onClick={() => { setSentFilter(f); setPage(1); }}
                   className="px-4 py-1.5 rounded-xl text-sm font-semibold transition"
                   style={sentFilter === f
-                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
-                    : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
+                    : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
                   {f === 'TOUS' ? 'Tous' : f.charAt(0) + f.slice(1).toLowerCase()}
                 </button>
               ))}
@@ -303,11 +303,11 @@ export default function AnalysePage() {
 
             <div className="rounded-2xl overflow-hidden" style={cardStyle}>
               {isLoading ? (
-                <div className="py-16 text-center text-sm" style={{ color: 'var(--color-muted)' }}>Chargement...</div>
+                <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
               ) : items.length === 0 ? (
                 <div className="py-16 text-center">
-                  <p className="text-sm font-medium text-[var(--color-text)] mb-1">Aucun résultat</p>
-                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                  <p className="text-sm font-medium text-white mb-1">Aucun résultat</p>
+                  <p className="text-xs" style={{ color: '#6b7280' }}>
                     Lancez l'enrichissement IA depuis la page du projet
                   </p>
                 </div>
@@ -317,9 +317,9 @@ export default function AnalysePage() {
                   const pct = Math.round((r.relevance_score ?? 0) * 100);
                   return (
                     <div key={r.id} className="px-6 py-5"
-                      style={{ borderBottom: i < items.length - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                      style={{ borderBottom: i < items.length - 1 ? '1px solid #1e2535' : 'none' }}>
                       <div className="flex items-start justify-between gap-4 mb-2">
-                        <h3 className="text-sm font-semibold text-[var(--color-text)] leading-snug flex-1">
+                        <h3 className="text-sm font-semibold text-white leading-snug flex-1">
                           {r.title ?? r.processed_item?.title ?? 'Sans titre'}
                         </h3>
                         <span className="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
@@ -328,7 +328,7 @@ export default function AnalysePage() {
                         </span>
                       </div>
                       {r.summary && (
-                        <p className="text-xs leading-relaxed mb-2" style={{ color: 'var(--color-muted)' }}>{r.summary}</p>
+                        <p className="text-xs leading-relaxed mb-2" style={{ color: '#9ca3af' }}>{r.summary}</p>
                       )}
                       {r.answer && (
                         <p className="text-xs leading-relaxed mb-3 italic" style={{ color: '#a5b4fc' }}>
@@ -337,7 +337,7 @@ export default function AnalysePage() {
                       )}
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold" style={{ color: '#34d399' }}>{pct}% pertinence</span>
-                        <p className="text-xs" style={{ color: 'var(--color-subtle)' }}>
+                        <p className="text-xs" style={{ color: '#4b5568' }}>
                           {new Date(r.enriched_at).toLocaleDateString('fr-FR')}
                         </p>
                       </div>
@@ -351,13 +351,13 @@ export default function AnalysePage() {
               <div className="flex items-center justify-center gap-3 mt-6">
                 <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
                   className="px-4 py-2 rounded-xl text-sm font-medium"
-                  style={{ background: 'var(--color-surface)', color: page === 1 ? 'var(--color-subtle)' : 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                  style={{ background: '#161b27', color: page === 1 ? '#4b5568' : '#9ca3af', border: '1px solid #1e2535' }}>
                   Précédent
                 </button>
-                <span className="text-sm" style={{ color: 'var(--color-muted)' }}>Page {page} / {data.totalPages}</span>
+                <span className="text-sm" style={{ color: '#6b7280' }}>Page {page} / {data.totalPages}</span>
                 <button onClick={() => setPage(p => Math.min(data.totalPages, p + 1))} disabled={page === data.totalPages}
                   className="px-4 py-2 rounded-xl text-sm font-medium"
-                  style={{ background: 'var(--color-surface)', color: page === data.totalPages ? 'var(--color-subtle)' : 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                  style={{ background: '#161b27', color: page === data.totalPages ? '#4b5568' : '#9ca3af', border: '1px solid #1e2535' }}>
                   Suivant
                 </button>
               </div>

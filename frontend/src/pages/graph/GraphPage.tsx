@@ -77,7 +77,7 @@ export default function GraphPage() {
             ...wrapText,
             width: 280,
             background: '#1e293b',
-            color: 'var(--color-text)',
+            color: 'white',
             border: '2px solid #3b82f6',
             borderRadius: '8px',
             padding: '12px 16px',
@@ -100,7 +100,7 @@ export default function GraphPage() {
               ...wrapText,
               width: 260,
               background: perim.type === 'GEOGRAPHIC' ? '#f59e0b' : '#ec4899',
-              color: 'var(--color-text)',
+              color: 'white',
               border: 'none',
               borderRadius: '8px',
               padding: '10px 14px',
@@ -128,7 +128,7 @@ export default function GraphPage() {
               ...wrapText,
               width: 320,
               background: '#3b82f6',
-              color: 'var(--color-text)',
+              color: 'white',
               border: 'none',
               borderRadius: '8px',
               padding: '10px 14px',
@@ -157,7 +157,7 @@ export default function GraphPage() {
                 ...wrapText,
                 width: 260,
                 background: '#8b5cf6',
-                color: 'var(--color-text)',
+                color: 'white',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '10px 14px',
@@ -177,7 +177,7 @@ export default function GraphPage() {
             let hypY = axeY + 60;
 
             (axe.hypotheses || []).forEach((hyp: any) => {
-              const color = hypStatusColors[hyp.statut] || 'var(--color-muted)';
+              const color = hypStatusColors[hyp.statut] || '#6b7280';
               allNodes.push({
                 id: `hyp-${hyp.id}`,
                 position: { x: hypX, y: hypY },
@@ -186,7 +186,7 @@ export default function GraphPage() {
                   ...wrapText,
                   width: 320,
                   background: color,
-                  color: 'var(--color-text)',
+                  color: 'white',
                   border: 'none',
                   borderRadius: '8px',
                   padding: '8px 12px',
@@ -235,12 +235,12 @@ export default function GraphPage() {
       <div className="p-8">
         <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-bold text-[var(--color-text)]">
+            <h1 className="text-xl font-bold text-white">
               {scope === 'project' && activeProjectName
                 ? `Arborescence — ${activeProjectName}`
                 : 'Arborescence des projets'}
             </h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
+            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
               Visualisation : Projet → Objectif → Axe → Hypothèse
             </p>
           </div>
@@ -251,7 +251,7 @@ export default function GraphPage() {
               className="text-xs font-semibold px-3 py-2 rounded-lg transition"
               style={scope === 'project'
                 ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
-                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}
+                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
             >
               Projet consulté
             </button>
@@ -260,7 +260,7 @@ export default function GraphPage() {
               className="text-xs font-semibold px-3 py-2 rounded-lg transition"
               style={scope === 'all'
                 ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
-                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}
+                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
             >
               Tous les projets
             </button>
@@ -270,16 +270,16 @@ export default function GraphPage() {
         {loading ? (
           <div
             className="h-[calc(100vh-250px)] rounded-xl flex items-center justify-center"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+            style={{ background: '#161b27', border: '1px solid #1e2535' }}
           >
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500" />
           </div>
         ) : noProjectFound ? (
           <div
             className="h-[calc(100vh-250px)] rounded-xl flex flex-col items-center justify-center gap-3"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+            style={{ background: '#161b27', border: '1px solid #1e2535' }}
           >
-            <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+            <p className="text-sm" style={{ color: '#9ca3af' }}>
               Aucune arborescence disponible pour ce projet.
             </p>
             <button
@@ -293,7 +293,7 @@ export default function GraphPage() {
         ) : (
           <div
             className="h-[calc(100vh-250px)] rounded-xl"
-            style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+            style={{ background: '#161b27', border: '1px solid #1e2535' }}
           >
             <ReactFlow
               nodes={nodes}
@@ -317,35 +317,35 @@ export default function GraphPage() {
         <div className="flex items-center gap-6 text-sm flex-wrap mt-4">
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full" style={{ background: '#1e293b', border: '2px solid #3b82f6' }} />
-            <span style={{ color: 'var(--color-muted)' }}>Projet</span>
+            <span style={{ color: '#9ca3af' }}>Projet</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-blue-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Objectif</span>
+            <span style={{ color: '#9ca3af' }}>Objectif</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-purple-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Axe</span>
+            <span style={{ color: '#9ca3af' }}>Axe</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-emerald-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Hyp. validée</span>
+            <span style={{ color: '#9ca3af' }}>Hyp. validée</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: 'var(--color-muted)' }}>En cours</span>
+            <span style={{ color: '#9ca3af' }}>En cours</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-red-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Invalidée</span>
+            <span style={{ color: '#9ca3af' }}>Invalidée</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Périmètre géo.</span>
+            <span style={{ color: '#9ca3af' }}>Périmètre géo.</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-pink-500" />
-            <span style={{ color: 'var(--color-muted)' }}>Périmètre sectoriel</span>
+            <span style={{ color: '#9ca3af' }}>Périmètre sectoriel</span>
           </div>
         </div>
       </div>

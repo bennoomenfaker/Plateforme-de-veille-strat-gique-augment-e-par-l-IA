@@ -153,18 +153,18 @@ export default function DashboardPage() {
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>
               Tableau de bord
             </p>
-            <h1 className="text-2xl font-bold text-[var(--color-text)]">Bonjour, {user?.nom}</h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--color-muted)' }}>
+            <h1 className="text-2xl font-bold text-white">Bonjour, {user?.nom}</h1>
+            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
               Vue consolidée de votre activité de veille
             </p>
           </div>
           <button
             onClick={() => setShowSettings(!showSettings)}
             className="p-2 rounded-xl transition"
-            style={{ background: 'var(--color-border)', border: '1px solid #94a3b8' }}
+            style={{ background: '#1e2535', border: '1px solid #374151' }}
             title="Personnaliser le dashboard"
           >
-            <svg className="w-5 h-5" style={{ color: 'var(--color-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" style={{ color: '#9ca3af' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
@@ -173,13 +173,13 @@ export default function DashboardPage() {
 
         {/* Widget settings panel */}
         {showSettings && (
-          <div className="mb-6 rounded-2xl p-4" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--color-muted)' }}>
+          <div className="mb-6 rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+            <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>
               Personnaliser les widgets
             </p>
             <div className="space-y-2">
               {widgets.map((w, i) => (
-                <div key={w.id} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{ background: 'var(--color-border)' }}>
+                <div key={w.id} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{ background: '#1e2535' }}>
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
                       type="checkbox"
@@ -188,18 +188,18 @@ export default function DashboardPage() {
                       className="w-4 h-4 rounded"
                       style={{ accentColor: '#3b82f6' }}
                     />
-                    <span className="text-sm text-[var(--color-text)]">{w.label}</span>
+                    <span className="text-sm text-white">{w.label}</span>
                   </label>
                   <div className="flex gap-1">
                     <button onClick={() => moveWidget(w.id, 'up')} disabled={i === 0}
-                      className="p-1 rounded-lg disabled:opacity-30" style={{ background: 'var(--color-surface)' }}>
-                      <svg className="w-3.5 h-3.5" style={{ color: 'var(--color-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      className="p-1 rounded-lg disabled:opacity-30" style={{ background: '#161b27' }}>
+                      <svg className="w-3.5 h-3.5" style={{ color: '#9ca3af' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
                       </svg>
                     </button>
                     <button onClick={() => moveWidget(w.id, 'down')} disabled={i === widgets.length - 1}
-                      className="p-1 rounded-lg disabled:opacity-30" style={{ background: 'var(--color-surface)' }}>
-                      <svg className="w-3.5 h-3.5" style={{ color: 'var(--color-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      className="p-1 rounded-lg disabled:opacity-30" style={{ background: '#161b27' }}>
+                      <svg className="w-3.5 h-3.5" style={{ color: '#9ca3af' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </button>
@@ -216,8 +216,8 @@ export default function DashboardPage() {
             <button key={p} onClick={() => setPeriod(p)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={period === p
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }
-                : { background: 'var(--color-surface)', color: 'var(--color-muted)', border: '1px solid var(--color-border)' }}>
+                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
+                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
               {periodLabel(p)}
             </button>
           ))}
@@ -226,29 +226,29 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
                 className="px-3 py-1.5 rounded-xl text-sm"
-                style={{ background: 'var(--color-border)', color: 'var(--color-text)', border: '1px solid #94a3b8' }} />
-              <span style={{ color: 'var(--color-muted)' }}>→</span>
+                style={{ background: '#1e2535', color: '#e5e7eb', border: '1px solid #374151' }} />
+              <span style={{ color: '#6b7280' }}>→</span>
               <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
                 className="px-3 py-1.5 rounded-xl text-sm"
-                style={{ background: 'var(--color-border)', color: 'var(--color-text)', border: '1px solid #94a3b8' }} />
+                style={{ background: '#1e2535', color: '#e5e7eb', border: '1px solid #374151' }} />
             </div>
           )}
 
           <label className="flex items-center gap-2 ml-4 cursor-pointer">
             <input type="checkbox" checked={compareMode} onChange={e => setCompareMode(e.target.checked)}
               className="w-4 h-4 rounded" style={{ accentColor: '#3b82f6' }} />
-            <span className="text-xs font-semibold" style={{ color: 'var(--color-muted)' }}>Comparer</span>
+            <span className="text-xs font-semibold" style={{ color: '#9ca3af' }}>Comparer</span>
           </label>
 
           {compareMode && (
             <div className="flex items-center gap-2">
               <input type="date" value={compareStart} onChange={e => setCompareStart(e.target.value)}
                 className="px-3 py-1.5 rounded-xl text-sm"
-                style={{ background: 'var(--color-border)', color: 'var(--color-text)', border: '1px solid #94a3b8' }} />
-              <span style={{ color: 'var(--color-muted)' }}>→</span>
+                style={{ background: '#1e2535', color: '#e5e7eb', border: '1px solid #374151' }} />
+              <span style={{ color: '#6b7280' }}>→</span>
               <input type="date" value={compareEnd} onChange={e => setCompareEnd(e.target.value)}
                 className="px-3 py-1.5 rounded-xl text-sm"
-                style={{ background: 'var(--color-border)', color: 'var(--color-text)', border: '1px solid #94a3b8' }} />
+                style={{ background: '#1e2535', color: '#e5e7eb', border: '1px solid #374151' }} />
             </div>
           )}
         </div>
@@ -259,19 +259,19 @@ export default function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>
               Projets actifs
             </p>
-            <p className="text-3xl font-bold text-[var(--color-text)]">{allProjects.filter(p => p.isActive).length}</p>
+            <p className="text-3xl font-bold text-white">{allProjects.filter(p => p.isActive).length}</p>
           </div>
           <div className="rounded-2xl p-5 relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#065f46,#047857)' }}>
             <p className="text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>
               Alertes non lues
             </p>
-            <p className="text-3xl font-bold text-[var(--color-text)]">{alertsData?.unread || 0}</p>
+            <p className="text-3xl font-bold text-white">{alertsData?.unread || 0}</p>
           </div>
           <div className="rounded-2xl p-5 relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#be123c,#e11d48)' }}>
             <p className="text-xs font-medium uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>
               Compte
             </p>
-            <p className="text-3xl font-bold text-[var(--color-text)]">{user?.type_utilisateur === 'INDIVIDUEL' ? 'Individuel' : 'Organisation'}</p>
+            <p className="text-3xl font-bold text-white">{user?.type_utilisateur === 'INDIVIDUEL' ? 'Individuel' : 'Organisation'}</p>
           </div>
         </div>
 
@@ -304,13 +304,13 @@ export default function DashboardPage() {
         )}
 
         {/* Insight Engine */}
-        <div className="rounded-2xl p-6 mt-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
+        <div className="rounded-2xl p-6 mt-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--color-muted)' }}>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
                 Insight Engine
               </p>
-              <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-subtle)' }}>
+              <p className="text-[10px] mt-0.5" style={{ color: '#4b5568' }}>
                 Détection de tendances, signaux faibles, anomalies
               </p>
             </div>
@@ -319,7 +319,7 @@ export default function DashboardPage() {
                 value={insightProjectId}
                 onChange={e => setInsightProjectId(e.target.value)}
                 className="text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: 'var(--color-border)', color: 'var(--color-text)', border: '1px solid #94a3b8' }}>
+                style={{ background: '#1e2535', color: '#e5e7eb', border: '1px solid #374151' }}>
                 <option value="">Sélectionner un projet</option>
                 {allProjects.map((p: any) => (
                   <option key={p.id} value={p.id}>{p.nom}</option>
@@ -332,7 +332,7 @@ export default function DashboardPage() {
                 }}
                 disabled={!insightProjectId}
                 className="text-xs font-bold px-4 py-1.5 rounded-lg transition disabled:opacity-40"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }}>
+                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }}>
                 Générer les insights
               </button>
             </div>
@@ -344,11 +344,11 @@ export default function DashboardPage() {
         </div>
 
         {/* Projets récents */}
-        <div className="rounded-2xl overflow-hidden mt-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-          <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--color-border)' }}>
+        <div className="rounded-2xl overflow-hidden mt-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+          <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid #1e2535' }}>
             <div>
-              <h2 className="font-semibold text-[var(--color-text)] text-sm">Projets récents</h2>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>{allProjects.length} projet(s) au total</p>
+              <h2 className="font-semibold text-white text-sm">Projets récents</h2>
+              <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>{allProjects.length} projet(s) au total</p>
             </div>
             <Link to="/projects" className="text-xs font-semibold px-3 py-1.5 rounded-lg transition"
               style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>
@@ -358,15 +358,15 @@ export default function DashboardPage() {
 
           {allProjects.length === 0 ? (
             <div className="py-16 text-center">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4" style={{ background: 'var(--color-border)' }}>
-                <svg className="w-6 h-6" style={{ color: 'var(--color-subtle)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4" style={{ background: '#1e2535' }}>
+                <svg className="w-6 h-6" style={{ color: '#4b5568' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                 </svg>
               </div>
-              <p className="text-sm font-medium mb-1" style={{ color: 'var(--color-muted)' }}>Aucun projet pour l'instant</p>
-              <p className="text-xs mb-5" style={{ color: 'var(--color-subtle)' }}>Créez votre premier projet de veille</p>
+              <p className="text-sm font-medium mb-1" style={{ color: '#9ca3af' }}>Aucun projet pour l'instant</p>
+              <p className="text-xs mb-5" style={{ color: '#4b5568' }}>Créez votre premier projet de veille</p>
               <Link to="/projects" className="inline-flex items-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl transition"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'var(--color-text)' }}>
+                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }}>
                 Créer un projet
               </Link>
             </div>
@@ -375,7 +375,7 @@ export default function DashboardPage() {
               {allProjects.slice(0, 5).map((project: any, i: number) => (
                 <Link key={project.id} to={`/projects/${project.id}`}
                   className="flex items-center justify-between px-6 py-4 transition group"
-                  style={{ borderBottom: i < Math.min(allProjects.length, 5) - 1 ? '1px solid var(--color-border)' : 'none' }}>
+                  style={{ borderBottom: i < Math.min(allProjects.length, 5) - 1 ? '1px solid #1e2535' : 'none' }}>
                   <div className="flex items-center gap-4">
                     <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                       style={{ background: 'linear-gradient(135deg,rgba(59,130,246,0.2),rgba(99,102,241,0.2))' }}>
@@ -384,8 +384,8 @@ export default function DashboardPage() {
                       </svg>
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-[var(--color-text)] group-hover:text-blue-400 transition">{project.nom}</p>
-                      <p className="text-xs mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                      <p className="text-sm font-semibold text-white group-hover:text-blue-400 transition">{project.nom}</p>
+                      <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
                         {project._totalSources ?? project.sources?.length ?? 0} source(s)
                       </p>
                     </div>
@@ -393,7 +393,7 @@ export default function DashboardPage() {
                   <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                     style={project.isActive
                       ? { background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }
-                      : { background: 'rgba(107,114,128,0.1)', color: 'var(--color-muted)', border: '1px solid rgba(107,114,128,0.2)' }
+                      : { background: 'rgba(107,114,128,0.1)', color: '#9ca3af', border: '1px solid rgba(107,114,128,0.2)' }
                     }>
                     {project.isActive ? 'Actif' : 'Archivé'}
                   </span>
@@ -421,17 +421,17 @@ function StatsWidget({ current, previous, delta }: any) {
   const total = sentiments.POSITIF + sentiments.NEGATIF + sentiments.NEUTRE || 1;
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-muted)' }}>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
         Statistiques {previous ? '(comparaison active)' : ''}
       </p>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         {items.map(s => {
           const d = delta?.(s.key);
           return (
-            <div key={s.key} className="rounded-xl p-4" style={{ background: 'var(--color-border)' }}>
+            <div key={s.key} className="rounded-xl p-4" style={{ background: '#1e2535' }}>
               <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest mt-1" style={{ color: 'var(--color-muted)' }}>{s.label}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest mt-1" style={{ color: '#6b7280' }}>{s.label}</p>
               {d !== null && (
                 <span className={`text-[10px] font-bold ${d >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                   {d >= 0 ? '▲' : '▼'} {Math.abs(d)}%
@@ -445,14 +445,14 @@ function StatsWidget({ current, previous, delta }: any) {
       {/* Sentiment bar */}
       {total > 1 && (
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--color-muted)' }}>Sentiments</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>Sentiments</p>
           <div className="flex h-4 rounded-full overflow-hidden">
             {sentiments.POSITIF > 0 && (
               <div style={{ width: `${(sentiments.POSITIF / total) * 100}%`, background: '#34d399', minWidth: 4 }}
                 title={`Positif: ${sentiments.POSITIF}`} />
             )}
             {sentiments.NEUTRE > 0 && (
-              <div style={{ width: `${(sentiments.NEUTRE / total) * 100}%`, background: 'var(--color-muted)', minWidth: 4 }}
+              <div style={{ width: `${(sentiments.NEUTRE / total) * 100}%`, background: '#6b7280', minWidth: 4 }}
                 title={`Neutre: ${sentiments.NEUTRE}`} />
             )}
             {sentiments.NEGATIF > 0 && (
@@ -460,7 +460,7 @@ function StatsWidget({ current, previous, delta }: any) {
                 title={`Négatif: ${sentiments.NEGATIF}`} />
             )}
           </div>
-          <div className="flex gap-4 mt-1 text-[10px]" style={{ color: 'var(--color-muted)' }}>
+          <div className="flex gap-4 mt-1 text-[10px]" style={{ color: '#6b7280' }}>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> Positif {sentiments.POSITIF}</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-400 inline-block" /> Neutre {sentiments.NEUTRE}</span>
             <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" /> Negatif {sentiments.NEGATIF}</span>
@@ -481,14 +481,14 @@ function WordCloudWidget({ words }: { words: { text: string; value: number }[] }
   const topWords = words.slice(0, 5);
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-muted)' }}>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
         Nuage de mots
       </p>
 
       {/* Cloud */}
       <div className="flex flex-wrap items-center justify-center gap-2 p-4 min-h-[200px]"
-        style={{ background: 'var(--color-border)', borderRadius: '0.75rem' }}>
+        style={{ background: '#1e2535', borderRadius: '0.75rem' }}>
         {words.slice(0, 40).map((w, i) => {
           const ratio = w.value / maxVal;
           const size = 0.6 + ratio * 1.6;
@@ -515,7 +515,7 @@ function WordCloudWidget({ words }: { words: { text: string; value: number }[] }
       {/* Top words breakdown */}
       {topWords.length > 0 && (
         <div className="mt-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--color-muted)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>
             Mots-clés les plus fréquents
           </p>
           <div className="space-y-1.5">
@@ -523,10 +523,10 @@ function WordCloudWidget({ words }: { words: { text: string; value: number }[] }
               const pct = Math.round((w.value / maxVal) * 100);
               return (
                 <div key={w.text + '-' + idx} className="flex items-center gap-3">
-                  <span className="text-xs font-medium w-28 truncate" style={{ color: 'var(--color-text)' }}>
+                  <span className="text-xs font-medium w-28 truncate" style={{ color: '#e5e7eb' }}>
                     {w.text}
                   </span>
-                  <div className="flex-1 h-3 rounded-full overflow-hidden" style={{ background: 'var(--color-border)' }}>
+                  <div className="flex-1 h-3 rounded-full overflow-hidden" style={{ background: '#1e2535' }}>
                     <div
                       className="h-full rounded-full transition-all"
                       style={{
@@ -535,7 +535,7 @@ function WordCloudWidget({ words }: { words: { text: string; value: number }[] }
                       }}
                     />
                   </div>
-                  <span className="text-[10px] font-bold w-8 text-right" style={{ color: 'var(--color-muted)' }}>
+                  <span className="text-[10px] font-bold w-8 text-right" style={{ color: '#9ca3af' }}>
                     {w.value}
                   </span>
                 </div>
@@ -582,7 +582,7 @@ function EntityNetworkWidget({ network }: { network: any }) {
         },
         style: {
           background: colors[Math.min(tier, colors.length - 1)],
-          color: 'var(--color-text)',
+          color: 'white',
           border: 'none',
           borderRadius: '999px',
           padding: `${6 + (n.count / maxCount) * 8}px ${10 + (n.count / maxCount) * 10}px`,
@@ -602,11 +602,11 @@ function EntityNetworkWidget({ network }: { network: any }) {
       target: e.target,
       label: `${e.weight}`,
       style: {
-        stroke: 'var(--color-muted)',
+        stroke: '#6b7280',
         strokeWidth: 1 + (e.weight / maxWeight) * 4,
       },
-      labelStyle: { fill: 'var(--color-muted)', fontSize: 9 },
-      labelBgStyle: { fill: 'var(--color-border)', fillOpacity: 0.8 },
+      labelStyle: { fill: '#9ca3af', fontSize: 9 },
+      labelBgStyle: { fill: '#1e2535', fillOpacity: 0.8 },
       labelBgPadding: [4, 2] as [number, number],
       labelBgBorderRadius: 4,
       type: 'smoothstep',
@@ -630,11 +630,11 @@ function EntityNetworkWidget({ network }: { network: any }) {
   if (!network?.nodes?.length) return null;
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-muted)' }}>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
         Réseau de relations entre entités
       </p>
-      <div className="h-[500px] rounded-xl overflow-hidden" style={{ background: 'var(--color-border)' }}>
+      <div className="h-[500px] rounded-xl overflow-hidden" style={{ background: '#1e2535' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -651,8 +651,8 @@ function EntityNetworkWidget({ network }: { network: any }) {
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
           {topConnections.map((c, i) => (
             <div key={i} className="rounded-xl p-2.5 text-center"
-              style={{ background: 'var(--color-border)', border: '1px solid var(--color-border-strong)' }}>
-              <p className="text-[10px] leading-tight" style={{ color: 'var(--color-muted)' }}>
+              style={{ background: '#1e2535', border: '1px solid #2d3748' }}>
+              <p className="text-[10px] leading-tight" style={{ color: '#9ca3af' }}>
                 {c.source} ↔ {c.target}
               </p>
               <p className="text-xs font-bold mt-1" style={{ color: '#fbbf24' }}>
@@ -664,7 +664,7 @@ function EntityNetworkWidget({ network }: { network: any }) {
       )}
 
       {/* Legend */}
-      <div className="flex flex-wrap gap-3 mt-3 text-[10px]" style={{ color: 'var(--color-muted)' }}>
+      <div className="flex flex-wrap gap-3 mt-3 text-[10px]" style={{ color: '#6b7280' }}>
         <span className="flex items-center gap-1">
           <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: '#3b82f6' }} /> Faible
         </span>
@@ -684,9 +684,9 @@ function EntityNetworkWidget({ network }: { network: any }) {
 /* ─── Weak Signals widget ─── */
 function WeakSignalsWidget({ signals }: { signals: any[] }) {
   if (!signals || signals.length === 0) return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--color-muted)' }}>Signaux faibles</p>
-      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>Aucun signal faible détecté. Lancez une génération d'insights.</p>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>Signaux faibles</p>
+      <p className="text-xs" style={{ color: '#6b7280' }}>Aucun signal faible détecté. Lancez une génération d'insights.</p>
     </div>
   );
 
@@ -697,25 +697,25 @@ function WeakSignalsWidget({ signals }: { signals: any[] }) {
   };
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-muted)' }}>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
         Signaux faibles ({signals.filter((s: any) => s.score >= 0.3).length})
       </p>
       <div className="space-y-2">
         {signals.slice(0, 10).map((s: any) => (
           <div key={s.id} className="rounded-xl p-3 flex items-center gap-3"
-            style={{ background: 'var(--color-border)' }}>
+            style={{ background: '#1e2535' }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: severityColor(s.score), color: 'var(--color-text)' }}>
+              style={{ background: severityColor(s.score), color: 'white' }}>
               {Math.round(s.score * 100)}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-[var(--color-text)] truncate">{s.entity_name}</p>
-              <p className="text-[10px] mt-0.5" style={{ color: 'var(--color-muted)' }}>
+              <p className="text-sm font-semibold text-white truncate">{s.entity_name}</p>
+              <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>
                 {s.entity_type === 'ENTITY' ? 'Entité' : 'Sujet'} · {s.source_count} source(s) · {s.mention_count} mention(s)
               </p>
               {s.explanation && (
-                <p className="text-[10px] mt-1 italic" style={{ color: 'var(--color-muted)' }}>{s.explanation}</p>
+                <p className="text-[10px] mt-1 italic" style={{ color: '#6b7280' }}>{s.explanation}</p>
               )}
             </div>
             <div className="flex gap-1 text-[9px] font-medium">
@@ -746,17 +746,17 @@ function TrendsWidget({ trends }: { trends: any }) {
     if (!items?.length) return null;
     return (
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--color-muted)' }}>{label}</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6b7280' }}>{label}</p>
         <div className="space-y-1.5">
           {items.slice(0, 5).map((t: any, i: number) => (
             <div key={i} className="flex items-center justify-between px-3 py-2 rounded-lg"
-              style={{ background: 'var(--color-border)' }}>
-              <span className="text-xs font-medium text-[var(--color-text)] truncate">{t.name}</span>
+              style={{ background: '#1e2535' }}>
+              <span className="text-xs font-medium text-white truncate">{t.name}</span>
               <div className="flex items-center gap-2 shrink-0">
                 <span className={`text-[10px] font-bold ${colorUp ? 'text-emerald-400' : 'text-red-400'}`}>
                   {colorUp ? '▲' : '▼'} {Math.abs(t.variationPercent)}%
                 </span>
-                <span className="text-[9px]" style={{ color: 'var(--color-muted)' }}>{t.currentFreq}</span>
+                <span className="text-[9px]" style={{ color: '#6b7280' }}>{t.currentFreq}</span>
               </div>
             </div>
           ))}
@@ -767,7 +767,7 @@ function TrendsWidget({ trends }: { trends: any }) {
 
   if (!hasData) return (
     <div>
-      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>Aucune tendance détectée sur la période récente.</p>
+      <p className="text-xs" style={{ color: '#6b7280' }}>Aucune tendance détectée sur la période récente.</p>
     </div>
   );
 
@@ -805,38 +805,38 @@ function InsightsFeedWidget({ insights, anomalies }: { insights: any[]; anomalie
   ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   if (allItems.length === 0) return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: 'var(--color-muted)' }}>Flux d'insights</p>
-      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>Aucun insight pour le moment.</p>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>Flux d'insights</p>
+      <p className="text-xs" style={{ color: '#6b7280' }}>Aucun insight pour le moment.</p>
     </div>
   );
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: 'var(--color-muted)' }}>
+    <div className="rounded-2xl p-6" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#6b7280' }}>
         Flux d'insights ({allItems.length})
       </p>
       <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
         {allItems.slice(0, 20).map((item: any) => {
-          const cfg = TYPE_CFG[item.type] || { label: item.type, color: 'var(--color-muted)' };
+          const cfg = TYPE_CFG[item.type] || { label: item.type, color: '#6b7280' };
           return (
             <div key={item.id} className="rounded-xl p-3 transition hover:opacity-90"
-              style={{ background: 'var(--color-border)', border: '1px solid var(--color-border-strong)' }}>
+              style={{ background: '#1e2535', border: '1px solid #2d3748' }}>
               <div className="flex items-start gap-3">
                 <span className="text-[9px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
                   style={{ background: `${cfg.color}20`, color: cfg.color }}>
                   {cfg.label}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-[var(--color-text)]">{item.title}</p>
-                  <p className="text-[10px] mt-1 leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                  <p className="text-xs font-semibold text-white">{item.title}</p>
+                  <p className="text-[10px] mt-1 leading-relaxed" style={{ color: '#9ca3af' }}>
                     {item.description}
                   </p>
                   <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-[9px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                    <span className="text-[9px] font-medium" style={{ color: '#6b7280' }}>
                       Confiance: {Math.round((item.confidence || 0) * 100)}%
                     </span>
-                    <span className="text-[9px]" style={{ color: 'var(--color-subtle)' }}>
+                    <span className="text-[9px]" style={{ color: '#4b5568' }}>
                       {new Date(item.created_at).toLocaleDateString('fr-FR')}
                     </span>
                     {item.severity && (

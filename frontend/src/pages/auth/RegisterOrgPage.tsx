@@ -61,7 +61,7 @@ export default function RegisterOrgPage() {
   const closeToast = useCallback(() => setToast(null), []);
 
   const inputClass =
-    'w-full bg-slate-800 border border-slate-700 text-[var(--color-text)] rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 placeholder-slate-500';
+    'w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 placeholder-slate-500';
 
   return (
     <div className="min-h-screen bg-slate-950 flex">
@@ -70,12 +70,12 @@ export default function RegisterOrgPage() {
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="mb-6">
-            <h1 className="text-2xl font-bold text-[var(--color-text)] mb-1">Compte organisation</h1>
+            <h1 className="text-2xl font-bold text-white mb-1">Compte organisation</h1>
             <p className="text-slate-400 text-sm">Création ou adhésion</p>
           </div>
           <div className="flex gap-2 mb-6 p-1 rounded-lg bg-slate-800">
-            <button type="button" onClick={() => setMode('CREATE')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'CREATE' ? 'bg-violet-600 text-[var(--color-text)]' : 'text-slate-400'}`}>Créer</button>
-            <button type="button" onClick={() => setMode('JOIN')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'JOIN' ? 'bg-violet-600 text-[var(--color-text)]' : 'text-slate-400'}`}>Rejoindre</button>
+            <button type="button" onClick={() => setMode('CREATE')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'CREATE' ? 'bg-violet-600 text-white' : 'text-slate-400'}`}>Créer</button>
+            <button type="button" onClick={() => setMode('JOIN')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'JOIN' ? 'bg-violet-600 text-white' : 'text-slate-400'}`}>Rejoindre</button>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -108,7 +108,7 @@ export default function RegisterOrgPage() {
             <p className="text-xs text-slate-500">
               Un email vous sera envoyé pour définir votre mot de passe.
             </p>
-            <button type="submit" disabled={loading} className="w-full bg-violet-600 hover:bg-violet-500 text-[var(--color-text)] font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-2">
+            <button type="submit" disabled={loading} className="w-full bg-violet-600 hover:bg-violet-500 text-white font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-2">
               {loading ? 'En cours...' : mode === 'CREATE' ? "Créer l'organisation" : "Rejoindre l'organisation"}
             </button>
           </form>
@@ -126,14 +126,14 @@ function OrgAside({ mode }: { mode: Mode }) {
     <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-violet-600 to-indigo-700 flex-col justify-between p-12">
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-          <svg className="w-4 h-4 text-[var(--color-text)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
-        <span className="text-[var(--color-text)] font-bold text-xl">VeilleAI</span>
+        <span className="text-white font-bold text-xl">VeilleAI</span>
       </div>
       <div>
-        <h2 className="text-3xl font-bold text-[var(--color-text)] mb-4 leading-tight">
+        <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
           {mode === 'CREATE' ? 'Créer votre organisation' : 'Rejoindre une équipe'}
         </h2>
         <p className="text-violet-100 text-sm leading-relaxed">
@@ -145,7 +145,7 @@ function OrgAside({ mode }: { mode: Mode }) {
       <div className="grid grid-cols-3 gap-4">
         {['Un seul propriétaire', 'Codes par rôle', 'Projets partagés'].map(f => (
           <div key={f} className="bg-white/10 rounded-xl p-4">
-            <p className="text-[var(--color-text)] text-sm font-medium">{f}</p>
+            <p className="text-white text-sm font-medium">{f}</p>
           </div>
         ))}
       </div>
