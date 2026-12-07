@@ -14,6 +14,7 @@
 | Validation technique | `tsc` 0 erreur · Jest 21/100 · build backend/frontend OK · Prisma OK · 16/16 migrations locales |
 | Push | `f15b48d..6f23315`, fast-forward, sans force |
 | CI GitHub | run `47828869447` ✅ — Backend 1 m 38 s, Frontend 1 m 14 s |
+| Documentation | commit `28acd21` (4 `.md`) poussé — CI `47831012449` ✅ (35 s / 23 s) |
 | Production | `/srv/veille` = `408b6dc` — **inchangée** |
 
 ## 2. Staging C1–C8

@@ -1,8 +1,8 @@
 # Journal T-0.7 — Checkpoint Git du code (2026-12-07)
 
-> **Statut de la tâche** : ✅ `DONE` **côté code** — les 124 fichiers applicatifs
-> sont publiés en 8 commits C1–C8 (`HEAD = origin/main = 6f23315`), CI GitHub
-> verte. Les documents de suivi restent à commiter séparément (T-0.7d).
+> **Statut de la tâche** : ✅ `DONE` — les 124 fichiers applicatifs sont publiés en
+> 8 commits C1–C8 (`6f23315`, CI `47828869447`) et la documentation de suivi en
+> `28acd21` (CI `47831012449`) ; `HEAD = origin/main`, worktree propre.
 > **Portée** : audit, sauvegarde, staging, commits et push du code ; aucune action
 > production. Ce document enregistre **ce qui a été fait, vérifié et décidé** le
 > 2026-12-07 pour la tâche `T-0.7` du chantier `CH-0`.
@@ -36,16 +36,18 @@
 | Documentation | **33/33 fichiers `docs/` suivis**, 0 modifié, 0 non suivi |
 | Production | `/srv/veille` = `408b6dc` — **inchangée** |
 
-### État final après checkpoint (14:18)
+### État final après publication documentaire (14:30)
 
 | Élément | Valeur |
 |---|---|
-| `HEAD` | `6f2331580af789843eed12dc3af3f298c9cf9959` |
+| `HEAD` | `28acd21ed3a4ad70ce5b1fe19abdb5658615b4e8` |
 | `origin/main` | identique — **0 ahead / 0 behind** |
-| Commits créés | **8** : `5fa8644`, `fbda680`, `1589846`, `a803d9c`, `50bd007`, `8d36a6d`, `f19bf3c`, `6f23315` |
-| Fichiers publiés | **124** (54 `A` + 70 `M`), 0 doublon |
-| Documentation | documents de suivi non commités (commit T-0.7d à venir) |
-| CI GitHub | run `47828869447` ✅ — Backend 1 m 38 s, Frontend 1 m 14 s |
+| Commits de code | **8** : `5fa8644`, `fbda680`, `1589846`, `a803d9c`, `50bd007`, `8d36a6d`, `f19bf3c`, `6f23315` |
+| Commit documentaire | `28acd21` — 4 `.md` (+478 / −32), 0 code |
+| Fichiers de code publiés | **124** (54 `A` + 70 `M`), 0 doublon |
+| Documentation | **35 fichiers suivis**, 0 non suivi ; worktree propre |
+| CI GitHub (code) | run `47828869447` ✅ — Backend 1 m 38 s, Frontend 1 m 14 s |
+| CI GitHub (docs) | run `47831012449` ✅ — Backend 35 s, Frontend 23 s |
 | Production | `/srv/veille` = `408b6dc` — **inchangée** |
 
 ### Le chiffre « 92 fichiers » était faux : il y en a **124**

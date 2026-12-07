@@ -349,7 +349,7 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 
 | Jalon | Contenu | Condition de sortie |
 |---|---|---|
-| **J1 — Sécuriser le travail local** | T-0.7 (checkpoint git) | Code publié (`6f23315`, 8 commits, CI verte) ; documentation poussée ; archive chiffrée vérifiée ; reste le commit documentaire T-0.7d |
+| **J1 — Sécuriser le travail local** | T-0.7 (checkpoint git) | ✅ clos : code publié (`6f23315`, 8 commits, CI verte), documentation publiée (`28acd21`, CI verte), archive chiffrée vérifiée |
 | **J2 — Débloquer la production** | T-0.10, T-0.6, T-0.3, T-0.9 | Sauvegarde restaurée, périmètre de migration arbitré, migration appliquée, uploads persistés |
 | **J3 — Récupérer la valeur perdue** | T-0.4 | Les ≈ 6 463 documents perdus sont recollectés ou une décision explicite les abandonne |
 | **J4 — Prouver l'isolation** | T-0.5 | Tests HTTP JWT/guards/IDOR verts sur tous les domaines |
@@ -360,8 +360,8 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 ### Ordre détaillé
 
 1. **T-0.7** — ✅ **fait le 2026-12-07** : 124 fichiers publiés en 8 commits
-   (`f15b48d..6f23315`), CI verte, production inchangée. Reste T-0.7d (commit
-   documentaire des documents de suivi).
+   (`f15b48d..6f23315`) puis documentation en `28acd21` ; CI verte
+   (`47828869447`, `47831012449`) ; production inchangée. **J1 clos.**
 2. **T-0.10** — décider : 5 migrations ensemble **ou** SQL dédup seul + `migrate resolve`.
 3. **T-0.6** — sauvegarde fraîche `pg_dump -Fc` + restauration vérifiée.
 4. **T-0.3** — fenêtre de maintenance (arrêt API/scheduler, migration, contrôle index).

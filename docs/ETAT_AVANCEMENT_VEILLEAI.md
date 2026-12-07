@@ -7,11 +7,11 @@
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
 >
-> **Dernier changement (2026-12-07)** : **`T-0.7` `DONE` côté code** — les 124
-> fichiers applicatifs sont publiés en 8 commits C1–C8
-> (`HEAD = origin/main = 6f23315`), CI GitHub verte (`47828869447`). Documentation
-> mise à jour localement (T-0.7d) ; les documents de suivi restent à commiter
-> séparément. Voir `JOURNAL_T0_7_CHECKPOINT_GIT_2026-12-07.md` et
+> **Dernier changement (2026-12-07)** : **`T-0.7` et `T-0.7d` `DONE`** — le code
+> est publié en 8 commits C1–C8 (`6f23315`, CI `47828869447`) et la documentation
+> de suivi en `28acd21` (CI `47831012449`). `HEAD = origin/main = 28acd21`,
+> worktree propre, **35 documents suivis**. Production inchangée (`408b6dc`).
+> Voir `JOURNAL_T0_7_CHECKPOINT_GIT_2026-12-07.md` et
 > `RAPPORT_CHECKPOINT_T0_7_C1_C8_2026-12-07.md`.
 
 ---
@@ -39,10 +39,11 @@ si le code et la preuve concordent.
 | Compilation TypeScript | `npx tsc --noEmit` | **0 erreur** (backend + frontend, rejoué le 2026-12-07) |
 | Build backend | `npm run build` | **OK** (rejoué le 2026-12-07) |
 | Tests backend | `npx jest --runInBand` | **21 suites / 100 tests — 100 %** (rejoué le 2026-12-07) |
-| CI GitHub | run `47828869447` | ✅ **succès** — Backend 1 m 38 s, Frontend 1 m 14 s |
-| Worktree | `git status --porcelain -uall` | **4 documents** non commités (`ETAT`, `ROADMAP` `M` ; `JOURNAL`, `RAPPORT_CHECKPOINT` `??`) |
-| Documentation | `git ls-files docs` | **33 fichiers suivis** ; 2 nouveaux documents non suivis (journal + rapport) |
-| `HEAD` local | `git log -1` | **`6f23315`** (= `origin/main`, 0 ahead / 0 behind) |
+| CI GitHub (code) | run `47828869447` | ✅ **succès** — Backend 1 m 38 s, Frontend 1 m 14 s |
+| CI GitHub (docs) | run `47831012449` | ✅ **succès** — Backend 35 s, Frontend 23 s |
+| Worktree | `git status --porcelain -uall` | **propre** — aucun fichier modifié ni non suivi |
+| Documentation | `git ls-files docs` | **35 fichiers suivis** ; 0 non suivi |
+| `HEAD` local | `git log -1` | **`28acd21`** (= `origin/main`, 0 ahead / 0 behind) |
 | Sauvegarde du code | archives chiffrées hors dépôt | v1 `c34fcce9…` · v2 `34d27093…` · **v3 `c22ae442…`** |
 | Code déployé en production | `/srv/veille` | `408b6dc` — **antérieur** au HEAD local |
 | Schéma | `backend/prisma/schema.prisma` | 1 013 lignes, `RawItem @@unique([project_id, hash])` |
@@ -63,7 +64,7 @@ si le code et la preuve concordent.
 | T-0.4 | Recollecte des ≈ 6 463 documents perdus | ⬜ `TODO` | Estimation §8 du rapport de précontrôles ; 24 sources partagées, 10 projets | T-0.3 | Planifier après migration |
 | T-0.5 | Tests HTTP adversariaux multi-tenant (JWT/guards/IDOR) | ⬜ `TODO` | `AUDIT_GENERICITE…` §10.2 ; contrôle de service présent, pas de preuve HTTP | T-0.1 | Écrire une suite e2e |
 | T-0.6 | Sauvegardes automatiques + restauration testée | ⬜ `TODO` | Seule sauvegarde du 2026-03-06, **sans `RawItem`** ; aucun cron | — | Script + cron + test de restauration |
-| T-0.7 | Checkpoint git : code commité et poussé | ✅ `DONE` | 8 commits C1–C8 sur `origin/main` → `6f23315` (124 fichiers, 0 doublon) ; `tsc` 0, Jest 21/100, build OK ; CI `47828869447` verte ; archives v1/v2/v3 ; IP prod masquée | T-0.7d (commit doc) | Commiter les documents de suivi séparément |
+| T-0.7 | Checkpoint git : code commité et poussé | ✅ `DONE` | 8 commits C1–C8 sur `origin/main` → `6f23315` (124 fichiers, 0 doublon) ; `tsc` 0, Jest 21/100, build OK ; CI `47828869447` verte ; archives v1/v2/v3 ; IP prod masquée ; documentation publiée en `28acd21` (CI `47831012449`) | — | — |
 | T-0.8 | Dettes de sécurité résiduelles | ⬜ `TODO` | Voir §2.1 | — | Traiter par lots (voir §2.1) |
 | T-0.9 | Persistance des uploads en production | ⛔ `BLOCKED` | `veille-api-1` sans volume ; 2 `file_path` déjà absents | Autorisation | Monter un volume + sauvegarder |
 | T-0.10 | Arbitrage des 5 migrations en attente | ⛔ `BLOCKED` | `PRECONTROLES…` §4.1 ; 4 P3 + dédup | Décision humaine | Choisir l'option (ADR-011) |
@@ -323,23 +324,28 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | 2026-12-07 | **8 commits C1–C8** | T-0.7 `PARTIAL` | `5fa8644` → `6f23315` ; 124 fichiers uniques, 0 doublon ; contenu de chaque commit vérifié par `git show --name-only` ; aucun doc |
 | 2026-12-07 | **Validation technique du tip** | T-0.7 `PARTIAL` | `tsc` backend/frontend 0 ; Jest 21/100 ; `nest build` OK ; `vite build` OK ; `prisma validate` OK ; 16/16 migrations locales, checksums identiques |
 | 2026-12-07 | **Push C1–C8 + CI verte** | T-0.7 `DONE` | `git push origin main` `f15b48d..6f23315` ; `HEAD = origin/main`, divergence 0/0 ; CI `47828869447` verte (Backend + Frontend) ; prod `408b6dc` inchangée |
+| 2026-12-07 | **Publication documentaire (`28acd21`)** | T-0.7d `DONE` | Commit `28acd21` = 4 `.md` (+478/−32, 0 code, 0 secret) puis push `6f23315..28acd21` (fast-forward) ; CI `47831012449` verte (Backend 35 s, Frontend 23 s) ; `HEAD = origin/main`, divergence 0/0 ; worktree propre ; 35 docs suivis |
 
 ---
 
 ## 8. Prochaine tâche autorisable
 
-**`T-0.7` est `DONE` côté code** : 124 fichiers publiés en 8 commits
-(`f15b48d..6f23315`), CI verte, production inchangée. Il reste **`T-0.7d`** :
-commiter les **documents de suivi** (ETAT, ROADMAP, JOURNAL, rapport consolidé)
-dans un commit documentaire séparé, puis push sur autorisation distincte.
+**`T-0.7` et `T-0.7d` sont `DONE`** : 124 fichiers publiés en 8 commits
+(`f15b48d..6f23315`) puis la documentation en `28acd21` ; CI verte deux fois
+(`47828869447`, `47831012449`) ; `HEAD = origin/main`, worktree propre ;
+production inchangée.
 
-Ensuite, ordre recommandé :
+Prochaine étape autorisable : **`T-0.10`** — arbitrage des 5 migrations en attente
+(ADR-011), **en analyse et documentation uniquement** (lecture des `migration.sql`,
+comparaison des scénarios A/B/C, verrous, risques, rollback), **sans appliquer
+aucune migration**.
 
-1. **`T-0.10`** — arbitrage humain des 5 migrations (ADR-011), **sans les appliquer**.
-2. **`T-5.7`** — API + UI de qualification `KEEP`/`REVIEW`/`EXCLUDE`, en local.
-3. **`T-5.11`** — branchement réel du moteur dans le pipeline, **étape distincte**
+Ensuite :
+
+1. **`T-5.7`** — API + UI de qualification `KEEP`/`REVIEW`/`EXCLUDE`, en local.
+2. **`T-5.11`** — branchement réel du moteur dans le pipeline, **étape distincte**
    de T-5.7 (vérifier que `DocumentQualification` est effectivement alimenté).
-4. **`T-5.12`** — périmètre géographique configurable (`ProjectPerimeter`).
+3. **`T-5.12`** — périmètre géographique configurable (`ProjectPerimeter`).
 
 **Interdits maintenus jusqu'à nouvelle autorisation** : migration production,
 collecte production, backfill, déploiement, commit/push de code non autorisé,
