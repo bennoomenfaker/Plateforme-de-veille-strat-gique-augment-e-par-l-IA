@@ -463,6 +463,9 @@ Le frontend ne dispose pas encore de tests automatisés.
 
 - **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs, moteurs IA, sécurité, modèle de données, API, configuration.
 - **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA, design system, état & données.
+- **[`docs/COMPRENDRE_LES_INDICATEURS_IA.md`](./docs/COMPRENDRE_LES_INDICATEURS_IA.md)** — signification réelle de `pertinence`, `confiance`, `sentiment` et `hypothesis_impact` : ce sont des estimations du LLM, pas des mesures métier. Explique aussi l'anomalie `hypothesis_id = null` et la différence avec le prototype `PFE_Veille_IA`.
+- **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
+- **[`docs/PLAN_AMELIORATION_VEILLEAI.md`](./docs/PLAN_AMELIORATION_VEILLEAI.md)** — plan d'exécution vivant : décisions, phases S0 → P13, cases à cocher = source de vérité de l'avancement, journal de session et risques suivis.
 
 ---
 

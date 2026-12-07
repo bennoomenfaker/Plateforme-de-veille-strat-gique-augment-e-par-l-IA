@@ -7,6 +7,8 @@ services:
       POSTGRES_DB: veille_db
     volumes:
       - veille_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5434:5432"
     networks:
       - veille_net
     restart: unless-stopped
