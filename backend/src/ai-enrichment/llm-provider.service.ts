@@ -34,6 +34,21 @@ export class LlmProviderService {
     return this.modelUsed;
   }
 
+  private describeError(e: any): string {
+    if (typeof e === 'string') return e;
+    const status = e?.response?.status;
+    const apiMessage =
+      e?.response?.data?.error?.message ||
+      e?.response?.data?.message ||
+      e?.response?.data?.detail;
+    const code = e?.code;
+    const base =
+      e instanceof Error && e.message ? e.message : 'erreur réseau sans message';
+    return [status ? `HTTP ${status}` : null, code, apiMessage, base]
+      .filter(Boolean)
+      .join(' — ');
+  }
+
   async generate(prompt: string): Promise<string> {
     const errors: string[] = [];
 
@@ -44,7 +59,7 @@ export class LlmProviderService {
         this.logger.log(`Mistral API responded successfully`);
         return res;
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = this.describeError(e);
         errors.push(`Mistral: ${msg}`);
         this.logger.warn(`Mistral API unavailable, trying next...`);
       }
@@ -57,7 +72,7 @@ export class LlmProviderService {
         this.logger.log(`Groq API responded successfully`);
         return res;
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = this.describeError(e);
         errors.push(`Groq: ${msg}`);
         this.logger.warn(`Groq API unavailable, trying next...`);
       }
@@ -69,7 +84,7 @@ export class LlmProviderService {
       this.logger.log(`Ollama responded successfully`);
       return res;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = this.describeError(e);
       errors.push(`Ollama: ${msg}`);
     }
 
@@ -119,7 +134,7 @@ export class LlmProviderService {
     await sleep(this.delayMs);
     const res = await axios.post(
       'https://api.mistral.ai/v1/chat/completions',
-      { model: this.mistralModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 1000 },
+      { model: this.mistralModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 2500 },
       { headers: { Authorization: `Bearer ${this.mistralApiKey}`, 'Content-Type': 'application/json' }, timeout: 120000 },
     );
     return res.data?.choices?.[0]?.message?.content || '';
@@ -129,7 +144,7 @@ export class LlmProviderService {
     await sleep(this.delayMs);
     const res = await axios.post(
       'https://api.groq.com/openai/v1/chat/completions',
-      { model: this.groqModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 1000 },
+      { model: this.groqModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 2500 },
       { headers: { Authorization: `Bearer ${this.groqApiKey}`, 'Content-Type': 'application/json' }, timeout: 120000 },
     );
     return res.data?.choices?.[0]?.message?.content || '';

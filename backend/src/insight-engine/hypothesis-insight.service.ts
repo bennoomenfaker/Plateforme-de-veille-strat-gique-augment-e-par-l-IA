@@ -1,14 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-interface HypothesisInsight {
+export interface HypothesisInsight {
   hypothesisId: string;
   hypothesisContent: string;
   objective: string;
   axis: string;
   status: string;
-  confidence: number;
-  evidenceCount: number;
+  statusReason: string | null;
+  weightedScore: number | null;
+  verifiedEvidenceCount: number;
+  exploitableEvidenceCount: number;
+  excludedLowRelevanceCount: number;
+  independentEvidenceCount: number;
   supportCount: number;
   againstCount: number;
   neutralCount: number;
@@ -16,6 +20,13 @@ interface HypothesisInsight {
   insight: string | null;
 }
 
+/**
+ * Résumé d'une hypothèse fondé exclusivement sur l'évaluation QCV stockée.
+ *
+ * La `confidence` du LLM n'est jamais utilisée : ce n'est pas un niveau de
+ * soutien. Le texte produit décrit uniquement ce que disent les preuves
+ * exploitables et les sources indépendantes.
+ */
 @Injectable()
 export class HypothesisInsightService {
   private readonly logger = new Logger(HypothesisInsightService.name);
@@ -71,15 +82,24 @@ export class HypothesisInsightService {
           const recent = recentByHypothesis.get(hyp.id) || [];
           const supportRecent = recent.filter(r => r.hypothesis_impact === 'SUPPORTED').length;
           const againstRecent = recent.filter(r => r.hypothesis_impact === 'CONTRADICTED').length;
+          const exploitable = ev?.exploitable_evidence_count ?? 0;
+          const independent = ev?.independent_evidence_count ?? 0;
+          const excluded = ev?.excluded_low_relevance_count ?? 0;
 
           let insight: string | null = null;
           if (ev) {
             if (supportRecent > againstRecent && supportRecent > 0) {
-              insight = `Les nouvelles données renforcent l'hypothèse « ${hyp.content} » (${supportRecent} article(s) supplémentaire(s) récent(s) confirment)`;
+              insight = `Les nouvelles données renforcent l'hypothèse « ${hyp.content} » (${supportRecent} article(s) récent(s) favorable(s)).`;
             } else if (againstRecent > supportRecent && againstRecent > 0) {
-              insight = `De nouvelles données contredisent l'hypothèse « ${hyp.content} » (${againstRecent} article(s) contradictoire(s) récent(s))`;
-            } else if (ev.support_count > ev.against_count * 2 && ev.evidence_count > 5) {
-              insight = `L'hypothèse « ${hyp.content} » est solidement étayée avec ${ev.evidence_count} preuves (confiance: ${Math.round((ev.confidence || 0) * 100)}%).`;
+              insight = `De nouvelles données contredisent l'hypothèse « ${hyp.content} » (${againstRecent} article(s) récent(s) défavorable(s)).`;
+            } else if (ev.status === 'SUPPORTED') {
+              insight = `L'hypothèse « ${hyp.content} » est soutenue par ${exploitable} preuve(s) exploitable(s) issue(s) de ${independent} source(s) indépendante(s).`;
+            } else if (ev.status === 'PARTIALLY_SUPPORTED') {
+              insight = `L'hypothèse « ${hyp.content} » est partiellement soutenue par ${exploitable} preuve(s) exploitable(s) (${independent} source(s) indépendante(s)).`;
+            } else if (ev.status === 'CONTRADICTED') {
+              insight = `L'hypothèse « ${hyp.content} » est contredite par ${exploitable} preuve(s) exploitable(s) (${independent} source(s) indépendante(s)).`;
+            } else if (ev.status === 'NEEDS_MORE_RESEARCH') {
+              insight = `L'hypothèse « ${hyp.content} » ne peut pas être conclue : ${exploitable} preuve(s) exploitable(s), ${excluded} exclue(s) pour pertinence insuffisante, ${independent} source(s) indépendante(s).`;
             }
           }
 
@@ -89,11 +109,15 @@ export class HypothesisInsightService {
             objective: obj.content,
             axis: ax.name,
             status: ev?.status || 'OPEN',
-            confidence: ev?.confidence || 0,
-            evidenceCount: ev?.evidence_count || 0,
-            supportCount: ev?.support_count || 0,
-            againstCount: ev?.against_count || 0,
-            neutralCount: ev?.neutral_count || 0,
+            statusReason: ev?.status_reason ?? null,
+            weightedScore: ev?.weighted_score ?? null,
+            verifiedEvidenceCount: ev?.verified_evidence_count ?? 0,
+            exploitableEvidenceCount: exploitable,
+            excludedLowRelevanceCount: excluded,
+            independentEvidenceCount: independent,
+            supportCount: ev?.support_count ?? 0,
+            againstCount: ev?.against_count ?? 0,
+            neutralCount: ev?.neutral_count ?? 0,
             newEvidence: recent.length,
             insight,
           });

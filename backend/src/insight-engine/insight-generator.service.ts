@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
@@ -93,9 +93,22 @@ export class InsightGeneratorService {
           type: 'HYPOTHESIS',
           title: `Mise à jour hypothèse : ${h.hypothesisContent.slice(0, 60)}...`,
           description: h.insight,
-          confidence: h.confidence,
-          evidenceCount: h.evidenceCount,
-          metadata: { hypothesisId: h.hypothesisId, supportCount: h.supportCount, againstCount: h.againstCount },
+          // La confiance LLM n'est pas un niveau de soutien : on ne la propage
+          // plus. Le QCV et son motif sont conservés dans les métadonnées.
+          confidence: 0,
+          evidenceCount: h.exploitableEvidenceCount,
+          metadata: {
+            hypothesisId: h.hypothesisId,
+            status: h.status,
+            statusReason: h.statusReason,
+            weightedScore: h.weightedScore,
+            supportCount: h.supportCount,
+            againstCount: h.againstCount,
+            verifiedEvidenceCount: h.verifiedEvidenceCount,
+            exploitableEvidenceCount: h.exploitableEvidenceCount,
+            excludedLowRelevanceCount: h.excludedLowRelevanceCount,
+            independentEvidenceCount: h.independentEvidenceCount,
+          },
         });
       }
     }
@@ -140,6 +153,16 @@ export class InsightGeneratorService {
       where: { id: insightId },
       data: { is_read: true },
     });
+  }
+
+  /** Résout le projet d'un insight (contrôle d'accès par identifiant). */
+  async getInsightProjectId(insightId: string): Promise<string> {
+    const insight = await this.prisma.insight.findUnique({
+      where: { id: insightId },
+      select: { project_id: true },
+    });
+    if (!insight) throw new NotFoundException('Insight introuvable');
+    return insight.project_id;
   }
 
   async getStats(projectId: string) {

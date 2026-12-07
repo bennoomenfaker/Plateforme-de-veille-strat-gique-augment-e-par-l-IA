@@ -97,7 +97,19 @@ export class ReportsService {
                 const impact = eval_?.status ?? 'OPEN';
                 const color = IMPACT_COLORS[impact] ?? '#9ca3af';
                 const label = IMPACT_LABELS[impact] ?? 'Ouverte';
-                const conf = Math.round((eval_?.confidence ?? 0) * 100);
+                const qcv =
+                  eval_?.weighted_score != null
+                    ? Number(eval_.weighted_score).toFixed(2)
+                    : '—';
+                const exploitable =
+                  eval_?.exploitable_evidence_count ??
+                  eval_?.verified_evidence_count ??
+                  0;
+                const verified =
+                  eval_?.verified_evidence_count ?? eval_?.evidence_count ?? 0;
+                const excluded = eval_?.excluded_low_relevance_count ?? 0;
+                const independent = eval_?.independent_evidence_count ?? 0;
+                const reason = eval_?.status_reason ?? null;
                 const plans = hyp.collection_plans ?? [];
                 const sources = plans
                   .flatMap((p) => p.sources ?? [])
@@ -119,7 +131,7 @@ export class ReportsService {
               <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
                 <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">Hypothèse</span>
                 <span style="font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;background:${color}22;color:${color};">${label}</span>
-                ${eval_ ? `<span style="font-size:11px;color:#64748b;">${conf}% confiance · ${eval_.evidence_count} preuves</span>` : ''}
+                ${eval_ ? `<span style="font-size:11px;color:#64748b;">QCV ${qcv} · ${exploitable} preuve(s) exploitable(s) sur ${verified} vérifiée(s)${excluded > 0 ? ` · ${excluded} exclue(s) pour pertinence` : ''} · ${independent} source(s) indép.</span>${reason ? `<span style="font-size:11px;color:#94a3b8;"> · motif : ${reason}</span>` : ''}` : ''}
               </div>
               <p style="font-size:14px;color:#1e293b;margin:0 0 12px 0;">${hyp.content}</p>
               ${

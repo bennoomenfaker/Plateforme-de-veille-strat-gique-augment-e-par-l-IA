@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from '../auth/jwt-secret';
 import { InsightEngineController } from './insight-engine.controller';
 import { InsightGeneratorService } from './insight-generator.service';
 import { TrendDetectionService } from './trend-detection.service';
@@ -11,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 @Module({
   imports: [
     JwtModule.register({
-      secret: 'SECRET_KEY_SUPER_FORTE',
+      secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
   ],

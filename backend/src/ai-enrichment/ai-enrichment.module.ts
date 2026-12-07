@@ -1,16 +1,19 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from '../auth/jwt-secret';
 import { AiEnrichmentController } from './ai-enrichment.controller';
 import { AiEnrichmentService } from './ai-enrichment.service';
 import { LlmProviderService } from './llm-provider.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SourceRegistryModule } from '../source-registry/source-registry.module';
 
 @Module({
   imports: [
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'SECRET_KEY_SUPER_FORTE',
+      secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
+    SourceRegistryModule,
   ],
   controllers: [AiEnrichmentController],
   providers: [AiEnrichmentService, LlmProviderService, PrismaService],

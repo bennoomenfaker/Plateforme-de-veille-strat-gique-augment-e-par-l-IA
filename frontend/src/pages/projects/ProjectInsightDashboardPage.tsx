@@ -6,8 +6,9 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
-import api, { aiEnrichmentService, processingService, reportsService } from '../../services/api';
+import api, { aiEnrichmentService, processingService, reportsService, evidenceService } from '../../services/api';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
+import { formatQcv, qcvLabel } from '../../utils/qcv';
 
 const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
   OPEN:                { label: 'Ouverte',        color: '#9ca3af' },
@@ -25,7 +26,7 @@ const TOOLTIP_STYLE = {
 
 export default function ProjectInsightDashboardPage() {
   const { id: projectId } = useParams<{ id: string }>();
-  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'synthese'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'synthese'>('overview');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [minScore, setMinScore] = useState(0);
   const [exporting, setExporting] = useState<'view' | 'download' | null>(null);
@@ -60,6 +61,18 @@ export default function ProjectInsightDashboardPage() {
   const { data: hypothesisEvals } = useQuery({
     queryKey: ['hypothesis-evals', projectId],
     queryFn:  () => aiEnrichmentService.getHypothesisEvaluations(projectId!).then(r => r.data),
+    enabled:  !!projectId,
+  });
+
+  const { data: evidenceSummary } = useQuery({
+    queryKey: ['evidence-summary', projectId],
+    queryFn:  () => evidenceService.summary(projectId!).then(r => r.data),
+    enabled:  !!projectId,
+  });
+
+  const { data: evidenceList } = useQuery({
+    queryKey: ['evidence-list', projectId],
+    queryFn:  () => evidenceService.list(projectId!, { page: 1, limit: 100 }).then(r => r.data),
     enabled:  !!projectId,
   });
 
@@ -186,7 +199,7 @@ export default function ProjectInsightDashboardPage() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
         <div className="mb-1">
@@ -293,6 +306,7 @@ export default function ProjectInsightDashboardPage() {
             { key: 'overview',   label: 'Vue générale'    },
             { key: 'hypotheses', label: 'Hypothèses'       },
             { key: 'feed',       label: "Flux d'insights"  },
+            { key: 'evidence',   label: 'Preuves'          },
             { key: 'synthese',   label: 'Synthèse & jobs'  },
           ].map(tab => (
             <button key={tab.key}
@@ -527,8 +541,10 @@ export default function ProjectInsightDashboardPage() {
                         const eva = evals.find((e: any) => e.hypothesis_id === hyp.id);
                         const impact: HypothesisImpact = (eva?.status as HypothesisImpact) ?? 'OPEN';
                         const cfg  = IMPACT_CFG[impact];
-                        const conf = eva?.confidence ?? 0;
-                        const evCnt = eva?.evidence_count ?? 0;
+                        const exploitable = eva?.exploitable_evidence_count ?? 0;
+                        const verified = eva?.verified_evidence_count ?? eva?.evidence_count ?? 0;
+                        const excluded = eva?.excluded_low_relevance_count ?? 0;
+                        const independent = eva?.independent_evidence_count ?? 0;
                         return (
                           <div key={hyp.id}
                             className="flex items-center gap-4 px-12 py-4 hover:bg-white/5 transition"
@@ -539,25 +555,26 @@ export default function ProjectInsightDashboardPage() {
                             <div className="flex-1 min-w-0">
                               <p className="text-sm text-white line-clamp-2">{hyp.content}</p>
                               <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
-                                {evCnt} preuve{evCnt > 1 ? 's' : ''} ·{' '}
+                                {exploitable} preuve{exploitable > 1 ? 's' : ''} exploitable{exploitable > 1 ? 's' : ''} sur {verified} vérifiée{verified > 1 ? 's' : ''}
+                                {excluded > 0 ? ` · ${excluded} exclue${excluded > 1 ? 's' : ''} pour pertinence` : ''}
+                                {' · '}{independent} source{independent > 1 ? 's' : ''} indép. ·{' '}
                                 {hyp.collection_plans?.length ?? 0} plan{(hyp.collection_plans?.length ?? 0) > 1 ? 's' : ''}
                               </p>
+                              {qcvLabel(eva?.status_reason) && (
+                                <p className="text-xs mt-0.5 font-medium" style={{ color: cfg.color }}>
+                                  {qcvLabel(eva?.status_reason)}
+                                </p>
+                              )}
                             </div>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
                               style={{ background: `${cfg.color}20`, color: cfg.color,
                                        border: `1px solid ${cfg.color}40` }}>
                               {cfg.label}
                             </span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <div className="w-16 h-1.5 rounded-full" style={{ background: '#1e2535' }}>
-                                <div className="h-1.5 rounded-full transition-all"
-                                  style={{ width: `${Math.round(conf * 100)}%`, background: cfg.color }} />
-                              </div>
-                              <span className="text-xs font-bold w-8 text-right"
-                                style={{ color: cfg.color }}>
-                                {Math.round(conf * 100)}%
-                              </span>
-                            </div>
+                            <span className="text-xs font-bold shrink-0 tabular-nums"
+                              style={{ color: cfg.color }}>
+                              QCV {formatQcv(eva?.weighted_score)}
+                            </span>
                           </div>
                         );
                       })}
@@ -773,6 +790,137 @@ export default function ProjectInsightDashboardPage() {
                     );
                   })
                 )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ════ TAB: PREUVES (E2 / E6) ════ */}
+        {activeTab === 'evidence' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[
+                { label: 'Preuves vérifiées', value: evidenceSummary?.verified ?? 0, color: '#60a5fa' },
+                { label: 'Exploitables (QCV)', value: evidenceSummary?.exploitable ?? 0, color: '#34d399' },
+                { label: 'Exclues pour pertinence', value: evidenceSummary?.excluded_low_relevance ?? 0, color: '#fbbf24' },
+                { label: 'Sources indépendantes (exploitables)', value: evidenceSummary?.independent_sources ?? 0, color: '#a78bfa' },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-2xl px-5 py-4" style={cardStyle}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
+                    {stat.label}
+                  </p>
+                  <p className="text-2xl font-bold mt-1 tabular-nums" style={{ color: stat.color }}>
+                    {stat.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2"
+              style={cardStyle}>
+              <span className="text-xs" style={{ color: '#9ca3af' }}>
+                Total : <strong className="text-white">{evidenceSummary?.total ?? 0}</strong>
+              </span>
+              <span className="text-xs" style={{ color: '#9ca3af' }}>
+                Fiabilité non évaluée (UNKNOWN) :{' '}
+                <strong style={{ color: (evidenceSummary?.unknown_reliability ?? 0) > 0 ? '#fbbf24' : '#34d399' }}>
+                  {evidenceSummary?.unknown_reliability ?? 0}
+                </strong>
+              </span>
+              <span className="text-xs" style={{ color: '#9ca3af' }}>
+                Seuil de pertinence : <strong className="text-white">{evidenceSummary?.min_relevance ?? '—'}</strong>
+              </span>
+              <span className="text-xs" style={{ color: '#9ca3af' }}>
+                Officielles : <strong className="text-white">{evidenceSummary?.official ?? 0}</strong>
+              </span>
+            </div>
+
+            <div style={{ ...cardStyle, overflow: 'hidden' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
+                <h2 className="text-sm font-bold text-white">Preuves et fiabilité de la source</h2>
+                <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
+                  La note affichée est celle utilisée lors de l'analyse. « UNKNOWN » signifie
+                  « non évaluée », pas « note C ».
+                </p>
+              </div>
+
+              {(evidenceList?.data ?? []).length === 0 ? (
+                <div className="py-16 text-center">
+                  <p className="text-sm font-medium text-white mb-1">Aucune preuve extraite</p>
+                  <p className="text-xs" style={{ color: '#6b7280' }}>
+                    Lancez l'enrichissement pour produire des preuves vérifiables.
+                  </p>
+                </div>
+              ) : (
+                (evidenceList?.data ?? []).map((ev: any, i: number) => {
+                  const grade = ev.reliability_grade ?? 'UNKNOWN';
+                  const gradeColor =
+                    grade === 'UNKNOWN' ? '#9ca3af'
+                    : grade === 'A' || grade === 'B' ? '#34d399'
+                    : grade === 'C' ? '#fbbf24'
+                    : '#f87171';
+                  const gradeLabel =
+                    grade === 'UNKNOWN' ? 'Fiabilité non évaluée' : `Fiabilité ${grade}`;
+                  return (
+                    <div key={ev.id} className="px-5 py-4"
+                      style={{ borderBottom: i < (evidenceList?.data ?? []).length - 1 ? '1px solid #1e2535' : 'none' }}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-semibold text-white line-clamp-2">
+                            {ev.document?.title ?? ev.claim ?? 'Preuve sans document'}
+                          </p>
+                          <p className="text-xs mt-1 italic line-clamp-2" style={{ color: '#9ca3af' }}>
+                            « {ev.quote} »
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]"
+                            style={{ color: '#6b7280' }}>
+                            <span className="font-bold px-2 py-0.5 rounded-full"
+                              style={{ background: `${gradeColor}20`, color: gradeColor,
+                                       border: `1px solid ${gradeColor}40` }}>
+                              {gradeLabel}
+                            </span>
+                            <span>{ev.source_category ?? 'Catégorie inconnue'}</span>
+                            <span>{ev.is_official ? 'Source officielle' : 'Source non officielle'}</span>
+                            <span>Pertinence {Math.round((ev.relevance ?? 0) * 100)}%</span>
+                            <span>{ev.polarity ?? 'NEUTRAL'}</span>
+                            <span>{ev.verified ? 'Vérifiée' : 'Non vérifiée'}</span>
+                            <span>{ev.exploitable ? 'Exploitable' : 'Non exploitable'}</span>
+                            {ev.registry_version != null && <span>Registre v{ev.registry_version}</span>}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          {ev.document?.article_url && (
+                            <a href={ev.document.article_url} target="_blank" rel="noreferrer"
+                              className="text-[10px] font-semibold"
+                              style={{ color: '#60a5fa' }}>
+                              Ouvrir la source →
+                            </a>
+                          )}
+                          <p className="text-[10px] mt-1" style={{ color: '#4b5568' }}>
+                            {ev.document?.source_name ?? '—'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {Object.keys(evidenceSummary?.by_grade ?? {}).length > 0 && (
+              <div className="rounded-2xl px-5 py-4" style={cardStyle}>
+                <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>
+                  Répartition par note de fiabilité
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {Object.entries(evidenceSummary?.by_grade ?? {}).map(([grade, count]) => (
+                    <span key={grade} className="text-xs px-3 py-1 rounded-full"
+                      style={{ background: '#1e2535', color: grade === 'UNKNOWN' ? '#fbbf24' : '#e5e7eb',
+                               border: '1px solid #2d3748' }}>
+                      {grade === 'UNKNOWN' ? 'UNKNOWN (non évaluée)' : grade} : {String(count)}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>

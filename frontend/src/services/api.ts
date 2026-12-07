@@ -108,7 +108,7 @@ export const orgService = {
 
 // --- 4. SOURCES ---
 export const sourcesService = {
-  getByProject: (projectId: string) => api.get(`/sources?projectId=${projectId}`),
+  getByProject: (projectId: string) => api.get(`/sources/project/${projectId}`),
   create: (data: any) => api.post('/sources', data),
   delete: (id: string) => api.delete(`/sources/${id}`),
 };
@@ -136,11 +136,11 @@ export const collectionPlanService = {
   addSource: (planId: string, data: any) =>
     api.post(`/collection-plans/${planId}/sources`, data),
   removeSource: (sourceId: string) =>
-    api.delete(`/collection-plan-sources/${sourceId}`),
+    api.delete(`/collection-plans/sources/${sourceId}`),
   addKeyword: (planId: string, data: any) =>
     api.post(`/collection-plans/${planId}/keywords`, data),
   removeKeyword: (keywordId: string) =>
-    api.delete(`/collection-plan-keywords/${keywordId}`),
+    api.delete(`/collection-plans/keywords/${keywordId}`),
   run: (planId: string) => api.post(`/collection-plans/${planId}/run`),
 };
 
@@ -335,6 +335,26 @@ export const analyseService = {
     compareStart?: string;
     compareEnd?: string;
   }) => api.get('/analyse/user-dashboard', { params }),
+};
+
+// --- 12c. PREUVES (E2) ---
+// Lecture seule : la note de fiabilité affichée est celle utilisée au moment
+// de l'analyse. `exploitable` applique le seuil de pertinence du projet.
+export const evidenceService = {
+  list: (
+    projectId: string,
+    params: {
+      page?: number;
+      limit?: number;
+      hypothesis_id?: string;
+      reliability_grade?: string;
+      polarity?: string;
+      verified?: string;
+      min_relevance?: number;
+    } = {},
+  ) => api.get(`/projects/${projectId}/evidence`, { params }),
+  summary: (projectId: string) =>
+    api.get(`/projects/${projectId}/evidence/summary`),
 };
 
 // --- 13. ADMIN ---
