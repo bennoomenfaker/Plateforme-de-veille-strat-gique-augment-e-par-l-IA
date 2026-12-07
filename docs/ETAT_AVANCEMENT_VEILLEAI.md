@@ -1,11 +1,15 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-06
+> **Date de cette mise à jour** : 2026-12-07 (audit initial : 2026-12-06)
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
+>
+> **Dernier changement (2026-12-07)** : la documentation a été commitée et poussée
+> (`4680ca4`, `main` → `origin/main`, 33 fichiers `docs/`). Le **code** reste non
+> commité. Voir §1 et §7.
 
 ---
 
@@ -25,16 +29,17 @@ si le code et la preuve concordent.
 
 ---
 
-## 1. Preuves transverses (rejouées le 2026-12-06)
+## 1. Preuves transverses
 
-| Contrôle | Commande | Résultat |
+| Contrôle | Commande | Résultat (2026-12-07) |
 |---|---|---|
-| Compilation TypeScript | `npx tsc --noEmit` | **0 erreur** |
-| Build backend | `npm run build` | **OK** |
-| Tests backend | `npx jest --runInBand` | **21 suites / 100 tests — 100 %** |
-| Worktree | `git status --porcelain` | **93 fichiers modifiés/non suivis**, non commités |
-| Documentation | `git ls-files docs` | **0 fichier suivi** sur 33 présents (`docs/` non versionné) |
-| `HEAD` local | `git log -1` | `408b6dc` — identique au code déployé `/srv/veille` |
+| Compilation TypeScript | `npx tsc --noEmit` | **0 erreur** (rejoué le 2026-12-06) |
+| Build backend | `npm run build` | **OK** (rejoué le 2026-12-06) |
+| Tests backend | `npx jest --runInBand` | **21 suites / 100 tests — 100 %** (rejoué le 2026-12-06) |
+| Worktree | `git status --porcelain` | **92 fichiers** code modifiés/non suivis, non commités |
+| Documentation | `git ls-files docs` | **33 fichiers suivis / 33** — poussés sur `origin/main` |
+| `HEAD` local | `git log -1` | `4680ca4` (= `origin/main`) |
+| Code déployé en production | `/srv/veille` | `408b6dc` — **antérieur** au HEAD local |
 | Schéma | `backend/prisma/schema.prisma` | 1 013 lignes, `RawItem @@unique([project_id, hash])` |
 | Migrations locales | `backend/prisma/migrations` | **16** dossiers |
 | Migrations production | `_prisma_migrations` | **11** appliquées, **5** en attente |
@@ -53,7 +58,7 @@ si le code et la preuve concordent.
 | T-0.4 | Recollecte des ≈ 6 463 documents perdus | ⬜ `TODO` | Estimation §8 du rapport de précontrôles ; 24 sources partagées, 10 projets | T-0.3 | Planifier après migration |
 | T-0.5 | Tests HTTP adversariaux multi-tenant (JWT/guards/IDOR) | ⬜ `TODO` | `AUDIT_GENERICITE…` §10.2 ; contrôle de service présent, pas de preuve HTTP | T-0.1 | Écrire une suite e2e |
 | T-0.6 | Sauvegardes automatiques + restauration testée | ⬜ `TODO` | Seule sauvegarde du 2026-03-06, **sans `RawItem`** ; aucun cron | — | Script + cron + test de restauration |
-| T-0.7 | Checkpoint git du worktree | ⛔ `BLOCKED` | `git status` : 93 fichiers ; `HEAD = 408b6dc` ; **`docs/` = 0 fichier suivi sur 33** | Autorisation | Commit de checkpoint sur branche |
+| T-0.7 | Checkpoint git : documentation poussée, **code non commité** | 🟡 `PARTIAL` | Docs : commit `4680ca4` sur `origin/main` (33 fichiers). Code : `git status` = **92 fichiers** non commités | Autorisation pour le code | Commit de checkpoint du code sur branche |
 | T-0.8 | Dettes de sécurité résiduelles | ⬜ `TODO` | Voir §2.1 | — | Traiter par lots (voir §2.1) |
 | T-0.9 | Persistance des uploads en production | ⛔ `BLOCKED` | `veille-api-1` sans volume ; 2 `file_path` déjà absents | Autorisation | Monter un volume + sauvegarder |
 | T-0.10 | Arbitrage des 5 migrations en attente | ⛔ `BLOCKED` | `PRECONTROLES…` §4.1 ; 4 P3 + dédup | Décision humaine | Choisir l'option (ADR-011) |
@@ -304,15 +309,18 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | 2026-12-06 | Déduplication multi-tenant | T-0.1 `DONE` (local) | `IMPLEMENTATION_DEDUPLICATION_MULTI_TENANT.md` |
 | 2026-12-06 | Précontrôles production | T-0.2 `DONE` | `PRECONTROLES_PRODUCTION_DEDUP.md` |
 | 2026-12-06 | Audit global + roadmap maître | Documentation | Ce document + 4 documents liés |
+| 2026-12-07 | Push documentation seule (`4680ca4`) | T-0.7 `PARTIAL` (docs) | 33 fichiers `docs/` sur `origin/main` ; 92 fichiers code restants |
 
 ---
 
 ## 8. Prochaine tâche autorisable
 
-**Recommandation** : `T-0.7` (checkpoint git), puis `T-0.10` (arbitrage des
-migrations). Sans checkpoint, toute la valeur de P3.3 + dédup + Phase 0 tient à un
-worktree non sauvegardé.
+**Recommandation** : terminer `T-0.7` sur le **code** (commit de checkpoint sur
+branche), puis `T-0.10` (arbitrage des migrations). La documentation est désormais
+sauvegardée (`4680ca4`) ; les **92 fichiers de code** non commités (Phase 0, P3.3,
+dédup) restent le risque principal.
 
 **Interdits maintenus jusqu'à nouvelle autorisation** : migration production,
-collecte production, backfill, déploiement, commit/push, P3.4, Playwright, MinIO,
-modification de l'authentification.
+collecte production, backfill, déploiement, commit/push de **code**, P3.4,
+Playwright, MinIO, modification de l'authentification. Seule la documentation a été
+poussée, sur autorisation explicite et sans toucher au code.

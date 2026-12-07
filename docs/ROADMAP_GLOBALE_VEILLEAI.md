@@ -94,7 +94,7 @@ restauration. **C'est le prérequis de tout le reste.**
 | T-0.4 | Recollecte des ≈ 6 463 documents perdus | P0 | ⬜ todo (après T-0.3) |
 | T-0.5 | Tests HTTP adversariaux multi-tenant (JWT + guards + IDOR) | P0 | ⬜ todo |
 | T-0.6 | Sauvegardes automatiques + test de restauration | P0 | ⬜ todo |
-| T-0.7 | Checkpoint git du worktree (93 fichiers + `docs/` non versionné) | P0 | ⛔ bloquée (autorisation) |
+| T-0.7 | Checkpoint git : docs poussés (`4680ca4`), **code (92 fichiers) non commité** | P0 | 🟡 partielle |
 | T-0.8 | Dettes de sécurité résiduelles (voir liste ci-dessous) | P1 | ⬜ todo |
 | T-0.9 | Persistance des uploads en production (volume monté) | P0 | ⛔ bloquée |
 | T-0.10 | Arbitrage des 5 migrations en attente (4 P3 + dédup) | P0 | ⛔ décision humaine |
@@ -122,9 +122,10 @@ restauration. **C'est le prérequis de tout le reste.**
 - Les 5 migrations sont soit appliquées ensemble et vérifiées, soit le SQL de dédup
   seul est appliqué puis marqué via `prisma migrate resolve --applied`.
 
-**Risque principal** : perdre le worktree non commité — et notamment la documentation,
-puisque `docs/` n'est **pas suivi par git** (0 fichier suivi sur 33). C'est le risque
-n°1 actuel, avant même la production.
+**Risque principal** : perdre les **92 fichiers de code** non commités (Phase 0, P3.3,
+déduplication). La documentation est désormais poussée sur `origin/main`
+(`4680ca4`, 33 fichiers `docs/`) ; le code, lui, ne tient qu'au disque local. C'est le
+risque n°1 actuel, avant même la production.
 
 ---
 
@@ -346,7 +347,7 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 
 | Jalon | Contenu | Condition de sortie |
 |---|---|---|
-| **J1 — Sécuriser le travail local** | T-0.7 (checkpoint git) | Le worktree est sauvegardé ; plus de risque de perte |
+| **J1 — Sécuriser le travail local** | T-0.7 (checkpoint git) | Documentation poussée ; **code** commité sur branche — plus de risque de perte |
 | **J2 — Débloquer la production** | T-0.10, T-0.6, T-0.3, T-0.9 | Sauvegarde restaurée, périmètre de migration arbitré, migration appliquée, uploads persistés |
 | **J3 — Récupérer la valeur perdue** | T-0.4 | Les ≈ 6 463 documents perdus sont recollectés ou une décision explicite les abandonne |
 | **J4 — Prouver l'isolation** | T-0.5 | Tests HTTP JWT/guards/IDOR verts sur tous les domaines |
@@ -356,7 +357,8 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 
 ### Ordre détaillé
 
-1. **T-0.7** — checkpoint git (autorisation requise). Risque immédiat le plus élevé.
+1. **T-0.7** — checkpoint git du **code** (autorisation requise). Docs déjà poussées
+   (`4680ca4`) ; le code reste le risque immédiat le plus élevé.
 2. **T-0.10** — décider : 5 migrations ensemble **ou** SQL dédup seul + `migrate resolve`.
 3. **T-0.6** — sauvegarde fraîche `pg_dump -Fc` + restauration vérifiée.
 4. **T-0.3** — fenêtre de maintenance (arrêt API/scheduler, migration, contrôle index).
@@ -393,7 +395,7 @@ Une tâche ne passe `DONE` que si **tous** ces points sont vrais :
 | # | Question | Impact | ADR |
 |---|---|---|---|
 | 1 | Appliquer les 5 migrations ensemble ou seulement la déduplication ? | production | ADR-011 |
-| 2 | Quand et comment commiter le worktree (93 fichiers) ? | risque de perte | ADR-014 |
+| 2 | Quand et comment commiter le **code** restant (92 fichiers) ? | risque de perte | ADR-014 |
 | 3 | Migrer les jetons vers des cookies `HttpOnly` maintenant ou après la dédup ? | sécurité | ADR-008 |
 | 4 | Disque + volume, MinIO ou S3 pour les documents ? | coût/exploitation | ADR-009 |
 | 5 | Introduire Redis/BullMQ avant ou après l'orchestrateur ? | complexité | ADR-010 |

@@ -11,6 +11,14 @@
 > `ETAT_AVANCEMENT_VEILLEAI.md`, `DECISIONS_ARCHITECTURE_VEILLEAI.md`,
 > `ARCHITECTURE_CIBLE_VEILLEAI.md`.
 
+> **Addendum 2026-12-07 — ce rapport est une photographie du 2026-12-06.** Depuis :
+> la documentation a été commitée et poussée sur `origin/main` (`4680ca4`, 33 fichiers
+> `docs/`, dépôt public) ; les secrets locaux ont été masqués avant publication (mot de
+> passe DB local, IP du VPS). `HEAD` local = `4680ca4`, la production reste sur
+> `408b6dc`, et **92 fichiers de code** restent non commités. Les constats techniques
+> de ce rapport (qualification non branchée, uploads non persistés, Playwright/Redis/CI
+> absents) sont inchangés. Les chiffres à jour sont dans `ETAT_AVANCEMENT_VEILLEAI.md`.
+
 ---
 
 ## 1. Architecture actuelle réellement constatée

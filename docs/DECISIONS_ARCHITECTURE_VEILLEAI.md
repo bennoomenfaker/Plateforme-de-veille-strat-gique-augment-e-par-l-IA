@@ -252,7 +252,11 @@ branche dédiée (ou archive du worktree), après vérification `tsc`/tests/buil
 **Conséquences.** Aucune modification fonctionnelle ; réduit le risque n°1 du projet.
 Nécessite une autorisation explicite (aucun commit n'est autorisé actuellement).
 
-**Statut.** `PROPOSÉE`.
+**Mise à jour 2026-12-07.** La **documentation** a été commitée et poussée
+(`4680ca4`, `origin/main`, 33 fichiers `docs/`) sur autorisation explicite. Les
+**92 fichiers de code** restent non commités : l'ADR s'applique donc encore au code.
+
+**Statut.** `PROPOSÉE` (satisfaite pour la documentation, en attente pour le code).
 
 ---
 
