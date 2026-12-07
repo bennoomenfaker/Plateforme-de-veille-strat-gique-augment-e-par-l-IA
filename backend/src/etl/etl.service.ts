@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '../../generated/prisma';
 import * as Parser from 'rss-parser';
 import * as crypto from 'crypto';
 
@@ -87,7 +88,7 @@ export class EtlService {
       const hash = this.generateHash(hashInput);
 
       const existing = await this.prisma.rawData.findFirst({
-        where: { contentHash: hash },
+        where: { contentHash: hash, projectId },
       });
 
       if (existing) {
@@ -101,24 +102,35 @@ export class EtlService {
         projectKeywords,
       );
 
-      await this.prisma.rawData.create({
-        data: {
-          sourceId: source.id,
-          projectId,
-          title: item.title || 'Sans titre',
-          url: item.link || '',
-          content: item.contentSnippet || item.content || item.summary || '',
-          publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
-          contentHash: hash,
-          metadata: {
-            feedTitle: feed.title,
-            author: item.creator || item.author || null,
-            categories: item.categories || [],
-            isRelevant,
+      try {
+        await this.prisma.rawData.create({
+          data: {
+            sourceId: source.id,
+            projectId,
+            title: item.title || 'Sans titre',
+            url: item.link || '',
+            content: item.contentSnippet || item.content || item.summary || '',
+            publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
+            contentHash: hash,
+            metadata: {
+              feedTitle: feed.title,
+              author: item.creator || item.author || null,
+              categories: item.categories || [],
+              isRelevant,
+            },
           },
-        },
-      });
-      collected++;
+        });
+        collected++;
+      } catch (err) {
+        // Course entre `findFirst` et `create` : le hash inclut déjà le projet,
+        // donc un P2002 sur `contentHash` ici est bien un doublon intra-projet.
+        // Une violation d'une autre contrainte n'est pas un doublon.
+        if (this.isContentHashUniqueError(err)) {
+          skipped++;
+          continue;
+        }
+        throw err;
+      }
     }
 
     await this.logActivity(source.project as any, source.id, collected);
@@ -138,6 +150,16 @@ export class EtlService {
 
   private generateHash(input: string): string {
     return crypto.createHash('sha256').update(input).digest('hex');
+  }
+
+  /** P2002 sur `contentHash` uniquement — jamais une autre contrainte. */
+  private isContentHashUniqueError(err: unknown): boolean {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    if (err.code !== 'P2002') return false;
+    const target = (err.meta as { target?: unknown } | undefined)?.target;
+    if (target == null) return false;
+    const targets = Array.isArray(target) ? target.map(String) : [String(target)];
+    return targets.some((value) => value.includes('contentHash'));
   }
 
   private checkKeywordRelevance(text: string, keywords: string[]): boolean {
@@ -160,6 +182,16 @@ export class EtlService {
         },
       });
     } catch {}
+  }
+
+  /** Résout le projet d'une source legacy (contrôle d'accès par identifiant). */
+  async getSourceProjectId(sourceId: string): Promise<string> {
+    const source = await this.prisma.source.findUnique({
+      where: { id: sourceId },
+      select: { projectId: true },
+    });
+    if (!source) throw new NotFoundException('Source introuvable');
+    return source.projectId;
   }
 
   async getRawDataByProject(projectId: string, page = 1, limit = 20) {

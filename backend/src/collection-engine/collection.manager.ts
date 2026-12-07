@@ -5,12 +5,14 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '../../generated/prisma';
 import { RssService } from './connectors/rss.service';
 import { WebService } from './connectors/web.service';
 import { PdfScraperService } from './connectors/pdf-scraper.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { OrgAccessService } from '../common/org-access.service';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import axios from 'axios';
 
 @Injectable()
@@ -27,14 +29,17 @@ export class CollectionManager {
   ) {}
 
   // Legacy ETL
-  async startCollection(projectId: string) {
+  async startCollection(projectId: string, userId: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       include: { sources: true },
     });
     if (!project) throw new NotFoundException('Projet introuvable');
+    await this.orgAccess.assertProjectWrite(project.id, userId);
 
     let totalCollected = 0;
+    let duplicates = 0;
+    let failed = 0;
     for (const source of project.sources) {
       if (!source.url) continue;
       const rawItems = await this.rssService.fetch(source.url);
@@ -43,17 +48,35 @@ export class CollectionManager {
         project.keywords,
       );
       for (const item of filteredItems) {
+        // A-legacy-min : le hash legacy est préfixé par l'identifiant du projet,
+        // exactement comme dans `EtlService`, pour qu'un projet ne réutilise
+        // jamais la ligne d'un autre projet.
+        const contentHash = this.scopeLegacyHash(project.id, item.contentHash);
         try {
           await this.prisma.rawData.upsert({
-            where: { contentHash: item.contentHash },
+            where: { contentHash },
             update: {},
-            create: { ...item, projectId: project.id, sourceId: source.id },
+            create: {
+              ...item,
+              contentHash,
+              projectId: project.id,
+              sourceId: source.id,
+            },
           });
           totalCollected++;
-        } catch {}
+        } catch (err) {
+          if (this.isContentHashUniqueError(err)) {
+            duplicates++;
+          } else {
+            failed++;
+            this.logger.error(
+              `Echec stockage RawData (projet ${project.id}, source ${source.id}): ${err.message}`,
+            );
+          }
+        }
       }
     }
-    return { collected: totalCollected };
+    return { collected: totalCollected, duplicates, failed };
   }
 
   //  Collecte via CollectionPlan
@@ -113,6 +136,7 @@ export class CollectionManager {
           progress: { totalSources: plan.sources.length, processedSources: 0, currentSource: null },
           collected: 0,
           duplicates: 0,
+          failed: 0,
           sources: [],
         },
       },
@@ -135,6 +159,7 @@ export class CollectionManager {
 
     let collected = 0;
     let duplicates = 0;
+    let failed = 0;
     const logs: any[] = [];
 
     try {
@@ -214,9 +239,8 @@ export class CollectionManager {
 
         // Stocker les items
         for (const item of filtered) {
+          let filePath: string | null = null;
           try {
-            let filePath: string | null = null;
-
             if (sourceType === 'PDF' && item.isPdf && item.url) {
               const filename = `${crypto.randomUUID()}.pdf`;
               filePath = await this.pdfScraperService.downloadPdf(
@@ -246,8 +270,19 @@ export class CollectionManager {
             });
             collected++;
             sourceLog.items++;
-          } catch {
-            duplicates++;
+          } catch (err) {
+            // Seul P2002 sur (project_id, hash) est un vrai doublon. Toute
+            // autre erreur (panne DB, FK, disque…) doit rester visible.
+            if (this.isProjectHashUniqueError(err)) {
+              duplicates++;
+            } else {
+              failed++;
+              sourceLog.errors++;
+              this.logger.error(
+                `Echec stockage item (plan ${planId}, source ${source.source_label}): ${err.message}`,
+              );
+            }
+            if (filePath) this.removeFileQuietly(filePath);
           }
         }
 
@@ -264,6 +299,7 @@ export class CollectionManager {
               progress: { totalSources: plan.sources.length, processedSources: logs.length, currentSource: source.source_label },
               collected,
               duplicates,
+              failed,
               sources: logs,
             },
           },
@@ -276,7 +312,7 @@ export class CollectionManager {
         data: {
           status: 'DONE',
           finished_at: new Date(),
-          logs: { collected, duplicates, sources: logs },
+          logs: { collected, duplicates, failed, sources: logs },
         },
       });
 
@@ -291,7 +327,7 @@ export class CollectionManager {
       });
 
       this.logger.log(
-        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons`,
+        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons, ${failed} echecs`,
       );
 
       return {
@@ -299,6 +335,7 @@ export class CollectionManager {
         job_id: job.id,
         collected,
         duplicates,
+        failed,
       };
     } catch (err) {
       await this.prisma.collectionJob.update({
@@ -317,6 +354,30 @@ export class CollectionManager {
     return this.prisma.collectionJob.findUnique({
       where: { id: jobId },
     });
+  }
+
+  /** Résout le projet d'un plan via hypothèse → axe → objectif. */
+  async getPlanProjectId(planId: string): Promise<string> {
+    const plan = await this.prisma.collectionPlan.findUnique({
+      where: { id: planId },
+      include: {
+        hypothesis: { include: { axis: { include: { objective: true } } } },
+      },
+    });
+    if (!plan) throw new NotFoundException('Plan de collecte introuvable');
+    const projectId = plan.hypothesis?.axis?.objective?.project_id;
+    if (!projectId) throw new NotFoundException('Projet du plan introuvable');
+    return projectId;
+  }
+
+  /** Résout le projet d'un job de collecte via son plan. */
+  async getJobProjectId(jobId: string): Promise<string> {
+    const job = await this.prisma.collectionJob.findUnique({
+      where: { id: jobId },
+      select: { collection_plan_id: true },
+    });
+    if (!job) throw new NotFoundException('Job de collecte introuvable');
+    return this.getPlanProjectId(job.collection_plan_id);
   }
 
   async getJobsByPlan(planId: string) {
@@ -374,6 +435,55 @@ export class CollectionManager {
 
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Vrai uniquement pour une violation de l'unicité `(project_id, hash)` de
+   * `RawItem`. Une violation d'une autre contrainte unique (ou une cible
+   * inconnue) n'est **jamais** un doublon documentaire : elle reste un échec
+   * visible, pour ne pas masquer une panne.
+   */
+  private isProjectHashUniqueError(err: unknown): boolean {
+    return this.isUniqueViolationOf(err, ['project_id', 'hash']);
+  }
+
+  /**
+   * Vrai uniquement pour une violation de `RawData.contentHash` (hash legacy
+   * déjà scopé projet). Même exigence de précision que ci-dessus.
+   */
+  private isContentHashUniqueError(err: unknown): boolean {
+    return this.isUniqueViolationOf(err, ['contentHash']);
+  }
+
+  private isUniqueViolationOf(err: unknown, fields: string[]): boolean {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
+    if (err.code !== 'P2002') return false;
+    const target = (err.meta as { target?: unknown } | undefined)?.target;
+    if (target == null) return false;
+    const targets = Array.isArray(target) ? target.map(String) : [String(target)];
+    return fields.every((field) =>
+      targets.some((value) => value.includes(field)),
+    );
+  }
+
+  /**
+   * A-legacy-min : scope le hash legacy au projet sans modifier le schéma
+   * `RawData.contentHash`. Cohérent avec le préfixage déjà fait par
+   * `EtlService` (`${projectId}_${lien}`).
+   */
+  private scopeLegacyHash(projectId: string, rawHash: string): string {
+    return crypto
+      .createHash('sha256')
+      .update(`${projectId}_${rawHash}`)
+      .digest('hex');
+  }
+
+  private removeFileQuietly(filePath: string) {
+    try {
+      if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    } catch {
+      // Fichier déjà absent : rien à faire.
+    }
   }
 
   private buildContextKeywords(plan: any, project: any): string[] {

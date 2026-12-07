@@ -161,6 +161,21 @@ model Project {
   keywords        String[]
   frequency       Frequency      @default(DAILY)
 
+  /// Seuils QCV du projet : { min_independent, allow_single_official, official_min_grade }.
+  /// Jamais de règle métier codée en dur dans le service.
+  qcv_config      Json?
+
+  /// Règles de qualification du projet : auto_exclude, gate_collection,
+  /// pondérations et seuils. Valeurs par défaut : exclusion et gate désactivés.
+  qualification_config        Json?
+  qualification_config_version Int @default(1)
+
+  qualification_keywords      ProjectKeyword[]
+  qualification_competitors   Competitor[]
+  // La relation directe est volontairement omise : DocumentQualification
+  // référence Project via la FK composite vers ProcessedItem(project_id,id).
+  // Les qualifications d'un projet sont accessibles via processedItems -> qualifications.
+
   start_date DateTime  @default(now())
   end_date   DateTime?
 
@@ -236,6 +251,13 @@ model ProjectPerimeter {
 
   type         PerimeterType 
   value        String?       // Valeur optionnelle
+
+  normalized_value String?
+  aliases          String[]       @default([])
+  level            PerimeterLevel?
+  iso_code         String?
+  is_active        Boolean        @default(true)
+
   project_id   String
   project      Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
   objective_id String?   
@@ -465,11 +487,14 @@ model RawItem {
   content_raw        String?   @db.Text
   published_at       DateTime?
   fetched_at         DateTime  @default(now())
-  hash               String    @unique
+  /// Déduplication scopée projet : un même document peut exister une fois par
+  /// projet, mais deux projets ne se bloquent plus mutuellement.
+  hash               String
   metadata           Json?
   created_at         DateTime  @default(now())
   processed_item     ProcessedItem?
 
+  @@unique([project_id, hash])
   @@index([project_id])          
   @@index([collection_plan_id]) 
 }
@@ -511,10 +536,12 @@ model ProcessedItem {
   raw_item  RawItem @relation(fields: [raw_item_id], references: [id], onDelete: Cascade)
   project   Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
 
+  @@unique([project_id, id])
   @@index([project_id])
   @@index([collection_plan_id])
   @@index([language])
   @@index([processed_at])
+  qualifications DocumentQualification[]
 }
 
 model ProcessingJob {
@@ -550,6 +577,221 @@ enum HypothesisImpact {
   NEEDS_MORE_RESEARCH
 }
 
+/// Polarité d'une preuve textuelle extraite d'un article.
+/// SUPPORT = la citation appuie l'hypothèse, CONTRADICT = elle la contredit,
+/// NEUTRAL = fait pertinent mais non concluant.
+enum EvidencePolarity {
+  SUPPORT
+  CONTRADICT
+  NEUTRAL
+}
+
+/// État d'une tentative d'enrichissement pour un article.
+/// Les erreurs réseau temporaires restent relançables sans recréer de version.
+enum EnrichmentAttemptStatus {
+  SUCCESS
+  FAILED_RETRYABLE
+  FAILED_PERMANENT
+  PENDING
+}
+
+/// Nature vérifiable d'une source (jamais déduite par le LLM).
+enum KeywordGroup {
+  REQUIRED
+  CONTEXT
+  EXCLUDED
+}
+
+enum KeywordMatchMode {
+  CONTAINS
+  WORD
+  EXACT
+}
+
+enum KeywordSource {
+  MANUAL
+  BACKFILL
+}
+
+enum CompetitorType {
+  DIRECT
+  INDIRECT
+}
+
+enum PerimeterLevel {
+  COUNTRY
+  REGION
+  CITY
+  MARKET
+  CUSTOM
+}
+
+enum QualificationDecision {
+  KEEP
+  REVIEW
+  EXCLUDE
+}
+
+enum GeoDecision {
+  DIRECT
+  INDIRECT
+  OUT_OF_SCOPE
+  UNKNOWN
+}
+
+enum QualificationTrigger {
+  MANUAL
+  COLLECTION
+  RECONFIGURATION
+}
+
+enum SourceCategory {
+  MEDIA
+  OFFICIAL
+  INSTITUTION
+  COMPANY
+  ACADEMIC
+  BLOG
+  AGGREGATOR
+  OTHER
+}
+
+/// Preuve vérifiable : une citation EXACTE de l'article, contrôlée par le backend.
+/// Le LLM propose la citation, le backend vérifie qu'elle existe mot pour mot dans
+/// le texte nettoyé ; une citation introuvable n'est jamais enregistrée.
+model Evidence {
+  id               String           @id @default(uuid())
+  enriched_item_id String
+  hypothesis_id    String
+  project_id       String
+  analysis_version Int              @default(1)
+
+  claim            String           @db.Text
+  quote            String           @db.Text
+  quote_hash       String
+  polarity         EvidencePolarity @default(NEUTRAL)
+
+  // w = fiabilité × pertinence, l'indépendance étant comptée séparément
+  weight           Float            @default(1)
+  reliability      Float            @default(0.5)
+  reliability_grade String          @default("UNKNOWN")
+  relevance        Float            @default(0.5)
+  verified         Boolean          @default(false)
+
+  // Photographie du registre au moment de l'analyse : une modification
+  // ultérieure du registre ne doit pas recalculer silencieusement cette preuve.
+  source_registry_id       String?
+  registry_version         Int?
+  source_category          String?
+  is_official              Boolean?
+  reliability_evaluated_at DateTime?
+
+  source_url       String?
+  independence_key String?
+  created_at       DateTime         @default(now())
+
+  @@unique([enriched_item_id, analysis_version, quote_hash])
+  @@index([hypothesis_id])
+  @@index([project_id])
+  @@index([verified])
+}
+
+/// Historique d'une analyse remplacée lors d'un ré-enrichissement.
+/// Aucune analyse n'est supprimée : l'ancienne version est conservée ici.
+model EnrichedItemVersion {
+  id                String   @id @default(uuid())
+  processed_item_id String
+  project_id        String
+  hypothesis_id     String?
+  analysis_version  Int
+  payload           Json
+  created_at        DateTime @default(now())
+
+  @@unique([processed_item_id, analysis_version])
+  @@index([project_id])
+  @@index([hypothesis_id])
+}
+
+/// Registre global de fiabilité des sources. Partageable entre projets,
+/// avec override possible par projet. Chaque changement de note incrémente
+/// `version` et écrit une ligne dans SourceRegistryHistory.
+model SourceRegistry {
+  id                String         @id @default(uuid())
+  domain            String         @unique
+  name              String
+  category          SourceCategory @default(OTHER)
+  reliability_grade String         @default("UNKNOWN") // A | B | C | D | E | UNKNOWN
+  reliability_score Float          @default(0.5)
+  authority         String?        @db.Text
+  expertise         String?        @db.Text
+  justification    String         @db.Text
+  is_official       Boolean        @default(false)
+  version           Int            @default(1)
+  last_evaluated_at DateTime       @default(now())
+  created_at        DateTime       @default(now())
+  updated_at        DateTime       @updatedAt
+
+  history   SourceRegistryHistory[]
+  overrides ProjectSourceOverride[]
+
+  @@index([category])
+  @@index([reliability_grade])
+}
+
+/// Photographie de chaque version de la note : l'historique est conservé.
+model SourceRegistryHistory {
+  id                String   @id @default(uuid())
+  source_registry_id String
+  version           Int
+  reliability_grade String
+  reliability_score Float
+  justification     String   @db.Text
+  changed_by        String?
+  created_at        DateTime @default(now())
+
+  source SourceRegistry @relation(fields: [source_registry_id], references: [id])
+
+  @@unique([source_registry_id, version])
+  @@index([source_registry_id])
+}
+
+/// Particularité locale : un projet peut surcharger la note globale,
+/// avec sa propre justification — jamais de modification du registre global.
+model ProjectSourceOverride {
+  id                String   @id @default(uuid())
+  project_id        String
+  source_registry_id String
+  reliability_grade String?
+  reliability_score Float?
+  justification     String?  @db.Text
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  source SourceRegistry @relation(fields: [source_registry_id], references: [id])
+
+  @@unique([project_id, source_registry_id])
+  @@index([project_id])
+}
+
+/// Traçabilité des tentatives : un article en échec réseau reste
+/// FAILED_RETRYABLE et peut être relancé seul, sans toucher aux autres.
+model EnrichmentAttempt {
+  id                String                   @id @default(uuid())
+  job_id            String
+  project_id        String
+  processed_item_id String
+  status            EnrichmentAttemptStatus  @default(PENDING)
+  attempt           Int                      @default(1)
+  analysis_version  Int?
+  error             String?                  @db.Text
+  created_at        DateTime                 @default(now())
+  updated_at        DateTime                 @updatedAt
+
+  @@unique([job_id, processed_item_id])
+  @@index([project_id, status])
+  @@index([processed_item_id, status])
+}
+
 model EnrichedItem {
   id                 String   @id @default(uuid())
   processed_item_id  String   @unique
@@ -569,6 +811,7 @@ model EnrichedItem {
 
   model_used         String?
   prompt_version     String?
+  analysis_version   Int      @default(1)
   enriched_at        DateTime @default(now())
 
   @@index([project_id])
@@ -662,12 +905,30 @@ model HypothesisEvaluation {
   project_id     String
 
   status         HypothesisImpact @default(OPEN)
+  /// Confiance moyenne du LLM à la génération. Ce n'est PAS un niveau de
+  /// soutien : ne jamais l'afficher comme conclusion d'hypothèse (E1).
   confidence     Float?
   summary        String?          @db.Text
+  /// Nombre de preuves vérifiées, y compris celles exclues pour pertinence.
+  /// Pour une conclusion, utiliser exploitable_evidence_count (E6).
   evidence_count Int              @default(0)
   support_count  Int              @default(0)
   against_count  Int              @default(0)
   neutral_count  Int              @default(0)
+
+  // QCV pondéré : E = Σ(wᵢ·pᵢ)/Σwᵢ, p ∈ {-1, 0, +1}
+  weighted_score              Float?
+  /// Code stable : NO_EVIDENCE | LOW_RELEVANCE_ONLY | NO_EXPLOITABLE_EVIDENCE |
+  /// NEUTRAL_ONLY | MIXED | SINGLE_SOURCE_ONLY | INSUFFICIENT_INDEPENDENT_SOURCES |
+  /// NON_CONCLUSIVE | SUPPORTED | PARTIALLY_SUPPORTED | CONTRADICTED
+  status_reason               String?
+  verified_evidence_count     Int              @default(0)
+  /// Preuves vérifiées ayant passé le seuil de pertinence du projet.
+  exploitable_evidence_count  Int              @default(0)
+  /// Preuves vérifiées conservées mais exclues du calcul QCV (pertinence trop faible).
+  excluded_low_relevance_count Int             @default(0)
+  independent_evidence_count  Int              @default(0)
+  analysis_version            Int              @default(1)
 
   last_evaluated DateTime         @default(now())
   created_at     DateTime         @default(now())
@@ -675,4 +936,78 @@ model HypothesisEvaluation {
 
   @@unique([hypothesis_id])
   @@index([project_id])
+}
+
+
+model ProjectKeyword {
+  id               String            @id @default(uuid())
+  project_id       String
+  project          Project           @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  phrase           String
+  normalized_phrase String
+  group            KeywordGroup
+  weight           Float             @default(1)
+  language         String            @default("und")
+  aliases          String[]          @default([])
+  match_mode       KeywordMatchMode  @default(WORD)
+  source           KeywordSource     @default(MANUAL)
+  is_active        Boolean           @default(true)
+  created_at       DateTime          @default(now())
+  updated_at       DateTime          @updatedAt
+
+  @@unique([project_id, normalized_phrase, group, language])
+  @@index([project_id, group, is_active])
+}
+
+model Competitor {
+  id              String         @id @default(uuid())
+  project_id      String
+  project         Project        @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  name            String
+  normalized_name String
+  aliases         String[]       @default([])
+  type            CompetitorType @default(DIRECT)
+  website         String?
+  is_active       Boolean        @default(true)
+  created_at      DateTime       @default(now())
+  updated_at      DateTime       @updatedAt
+
+  @@unique([project_id, normalized_name])
+  @@index([project_id, type, is_active])
+}
+
+model DocumentQualification {
+  id                String                @id @default(uuid())
+  project_id        String
+  processed_item_id String
+  // FK composite : garantit en base que le document appartient au projet.
+  processed_item    ProcessedItem         @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Restrict)
+
+  decision          QualificationDecision
+  geo_decision      GeoDecision           @default(UNKNOWN)
+  relevance_score   Float                 @default(0)
+  keyword_score     Float                 @default(0)
+  geo_score         Float                 @default(0)
+  competitor_score  Float                 @default(0)
+  found_required    String[]              @default([])
+  found_context     String[]              @default([])
+  found_excluded    String[]              @default([])
+  found_perimeters  String[]              @default([])
+  found_competitors String[]              @default([])
+  matches           Json?
+  reasons           Json
+  config_version    Int                   @default(1)
+  config_hash       String
+  config_snapshot   Json
+  trigger           QualificationTrigger  @default(MANUAL)
+  supersedes_id     String?
+  supersedes        DocumentQualification? @relation("QualificationHistory", fields: [supersedes_id], references: [id], onDelete: SetNull)
+  superseded_by     DocumentQualification[] @relation("QualificationHistory")
+  evaluated_at      DateTime              @default(now())
+  created_at        DateTime              @default(now())
+
+  @@index([project_id, processed_item_id, evaluated_at])
+  @@index([project_id, decision, evaluated_at])
+  @@index([project_id, geo_decision, evaluated_at])
+  @@index([supersedes_id])
 }
