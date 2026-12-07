@@ -1,0 +1,588 @@
+diff --git a/backend/src/collection-engine/collection.manager.ts b/backend/src/collection-engine/collection.manager.ts
+index b33287f..0de1794 100644
+--- a/backend/src/collection-engine/collection.manager.ts
++++ b/backend/src/collection-engine/collection.manager.ts
+@@ -5,12 +5,14 @@ import {
+   ForbiddenException,
+ } from '@nestjs/common';
+ import { PrismaService } from '../prisma/prisma.service';
++import { Prisma } from '../../generated/prisma';
+ import { RssService } from './connectors/rss.service';
+ import { WebService } from './connectors/web.service';
+ import { PdfScraperService } from './connectors/pdf-scraper.service';
+ import { KeywordFilter } from './filters/keyword.filter';
+ import { OrgAccessService } from '../common/org-access.service';
+ import * as crypto from 'crypto';
++import * as fs from 'fs';
+ import axios from 'axios';
+ 
+ @Injectable()
+@@ -27,14 +29,17 @@ export class CollectionManager {
+   ) {}
+ 
+   // Legacy ETL
+-  async startCollection(projectId: string) {
++  async startCollection(projectId: string, userId: string) {
+     const project = await this.prisma.project.findUnique({
+       where: { id: projectId },
+       include: { sources: true },
+     });
+     if (!project) throw new NotFoundException('Projet introuvable');
++    await this.orgAccess.assertProjectWrite(project.id, userId);
+ 
+     let totalCollected = 0;
++    let duplicates = 0;
++    let failed = 0;
+     for (const source of project.sources) {
+       if (!source.url) continue;
+       const rawItems = await this.rssService.fetch(source.url);
+@@ -43,17 +48,35 @@ export class CollectionManager {
+         project.keywords,
+       );
+       for (const item of filteredItems) {
++        // A-legacy-min : le hash legacy est préfixé par l'identifiant du projet,
++        // exactement comme dans `EtlService`, pour qu'un projet ne réutilise
++        // jamais la ligne d'un autre projet.
++        const contentHash = this.scopeLegacyHash(project.id, item.contentHash);
+         try {
+           await this.prisma.rawData.upsert({
+-            where: { contentHash: item.contentHash },
++            where: { contentHash },
+             update: {},
+-            create: { ...item, projectId: project.id, sourceId: source.id },
++            create: {
++              ...item,
++              contentHash,
++              projectId: project.id,
++              sourceId: source.id,
++            },
+           });
+           totalCollected++;
+-        } catch {}
++        } catch (err) {
++          if (this.isContentHashUniqueError(err)) {
++            duplicates++;
++          } else {
++            failed++;
++            this.logger.error(
++              `Echec stockage RawData (projet ${project.id}, source ${source.id}): ${err.message}`,
++            );
++          }
++        }
+       }
+     }
+-    return { collected: totalCollected };
++    return { collected: totalCollected, duplicates, failed };
+   }
+ 
+   //  Collecte via CollectionPlan
+@@ -113,6 +136,7 @@ export class CollectionManager {
+           progress: { totalSources: plan.sources.length, processedSources: 0, currentSource: null },
+           collected: 0,
+           duplicates: 0,
++          failed: 0,
+           sources: [],
+         },
+       },
+@@ -135,6 +159,7 @@ export class CollectionManager {
+ 
+     let collected = 0;
+     let duplicates = 0;
++    let failed = 0;
+     const logs: any[] = [];
+ 
+     try {
+@@ -214,9 +239,8 @@ export class CollectionManager {
+ 
+         // Stocker les items
+         for (const item of filtered) {
++          let filePath: string | null = null;
+           try {
+-            let filePath: string | null = null;
+-
+             if (sourceType === 'PDF' && item.isPdf && item.url) {
+               const filename = `${crypto.randomUUID()}.pdf`;
+               filePath = await this.pdfScraperService.downloadPdf(
+@@ -246,8 +270,19 @@ export class CollectionManager {
+             });
+             collected++;
+             sourceLog.items++;
+-          } catch {
+-            duplicates++;
++          } catch (err) {
++            // Seul P2002 sur (project_id, hash) est un vrai doublon. Toute
++            // autre erreur (panne DB, FK, disque…) doit rester visible.
++            if (this.isProjectHashUniqueError(err)) {
++              duplicates++;
++            } else {
++              failed++;
++              sourceLog.errors++;
++              this.logger.error(
++                `Echec stockage item (plan ${planId}, source ${source.source_label}): ${err.message}`,
++              );
++            }
++            if (filePath) this.removeFileQuietly(filePath);
+           }
+         }
+ 
+@@ -264,6 +299,7 @@ export class CollectionManager {
+               progress: { totalSources: plan.sources.length, processedSources: logs.length, currentSource: source.source_label },
+               collected,
+               duplicates,
++              failed,
+               sources: logs,
+             },
+           },
+@@ -276,7 +312,7 @@ export class CollectionManager {
+         data: {
+           status: 'DONE',
+           finished_at: new Date(),
+-          logs: { collected, duplicates, sources: logs },
++          logs: { collected, duplicates, failed, sources: logs },
+         },
+       });
+ 
+@@ -291,7 +327,7 @@ export class CollectionManager {
+       });
+ 
+       this.logger.log(
+-        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons`,
++        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons, ${failed} echecs`,
+       );
+ 
+       return {
+@@ -299,6 +335,7 @@ export class CollectionManager {
+         job_id: job.id,
+         collected,
+         duplicates,
++        failed,
+       };
+     } catch (err) {
+       await this.prisma.collectionJob.update({
+@@ -319,6 +356,30 @@ export class CollectionManager {
+     });
+   }
+ 
++  /** Résout le projet d'un plan via hypothèse → axe → objectif. */
++  async getPlanProjectId(planId: string): Promise<string> {
++    const plan = await this.prisma.collectionPlan.findUnique({
++      where: { id: planId },
++      include: {
++        hypothesis: { include: { axis: { include: { objective: true } } } },
++      },
++    });
++    if (!plan) throw new NotFoundException('Plan de collecte introuvable');
++    const projectId = plan.hypothesis?.axis?.objective?.project_id;
++    if (!projectId) throw new NotFoundException('Projet du plan introuvable');
++    return projectId;
++  }
++
++  /** Résout le projet d'un job de collecte via son plan. */
++  async getJobProjectId(jobId: string): Promise<string> {
++    const job = await this.prisma.collectionJob.findUnique({
++      where: { id: jobId },
++      select: { collection_plan_id: true },
++    });
++    if (!job) throw new NotFoundException('Job de collecte introuvable');
++    return this.getPlanProjectId(job.collection_plan_id);
++  }
++
+   async getJobsByPlan(planId: string) {
+     return this.prisma.collectionJob.findMany({
+       where: { collection_plan_id: planId },
+@@ -376,6 +437,55 @@ export class CollectionManager {
+     return new Promise((resolve) => setTimeout(resolve, ms));
+   }
+ 
++  /**
++   * Vrai uniquement pour une violation de l'unicité `(project_id, hash)` de
++   * `RawItem`. Une violation d'une autre contrainte unique (ou une cible
++   * inconnue) n'est **jamais** un doublon documentaire : elle reste un échec
++   * visible, pour ne pas masquer une panne.
++   */
++  private isProjectHashUniqueError(err: unknown): boolean {
++    return this.isUniqueViolationOf(err, ['project_id', 'hash']);
++  }
++
++  /**
++   * Vrai uniquement pour une violation de `RawData.contentHash` (hash legacy
++   * déjà scopé projet). Même exigence de précision que ci-dessus.
++   */
++  private isContentHashUniqueError(err: unknown): boolean {
++    return this.isUniqueViolationOf(err, ['contentHash']);
++  }
++
++  private isUniqueViolationOf(err: unknown, fields: string[]): boolean {
++    if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
++    if (err.code !== 'P2002') return false;
++    const target = (err.meta as { target?: unknown } | undefined)?.target;
++    if (target == null) return false;
++    const targets = Array.isArray(target) ? target.map(String) : [String(target)];
++    return fields.every((field) =>
++      targets.some((value) => value.includes(field)),
++    );
++  }
++
++  /**
++   * A-legacy-min : scope le hash legacy au projet sans modifier le schéma
++   * `RawData.contentHash`. Cohérent avec le préfixage déjà fait par
++   * `EtlService` (`${projectId}_${lien}`).
++   */
++  private scopeLegacyHash(projectId: string, rawHash: string): string {
++    return crypto
++      .createHash('sha256')
++      .update(`${projectId}_${rawHash}`)
++      .digest('hex');
++  }
++
++  private removeFileQuietly(filePath: string) {
++    try {
++      if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
++    } catch {
++      // Fichier déjà absent : rien à faire.
++    }
++  }
++
+   private buildContextKeywords(plan: any, project: any): string[] {
+     const terms: string[] = [];
+ 
+diff --git a/backend/src/etl/etl.service.ts b/backend/src/etl/etl.service.ts
+index bf92637..92848bf 100755
+--- a/backend/src/etl/etl.service.ts
++++ b/backend/src/etl/etl.service.ts
+@@ -1,6 +1,7 @@
+-import { Injectable, Logger } from '@nestjs/common';
++import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+ import { Cron, CronExpression } from '@nestjs/schedule';
+ import { PrismaService } from '../prisma/prisma.service';
++import { Prisma } from '../../generated/prisma';
+ import * as Parser from 'rss-parser';
+ import * as crypto from 'crypto';
+ 
+@@ -87,7 +88,7 @@ export class EtlService {
+       const hash = this.generateHash(hashInput);
+ 
+       const existing = await this.prisma.rawData.findFirst({
+-        where: { contentHash: hash },
++        where: { contentHash: hash, projectId },
+       });
+ 
+       if (existing) {
+@@ -101,24 +102,35 @@ export class EtlService {
+         projectKeywords,
+       );
+ 
+-      await this.prisma.rawData.create({
+-        data: {
+-          sourceId: source.id,
+-          projectId,
+-          title: item.title || 'Sans titre',
+-          url: item.link || '',
+-          content: item.contentSnippet || item.content || item.summary || '',
+-          publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
+-          contentHash: hash,
+-          metadata: {
+-            feedTitle: feed.title,
+-            author: item.creator || item.author || null,
+-            categories: item.categories || [],
+-            isRelevant,
++      try {
++        await this.prisma.rawData.create({
++          data: {
++            sourceId: source.id,
++            projectId,
++            title: item.title || 'Sans titre',
++            url: item.link || '',
++            content: item.contentSnippet || item.content || item.summary || '',
++            publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
++            contentHash: hash,
++            metadata: {
++              feedTitle: feed.title,
++              author: item.creator || item.author || null,
++              categories: item.categories || [],
++              isRelevant,
++            },
+           },
+-        },
+-      });
+-      collected++;
++        });
++        collected++;
++      } catch (err) {
++        // Course entre `findFirst` et `create` : le hash inclut déjà le projet,
++        // donc un P2002 sur `contentHash` ici est bien un doublon intra-projet.
++        // Une violation d'une autre contrainte n'est pas un doublon.
++        if (this.isContentHashUniqueError(err)) {
++          skipped++;
++          continue;
++        }
++        throw err;
++      }
+     }
+ 
+     await this.logActivity(source.project as any, source.id, collected);
+@@ -140,6 +152,16 @@ export class EtlService {
+     return crypto.createHash('sha256').update(input).digest('hex');
+   }
+ 
++  /** P2002 sur `contentHash` uniquement — jamais une autre contrainte. */
++  private isContentHashUniqueError(err: unknown): boolean {
++    if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
++    if (err.code !== 'P2002') return false;
++    const target = (err.meta as { target?: unknown } | undefined)?.target;
++    if (target == null) return false;
++    const targets = Array.isArray(target) ? target.map(String) : [String(target)];
++    return targets.some((value) => value.includes('contentHash'));
++  }
++
+   private checkKeywordRelevance(text: string, keywords: string[]): boolean {
+     if (!keywords || keywords.length === 0) return true;
+     const lowerText = text.toLowerCase();
+@@ -162,6 +184,16 @@ export class EtlService {
+     } catch {}
+   }
+ 
++  /** Résout le projet d'une source legacy (contrôle d'accès par identifiant). */
++  async getSourceProjectId(sourceId: string): Promise<string> {
++    const source = await this.prisma.source.findUnique({
++      where: { id: sourceId },
++      select: { projectId: true },
++    });
++    if (!source) throw new NotFoundException('Source introuvable');
++    return source.projectId;
++  }
++
+   async getRawDataByProject(projectId: string, page = 1, limit = 20) {
+     const skip = (page - 1) * limit;
+     const [data, total] = await Promise.all([
+diff --git a/backend/src/upload/upload.service.ts b/backend/src/upload/upload.service.ts
+index 2978c75..01f8484 100644
+--- a/backend/src/upload/upload.service.ts
++++ b/backend/src/upload/upload.service.ts
+@@ -5,6 +5,7 @@ import {
+   BadRequestException,
+ } from '@nestjs/common';
+ import { PrismaService } from '../prisma/prisma.service';
++import { Prisma } from '../../generated/prisma';
+ import * as crypto from 'crypto';
+ import * as fs from 'fs';
+ 
+@@ -39,20 +40,20 @@ export class UploadService {
+     if (!plan) throw new NotFoundException('Plan de collecte introuvable');
+ 
+     const project = plan.hypothesis.axis.objective.project;
+-    const hasAccess =
+-      project.owner_user_id === userId ||
+-      project.organisation?.members.some(
+-        (m) => m.user_id === userId && m.statut === 'ACTIF',
+-      );
+-
+-    if (!hasAccess) throw new ForbiddenException('Accès refusé');
++    if (!this.hasProjectAccess(project, userId)) {
++      throw new ForbiddenException('Accès refusé');
++    }
+ 
+     const fileBuffer = fs.readFileSync(file.path);
+     const hash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
+ 
+-    // Vérifier doublon
+-    const existing = await this.prisma.rawItem.findUnique({ where: { hash } });
++    // Vérifier le doublon **dans le projet courant uniquement** : un fichier
++    // identique déposé dans un autre projet ne doit jamais être renvoyé ici.
++    const existing = await this.prisma.rawItem.findUnique({
++      where: { project_id_hash: { project_id: project.id, hash } },
++    });
+     if (existing) {
++      this.removeFileQuietly(file.path);
+       return {
+         message: 'Ce fichier existe déjà',
+         raw_item_id: existing.id,
+@@ -71,35 +72,89 @@ export class UploadService {
+       contentRaw = null;
+     }
+ 
+-    const rawItem = await this.prisma.rawItem.create({
+-      data: {
+-        project_id: project.id,
+-        collection_plan_id: planId,
+-        source_type: 'UPLOAD',
+-        source_name: 'Upload utilisateur',
+-        source_url: null,
+-        article_url: null,
+-        file_path: file.path,
+-        title: file.originalname.replace('.pdf', '').replace(/_/g, ' '),
+-        content_raw: contentRaw,
+-        published_at: new Date(),
+-        hash,
+-        metadata: {
+-          originalName: file.originalname,
+-          size: file.size,
+-          mimetype: file.mimetype,
+-          pages: null,
++    try {
++      const rawItem = await this.prisma.rawItem.create({
++        data: {
++          project_id: project.id,
++          collection_plan_id: planId,
++          source_type: 'UPLOAD',
++          source_name: 'Upload utilisateur',
++          source_url: null,
++          article_url: null,
++          file_path: file.path,
++          title: file.originalname.replace('.pdf', '').replace(/_/g, ' '),
++          content_raw: contentRaw,
++          published_at: new Date(),
++          hash,
++          metadata: {
++            originalName: file.originalname,
++            size: file.size,
++            mimetype: file.mimetype,
++            pages: null,
++          },
+         },
+-      },
+-    });
++      });
++
++      return {
++        message: 'PDF uploadé avec succès',
++        raw_item_id: rawItem.id,
++        file_path: file.path,
++        duplicate: false,
++        has_text: !!contentRaw,
++      };
++    } catch (err) {
++      // Course concurrente : un autre upload du même fichier dans ce projet a
++      // gagné entre le `findUnique` et le `create`. Seul P2002 (unicité
++      // project_id + hash) signifie « doublon » ; toute autre erreur est
++      // remontée telle quelle (panne DB, FK, etc.).
++      if (this.isProjectHashUniqueError(err)) {
++        const winner = await this.prisma.rawItem.findUnique({
++          where: { project_id_hash: { project_id: project.id, hash } },
++        });
++        this.removeFileQuietly(file.path);
++        if (winner) {
++          return {
++            message: 'Ce fichier existe déjà',
++            raw_item_id: winner.id,
++            duplicate: true,
++          };
++        }
++      }
++      this.removeFileQuietly(file.path);
++      throw err;
++    }
++  }
++
++  /**
++   * Vrai uniquement pour une violation de l'unicité `(project_id, hash)`.
++   *
++   * Ne jamais classer en « doublon documentaire » une violation d'une autre
++   * contrainte unique. Si Prisma ne fournit pas la cible de la contrainte, on
++   * refuse de deviner : l'erreur reste une panne visible (aucune perte
++   * silencieuse).
++   */
++  private isProjectHashUniqueError(err: unknown): boolean {
++    if (!(err instanceof Prisma.PrismaClientKnownRequestError)) return false;
++    if (err.code !== 'P2002') return false;
++    const target = (err.meta as { target?: unknown } | undefined)?.target;
++    return (
++      this.targetIncludes(target, 'project_id') &&
++      this.targetIncludes(target, 'hash')
++    );
++  }
++
++  private targetIncludes(target: unknown, field: string): boolean {
++    if (target == null) return false;
++    if (Array.isArray(target)) return target.includes(field);
++    return String(target).includes(field);
++  }
+ 
+-    return {
+-      message: 'PDF uploadé avec succès',
+-      raw_item_id: rawItem.id,
+-      file_path: file.path,
+-      duplicate: false,
+-      has_text: !!contentRaw,
+-    };
++  private removeFileQuietly(filePath: string) {
++    try {
++      if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
++    } catch {
++      // Fichier déjà absent : rien à faire.
++    }
+   }
+ 
+   async getUploadsByPlan(planId: string, userId: string) {
+@@ -125,8 +180,20 @@ export class UploadService {
+       );
+     }
+ 
+-    await this.assertPlanAccess(rawItem.collection_plan_id, userId);
++    // Les documents d'un autre tenant doivent être indiscernables d'un
++    // identifiant inexistant : 404, jamais 403 (pas d'oracle d'existence).
++    const planProject = await this.getPlanProject(rawItem.collection_plan_id);
++    if (!this.hasProjectAccess(planProject, userId)) {
++      throw new NotFoundException('Document introuvable');
++    }
+ 
++    // Cohérence projet / plan : un document ne doit être supprimé que dans le
++    // projet auquel son plan appartient réellement.
++    if (planProject.id !== rawItem.project_id) {
++      throw new ForbiddenException(
++        "Le document n'appartient pas au projet de son plan de collecte",
++      );
++    }
+     const processedId = rawItem.processed_item?.id;
+ 
+     if (processedId) {
+@@ -149,7 +216,7 @@ export class UploadService {
+     return { message: 'PDF supprimé avec succès', id: rawItemId };
+   }
+ 
+-  private async assertPlanAccess(planId: string, userId: string) {
++  private async getPlanProject(planId: string) {
+     const plan = await this.prisma.collectionPlan.findUnique({
+       where: { id: planId },
+       include: {
+@@ -171,14 +238,34 @@ export class UploadService {
+       },
+     });
+     if (!plan) throw new NotFoundException('Plan de collecte introuvable');
++    return plan.hypothesis.axis.objective.project;
++  }
+ 
+-    const project = plan.hypothesis.axis.objective.project;
+-    const hasAccess =
++  private async assertPlanAccess(planId: string, userId: string) {
++    const project = await this.getPlanProject(planId);
++    if (!this.hasProjectAccess(project, userId)) {
++      throw new ForbiddenException('Accès refusé');
++    }
++  }
++
++  /**
++   * Propriétaire du projet ou membre `ACTIF` de son organisation.
++   * Même règle de lecture que `OrgAccessService` (Phase 0).
++   */
++  private hasProjectAccess(
++    project: {
++      owner_user_id: string | null;
++      organisation?: {
++        members: Array<{ user_id: string; statut: string }>;
++      } | null;
++    },
++    userId: string,
++  ): boolean {
++    return (
+       project.owner_user_id === userId ||
+-      project.organisation?.members.some(
++      !!project.organisation?.members.some(
+         (m) => m.user_id === userId && m.statut === 'ACTIF',
+-      );
+-
+-    if (!hasAccess) throw new ForbiddenException('Accès refusé');
++      )
++    );
+   }
+ }

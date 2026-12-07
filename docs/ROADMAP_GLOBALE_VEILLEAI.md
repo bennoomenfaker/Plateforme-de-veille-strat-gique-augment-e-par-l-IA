@@ -1,0 +1,437 @@
+# Roadmap globale — VeilleAI
+
+> **Date** : 2026-12-06
+> **Statut** : document de référence (audit + planification). **Aucune tâche de cette
+> roadmap n'est autorisée par sa seule présence ici** : chaque exécution exige une
+> autorisation explicite et une tâche nommée.
+> **Documents liés** : [`ETAT_AVANCEMENT_VEILLEAI.md`](./ETAT_AVANCEMENT_VEILLEAI.md)
+> (suivi), [`DECISIONS_ARCHITECTURE_VEILLEAI.md`](./DECISIONS_ARCHITECTURE_VEILLEAI.md)
+> (ADR), [`ARCHITECTURE_CIBLE_VEILLEAI.md`](./ARCHITECTURE_CIBLE_VEILLEAI.md)
+> (cible), [`AUDIT_GLOBAL_VEILLEAI_2026-12-06.md`](./AUDIT_GLOBAL_VEILLEAI_2026-12-06.md)
+> (constat).
+> **Règle** : ce document décrit **le quoi et le pourquoi**. L'avancement réel, les
+> preuves et les blocages vivent dans `ETAT_AVANCEMENT_VEILLEAI.md`, seule source
+> de vérité sur les statuts.
+
+---
+
+## 0. Comment lire ce document (fin des ambiguïtés de numérotation)
+
+Le projet a accumulé **quatre** systèmes de numérotation. Ils ne mesurent pas la
+même chose et ne doivent plus être mélangés.
+
+| Notation historique | Ce qu'elle mesure | Exemples | Existe encore ? |
+|---|---|---|---|
+| `P0` … `P3` | **Priorité** de sécurité / risque (0 = bloquant) | `P0-8` = déduplication globale | Oui, en colonne « Priorité » |
+| `P1` … `P13` | **Phases fonctionnelles** de la roadmap scientifique | `P2` = SourceRegistry, `P3` = Qualification | Oui, comme alias historique |
+| `P3.1` … `P3.4` | **Sous-étapes** de la phase Qualification | `P3.3` = moteur, `P3.4` = API/UI | Oui, comme alias historique |
+| `Phase 0` … `Phase 7` | Autre découpage de la roadmap scientifique | `Phase 1` = brancher la qualification | Oui, mais **ne plus l'utiliser** |
+
+**Référentiel canonique à partir du 2026-12-06 :**
+
+- **`CH-0` … `CH-9`** : les 9 chantiers (ce document).
+- **`T-<chantier>.<n>`** : les tâches stables (`T-0.3`, `T-5.7`…). Elles ne sont
+  jamais renumérotées ; une tâche supprimée est marquée `ABANDONNÉE`, pas recyclée.
+- La **priorité** (`P0`–`P3`) reste une colonne, pas un identifiant.
+
+Table de correspondance des alias : `ETAT_AVANCEMENT_VEILLEAI.md` §6.
+
+---
+
+## 1. Vision et principes
+
+VeilleAI est une plateforme **générique**, **multi-projets** et **multi-tenant** de
+veille stratégique augmentée par l'IA. Un projet = une problématique, des objectifs,
+des axes, des hypothèses, des questions, des sources, un pipeline documentaire et
+des livrables de décision.
+
+Principes non négociables (repris de `PLAN_AMELIORATION_VEILLEAI.md`) :
+
+1. **Aucun secteur, pays, concurrent ou mot-clé codé en dur** dans le code métier.
+2. **Le LLM propose, le backend vérifie, l'analyste valide.** Aucune donnée inventée.
+3. **Mesurer avant de scorer** : pas d'indicateur sans dénominateur ni protocole.
+4. **Ne pas fusionner les indicateurs** : pertinence ≠ fiabilité ≠ crédibilité ≠
+   criticité ≠ bruit.
+5. **Toute correction passe par un test** ; toute suppression exige une autorisation.
+6. **Reproductibilité** : version de prompt, de modèle, de configuration et de corpus.
+7. **Local d'abord, production sur autorisation** : aucune migration, collecte ou
+   déploiement en production sans feu vert explicite.
+
+---
+
+## 2. Vue d'ensemble des chantiers
+
+| ID | Chantier | Priorité | Dépend de | État global |
+|---|---|---|---|---|
+| **CH-0** | Stabilisation, isolation multi-tenant, sauvegardes | **P0** | — | 🟡 code local prêt, prod bloquée |
+| **CH-1** | Collecte intelligente (RSS/WEB/PDF/API/Playwright) | P1 | CH-0 | 🟡 4 connecteurs, SPA absent |
+| **CH-2** | Authentification et sécurité des sessions | **P0** | — | 🟡 JWT durci, stockage frontend à refaire |
+| **CH-3** | Gestion documentaire et stockage | **P0/P1** | CH-0 | 🔴 uploads non persistés en prod |
+| **CH-4** | Prétraitement et qualité des données | P1 | CH-1, CH-3 | 🟡 nettoyage de base |
+| **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur prêt, non branché |
+| **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🔴 quasi absent |
+| **CH-7** | Orchestration et intelligence augmentée | P2 | CH-5, CH-6 | 🔴 manuel |
+| **CH-8** | Diffusion et aide à la décision | P2 | CH-6, CH-7 | 🟡 insights/alertes/rapports existants |
+| **CH-9** | Architecture et industrialisation | P1/P2 | transverse | 🔴 sauvegardes/CI/RLS absents |
+
+Légende : ✅ fait · 🟡 partiel · 🔴 absent ou bloqué.
+
+---
+
+## 3. Chantiers détaillés
+
+### CH-0 — Stabilisation et isolation multi-tenant
+
+**Objectif** : qu'un même document puisse appartenir à plusieurs projets sans perte,
+que chaque organisation soit isolée, et que la production dispose d'un point de
+restauration. **C'est le prérequis de tout le reste.**
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-0.1 | `RawItem @@unique([project_id, hash])` + code scopé (upload, collecte, ETL) | P0 | ✅ local |
+| T-0.2 | Précontrôles lecture seule de la base de production | P0 | ✅ |
+| T-0.3 | Fenêtre de maintenance production (sauvegarde, périmètre migrations, arrêt scheduler) | P0 | ⛔ bloquée (autorisation) |
+| T-0.4 | Recollecte des ≈ 6 463 documents perdus | P0 | ⬜ todo (après T-0.3) |
+| T-0.5 | Tests HTTP adversariaux multi-tenant (JWT + guards + IDOR) | P0 | ⬜ todo |
+| T-0.6 | Sauvegardes automatiques + test de restauration | P0 | ⬜ todo |
+| T-0.7 | Checkpoint git du worktree (93 fichiers + `docs/` non versionné) | P0 | ⛔ bloquée (autorisation) |
+| T-0.8 | Dettes de sécurité résiduelles (voir liste ci-dessous) | P1 | ⬜ todo |
+| T-0.9 | Persistance des uploads en production (volume monté) | P0 | ⛔ bloquée |
+| T-0.10 | Arbitrage des 5 migrations en attente (4 P3 + dédup) | P0 | ⛔ décision humaine |
+
+**Dettes de sécurité résiduelles (T-0.8)** :
+
+- `createProject` rattache le projet à la première organisation trouvée (P2-1).
+- Projets archivés listés en owner-only (P2-2).
+- `UserActivityLog` non tenant-scopé (P2-5).
+- `CollectionPlan*` sans `project_id` (P2-6).
+- `SourceRegistry` global partagé, modifiable (P2-7).
+- Absence d'unicité `MembreOrganisation(organisation_id, user_id)` (P3-1).
+- `organisation_id` non indexé systématiquement (P3-2).
+- Legacy camelCase `Source`/`RawData`/`WatchResult` (P3-3).
+- Pas de RLS PostgreSQL (P3-4).
+- `/uploads/*` servi en statique **sans authentification** (constaté dans `main.ts`).
+- Refresh tokens stockés **en clair** en base (`auth.service.ts`).
+
+**Critères d'acceptation CH-0** :
+
+- Un même `(title, article_url)` peut exister dans N projets, une seule fois par projet.
+- Une panne DB n'est plus comptée comme « doublon » (P2002 typé par cible).
+- Un utilisateur d'une organisation ne peut lire/écrire aucun projet d'une autre.
+- Une sauvegarde fraîche est restaurée avec succès dans une base jetable avant migration.
+- Les 5 migrations sont soit appliquées ensemble et vérifiées, soit le SQL de dédup
+  seul est appliqué puis marqué via `prisma migrate resolve --applied`.
+
+**Risque principal** : perdre le worktree non commité — et notamment la documentation,
+puisque `docs/` n'est **pas suivi par git** (0 fichier suivi sur 33). C'est le risque
+n°1 actuel, avant même la production.
+
+---
+
+### CH-1 — Collecte intelligente et Playwright
+
+**Objectif** : couvrir les sources réelles (flux, web statique, PDF, API, SPA
+JavaScript) avec des reprises et une observabilité mesurable.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-1.1 | Connecteur RSS (`rss-parser`) | P1 | ✅ |
+| T-1.2 | Connecteur WEB statique (`cheerio`) | P1 | ✅ |
+| T-1.3 | Connecteur PDF par URL (`pdf-scraper.service.ts`) | P1 | ✅ |
+| T-1.4 | Connecteur API JSON (traitement générique) | P2 | 🟡 partiel |
+| T-1.5 | Playwright pour SPA / rendu client | P1 | ⬜ todo |
+| T-1.6 | Pagination, scroll infini, chargement différé | P2 | ⬜ todo |
+| T-1.7 | Attente de sélecteurs, détection de changement de structure | P2 | ⬜ todo |
+| T-1.8 | Rate limiting, backoff, reprise, journalisation | P1 | 🟡 partiel |
+| T-1.9 | Filtrage par mots-clés réellement par projet (fin du OR pur) | P1 | 🟡 partiel |
+| T-1.10 | Utilisation du registre de sources dans la collecte | P2 | 🟡 partiel |
+| T-1.11 | Sessions/cookies de sites (si légalement autorisé) | P3 | ⬜ todo |
+
+**Constat d'audit** : `playwright` et `puppeteer` ne sont **pas** dans
+`backend/package.json`. Les quatre types `RSS`/`WEB`/`PDF`/`API` sont bien présents
+dans `collection.manager.ts`.
+
+**Critères d'acceptation** : une source SPA de référence est collectée avec le même
+niveau de qualité qu'un flux RSS ; une panne réseau produit un job `FAILED` traçable
+et rejouable, sans doublon.
+
+---
+
+### CH-2 — Authentification et sécurité des sessions
+
+**Objectif** : supprimer le risque XSS sur les jetons et préparer une session
+multi-appareils révocable.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-2.1 | Suppression du secret JWT de repli (`getJwtSecret()`) | P0 | ✅ |
+| T-2.2 | Sortir access/refresh tokens de `localStorage` | P0 | ⬜ todo |
+| T-2.3 | Cookies `HttpOnly` + `Secure` + `SameSite` | P0 | ⬜ todo |
+| T-2.4 | Rotation, révocation, déconnexion, hash des refresh tokens | P1 | 🟡 partiel |
+| T-2.5 | CSRF/XSRF + vérification Origin/Referer (si cookies) | P0 | ⬜ todo |
+| T-2.6 | Tests HTTP de sécurité des sessions | P1 | ⬜ todo |
+| T-2.7 | Gestion multi-appareils | P3 | 🟡 partiel |
+
+**Constat d'audit** : `frontend/src/services/api.ts` lit et écrit
+`access_token`/`refresh_token` dans `localStorage`. Le refresh token est **rotaté**
+côté serveur mais stocké **en clair** (`RefreshToken.token`).
+
+**Décision ouverte** : ADR-008. **Aucune modification d'authentification n'est
+autorisée dans la mission documentaire actuelle.**
+
+---
+
+### CH-3 — Gestion documentaire et stockage
+
+**Objectif** : garantir qu'un fichier uploadé n'est jamais perdu, n'est pas lisible
+par n'importe qui, et entre dans le même pipeline que les documents collectés.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-3.1 | Upload PDF + extraction `pdf-parse` + déduplication par projet | P1 | ✅ |
+| T-3.2 | Persistance (volume Docker / objet) | P0 | 🟡 partiel |
+| T-3.3 | Validation MIME, taille, extension, malware | P0 | ⬜ todo |
+| T-3.4 | Étude disque vs MinIO vs S3 | P2 | ⬜ todo |
+| T-3.5 | Accès fichiers authentifié (fin du statique public) | P0 | ⬜ todo |
+| T-3.6 | Rétention, suppression, nettoyage des orphelins | P1 | 🟡 partiel |
+| T-3.7 | OCR et bureautique (docx, xlsx…) | P2 | ⬜ todo |
+| T-3.8 | Cycle documentaire complet et traçable | P1 | 🟡 partiel |
+
+**Constat d'audit (production)** : `veille-api-1` n'a **aucun volume monté** ;
+`/app/uploads/pdfs` est vide alors que 2 `file_path` existent en base → fichiers
+déjà perdus. `FileInterceptor('file')` n'impose ni taille ni type MIME.
+
+**Critères d'acceptation** : après recréation du conteneur, un PDF uploadé reste
+téléchargeable ; un fichier non-PDF ou trop volumineux est refusé avant écriture ;
+une URL de fichier sans jeton valide renvoie 401/403.
+
+---
+
+### CH-4 — Prétraitement et qualité des données
+
+**Objectif** : produire un texte propre, mesuré, et détecter les contenus
+inutilisables ou redondants avant l'analyse coûteuse.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-4.1 | Nettoyage HTML et caractères parasites (`cheerio`) | P1 | ✅ |
+| T-4.2 | Détection de langue | P1 | 🟡 partiel |
+| T-4.3 | Normalisation dates / métadonnées | P2 | 🟡 partiel |
+| T-4.4 | Détection documents vides / incomplets | P1 | ⬜ todo |
+| T-4.5 | Quasi-doublons (similarité, pas seulement le hash exact) | P1 | ⬜ todo |
+| T-4.6 | Traçabilité des transformations | P2 | 🟡 partiel |
+| T-4.7 | Conservation systématique de l'original | P2 | 🟡 partiel |
+
+**Constat d'audit** : aucune fonction de similarité (`jaccard`, `levenshtein`,
+`fuzzy`) dans `backend/src` ; la langue est détectée par heuristique interne.
+
+---
+
+### CH-5 — Qualification et analyse de l'information
+
+**Objectif** : décider `KEEP` / `REVIEW` / `EXCLUDE` avec des raisons traçables et
+une configuration propre à chaque projet, puis brancher cette décision dans le
+pipeline réel.
+
+| ID | Tâche | Alias | Prio | État |
+|---|---|---|---|---|
+| T-5.1 | Preuves `Evidence`, QCV pondéré, versionnement | P1 | P1 | ✅ |
+| T-5.2 | `SourceRegistry` fiabilité A–E + overrides + historique | P2 | P0 | ✅ |
+| T-5.3 | Cohérence QCV E1/E2/E6 (confiance LLM ≠ soutien, `UNKNOWN`, preuves exploitables) | P2b | P1 | ✅ |
+| T-5.4 | Schéma de qualification (migration additive) | P3.1 | P1 | ✅ local |
+| T-5.5 | Backfill `ProjectKeyword` | P3.2 | P1 | ✅ local |
+| T-5.6 | Moteur de qualification + service append-only | P3.3 | P1 | ✅ local |
+| T-5.7 | API + UI de qualification, écran de revue, re-qualification | P3.4 | **P1** | ⬜ todo |
+| T-5.8 | CRAAP (source + contenu, repli `UNKNOWN`) | P8 | P2 | ⬜ todo |
+| T-5.9 | Deux prompts + `ProjectContext` (sortie JSON validée) | P4 | P1 | ⬜ todo |
+| T-5.10 | Extraction par paragraphe + étiquetage multi-dimensions | P9 | P2 | ⬜ todo |
+| T-5.11 | Branchement réel du moteur dans le pipeline (après `ProcessedItem`) | P1-4 | **P1** | ⬜ todo |
+| T-5.12 | Externaliser les 24 pays de `geo-matcher.ts` en configuration projet | P1-5 | P1 | ⬜ todo |
+
+**Constat d'audit décisif** : `QualificationService` **n'est appelé nulle part** hors
+de son module ; aucune route `qualification` ; `DocumentQualification` n'est jamais
+écrit en dehors des tests. Le moteur existe, il n'est pas exploitable.
+
+**Critères d'acceptation** : chaque `ProcessedItem` traité reçoit une décision
+persistée avec raisons, `config_hash` et version ; l'écran affiche et permet de
+re-qualifier ; aucun pays n'est codé en dur.
+
+---
+
+### CH-6 — Scoring, bruit et criticité
+
+**Objectif** : des indicateurs séparés, expliqués et mesurés, jamais fusionnés.
+
+| ID | Tâche | Alias | Prio | État |
+|---|---|---|---|---|
+| T-6.1 | Audit des scores existants (`relevance`, `confidence`, `sentiment`) | — | P2 | 🟡 partiel |
+| T-6.2 | Taux de bruit : doublons, incomplets, pub, hors périmètre, par lot | P7 | P1 | ⬜ todo |
+| T-6.3 | Importance, nouveauté, urgence | — | P2 | ⬜ todo |
+| T-6.4 | Criticité `P × I`, matrice 5×5 | — | P2 | ⬜ todo |
+| T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel |
+| T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | ⬜ todo |
+| T-6.7 | Formules, seuils et limites documentés | — | P2 | 🟡 partiel |
+
+**Constat d'audit** : `weak-signal.service.ts`, `trend-detection.service.ts` et
+`anomaly-detection.service.ts` existent (heuristiques), mais aucun modèle de
+criticité `P×I` ni de score de bruit. Les formules détaillées sont dans
+`FORMULAIRES_SCIENTIFIQUES_ET_INDICATEURS.md` et
+`ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`.
+
+---
+
+### CH-7 — Orchestration et intelligence augmentée
+
+**Objectif** : supprimer le pilotage manuel étage par étage et rendre le pipeline
+idempotent, reprenable et budgété.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-7.1 | Orchestrateur `collecte → traitement → qualification → enrichissement → insights` | P1 | ⬜ todo |
+| T-7.2 | Journal d'exécution (`PipelineRun`) + reprise par étape | P1 | ⬜ todo |
+| T-7.3 | Files asynchrones (Redis/BullMQ) — **seulement si nécessaire** | P2 | ⬜ todo |
+| T-7.4 | RAG / recherche documentaire sur le corpus projet | P2 | ⬜ todo |
+| T-7.5 | Croisement sources/hypothèses + syndication + `StrategicSignal` | P2 | ⬜ todo |
+| T-7.6 | Tendances et anomalies | P2 | 🟡 partiel |
+| T-7.7 | Coûts LLM, quotas, traçabilité des appels | P2 | 🟡 partiel |
+
+**Constat d'audit** : le scheduler est un `@Cron(EVERY_HOUR)` qui déclenche la
+collecte ; le traitement, l'enrichissement et les insights sont déclenchés par des
+endpoints séparés. Aucune file, aucun `PipelineRun`.
+
+---
+
+### CH-8 — Diffusion et aide à la décision
+
+**Objectif** : transformer l'analyse en décisions : tableaux de bord, alertes,
+rapports, recommandations, avec preuves et citations.
+
+| ID | Tâche | Alias | Prio | État |
+|---|---|---|---|---|
+| T-8.1 | Insights (moteurs existants) | — | P2 | 🟡 partiel |
+| T-8.2 | Refonte des insights sur signaux sourcés | P6 | P2 | ⬜ todo |
+| T-8.3 | Alertes (seuils configurables, déduplication, email) | — | P2 | 🟡 partiel |
+| T-8.4 | Rapports (HTML, export, planification) | — | P2 | 🟡 partiel |
+| T-8.5 | Questions de veille sourcées (« données insuffisantes » autorisé) | P11 | P2 | ⬜ todo |
+| T-8.6 | Citations et preuves consultables (onglet Preuves) | P2b | P1 | ✅ |
+| T-8.7 | Évaluation méthodologique (précision/rappel, faux positifs) | P13 | P2 | ⬜ todo |
+| T-8.8 | Tableau de bord stratégique | — | P3 | 🟡 partiel |
+
+**Constat d'audit** : `reports.service.ts` génère du HTML (pas de PDF, pas de
+planification) ; `alertes.service.ts` utilise des seuils fixes `0,85`/`0,8` et
+déduplique par `contains(message)` ; `GraphPage.tsx` utilise `reactflow`.
+
+---
+
+### CH-9 — Architecture et industrialisation
+
+**Objectif** : rendre la plateforme exploitable sur la durée : isolation en
+profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
+
+| ID | Tâche | Prio | État |
+|---|---|---|---|
+| T-9.1 | RLS PostgreSQL (défense en profondeur) | P2 | ⬜ todo |
+| T-9.2 | CI/CD (lint, tests, build, migrations vérifiées) | P1 | ⬜ todo |
+| T-9.3 | Observabilité (logs structurés, métriques, traces) | P2 | 🟡 partiel |
+| T-9.4 | Sauvegarde/restauration et plan de reprise | P0 | ⬜ todo |
+| T-9.5 | Performance et coûts (stockage, LLM) | P2 | ⬜ todo |
+| T-9.6 | Suppression du legacy (`Source`, `RawData`, `WatchResult`, ETL parallèle) | P3 | ⬜ todo |
+| T-9.7 | Décision Redis/BullMQ (voir ADR-010) | P2 | ⬜ todo |
+
+---
+
+## 4. Séquence recommandée (dépendances réelles, pas la numérotation)
+
+### Jalons
+
+| Jalon | Contenu | Condition de sortie |
+|---|---|---|
+| **J1 — Sécuriser le travail local** | T-0.7 (checkpoint git) | Le worktree est sauvegardé ; plus de risque de perte |
+| **J2 — Débloquer la production** | T-0.10, T-0.6, T-0.3, T-0.9 | Sauvegarde restaurée, périmètre de migration arbitré, migration appliquée, uploads persistés |
+| **J3 — Récupérer la valeur perdue** | T-0.4 | Les ≈ 6 463 documents perdus sont recollectés ou une décision explicite les abandonne |
+| **J4 — Prouver l'isolation** | T-0.5 | Tests HTTP JWT/guards/IDOR verts sur tous les domaines |
+| **J5 — Rendre la qualification utilisable** | T-5.7, T-5.11, T-5.12 | Décisions persistées, branchées, configurables, écran de revue |
+| **J6 — Mesurer et décider** | T-6.2, T-5.8, T-5.9, T-7.1, T-6.6 | Bruit, CRAAP, prompts contextualisés, orchestration, criticité |
+| **J7 — Industrialiser** | CH-2, CH-3, CH-9 | Sessions sûres, stockage fiable, CI/CD, sauvegardes, RLS |
+
+### Ordre détaillé
+
+1. **T-0.7** — checkpoint git (autorisation requise). Risque immédiat le plus élevé.
+2. **T-0.10** — décider : 5 migrations ensemble **ou** SQL dédup seul + `migrate resolve`.
+3. **T-0.6** — sauvegarde fraîche `pg_dump -Fc` + restauration vérifiée.
+4. **T-0.3** — fenêtre de maintenance (arrêt API/scheduler, migration, contrôle index).
+5. **T-0.9** — volume de persistance des uploads + sauvegarde de l'existant.
+6. **T-0.4** — recollecte des documents perdus.
+7. **T-0.5** — tests HTTP adversariaux multi-tenant.
+8. **T-3.5 / T-3.3 / T-2.2 / T-2.3** — sécurité documentaire et sessions (P0).
+9. **T-5.7 / T-5.11 / T-5.12** — qualification exploitable.
+10. **T-6.2** — bruit, puis **T-5.8** CRAAP, **T-5.9** prompts, **T-7.1** orchestration,
+    **T-6.4** criticité.
+11. Puis CH-8 (recommandations, rapports, évaluation), CH-9 (RLS, CI, observabilité).
+12. En parallèle continu : T-0.8 (dettes sécurité), T-9.6 (legacy), T-4.4/T-4.5.
+
+---
+
+## 5. Critères de validation transverses
+
+Une tâche ne passe `DONE` que si **tous** ces points sont vrais :
+
+- [ ] Le comportement est vérifié par un test automatisé ou une preuve reproductible.
+- [ ] `npx tsc --noEmit` = 0 erreur.
+- [ ] `npm run build` OK.
+- [ ] La suite de tests est verte (actuellement **21 suites / 100 tests**).
+- [ ] Aucune régression d'isolation multi-projets / multi-tenant.
+- [ ] Aucun pays, secteur, concurrent ou mot-clé codé en dur ajouté.
+- [ ] Aucun secret exposé (code, logs, documentation, dépôt).
+- [ ] La preuve est inscrite dans `ETAT_AVANCEMENT_VEILLEAI.md`.
+- [ ] Si production : sauvegarde préalable + autorisation explicite + rollback écrit.
+
+---
+
+## 6. Décisions ouvertes (à arbitrer par un humain)
+
+| # | Question | Impact | ADR |
+|---|---|---|---|
+| 1 | Appliquer les 5 migrations ensemble ou seulement la déduplication ? | production | ADR-011 |
+| 2 | Quand et comment commiter le worktree (93 fichiers) ? | risque de perte | ADR-014 |
+| 3 | Migrer les jetons vers des cookies `HttpOnly` maintenant ou après la dédup ? | sécurité | ADR-008 |
+| 4 | Disque + volume, MinIO ou S3 pour les documents ? | coût/exploitation | ADR-009 |
+| 5 | Introduire Redis/BullMQ avant ou après l'orchestrateur ? | complexité | ADR-010 |
+| 6 | Recollecter les ≈ 6 463 documents ou accepter la perte ? | valeur métier | ADR-015 |
+| 7 | Playwright : nouvel connecteur ou remplacement des connecteurs HTTP ? | dette | ADR-007 |
+
+---
+
+## 7. Règle permanente de gestion des tâches
+
+Cette règle s'applique à **toutes** les missions futures.
+
+**Avant** :
+1. Lire `ROADMAP_GLOBALE_VEILLEAI.md` puis `ETAT_AVANCEMENT_VEILLEAI.md`.
+2. Identifier les tâches `DONE`, `IN PROGRESS`, `TODO`, `BLOCKED`, `PARTIAL`.
+3. Vérifier que la tâche autorisée existe et que ses dépendances sont satisfaites.
+4. Passer la tâche à `IN PROGRESS` **avant** de coder.
+
+**Pendant** : noter les fichiers touchés et les problèmes rencontrés.
+
+**Après** :
+1. Ne passer `DONE` que si le critère d'acceptation est vérifié (preuve à l'appui).
+2. Ajouter la preuve (test, commande, fichier, migration, endpoint).
+3. Mettre à jour les dépendances et la prochaine action.
+4. Laisser `BLOCKED` ce qui attend une autorisation ou une ressource.
+5. Ne jamais déclarer `DONE` parce que « le code existe ».
+
+---
+
+## 8. Renvois
+
+- Constat détaillé : `AUDIT_GLOBAL_VEILLEAI_2026-12-06.md`
+- Suivi et preuves : `ETAT_AVANCEMENT_VEILLEAI.md`
+- Décisions : `DECISIONS_ARCHITECTURE_VEILLEAI.md`
+- Cible technique : `ARCHITECTURE_CIBLE_VEILLEAI.md`
+- Déduplication : `AUDIT_DEDUPLICATION_MULTI_TENANT.md`, `IMPLEMENTATION_DEDUPLICATION_MULTI_TENANT.md`, `PRECONTROLES_PRODUCTION_DEDUP.md`
+- Sécurité : `PHASE0_RAPPORT_SECURISATION.md`, `AUDIT_GENERICITE_MULTI_PROJETS_MULTI_TENANT.md`
+- Science : `ROADMAP_ANALYSE_SCIENTIFIQUE_VEILLEAI.md`, `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`, `FORMULAIRES_SCIENTIFIQUES_ET_INDICATEURS.md`
+- Fonctionnel : `ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`, `AUDIT_FONCTIONNALITES_ANALYSE_VEILLEAI.md`
+- Qualification : `P3_1_*`, `P3_2_*`, `P3_3_*`
+- Exécution courante : `CONTEXTE_EXECUTION_P3_VEILLEAI.md`

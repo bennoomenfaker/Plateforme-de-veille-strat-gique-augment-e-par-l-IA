@@ -1,0 +1,18 @@
+--- a/backend/prisma/schema.prisma (RawItem)
++++ b/backend/prisma/schema.prisma (RawItem)
+@@ -11,11 +11,14 @@
+   content_raw        String?   @db.Text
+   published_at       DateTime?
+   fetched_at         DateTime  @default(now())
+-  hash               String    @unique
++  /// Déduplication scopée projet : un même document peut exister une fois par
++  /// projet, mais deux projets ne se bloquent plus mutuellement.
++  hash               String
+   metadata           Json?
+   created_at         DateTime  @default(now())
+   processed_item     ProcessedItem?
+ 
++  @@unique([project_id, hash])
+   @@index([project_id])          
+   @@index([collection_plan_id]) 
+ }
