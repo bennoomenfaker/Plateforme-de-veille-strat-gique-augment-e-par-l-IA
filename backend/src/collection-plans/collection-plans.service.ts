@@ -284,8 +284,15 @@ export class CollectionPlansService {
 
   async reorderPlans(hypothesisId: string, userId: string, orderedIds: string[]) {
     await this.checkHypothesisAccess(hypothesisId, userId, true);
+    // Ne réordonner que les plans appartenant réellement à cette hypothèse.
+    const owned = await this.prisma.collectionPlan.findMany({
+      where: { id: { in: orderedIds }, hypothesis_id: hypothesisId },
+      select: { id: true },
+    });
+    const allowed = new Set(owned.map((p) => p.id));
     await this.prisma.$transaction(async (tx) => {
       for (let i = 0; i < orderedIds.length; i++) {
+        if (!allowed.has(orderedIds[i])) continue;
         await tx.collectionPlan.update({
           where: { id: orderedIds[i] },
           data: { priority: i + 1 },

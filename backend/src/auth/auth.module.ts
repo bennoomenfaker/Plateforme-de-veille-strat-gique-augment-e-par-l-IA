@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from './jwt-secret';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -11,7 +12,7 @@ import { AuthMailModule } from '../auth-mail/auth-mail.module';
   imports: [
     PassportModule,
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'SECRET_KEY_SUPER_FORTE',
+      secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
     AuthMailModule,

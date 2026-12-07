@@ -10,7 +10,25 @@ import { PrismaService } from '../prisma/prisma.service';
 export class StakeholdersService {
   constructor(private prisma: PrismaService) {}
 
-  async addStakeholder(projectId: string, userId: string, data: any) {
+  /** Lecture : propriétaire du projet ou membre ACTIF de son organisation. */
+  private async checkProjectRead(projectId: string, userId: string) {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: { organisation: { include: { members: true } } },
+    });
+    if (!project) throw new NotFoundException('Projet introuvable');
+    if (project.owner_user_id === userId) return project;
+    if (
+      project.organisation?.members.some(
+        (m) => m.user_id === userId && m.statut === 'ACTIF',
+      )
+    )
+      return project;
+    throw new ForbiddenException('Accès refusé');
+  }
+
+  /** Gestion : propriétaire du projet ou propriétaire de l'organisation. */
+  private async assertManageStakeholders(projectId: string, userId: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       include: { organisation: { include: { members: true } } },
@@ -20,16 +38,20 @@ export class StakeholdersService {
       throw new BadRequestException(
         'Les stakeholders sont uniquement pour les projets organisation',
       );
+    if (project.owner_user_id === userId) return project;
     if (
-      project.owner_user_id !== userId &&
-      !project.organisation?.members.some(
+      project.organisation?.members.some(
         (m) => m.user_id === userId && m.role === 'PROPRIETAIRE',
       )
-    ) {
-      throw new ForbiddenException(
-        'Seul le propriétaire peut gérer les stakeholders',
-      );
-    }
+    )
+      return project;
+    throw new ForbiddenException(
+      'Seul le propriétaire peut gérer les stakeholders',
+    );
+  }
+
+  async addStakeholder(projectId: string, userId: string, data: any) {
+    const project = await this.assertManageStakeholders(projectId, userId);
 
     const isMember = project.organisation?.members.some(
       (m) => m.user_id === data.user_id,
@@ -56,11 +78,7 @@ export class StakeholdersService {
   }
 
   async getStakeholders(projectId: string, userId: string) {
-    const project = await this.prisma.project.findUnique({
-      where: { id: projectId },
-      include: { organisation: { include: { members: true } } },
-    });
-    if (!project) throw new NotFoundException('Projet introuvable');
+    await this.checkProjectRead(projectId, userId);
 
     return this.prisma.projectStakeholder.findMany({
       where: { project_id: projectId },
@@ -73,6 +91,7 @@ export class StakeholdersService {
       where: { id: stakeholderId },
     });
     if (!stakeholder) throw new NotFoundException('Stakeholder introuvable');
+    await this.assertManageStakeholders(stakeholder.project_id, userId);
     await this.prisma.projectStakeholder.delete({
       where: { id: stakeholderId },
     });

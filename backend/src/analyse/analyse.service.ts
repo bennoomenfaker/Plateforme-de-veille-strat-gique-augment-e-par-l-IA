@@ -122,10 +122,19 @@ export class AnalyseService {
                   objective: obj.content,
                   axe: axe.name,
                   status: eval_?.status || 'OPEN',
-                  confidence: eval_?.confidence || 0,
+                  status_reason: eval_?.status_reason || null,
+                  weighted_score: eval_?.weighted_score ?? null,
+                  verified_evidence_count: eval_?.verified_evidence_count ?? 0,
+                  exploitable_evidence_count:
+                    eval_?.exploitable_evidence_count ?? 0,
+                  excluded_low_relevance_count:
+                    eval_?.excluded_low_relevance_count ?? 0,
+                  independent_evidence_count:
+                    eval_?.independent_evidence_count ?? 0,
                   evidence_count: eval_?.evidence_count || 0,
                   support_count: eval_?.support_count || 0,
                   against_count: eval_?.against_count || 0,
+                  neutral_count: eval_?.neutral_count || 0,
                 };
               }) || [],
           ) || [],

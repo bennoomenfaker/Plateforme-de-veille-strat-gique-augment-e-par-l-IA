@@ -10,24 +10,52 @@ import { PrismaService } from '../prisma/prisma.service';
 export class PerimetersService {
   constructor(private prisma: PrismaService) {}
 
-  private async checkProjectAccess(projectId: string, userId: string) {
+  private async checkProjectAccess(
+    projectId: string,
+    userId: string,
+    write = false,
+  ) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       include: { organisation: { include: { members: true } } },
     });
     if (!project) throw new NotFoundException('Projet introuvable');
     if (project.owner_user_id === userId) return project;
-    if (
-      project.organisation?.members.some(
-        (m) => m.user_id === userId && m.statut === 'ACTIF',
-      )
-    )
+    const member = project.organisation?.members.find(
+      (m) => m.user_id === userId && m.statut === 'ACTIF',
+    );
+    if (member) {
+      if (write && member.role === 'LECTEUR') {
+        throw new ForbiddenException(
+          'Accès en lecture seule — modification non autorisée pour votre rôle',
+        );
+      }
       return project;
+    }
     throw new ForbiddenException('Accès refusé');
   }
 
+  /** Résout le projet d'une hypothèse (axe → objectif) et vérifie l'accès. */
+  private async checkHypothesisAccess(
+    hypothesisId: string,
+    userId: string,
+    write = false,
+  ): Promise<string> {
+    const hypothesis = await this.prisma.projectHypothesis.findUnique({
+      where: { id: hypothesisId },
+      include: {
+        axis: { include: { objective: { include: { project: true } } } },
+      },
+    });
+    if (!hypothesis) throw new NotFoundException('Hypothèse introuvable');
+    const project = hypothesis.axis?.objective?.project;
+    if (!project) throw new NotFoundException('Projet de l hypothèse introuvable');
+    await this.checkProjectAccess(project.id, userId, write);
+    return project.id;
+  }
+
   async createPerimeter(projectId: string, userId: string, data: any) {
-    await this.checkProjectAccess(projectId, userId);
+    await this.checkProjectAccess(projectId, userId, true);
 
     const type = data.type === 'SECTORAL' ? 'SECTORAL' : 'GEOGRAPHIC';
     const name = data.name || data.value || 'Périmètre';
@@ -57,10 +85,16 @@ export class PerimetersService {
     perimeterId: string,
     userId: string,
   ) {
-    const hypothesis = await this.prisma.projectHypothesis.findUnique({
-      where: { id: hypothesisId },
+    const projectId = await this.checkHypothesisAccess(hypothesisId, userId, true);
+    const perimeter = await this.prisma.projectPerimeter.findUnique({
+      where: { id: perimeterId },
     });
-    if (!hypothesis) throw new NotFoundException('Hypothèse introuvable');
+    if (!perimeter) throw new NotFoundException('Périmètre introuvable');
+    if (perimeter.project_id !== projectId) {
+      throw new BadRequestException(
+        "Ce périmètre n'appartient pas au projet de l'hypothèse",
+      );
+    }
     const existing = await this.prisma.hypothesisPerimeter.findFirst({
       where: { hypothesis_id: hypothesisId, perimeter_id: perimeterId },
     });
@@ -75,6 +109,7 @@ export class PerimetersService {
     perimeterId: string,
     userId: string,
   ) {
+    await this.checkHypothesisAccess(hypothesisId, userId, true);
     await this.prisma.hypothesisPerimeter.deleteMany({
       where: { hypothesis_id: hypothesisId, perimeter_id: perimeterId },
     });
@@ -86,7 +121,7 @@ export class PerimetersService {
       where: { id: perimeterId },
     });
     if (!perimeter) throw new NotFoundException('Périmètre introuvable');
-    await this.checkProjectAccess(perimeter.project_id, userId);
+    await this.checkProjectAccess(perimeter.project_id, userId, true);
     await this.prisma.projectPerimeter.delete({ where: { id: perimeterId } });
     return { message: 'Périmètre supprimé' };
   }

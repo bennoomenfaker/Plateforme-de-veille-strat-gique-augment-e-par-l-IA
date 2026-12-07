@@ -1,26 +1,41 @@
-import { Controller, Get, Post, Param, Query, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { AnalyseService } from './analyse.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
+import { OrgAccessService } from '../common/org-access.service';
 
 @Controller('analyse')
 @UseGuards(JwtAuthGuard)
 export class AnalyseController {
-  constructor(private readonly analyseService: AnalyseService) {}
+  constructor(
+    private readonly analyseService: AnalyseService,
+    private readonly orgAccess: OrgAccessService,
+  ) {}
 
   @Post('project/:id')
-  analyseProject(@Param('id') id: string) {
+  async analyseProject(@Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(id, req.user.userId);
     return this.analyseService.analyseProject(id);
   }
 
   @Get('results/:id')
-  getResults(
+  async getResults(
     @Param('id') id: string,
+    @Request() req: any,
     @Query('page') page = '1',
     @Query('limit') limit = '20',
     @Query('sentiment') sentiment?: string,
     @Query('minRelevance') minRelevance?: string,
     @Query('impact') impact?: string,
   ) {
+    await this.orgAccess.assertProjectRead(id, req.user.userId);
     return this.analyseService.getResults(id, parseInt(page), parseInt(limit), {
       sentiment,
       minRelevance,
@@ -29,12 +44,14 @@ export class AnalyseController {
   }
 
   @Get('stats/:id')
-  getStats(@Param('id') id: string) {
+  async getStats(@Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(id, req.user.userId);
     return this.analyseService.getStats(id);
   }
 
   @Get('dashboard/:id')
-  getDashboard(@Param('id') id: string) {
+  async getDashboard(@Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(id, req.user.userId);
     return this.analyseService.getProjectDashboard(id);
   }
 

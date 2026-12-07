@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -23,5 +23,15 @@ export class SourcesService {
 
   async deleteSource(id: string) {
     return this.prisma.source.delete({ where: { id } });
+  }
+
+  /** Résout le projet d'une source (contrôle d'accès par identifiant). */
+  async getSourceProjectId(id: string): Promise<string> {
+    const source = await this.prisma.source.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!source) throw new NotFoundException('Source introuvable');
+    return source.projectId;
   }
 }

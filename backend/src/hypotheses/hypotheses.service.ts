@@ -10,7 +10,11 @@ import { PrismaService } from '../prisma/prisma.service';
 export class HypothesesService {
   constructor(private prisma: PrismaService) {}
 
-  private async checkAxisAccess(axisId: string, userId: string) {
+  private async checkAxisAccess(
+    axisId: string,
+    userId: string,
+    write = false,
+  ) {
     const axis = await this.prisma.projectAxis.findUnique({
       where: { id: axisId },
       include: {
@@ -26,17 +30,22 @@ export class HypothesesService {
     if (!axis) throw new NotFoundException('Axe introuvable');
     const project = axis.objective.project;
     if (project.owner_user_id === userId) return axis;
-    if (
-      project.organisation?.members.some(
-        (m) => m.user_id === userId && m.statut === 'ACTIF',
-      )
-    )
+    const member = project.organisation?.members.find(
+      (m) => m.user_id === userId && m.statut === 'ACTIF',
+    );
+    if (member) {
+      if (write && member.role === 'LECTEUR') {
+        throw new ForbiddenException(
+          'Accès en lecture seule — modification non autorisée pour votre rôle',
+        );
+      }
       return axis;
+    }
     throw new ForbiddenException('Accès refusé');
   }
 
   async createHypothesis(axisId: string, userId: string, data: any) {
-    await this.checkAxisAccess(axisId, userId);
+    await this.checkAxisAccess(axisId, userId, true);
     const count = await this.prisma.projectHypothesis.count({
       where: { axis_id: axisId },
     });
@@ -81,11 +90,11 @@ export class HypothesesService {
     if (!hypothesis) throw new NotFoundException('Hypothèse introuvable');
 
     // Vérifier l'accès à l'axe actuel
-    await this.checkAxisAccess(hypothesis.axis_id, userId);
+    await this.checkAxisAccess(hypothesis.axis_id, userId, true);
 
     // Point 4.1 : Si on change d'axe (réaffectation), vérifier l'accès au nouvel axe
     if (data.axis_id && data.axis_id !== hypothesis.axis_id) {
-      await this.checkAxisAccess(data.axis_id, userId);
+      await this.checkAxisAccess(data.axis_id, userId, true);
     }
 
     const updated = await this.prisma.projectHypothesis.update({
@@ -111,9 +120,16 @@ export class HypothesesService {
    * Point 5 : CRUD Complet (Delete)
    */
   async reorderHypotheses(axisId: string, userId: string, orderedIds: string[]) {
-    await this.checkAxisAccess(axisId, userId);
+    await this.checkAxisAccess(axisId, userId, true);
+    // Ne réordonner que les hypothèses appartenant réellement à cet axe.
+    const owned = await this.prisma.projectHypothesis.findMany({
+      where: { id: { in: orderedIds }, axis_id: axisId },
+      select: { id: true },
+    });
+    const allowed = new Set(owned.map((h) => h.id));
     await this.prisma.$transaction(async (tx) => {
       for (let i = 0; i < orderedIds.length; i++) {
+        if (!allowed.has(orderedIds[i])) continue;
         await tx.projectHypothesis.update({
           where: { id: orderedIds[i] },
           data: { priority: i + 1 },
@@ -129,7 +145,7 @@ export class HypothesesService {
     });
     if (!hypothesis) throw new NotFoundException('Hypothèse introuvable');
 
-    await this.checkAxisAccess(hypothesis.axis_id, userId);
+    await this.checkAxisAccess(hypothesis.axis_id, userId, true);
 
     // La suppression supprimera automatiquement les plans de collecte liés (Cascade)
     await this.prisma.projectHypothesis.delete({ where: { id: hypothesisId } });

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as cheerio from 'cheerio';
 
@@ -357,5 +357,29 @@ export class ProcessingService {
       where: { id },
       include: { raw_item: true },
     });
+  }
+
+  /** Résout le projet d'un plan via hypothèse → axe → objectif. */
+  async getPlanProjectId(planId: string): Promise<string> {
+    const plan = await this.prisma.collectionPlan.findUnique({
+      where: { id: planId },
+      include: {
+        hypothesis: { include: { axis: { include: { objective: true } } } },
+      },
+    });
+    if (!plan) throw new NotFoundException('Plan de collecte introuvable');
+    const projectId = plan.hypothesis?.axis?.objective?.project_id;
+    if (!projectId) throw new NotFoundException('Projet du plan introuvable');
+    return projectId;
+  }
+
+  /** Résout le projet d'un item traité (contrôle d'accès par identifiant). */
+  async getProcessedItemProjectId(id: string): Promise<string> {
+    const item = await this.prisma.processedItem.findUnique({
+      where: { id },
+      select: { project_id: true },
+    });
+    if (!item) throw new NotFoundException('Élément traité introuvable');
+    return item.project_id;
   }
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from '../auth/jwt-secret';
 import { CollectionController } from './collection.controller';
 import { CollectionManager } from './collection.manager';
 import { RssService } from './connectors/rss.service';
@@ -11,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 @Module({
   imports: [
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'SECRET_KEY_SUPER_FORTE',
+      secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
   ],

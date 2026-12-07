@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from '../auth/jwt-secret';
 import { AiCopilotController } from './ai-copilot.controller';
 import { AiCopilotService } from './ai-copilot.service';
 import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
@@ -7,7 +8,7 @@ import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
 @Module({
   imports: [
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'SECRET_KEY_SUPER_FORTE',
+      secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
   ],

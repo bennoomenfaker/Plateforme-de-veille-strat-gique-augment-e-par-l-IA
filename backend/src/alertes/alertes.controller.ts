@@ -9,17 +9,24 @@ import {
   Query,
   UseGuards,
   Request,
+  BadRequestException,
 } from '@nestjs/common';
 import { AlertesService } from './alertes.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
+import { SuperAdminGuard } from '../auth/super-admin.guard';
+import { OrgAccessService } from '../common/org-access.service';
 
 @Controller('alertes')
 @UseGuards(JwtAuthGuard)
 export class AlertesController {
-  constructor(private readonly alertesService: AlertesService) {}
+  constructor(
+    private readonly alertesService: AlertesService,
+    private readonly orgAccess: OrgAccessService,
+  ) {}
 
-  // POST /alertes/check → vérification manuelle
+  // POST /alertes/check → vérification manuelle globale (opération système)
   @Post('check')
+  @UseGuards(SuperAdminGuard)
   async checkAll() {
     return this.alertesService.checkAllAlerts();
   }
@@ -27,6 +34,10 @@ export class AlertesController {
   // POST /alertes → créer alerte manuelle
   @Post()
   async create(@Body() body: any, @Request() req: any) {
+    if (!body?.projectId) {
+      throw new BadRequestException('projectId est requis');
+    }
+    await this.orgAccess.assertProjectWrite(body.projectId, req.user.userId);
     return this.alertesService.createAlert(body, req.user.userId);
   }
 
@@ -56,6 +67,7 @@ export class AlertesController {
     @Param('projectId') projectId: string,
     @Request() req: any,
   ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.alertesService.getProjectAlerts(projectId, req.user.userId);
   }
 
