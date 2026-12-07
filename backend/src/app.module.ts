@@ -27,6 +27,9 @@ import { ProcessingModule } from './processing/processing.module';
 import { CommonModule } from './common/common.module';
 import { ReportsModule } from './reports/reports.module';
 import { InsightEngineModule } from './insight-engine/insight-engine.module';
+import { SourceRegistryModule } from './source-registry/source-registry.module';
+import { EvidenceModule } from './evidence/evidence.module';
+import { QualificationModule } from './qualification/qualification.module';
 
 @Module({
   imports: [
@@ -59,6 +62,9 @@ import { InsightEngineModule } from './insight-engine/insight-engine.module';
     ProcessingModule,
     ReportsModule,
     InsightEngineModule,
+    SourceRegistryModule,
+    EvidenceModule,
+    QualificationModule,
   ],
   controllers: [AppController],
   providers: [AppService],
