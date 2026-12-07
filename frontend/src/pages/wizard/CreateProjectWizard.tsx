@@ -276,7 +276,7 @@ export default function CreateProjectWizard() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-4xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-4xl mx-auto">
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>Sprint 2</p>
           <h1 className="text-2xl font-bold text-white">Nouveau projet de veille</h1>

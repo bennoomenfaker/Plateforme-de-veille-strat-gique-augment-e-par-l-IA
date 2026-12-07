@@ -8,6 +8,9 @@ import SuggestionPanel from '../../components/ai/SuggestionPanel';
 import ProjectCopilot from '../../components/ai/ProjectCopilot';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgRole } from '../../hooks/useOrgRole';
+// Motifs de statut QCV : le nombre de preuves seul ne dit pas pourquoi la
+// conclusion est bloquée. Le libellé partagé vient de utils/qcv.
+import { QCV_REASON_LABELS } from '../../utils/qcv';
 
 // ─── Types monitoring ─────────────────────────────────────────────────────────
 const MONITORING_TYPES = [
@@ -38,6 +41,9 @@ const MONITORING_TYPES = [
 const MONITORING_LABELS: Record<string, string> = Object.fromEntries(
   MONITORING_TYPES.map(t => [t.value, t.label])
 );
+
+// Motifs de statut QCV : le nombre de preuves seul ne dit pas pourquoi la
+// conclusion est bloquée. Le libellé partagé vient de utils/qcv.
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -322,7 +328,7 @@ export default function ProjectDetailPage() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Fil d'ariane */}
         <div className="mb-1">
@@ -801,11 +807,30 @@ export default function ProjectDetailPage() {
                               <p className="text-xs font-medium text-white mb-1 leading-relaxed">
                                 {hyp?.content || '(hypothèse supprimée)'}
                               </p>
-                              <div className="flex items-center gap-2 text-[10px]" style={{ color: '#6b7280' }}>
-                                <span>Conf: {ev.confidence ? Math.round(ev.confidence * 100) : '—'}%</span>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]" style={{ color: '#6b7280' }}>
+                                <span>{ev.exploitable_evidence_count ?? 0} preuve(s) exploitable(s)</span>
                                 <span>·</span>
-                                <span>{ev.evidence_count || 0} preuve(s)</span>
+                                <span>{ev.verified_evidence_count ?? ev.evidence_count ?? 0} vérifiée(s)</span>
+                                {ev.excluded_low_relevance_count > 0 && (
+                                  <>
+                                    <span>·</span>
+                                    <span>{ev.excluded_low_relevance_count} exclue(s) pour pertinence</span>
+                                  </>
+                                )}
+                                <span>·</span>
+                                <span>{ev.independent_evidence_count ?? 0} source(s) indép.</span>
+                                {ev.weighted_score != null && (
+                                  <>
+                                    <span>·</span>
+                                    <span>QCV {Number(ev.weighted_score).toFixed(2)}</span>
+                                  </>
+                                )}
                               </div>
+                              {ev.status_reason && (
+                                <p className="mt-1 text-[10px] font-medium" style={{ color: col.color }}>
+                                  {QCV_REASON_LABELS[ev.status_reason] ?? ev.status_reason}
+                                </p>
+                              )}
                             </div>
                           );
                         })}

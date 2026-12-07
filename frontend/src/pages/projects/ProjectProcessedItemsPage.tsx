@@ -79,7 +79,7 @@ export default function ProjectProcessedItemsPage() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Notification */}
         {notification && (

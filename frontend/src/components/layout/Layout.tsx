@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { alertsService } from '../../services/api';
@@ -11,10 +12,25 @@ const navItems = [
   { path: '/alertes', label: 'Alertes', icon: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9' },
 ];
 
+function Logo() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+        style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+      <span className="font-bold text-white text-base tracking-tight">VeilleAI</span>
+    </div>
+  );
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const { data: unreadData } = useQuery({
     queryKey: ['alerts-unread'],
@@ -26,79 +42,143 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
 
-  return (
-    <div className="flex h-screen" style={{ background: '#0f1117' }}>
-      <aside className="w-56 flex flex-col border-r shrink-0" style={{ background: '#161b27', borderColor: '#1e2535' }}>
-        {/* Logo */}
-        <div className="px-5 py-5 border-b" style={{ borderColor: '#1e2535' }}>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
-              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <span className="font-bold text-white text-base tracking-tight">VeilleAI</span>
-          </div>
-        </div>
+  // Fermer le tiroir à chaque changement de route
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
 
-        {/* Nav principal */}
-        <nav className="px-3 py-3 space-y-0.5">
-          <p className="text-xs font-semibold px-3 mb-2 mt-1" style={{ color: '#4b5568' }}>NAVIGATION</p>
-          {navItems.map(item => (
-            <Link key={item.path} to={item.path}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all"
-              style={isActive(item.path)
-                ? { background: 'linear-gradient(135deg,rgba(59,130,246,0.2),rgba(99,102,241,0.2))', color: '#60a5fa', borderLeft: '2px solid #3b82f6' }
-                : { color: '#6b7280' }
-              }>
-              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
-              </svg>
-              <span className="flex-1">{item.label}</span>
-              {item.path === '/alertes' && unreadCount > 0 && (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-4 text-center"
-                  style={{ background: '#ef4444', color: 'white' }}>
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </Link>
-          ))}
-        </nav>
+  // Fermer avec Échap
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
-        {/* Spacer */}
-        <div className="flex-1" />
+  const sidebarContent = (
+    <>
+      {/* Logo */}
+      <div className="px-5 py-5 border-b flex items-center justify-between gap-2" style={{ borderColor: '#1e2535' }}>
+        <Logo />
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Fermer le menu"
+          className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition"
+          style={{ color: '#6b7280' }}>
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
 
-        {/* User + logout */}
-        <div className="px-3 py-4 border-t" style={{ borderColor: '#1e2535' }}>
-          <Link to="/profile"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition hover:bg-white/5">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden"
-              style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
-              {user?.photo_url
-                ? <img src={user.photo_url.startsWith('http') ? user.photo_url : `/api${user.photo_url}`} alt="" className="w-full h-full object-cover" />
-                : user?.nom?.charAt(0).toUpperCase()
-              }
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{user?.nom}</p>
-              <p className="text-xs truncate" style={{ color: '#4b5568' }}>{user?.email}</p>
-            </div>
-          </Link>
-          <button onClick={() => { logout(); navigate('/login'); }}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition"
-            style={{ color: '#ef4444' }}>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+      {/* Nav principal */}
+      <nav className="px-3 py-3 space-y-0.5 overflow-y-auto">
+        <p className="text-xs font-semibold px-3 mb-2 mt-1" style={{ color: '#4b5568' }}>NAVIGATION</p>
+        {navItems.map(item => (
+          <Link key={item.path} to={item.path}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all"
+            style={isActive(item.path)
+              ? { background: 'linear-gradient(135deg,rgba(59,130,246,0.2),rgba(99,102,241,0.2))', color: '#60a5fa', borderLeft: '2px solid #3b82f6' }
+              : { color: '#6b7280' }
+            }>
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
             </svg>
-            Se déconnecter
-          </button>
-        </div>
+            <span className="flex-1">{item.label}</span>
+            {item.path === '/alertes' && unreadCount > 0 && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-4 text-center"
+                style={{ background: '#ef4444', color: 'white' }}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+
+      {/* Spacer */}
+      <div className="flex-1" />
+
+      {/* User + logout */}
+      <div className="px-3 py-4 border-t" style={{ borderColor: '#1e2535' }}>
+        <Link to="/profile"
+          className="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition hover:bg-white/5">
+          <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden"
+            style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+            {user?.photo_url
+              ? <img src={user.photo_url.startsWith('http') ? user.photo_url : `/api${user.photo_url}`} alt="" className="w-full h-full object-cover" />
+              : user?.nom?.charAt(0).toUpperCase()
+            }
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-white truncate">{user?.nom}</p>
+            <p className="text-xs truncate" style={{ color: '#4b5568' }}>{user?.email}</p>
+          </div>
+        </Link>
+        <button onClick={() => { logout(); navigate('/login'); }}
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition"
+          style={{ color: '#ef4444' }}>
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          Se déconnecter
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="flex h-dvh" style={{ background: '#0f1117' }}>
+      {/* Sidebar desktop */}
+      <aside className="hidden lg:flex w-56 flex-col border-r shrink-0" style={{ background: '#161b27', borderColor: '#1e2535' }}>
+        {sidebarContent}
       </aside>
 
-      <main className="flex-1 overflow-auto" style={{ background: '#0f1117' }}>
-        {children}
-      </main>
+      {/* Tiroir mobile + overlay */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/60 transition-opacity lg:hidden ${mobileOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] flex flex-col border-r transition-transform duration-200 ease-out lg:hidden ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        style={{ background: '#161b27', borderColor: '#1e2535' }}
+        aria-hidden={!mobileOpen}>
+        {sidebarContent}
+      </aside>
+
+      {/* Colonne principale */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Barre mobile */}
+        <header className="lg:hidden flex items-center gap-3 px-4 h-14 border-b shrink-0"
+          style={{ background: '#161b27', borderColor: '#1e2535' }}>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Ouvrir le menu"
+            aria-expanded={mobileOpen}
+            className="p-2 -ml-1 rounded-lg hover:bg-white/10 transition"
+            style={{ color: '#9ca3af' }}>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <Logo />
+          {unreadCount > 0 && (
+            <Link to="/alertes" className="ml-auto flex items-center gap-1.5 text-xs font-semibold"
+              style={{ color: '#f87171' }}>
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#ef4444' }} />
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </Link>
+          )}
+        </header>
+
+        <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: '#0f1117' }}>
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

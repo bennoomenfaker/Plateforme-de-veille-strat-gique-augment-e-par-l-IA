@@ -8,6 +8,7 @@ import {
 import Layout from '../../components/layout/Layout';
 import { analyseService, reportsService } from '../../services/api';
 import type { HypothesisImpact } from '../../types';
+import { formatQcv, qcvLabel } from '../../utils/qcv';
 
 const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
   OPEN:                { label: 'Ouverte',           color: '#9ca3af' },
@@ -92,7 +93,7 @@ export default function AnalysePage() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div className="mb-1">
           <Link to={`/projects/${projectId}`} className="text-xs font-medium" style={{ color: '#6b7280' }}>
             ← Retour au projet
@@ -219,7 +220,6 @@ export default function AnalysePage() {
             ) : (
               hypotheses.map((hyp: any, i: number) => {
                 const cfg = IMPACT_CFG[hyp.status as HypothesisImpact] ?? IMPACT_CFG.OPEN;
-                const conf = Math.round((hyp.confidence ?? 0) * 100);
                 return (
                   <div key={hyp.id} className="px-6 py-4"
                     style={{ borderBottom: i < hypotheses.length - 1 ? '1px solid #1e2535' : 'none' }}>
@@ -230,15 +230,25 @@ export default function AnalysePage() {
                         </p>
                         <p className="text-sm text-white">{hyp.content}</p>
                         <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
-                          {hyp.evidence_count} preuve(s) · {hyp.support_count} pour · {hyp.against_count} contre
+                          {hyp.exploitable_evidence_count ?? 0} preuve(s) exploitable(s) sur{' '}
+                          {hyp.verified_evidence_count ?? hyp.evidence_count ?? 0} vérifiée(s) ·{' '}
+                          {hyp.independent_evidence_count ?? 0} source(s) indép. ·{' '}
+                          {hyp.support_count} pour · {hyp.against_count} contre
                         </p>
+                        {qcvLabel(hyp.status_reason) && (
+                          <p className="text-xs mt-1 font-medium" style={{ color: cfg.color }}>
+                            {qcvLabel(hyp.status_reason)}
+                          </p>
+                        )}
                       </div>
                       <div className="shrink-0 text-right">
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                           style={{ background: `${cfg.color}20`, color: cfg.color }}>
                           {cfg.label}
                         </span>
-                        <p className="text-sm font-bold mt-1" style={{ color: cfg.color }}>{conf}%</p>
+                        <p className="text-sm font-bold mt-1" style={{ color: cfg.color }}>
+                          QCV {formatQcv(hyp.weighted_score)}
+                        </p>
                       </div>
                     </div>
                   </div>

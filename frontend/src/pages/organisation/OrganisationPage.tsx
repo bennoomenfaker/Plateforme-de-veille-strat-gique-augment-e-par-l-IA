@@ -64,7 +64,7 @@ export default function OrganisationPage() {
 
   if (!org) return (
     <Layout>
-      <div className="p-8 max-w-2xl mx-auto text-center mt-20">
+      <div className="p-4 sm:p-8 max-w-2xl mx-auto text-center mt-20">
         <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
           style={{background:'rgba(59,130,246,0.1)'}}>
           <svg className="w-7 h-7" style={{color:'#3b82f6'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -79,7 +79,7 @@ export default function OrganisationPage() {
 
   return (
     <Layout>
-      <div className="p-8 max-w-5xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-5xl mx-auto">
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#3b82f6'}}>Gestion</p>
           <div className="flex items-end justify-between">

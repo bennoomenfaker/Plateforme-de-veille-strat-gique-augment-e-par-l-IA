@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import Layout from '../../components/layout/Layout';
 import api, { analyseService, insightService, alertsService, aiCopilotService } from '../../services/api';
+import { formatQcv } from '../../utils/qcv';
 
 type Period = '7d' | '30d' | '90d' | 'custom';
 
@@ -214,7 +215,7 @@ Réponds en français, format concis, avec ces sections :
 
   return (
     <Layout>
-      <div className="p-8 max-w-7xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
           <div>
@@ -1095,9 +1096,16 @@ function InsightsFeedWidget({ insights, anomalies }: { insights: any[]; anomalie
                     {item.description}
                   </p>
                   <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-[9px] font-medium" style={{ color: '#6b7280' }}>
-                      Confiance: {Math.round((item.confidence || 0) * 100)}%
-                    </span>
+                    {item.type === 'HYPOTHESIS' ? (
+                      <span className="text-[9px] font-medium" style={{ color: '#6b7280' }}>
+                        QCV {formatQcv(item.metadata?.weightedScore)} ·{' '}
+                        {item.metadata?.exploitableEvidenceCount ?? 0} preuve(s) exploitable(s)
+                      </span>
+                    ) : (
+                      <span className="text-[9px] font-medium" style={{ color: '#6b7280' }}>
+                        Confiance: {Math.round((item.confidence || 0) * 100)}%
+                      </span>
+                    )}
                     <span className="text-[9px]" style={{ color: '#4b5568' }}>
                       {new Date(item.created_at).toLocaleDateString('fr-FR')}
                     </span>
