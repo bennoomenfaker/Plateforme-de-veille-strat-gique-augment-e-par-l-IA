@@ -133,7 +133,7 @@ tourne pas (0 ligne).
 | Auth JWT | ✅ Réel | `auth/*` | access + refresh | — | — | — |
 | Politique mot de passe | ✅ Réel | `auth.utils.ts` | NIST/OWASP | — | — | — |
 | Isolation projet | ⚠️ Partielle | `OrgAccessService` | `assertProjectRead/Write` | Tous les controllers ne l'appellent pas | Audit endpoint par endpoint | **P0** |
-| Secret JWT de repli | ❌ Risque | ~22 modules | `'SECRET_KEY_SUPER_FORTE'` | Fallback en dur | Échouer au démarrage si absent | **P0** |
+| Secret JWT de repli | ✅ **Corrigé depuis** | `auth/jwt-secret.ts` | échec au démarrage si `JWT_SECRET` absent (T-2.1) | Constat historique du 2026-12-05 | — | — |
 | Validation d'entrée | ⚠️ Légère | DTO | `ValidationPipe` global | DTO minimalistes | Compléter les DTO | P2 |
 | Secrets dans `.env` | ⚠️ Risque | `.env` | clés réelles | Ne pas committer / rotation | Vérifier `.gitignore` + vault | **P0** |
 
@@ -262,6 +262,11 @@ d'annotation (voir `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md` §4).
 | `npx jest --runInBand` (complet) | ⚠️ 16 suites OK, **1 échec préexistant** : `scheduler.service.spec.ts` (DI `PrismaService`/`CollectionManager` manquante) → 60/61 tests |
 | `frontend` | ❌ aucun test configuré |
 
+> **Mise à jour 2026-12-07 (T-0.7)** : l'échec `scheduler.service.spec.ts` a été corrigé ;
+> la suite complète est passée à **21 suites / 100 tests, 100 %** (rejouée lors du
+> checkpoint, voir `ETAT_AVANCEMENT_VEILLEAI.md` §1). Le tableau ci-dessus reste le
+> constat de l'audit du 2026-12-05.
+
 **Constat** : la suite complète n'est pas verte ; l'échec est connu et documenté dans
 `.github/workflows/ci.yml`. La suite d'intégration qualification `08` est **ignorée** sans
 base locale (`TEST_DATABASE_URL` / `.env.dev`).
@@ -272,7 +277,7 @@ base locale (`TEST_DATABASE_URL` / `.env.dev`).
 
 | Priorité | Nombre | Exemples |
 |---|---:|---|
-| **P0** | 3 | Validation schéma LLM ; isolation projet sur tous les endpoints ; secret JWT de repli |
+| **P0** | 2 restants (+1 corrigé) | Validation schéma LLM ; isolation projet sur tous les endpoints ; ~~secret JWT de repli~~ (**T-2.1 `DONE`**) |
 | **P1** | ~15 | Brancher qualification ; externaliser la géo ; corriger signaux faibles ; OCR ; orchestrateur ; seuils d'alerte ; fidélité `claim`/citation ; traçabilité modèle par preuve |
 | **P2** | ~15 | Segmentation paragraphe ; similarité sémantique ; statistiques de significativité ; validation copilote ; dédup scopée ; rapport enrichi |
 | **P3** | ~5 | Nettoyage dead code ; suppression pipeline legacy (avec autorisation) ; uniformisation constantes |

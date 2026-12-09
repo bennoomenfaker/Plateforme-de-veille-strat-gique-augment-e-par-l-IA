@@ -22,7 +22,7 @@
 | ADR-008 | Déplacer les jetons vers des cookies `HttpOnly` | PROPOSÉE |
 | ADR-009 | Stockage documentaire : disque + volume d'abord, objet ensuite | PROPOSÉE |
 | ADR-010 | Redis/BullMQ seulement après l'orchestrateur | PROPOSÉE |
-| ADR-011 | Périmètre des migrations en production (5 ensemble ou dédup seule) | OUVERTE |
+| ADR-011 | Périmètre des migrations en production (5 ensemble ou dédup seule) | ACCEPTÉE (exécution NO-GO) |
 | ADR-012 | Référentiel canonique `CH-x` / `T-x.y` pour les tâches | ACCEPTÉE |
 | ADR-013 | `auto_exclude` et `gate_collection` désactivés par défaut | ACCEPTÉE |
 | ADR-014 | Checkpoint git obligatoire avant toute nouvelle mission | PROPOSÉE |
@@ -208,9 +208,57 @@ initiale.
 | **B. SQL dédup seul + `migrate resolve --applied`** | strictement conforme à l'autorisation | base désalignée du code déployé (P3 absentes) |
 | **C. Déployer sans migration** | aucun risque immédiat | la perte de documents continue |
 
-**Décision.** `OUVERTE` — arbitrage humain requis. Recommandation technique : **A**,
-car le code du worktree contient déjà les fonctionnalités P3 et une base à moitié
-migrée est plus dangereuse qu'une base alignée.
+**Recommandation technique (2026-12-08).** Scénario **A** — appliquer les 5
+migrations dans une même fenêtre contrôlée — car le code du worktree contient déjà
+les fonctionnalités P3 et une base à moitié migrée est plus dangereuse qu'une base
+alignée. Sous conditions : sauvegarde restaurée, image alignée, fenêtre sans trafic,
+répétition à blanc.
+
+*Cette recommandation est un avis technique ; elle ne vaut pas autorisation.*
+
+**Mise à jour 2026-12-08 — atomicité transactionnelle vérifiée.**
+
+L'hypothèse « un échec annule tout automatiquement » a été testée empiriquement
+(Prisma 6.19.3, PostgreSQL 15.18, bases jetables locales) :
+
+- aucun des 5 `migration.sql` ne contient `BEGIN`/`COMMIT`/`ROLLBACK` ;
+- Prisma n'ajoute **pas** de transaction explicite (preuve : `CREATE INDEX
+  CONCURRENTLY` passe) ;
+- PostgreSQL annule néanmoins **tout le fichier** si une instruction échoue
+  (transaction implicite du batch) : atomicité **par fichier** ;
+- il n'existe **pas** de transaction globale des 5 : en cas d'échec, l'état est
+  « préfixe des migrations réussies + migration en échec entièrement annulée » ;
+- un échec bloque les déploiements suivants (`P3009`) jusqu'à
+  `migrate resolve --rolled-back <nom>`.
+
+Conséquence : la reprise est un **préfixe + `resolve`**, pas un rollback global ;
+la restauration `pg_dump -Fc` reste la **seule** méthode de rollback base fiable.
+L'atomicité par fichier est un comportement **vérifié**, non un contrat documenté :
+à revalider après toute montée de version de Prisma.
+
+Analyse complète (matrice de reprise M1→M5, verrous, critères de rollback,
+prérequis GO/NO-GO) : `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md`.
+
+**Décision humaine (2026-12-08).** Le décideur a **officiellement validé le
+scénario A** : appliquer les **cinq** migrations ensemble, dans une **fenêtre de
+maintenance contrôlée**.
+
+Conséquences actées :
+
+- périmètre de migration **tranché** : A (les 5), plus de scénario B/C ;
+- **ADR-011 close** (`ACCEPTÉE`) — la décision porte sur le périmètre, pas sur
+  l'exécution ;
+- l'exécution reste **NO-GO** tant que les prérequis P1, P4, P5, P6, P8 de
+  `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md` §7 ne sont pas satisfaits ;
+- aucune modification de production n'est autorisée par cette ADR ;
+- l'analyse technique et la décision humaine restent **distinctes** : la première
+  peut être révisée, la seconde est un acte de gouvernance.
+
+**État d'exécution.** ⛔ **NO-GO** — sauvegarde restaurable non encore produite
+(T-0.6), image applicative non alignée, fenêtre non planifiée, répétition à blanc
+non faite.
+
+**Statut.** `ACCEPTÉE` (décision humaine) — exécution `NO-GO`.
 
 ---
 

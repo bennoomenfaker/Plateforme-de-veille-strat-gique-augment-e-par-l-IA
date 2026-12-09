@@ -1,6 +1,8 @@
 # Roadmap globale — VeilleAI
 
-> **Date** : 2026-12-06 (mise à jour 2026-12-07 : `T-0.7` code publié, CI verte)
+> **Date** : 2026-12-06 (mises à jour : 2026-12-07 `T-0.7` publié, CI verte ;
+> 2026-12-08 `T-0.10` clos — scénario **A** validé, exécution `NO-GO` ;
+> 2026-12-08 **sécurité locale close** — `T-0.6` `DONE_LOCAL`, reste la production)
 > **Statut** : document de référence (audit + planification). **Aucune tâche de cette
 > roadmap n'est autorisée par sa seule présence ici** : chaque exécution exige une
 > autorisation explicite et une tâche nommée.
@@ -93,11 +95,11 @@ restauration. **C'est le prérequis de tout le reste.**
 | T-0.3 | Fenêtre de maintenance production (sauvegarde, périmètre migrations, arrêt scheduler) | P0 | ⛔ bloquée (autorisation) |
 | T-0.4 | Recollecte des ≈ 6 463 documents perdus | P0 | ⬜ todo (après T-0.3) |
 | T-0.5 | Tests HTTP adversariaux multi-tenant (JWT + guards + IDOR) | P0 | ⬜ todo |
-| T-0.6 | Sauvegardes automatiques + test de restauration | P0 | ⬜ todo |
+| T-0.6 | Sauvegardes automatiques + test de restauration | P0 | 🟡 **chaîne prouvée en local le 2026-12-08** (dump chiffré, restauration jetable validée, base supprimée après contrôle) ; reste dump prod + copie offsite |
 | T-0.7 | Checkpoint git : 8 commits C1–C8 publiés (`6f23315`), CI verte | P0 | ✅ fait |
 | T-0.8 | Dettes de sécurité résiduelles (voir liste ci-dessous) | P1 | ⬜ todo |
 | T-0.9 | Persistance des uploads en production (volume monté) | P0 | ⛔ bloquée |
-| T-0.10 | Arbitrage des 5 migrations en attente (4 P3 + dédup) | P0 | ⛔ décision humaine |
+| T-0.10 | Arbitrage des 5 migrations en attente (4 P3 + dédup) | P0 | ✅ **décision humaine 2026-12-08 : scénario A validé** (5 migrations, fenêtre contrôlée) ; ADR-011 `ACCEPTÉE` ; exécution `NO-GO` |
 
 **Dettes de sécurité résiduelles (T-0.8)** :
 
@@ -362,8 +364,24 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 1. **T-0.7** — ✅ **fait le 2026-12-07** : 124 fichiers publiés en 8 commits
    (`f15b48d..6f23315`) puis documentation en `28acd21` ; CI verte
    (`47828869447`, `47831012449`) ; production inchangée. **J1 clos.**
-2. **T-0.10** — décider : 5 migrations ensemble **ou** SQL dédup seul + `migrate resolve`.
-3. **T-0.6** — sauvegarde fraîche `pg_dump -Fc` + restauration vérifiée.
+2. **T-0.10** — ✅ **clos le 2026-12-08** : décision humaine **scénario A**
+   (5 migrations ensemble, fenêtre contrôlée) ; ADR-011 `ACCEPTÉE`. Analyse
+   (`ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md`) : atomicité **par fichier**
+   vérifiée, matrice de reprise M1→M5, rollback à base de `pg_dump`. **Exécution
+   `NO-GO`** jusqu'aux prérequis P1–P9.
+3. **T-0.6** — 🟡 **chaîne prouvée en local le 2026-12-08** :
+   `PLAN_SAUVEGARDE_RESTAURATION_T0_6.md`, `scripts/backup/` et
+   `RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md` — dump `-Fc`
+   chiffré GPG AES-256 (192 148 → 104 891 octets), SHA-256, déchiffrement
+   identique, restauration jetable validée (459 lignes, 61 lignes de rapport
+   identiques), base supprimée après contrôle, base conservée sur échec. Restent
+   le **dump de production**, la restauration de ce dump et la **copie hors
+   machine** — autorisation distincte requise.
+   > **Clôture locale du 2026-12-08** : la chaîne de sauvegarde/restauration est
+   > considérée `DONE_LOCAL` (rapport de test + `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md`).
+   > Seules les opérations de **production** restent ouvertes : dump prod, restauration
+   > de ce dump, égalité des comptes, copie hors site, passphrase séparée. Ne pas
+   > rejouer les tests locaux déjà prouvés.
 4. **T-0.3** — fenêtre de maintenance (arrêt API/scheduler, migration, contrôle index).
 5. **T-0.9** — volume de persistance des uploads + sauvegarde de l'existant.
 6. **T-0.4** — recollecte des documents perdus.
@@ -374,6 +392,15 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
     **T-6.4** criticité.
 11. Puis CH-8 (recommandations, rapports, évaluation), CH-9 (RLS, CI, observabilité).
 12. En parallèle continu : T-0.8 (dettes sécurité), T-9.6 (legacy), T-4.4/T-4.5.
+
+> **Séquence de reprise fonctionnelle (note datée du 2026-12-08, non normative
+> tant qu'elle n'est pas autorisée)** : une fois les prérequis production levés ou
+> explicitement différés, l'ordre de travail proposé est `T-5.7` → CRUD de
+> configuration (mots-clés, concurrents) → `T-5.12a` → `T-5.11` → `T-5.12b`,
+> puis `T-1.5`/`T-1.6` (Playwright), `T-6.2` (bruit et pertinence), `T-5.8`
+> (CRAAP), `T-6.3`/`T-6.4` (scoring et matrice de criticité). Cet ordre complète
+> la liste ci-dessus : il ne renomme, ne supprime ni ne renumérote aucune tâche.
+> Détail : `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md` §4.
 
 ---
 
@@ -397,7 +424,7 @@ Une tâche ne passe `DONE` que si **tous** ces points sont vrais :
 
 | # | Question | Impact | ADR |
 |---|---|---|---|
-| 1 | Appliquer les 5 migrations ensemble ou seulement la déduplication ? | production | ADR-011 |
+| 1 | Appliquer les 5 migrations ensemble ou seulement la déduplication ? | production | ADR-011 — **`ACCEPTÉE` le 2026-12-08** : scénario **A** validé (5 migrations) ; exécution `NO-GO` jusqu'aux prérequis |
 | 2 | Quand et comment commiter le **code** restant (124 fichiers) ? | risque de perte | ADR-014 — **résolue le 2026-12-07** : 8 commits C1–C8 poussés |
 | 3 | Migrer les jetons vers des cookies `HttpOnly` maintenant ou après la dédup ? | sécurité | ADR-008 |
 | 4 | Disque + volume, MinIO ou S3 pour les documents ? | coût/exploitation | ADR-009 |

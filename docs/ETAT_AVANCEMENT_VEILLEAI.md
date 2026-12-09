@@ -1,17 +1,24 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-07 (audit initial : 2026-12-06)
+> **Date de cette mise à jour** : 2026-12-08 (audit initial : 2026-12-06)
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
 >
-> **Dernier changement (2026-12-07)** : **`T-0.7` et `T-0.7d` `DONE`** — le code
-> est publié en 8 commits C1–C8 (`6f23315`, CI `47828869447`) et la documentation
-> de suivi en `28acd21` (CI `47831012449`). `HEAD = origin/main = 28acd21`,
-> worktree propre, **35 documents suivis**. Production inchangée (`408b6dc`).
-> Voir `JOURNAL_T0_7_CHECKPOINT_GIT_2026-12-07.md` et
+> **Dernier changement (2026-12-08)** : **`T-0.10` `DONE`** — **décision humaine :
+> scénario A validé sous conditions** (les 5 migrations en une fenêtre contrôlée).
+> ADR-011 est **`ACCEPTÉE`** ; l'**exécution reste `NO-GO`** jusqu'aux prérequis
+> (sauvegarde restaurable, image alignée, fenêtre, répétition à blanc).
+> **`T-0.6` `PARTIAL`** — **chaîne de sauvegarde/restauration prouvée en local**
+> le 2026-12-08 : dump `-Fc` chiffré GPG AES-256, SHA-256, déchiffrement
+> identique, restauration en base jetable validée (459 lignes, 0 écart), base
+> supprimée après contrôle, test négatif (base conservée sur échec). Rapport :
+> `RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md`. Restent le **dump
+> de production** et la **copie hors machine** (autorisations requises).
+> Rappel : `T-0.7`/`T-0.7d` `DONE` (`6f23315` + `28acd21`, CI verte), journal
+> `JOURNAL_T0_7_CHECKPOINT_GIT_2026-12-07.md`, synthèse
 > `RAPPORT_CHECKPOINT_T0_7_C1_C8_2026-12-07.md`.
 
 ---
@@ -41,9 +48,10 @@ si le code et la preuve concordent.
 | Tests backend | `npx jest --runInBand` | **21 suites / 100 tests — 100 %** (rejoué le 2026-12-07) |
 | CI GitHub (code) | run `47828869447` | ✅ **succès** — Backend 1 m 38 s, Frontend 1 m 14 s |
 | CI GitHub (docs) | run `47831012449` | ✅ **succès** — Backend 35 s, Frontend 23 s |
-| Worktree | `git status --porcelain -uall` | **propre** — aucun fichier modifié ni non suivi |
-| Documentation | `git ls-files docs` | **35 fichiers suivis** ; 0 non suivi |
-| `HEAD` local | `git log -1` | **`28acd21`** (= `origin/main`, 0 ahead / 0 behind) |
+| Worktree | `git status --porcelain -uall` | **5 docs suivis modifiés + 14 chemins non suivis** (10 docs de travail + 4 scripts `scripts/backup/`), **aucune modification de code** (comptage à la date de rédaction, 2026-12-08 ; l'ancienne mention « 3 docs + 1 » était périmée) |
+| Documentation | `git ls-files docs` | **35 fichiers suivis** + **9 docs non suivis** (`ANALYSE_T0_10…`, `AUDIT_PERIMETRES_DYNAMIQUES…`, `CLOTURE_SECURITE_LOCALE…`, `FICHE_DEMARRAGE_T5_7…`, `PASSATION_AGENT_IA…`, `PLAN_SAUVEGARDE_RESTAURATION_T0_6…`, `PROMPT_REPRISE_KILO_CODE_FREEBUFF…`, `PROPOSITION_PERIMETRES_ACTEUR_MARCHE…`, `RAPPORT_TEST_T0_6…`) |
+| Clôture sécurité locale | preuves T-0.6 + `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md` | **`DONE_LOCAL`** : chaîne dump → chiffrement → vérification → restauration prouvée ; **opérations de production toujours ouvertes** (dump prod, restauration de ce dump, copie hors site, passphrase séparée) |
+| `HEAD` local | `git log -1` | **`75d13ce`** — commit documentaire **local non poussé** ; `origin/main` = `28acd21` (divergence 0 / 1) |
 | Sauvegarde du code | archives chiffrées hors dépôt | v1 `c34fcce9…` · v2 `34d27093…` · **v3 `c22ae442…`** |
 | Code déployé en production | `/srv/veille` | `408b6dc` — **antérieur** au HEAD local |
 | Schéma | `backend/prisma/schema.prisma` | 1 013 lignes, `RawItem @@unique([project_id, hash])` |
@@ -63,11 +71,11 @@ si le code et la preuve concordent.
 | T-0.3 | Fenêtre de maintenance production | ⛔ `BLOCKED` | Verdict NO-GO dans `PRECONTROLES_PRODUCTION_DEDUP.md` §11–12 | T-0.6, T-0.10, autorisation | Attendre décision humaine |
 | T-0.4 | Recollecte des ≈ 6 463 documents perdus | ⬜ `TODO` | Estimation §8 du rapport de précontrôles ; 24 sources partagées, 10 projets | T-0.3 | Planifier après migration |
 | T-0.5 | Tests HTTP adversariaux multi-tenant (JWT/guards/IDOR) | ⬜ `TODO` | `AUDIT_GENERICITE…` §10.2 ; contrôle de service présent, pas de preuve HTTP | T-0.1 | Écrire une suite e2e |
-| T-0.6 | Sauvegardes automatiques + restauration testée | ⬜ `TODO` | Seule sauvegarde du 2026-03-06, **sans `RawItem`** ; aucun cron | — | Script + cron + test de restauration |
+| T-0.6 | Sauvegardes automatiques + restauration testée | 🟡 `PARTIAL` — chaîne **prouvée en local** le 2026-12-08 | `RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md` ; dump chiffré **192 148 → 104 891 octets**, SHA-256 OK, déchiffrement identique ; restauration jetable **459 lignes / 61 lignes de rapport identiques**, doublons 0, base supprimée après validation ; test négatif : base conservée sur échec ; `veille_db` inchangée | Autorisation (dump prod + copie hors machine) | Dump prod + restauration de ce dump + copie offsite |
 | T-0.7 | Checkpoint git : code commité et poussé | ✅ `DONE` | 8 commits C1–C8 sur `origin/main` → `6f23315` (124 fichiers, 0 doublon) ; `tsc` 0, Jest 21/100, build OK ; CI `47828869447` verte ; archives v1/v2/v3 ; IP prod masquée ; documentation publiée en `28acd21` (CI `47831012449`) | — | — |
 | T-0.8 | Dettes de sécurité résiduelles | ⬜ `TODO` | Voir §2.1 | — | Traiter par lots (voir §2.1) |
 | T-0.9 | Persistance des uploads en production | ⛔ `BLOCKED` | `veille-api-1` sans volume ; 2 `file_path` déjà absents | Autorisation | Monter un volume + sauvegarder |
-| T-0.10 | Arbitrage des 5 migrations en attente | ⛔ `BLOCKED` | `PRECONTROLES…` §4.1 ; 4 P3 + dédup | Décision humaine | Choisir l'option (ADR-011) |
+| T-0.10 | Arbitrage des 5 migrations en attente | ✅ `DONE` (local, doc) | **Décision humaine du 2026-12-08 : scénario A validé sous conditions** ; analyse `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md` ; atomicité **par fichier** vérifiée (Prisma 6.19.3 / PG 15.18) ; matrice de reprise M1→M5 ; ADR-011 `ACCEPTÉE` | — | Exécution = **NO-GO** jusqu'aux prérequis P1–P9 ; suite : T-0.6 |
 
 #### 2.1 Détail T-0.8 — dettes de sécurité constatées
 
@@ -165,7 +173,7 @@ sur disque dans le conteneur.
 | T-5.4 | Schéma de qualification | P3.1 | ✅ `DONE` (local) | migration `20261204170000_p3_qualification_schema` ; `P3_1_AUDIT_POST_MIGRATION…` | — | Inclure dans T-0.3 |
 | T-5.5 | Backfill `ProjectKeyword` | P3.2 | ✅ `DONE` (local) | `P3_2_BACKFILL…` : 6 créés, idempotent | T-5.4 | — |
 | T-5.6 | Moteur de qualification | P3.3 | ✅ `DONE` (local) | `qualification/`, 9 suites / 28 tests | T-5.4 | — |
-| T-5.7 | API + UI de qualification | P3.4 | ⬜ `TODO` | Aucun controller `qualification` ; aucun écran | T-5.6 | **Prochaine grande tâche** |
+| T-5.7 | API + UI de qualification | P3.4 | ⬜ `TODO` | Aucun controller `qualification` ; aucun écran | T-5.6 | **Prochaine grande tâche** — fiche : `FICHE_DEMARRAGE_T5_7_QUALIFICATION_API_UI.md` |
 | T-5.8 | CRAAP | P8 | ⬜ `TODO` | Aucun modèle `CraapEvaluation` | T-5.2 | Concevoir après T-6.2 |
 | T-5.9 | Deux prompts + `ProjectContext` | P4 | ⬜ `TODO` | `enrichment.prompt.ts` unique, centré hypothèse | T-5.7 | — |
 | T-5.10 | Extraction par paragraphe + étiquetage | P9 | ⬜ `TODO` | — | T-5.9 | — |
@@ -325,6 +333,11 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | 2026-12-07 | **Validation technique du tip** | T-0.7 `PARTIAL` | `tsc` backend/frontend 0 ; Jest 21/100 ; `nest build` OK ; `vite build` OK ; `prisma validate` OK ; 16/16 migrations locales, checksums identiques |
 | 2026-12-07 | **Push C1–C8 + CI verte** | T-0.7 `DONE` | `git push origin main` `f15b48d..6f23315` ; `HEAD = origin/main`, divergence 0/0 ; CI `47828869447` verte (Backend + Frontend) ; prod `408b6dc` inchangée |
 | 2026-12-07 | **Publication documentaire (`28acd21`)** | T-0.7d `DONE` | Commit `28acd21` = 4 `.md` (+478/−32, 0 code, 0 secret) puis push `6f23315..28acd21` (fast-forward) ; CI `47831012449` verte (Backend 35 s, Frontend 23 s) ; `HEAD = origin/main`, divergence 0/0 ; worktree propre ; 35 docs suivis |
+| 2026-12-08 | **Vérification transactionnelle des migrations** | T-0.10 `PARTIAL` | 5 `migration.sql` sans `BEGIN`/`COMMIT` ; Prisma n'ajoute pas de transaction (`CREATE INDEX CONCURRENTLY` accepté) ; atomicité **par fichier** confirmée sur bases jetables (échec → fichier annulé, `applied_steps_count = 0`) ; migrations antérieures conservées ; reprise `P3009` → `resolve --rolled-back` → `deploy` validée ; aucune transaction globale des 5 |
+| 2026-12-08 | **Analyse et arbitrage T-0.10** | T-0.10 `PARTIAL` | `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md` (document local, **non commité**) : matrice de reprise M1→M5, verrous, rollback réévalué, scénarios A/B/C, prérequis P1–P9 ; recommandation **A sous conditions** ; ADR-011 `OUVERTE` ; **décision humaine en attente** ; exécution prod **NO-GO** |
+| 2026-12-08 | **Décision humaine T-0.10 : scénario A** | T-0.10 `DONE` | Le décideur **valide officiellement A** (les 5 migrations ensemble, fenêtre de maintenance contrôlée) ; ADR-011 passe à **`ACCEPTÉE`** (périmètre tranché) ; **exécution toujours `NO-GO`** jusqu'aux prérequis P1/P4/P5/P6/P8 ; aucune action prod ; docs locales non commitées |
+| 2026-12-08 | **Clôture de la sécurité locale** | `T-0.6` **`DONE_LOCAL`** (local uniquement) | Vérification des preuves existantes, sans rejouer les tests : rapport T-0.6 et plan §8 concordants (critères 1–4, 6–7, 9–10 satisfaits ; 5 et 8 ouverts). Rapport de passation `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md` : clôture locale, reste **production** (dump prod, restauration de ce dump, égalité des comptes, copie hors site, passphrase séparée). Aucune action prod, aucune migration, aucun commit/push, aucun code modifié. |
+| 2026-12-08 | **T-0.6 — test local complet sauvegarde chiffrée + restauration** | T-0.6 `PARTIAL` (local prouvé) | Sur `veille_db` uniquement : passphrase créée (`600`, sur décision utilisateur) ; dump `-Fc` **192 148 octets** ; archive **GPG AES-256 104 891 octets**, SHA-256 des deux vérifié ; déchiffrement **identique octet à octet** ; mauvaise passphrase rejetée ; restauration en base jetable `veille_restore_test_*` **validée** (459 lignes, **61 lignes de rapport identiques**, doublons 0, migration échouée 0) ; base **supprimée après validation** ; test négatif (archive tronquée) → base **conservée** pour diagnostic ; `veille_db` **inchangée**. Deux défauts corrigés : manifeste `.gpg` et suppression d'une base non validée. Rapport `RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md`. **Aucun accès prod, aucune migration, aucun conteneur arrêté, aucune donnée modifiée, aucun commit/push.** |
 
 ---
 
@@ -335,18 +348,40 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 (`47828869447`, `47831012449`) ; `HEAD = origin/main`, worktree propre ;
 production inchangée.
 
-Prochaine étape autorisable : **`T-0.10`** — arbitrage des 5 migrations en attente
-(ADR-011), **en analyse et documentation uniquement** (lecture des `migration.sql`,
-comparaison des scénarios A/B/C, verrous, risques, rollback), **sans appliquer
-aucune migration**.
+**`T-0.10` est `DONE`** : décision humaine du 2026-12-08 — **scénario A validé**
+sous conditions ; ADR-011 `ACCEPTÉE`. L'**exécution des migrations reste `NO-GO`**
+jusqu'aux prérequis P1–P9 de `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md`.
 
-Ensuite :
+Tâche en cours : **`T-0.6` `PARTIAL`** — chaîne **prouvée en local** le
+2026-12-08 (`RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md`) : dump
+`-Fc` chiffré GPG, SHA-256, déchiffrement identique, restauration en base jetable
+validée (459 lignes, 0 écart), base supprimée après contrôle, conservation
+prouvée en cas d'échec. Aucune connexion ni commande sur la production.
 
-1. **`T-5.7`** — API + UI de qualification `KEEP`/`REVIEW`/`EXCLUDE`, en local.
-2. **`T-5.11`** — branchement réel du moteur dans le pipeline, **étape distincte**
+Restent à faire pour clore T-0.6 : dump **de production** rapatrié et vérifié,
+restauration de **ce** dump, égalité des comptes prod, copie hors machine.
+
+Après validation de T-0.6, l'ordre est :
+
+1. **`T-0.3`** — fenêtre de maintenance production (API/scheduler arrêtés,
+   `migrate deploy`, contrôle index et `_prisma_migrations`) — scénario A.
+2. **`T-0.9`** — volume de persistance des uploads + sauvegarde de l'existant
+   (prérequis P4).
+3. **`T-5.7`** — API + UI de qualification `KEEP`/`REVIEW`/`EXCLUDE`, en local.
+4. **`T-5.11`** — branchement réel du moteur dans le pipeline, **étape distincte**
    de T-5.7 (vérifier que `DocumentQualification` est effectivement alimenté).
-3. **`T-5.12`** — périmètre géographique configurable (`ProjectPerimeter`).
+5. **`T-5.12`** — périmètre géographique configurable (`ProjectPerimeter`).
 
 **Interdits maintenus jusqu'à nouvelle autorisation** : migration production,
 collecte production, backfill, déploiement, commit/push de code non autorisé,
 toute action sur la base de production.
+
+### 8.1 Dossier de passation (créé le 2026-12-08)
+
+| Document | Contenu |
+|---|---|
+| `PASSATION_AGENT_IA_VEILLEAI.md` | contexte, état réel, garde-fous, backlog priorisé, incohérences constatées, points non vérifiés |
+| `PROMPT_REPRISE_KILO_CODE_FREEBUFF.md` | prompt autonome copiable (version longue + variante courte) |
+| `FICHE_DEMARRAGE_T5_7_QUALIFICATION_API_UI.md` | fiche complète T-5.7 (routes, règles, cas limites, tests, critères, risques) |
+
+Ces trois documents sont **non commités** ; leur publication exige une autorisation.

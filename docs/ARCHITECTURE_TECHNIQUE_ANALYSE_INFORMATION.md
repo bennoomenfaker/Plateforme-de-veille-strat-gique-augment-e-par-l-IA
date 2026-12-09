@@ -212,8 +212,9 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 ### 6.3 Secrets
 
 - `.env` contient de vraies clés (Mistral, Groq, SMTP) — ne pas committer.
-- Repli JWT `'SECRET_KEY_SUPER_FORTE'` présent dans de nombreux modules : **risque critique**
-  si `JWT_SECRET` est absent en production.
+- Repli JWT `'SECRET_KEY_SUPER_FORTE'` : **corrigé depuis** (T-2.1, `auth/jwt-secret.ts`
+  échoue au démarrage si `JWT_SECRET` est absent ; la chaîne ne subsiste que comme
+  liste de secrets refusés + test). Ce paragraphe décrit l'état du 2026-12-05.
 
 ### 6.4 Validation d'entrée
 
@@ -267,9 +268,11 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 3. **Méthodes mortes** : `detectSentiment`, `detectTrend`, `extractKeywords` dans `analyse.service.ts`.
 4. **Duplication de constantes** : `GRADE_SCORES`, défauts QCV, normaliseurs de texte.
 5. **Hardcode géographique** : liste de 24 pays dans `geo-matcher.ts`.
-6. **Secret JWT de repli** dans de nombreux modules.
-7. **Tests fragiles** : `scheduler.service.spec.ts` échoue (DI manquante) ; suite d'intégration
-   `08` silencieusement ignorée sans base locale.
+6. **Secret JWT de repli** — **corrigé depuis** (T-2.1 : `auth/jwt-secret.ts`) ; constat
+   conservé comme historique de l'audit du 2026-12-05.
+7. **Tests fragiles** : `scheduler.service.spec.ts` échouait (DI manquante) — **corrigé**
+   (T-0.7, 21 suites / 100 tests verts le 2026-12-07) ; la suite d'intégration
+   `08` reste silencieusement ignorée sans base locale.
 8. **Historique détruit** : `weak-signal.service.ts` fait `deleteMany` + `createMany`.
 
 ---
