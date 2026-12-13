@@ -15,9 +15,14 @@ backend/.env
 backend/.env.*
 !backend/.env.dev.example
 !backend/.env.example
+!backend/.env.*.example
 .env
 .env.*
 !.env.example
+# Les modèles d'environnement restent versionnés (règle plus bas = prioritaire)
+!backend/.env.example
+!backend/.env.dev.example
+!backend/.env.*.example
 
 # This project context — not for public repo
 CONTEXT.md

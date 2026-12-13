@@ -93,36 +93,48 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
 }
 
 /**
- * Origines autorisées pour CORS.
+ * Origines CORS par environnement.
  *
- * Liste explicite : jamais de `*`, car les cookies de session exigent
- * `credentials: true`. `CORS_ORIGINS` (séparé par des virgules) remplace
- * entièrement la liste par défaut si la variable est définie.
+ * Aucune adresse IP publique n'est codée en dur : elle change selon le
+ * serveur. Si l'accès par IP doit rester ouvert, l'ajouter via `CORS_ORIGINS`
+ * dans l'environnement concerné.
  *
- * La valeur par défaut conserve l'accès IP existant et ajoute le domaine et
- * les adresses de développement local.
+ * `CORS_ORIGINS` (séparée par des virgules) **remplace entièrement** la liste
+ * par défaut de l'environnement. Absente ou vide : liste par défaut.
  */
-const DEFAULT_ALLOWED_ORIGINS = [
-  // Accès existant (à conserver)
-  'http://91.134.139.163:8080',
-  // Domaine VeilleAI
+const DEVELOPMENT_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:8080',
+  'http://127.0.0.1:8080',
+];
+
+const PRODUCTION_ORIGINS = [
   'http://veille.falta.tn:8080',
   'https://veille.falta.tn',
   'https://veille.falta.tn:8080',
-  // Développement local (Vite sur 5173, prévisualisation/statique sur 8080)
-  'http://localhost:8080',
-  'http://127.0.0.1:8080',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
 ];
 
+function normalizeOrigin(value: string): string {
+  return value.trim().replace(/\/$/, '');
+}
+
+/** Liste par défaut de l'environnement (`NODE_ENV=production` ou non). */
+export function defaultOriginsForEnvironment(
+  env: string | undefined = process.env.NODE_ENV,
+): string[] {
+  return env === 'production' ? [...PRODUCTION_ORIGINS] : [...DEVELOPMENT_ORIGINS];
+}
+
 export function allowedOrigins(): string[] {
-  const raw = process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '';
+  const raw = (process.env.CORS_ORIGINS || '').trim();
+  if (!raw) return defaultOriginsForEnvironment();
+
   const configured = raw
     .split(',')
-    .map((value) => value.trim().replace(/\/$/, ''))
+    .map(normalizeOrigin)
     .filter(Boolean);
-  return configured.length > 0 ? configured : DEFAULT_ALLOWED_ORIGINS;
+  return configured.length > 0 ? configured : defaultOriginsForEnvironment();
 }
 
 /**

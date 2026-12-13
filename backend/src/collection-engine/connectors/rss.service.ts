@@ -3,15 +3,17 @@ import * as Parser from 'rss-parser';
 import * as crypto from 'crypto';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
+import { PoliteHttp } from '../../common/http-politeness';
 import {
   MAX_DOWNLOAD_BYTES,
-  assertSafeRedirectHost,
-  assertSafeUrl,
+  assertSafeRedirectTarget,
 } from '../../common/url-safety';
 
 @Injectable()
 export class RssService {
   private readonly logger = new Logger(RssService.name);
+
+  constructor(private readonly polite: PoliteHttp) {}
   private parser = new Parser({
     timeout: 15000,
     headers: {
@@ -30,9 +32,8 @@ export class RssService {
 
   async fetch(url: string): Promise<any[]> {
     try {
-      // Protection SSRF avant lecture du flux.
-      await assertSafeUrl(url);
-      const feed = await this.parser.parseURL(url);
+      // robots.txt + limite par hôte + SSRF, puis lecture du flux.
+      const feed = await this.polite.run(url, () => this.parser.parseURL(url));
       const results: any[] = [];
 
       for (const item of feed.items) {
@@ -109,19 +110,26 @@ export class RssService {
 
   private async scrapeArticle(url: string): Promise<string> {
     try {
-      await assertSafeUrl(url);
-      const response = await axios.get(url, {
-        timeout: 10000,
-        maxContentLength: MAX_DOWNLOAD_BYTES,
-        beforeRedirect: (options) => assertSafeRedirectHost(options as any),
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          Accept: 'text/html,application/xhtml+xml',
-          'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8',
-        },
-        maxRedirects: 3,
-      });
+      const response = await this.polite.run(
+        url,
+        () =>
+          axios.get(url, {
+            timeout: 10000,
+            maxContentLength: MAX_DOWNLOAD_BYTES,
+            httpAgent: this.polite.httpAgent(),
+            httpsAgent: this.polite.httpsAgent(),
+            beforeRedirect: (options) =>
+              assertSafeRedirectTarget(options as any),
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              Accept: 'text/html,application/xhtml+xml',
+              'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8',
+            },
+            maxRedirects: 3,
+          }),
+        { delayOverrideMs: 0 },
+      );
 
       const $ = cheerio.load(response.data);
 

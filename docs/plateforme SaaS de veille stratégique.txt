@@ -1,0 +1,248 @@
+﻿I- Description complète du projet
+1- Vision du projet
+Notre projet est une plateforme SaaS de veille stratégique augmentée par l’intelligence artificielle, permettant à des individus et des organisations de transformer automatiquement des sources d’information hétérogènes en insights exploitables pour la prise de décision.
+Elle automatise l’ensemble du cycle de la veille :
+Collecte → Nettoyage → Analyse IA → Structuration → Restitution stratégique.
+2- Cible utilisateur
+La plateforme est conçue pour :   
+Utilisateurs individuels
+* Étudiants / Consultants / Responsables marketing / Analystes / Entrepreneurs / 
+Organisations (équipes)
+* PME / Cabinets de conseil / Institutions
+3- Modèle multi-comptes / multi-projets
+Chaque compte peut gérer plusieurs projets de veille indépendants.
+Compte individuel
+* 1 utilisateur
+* Plusieurs projets
+Compte organisation
+* Plusieurs utilisateurs
+* Plusieurs projets
+* Gestion des rôles :
+   * Owner
+   * Editor
+   * Viewer
+
+
+Chaque projet constitue un espace isolé avec :
+* Ses propres sources
+* Ses propres mots-clés
+* Ses propres paramètres d’analyse
+* Ses propres dashboards et alertes
+II- Architecture logique de la plateforme
+La plateforme repose sur 5 piliers structurants :
+1. Collecte (ETL – Extraction)
+2. Nettoyage & Structuration
+3. Analyse & Enrichissement par IA
+4. Base de connaissance de veille
+5. Restitution stratégique (Dashboard & Alertes)
+ 1- Collecte des données (Extract)
+Dans chaque projet, l’utilisateur configure :
+* Type de veille :
+   * Concurrentielle
+   * Réglementaire
+   * Technologique
+* Sources :
+   * Sites web
+   * Pages spécifiques
+   * Documents PDF en ligne (ex : JORT)
+   * Réseaux sociaux
+   * Documents Importés
+* Mots-clés stratégiques
+* Fréquence d’exécution :
+   * Quotidienne
+   * Hebdomadaire
+   * Mensuelle
+Le système exécute automatiquement des “runs” de collecte :
+* Téléchargement des pages
+* Récupération des PDF
+* Extraction RSS / API
+* Stockage en zone Raw[a] avec :
+   * Source / Date / Projet / Hash / Snapshot
+Il faut garder la traçabilité des sources.
+2- Nettoyage & Structuration (Transform)
+Les données brutes sont transformées en informations exploitables :
+Nettoyage
+* Conversion HTML / PDF → texte
+* Suppression du bruit
+* Normalisation des dates et langues
+* Extraction des métadonnées
+Déduplication
+* Élimination des doublons
+* Regroupement des contenus similaires
+Résultat : des “items de veille” structurés.
+3- Analyse & Enrichissement par IA 
+L’IA intervient pour :
+A. Classification automatique
+Catégorisation selon le type de veille :
+* Réglementaire
+* Innovation
+* Concurrence
+* Produits
+B. Extraction d’entités 
+Identification automatique :
+* Entreprises
+* Produits
+* Institutions
+* Lieux …….
+C. Scoring intelligent
+Priorisation selon :
+* Pertinence des mots-clés
+* Fiabilité de la source
+* Nouveauté
+* Fréquence d’apparition
+D. Résumé intelligent
+* Génération de résumés courts
+* Mise en évidence des passages importants
+E. Détection de signaux faibles 
+* Apparition soudaine d’un thème
+* Croissance inhabituelle d’un mot-clé
+L’IA doit transformer l’information brute en insight stratégique priorisé.
+4- Base de connaissance de veille
+Les données enrichies sont stockées dans une base structurée :
+* Items
+* Sources
+* Projets
+* Entités
+* Thèmes
+* Relations entre entités
+* Historique des runs
+La plateforme construit une base de connaissance dynamique évolutive.
+5- Restitution stratégique
+Chaque projet dispose de :
+Dashboard
+* Volume d’informations par période
+* Top sources
+* Top entités détectées
+* Thèmes émergents
+* Items prioritaires
+Flux 
+* Liste filtrable / Recherche avancée / Tri / Marquage (pertinent, favori, lu)
+Alertes intelligentes
+* Alertes mots-clés
+* Alertes basées sur score IA
+* Alertes sur nouvelle entité détectée
+1) Périmètre de fonctionnalité
+A. Multi-comptes / accès
+* Inscription / connexion
+* Deux modes : Compte Individuel ou Organisation
+* Organisation : invitations + rôles simples (Owner / Editor / Viewer)
+* Gestion profil & sécurité (reset password)
+B. Gestion des projets de veille
+* Créer / lister / archiver un Projet
+* Paramètres projet :
+   * type de veille : concurrentielle / réglementaire / technologique
+   * langue(s) (FR) option simple
+   * fréquence d’exécution : quotidien/hebdo/mensuel + heure
+   * mots-clés (liste)
+C. Sources
+1. RSS 
+2. Sites Web (liste d’URLs/pages) — extraction HTML → texte
+3. PDF en ligne (ex: JORT quotidien) — téléchargement + parsing
+4. Documents importés par l’utilisateur :
+   * Upload PDF dans un projet
+   * Historique + métadonnées (titre, date, tags)
+5. Facebook
+D. Pipeline de veille
+* Runs programmés (scheduler)
+* Stockage Raw (preuve) + métadonnées (source, date, hash)
+* Nettoyage / extraction texte (HTML/PDF)
+* Déduplication (hash + similarité simple)
+* Indexation recherche
+* Scoring simple (pertinence)
+
+
+
+
+
+
+E. IA (analyse & enrichissement)
+* Résumé court de l’item
+* Tags/thèmes (classification) : ex. “marché”, “concurrence”, “réglementation”, “innovation”
+* Extraction d’entités : entreprise, institution, lieu, produit (niveau simple)
+* Score IA : calcul hybride règles + IA
+selon l’avancement
+* Clustering avancé (regrouper articles similaires)
+* Détection signaux faibles
+F. Restitution
+* Flux d’items (liste) + filtres : date, source, type, score
+* Détail item : contenu extrait + résumé IA + entités + tags + lien/snapshot
+* Actions : lu/non lu, favori, pertinent/non pertinent, note
+* Dashboard projet :
+   * volume/jour
+   * top sources
+   * top tags / entités
+   * items “high score”
+* Alertes :
+   * alertes mots-clés
+   * alertes “score élevé”
+   * email + notifications in-app
+* Export PDF/Word de rapport de veille
+
+
+________________
+2) Stack technologique recommandée
+Backend (monolithe modulaire microservices-ready)
+* NestJS (Node.js + TypeScript)
+* Auth : JWT (refresh tokens) + RBAC
+Données
+* PostgreSQL 
+* Migrations : Prisma Migrate
+* Recherche :
+   * Postgres Full-Text Search
+   * ou Scale : OpenSearch/Elasticsearch
+Stockage Raw
+* MinIO (S3 compatible)
+* On stocke : HTML brut, PDF brut, JSON brut + métadonnées
+Frontend (au choix)
+* Next.js (React) + Tailwind 
+* Dashboard : charts (Recharts)
+Observabilité
+* Logs structurés (pino)
+* Monitoring jobs basique (table “runs” + UI admin)
+
+
+________________
+3) Architecture Monolithe Modulaire (microservices-ready)
+Principe
+Un seul déploiement au départ, mais code découpé en modules indépendants (domaine + data + services).
+Communication interne via events, facile à extraire ensuite.
+Modules (MVP)
+1. Identity & Access (users/orgs/roles)
+2. Projects
+3. Sources
+4. Ingestion (connecteurs RSS/Web/PDF/upload)
+5. Processing (cleaning, dedup, scoring)
+6. AI Enrichment
+7. Search/Index
+8. Alerts/Notifications
+9. Audit & Runs
+Event bus (interne puis Kafka)
+Événements utiles :
+* raw.ingested
+* item.cleaned
+* item.enriched
+* item.indexed
+* alert.triggered
+________________
+4) Intégration IA “ChatGPT”
+A. Où l’IA intervient
+Sur chaque item (article/PDF/upload) après nettoyage :
+1. Résumé (100–150 mots)
+2. Classification (tags/thèmes)
+3. Extraction d’entités (liste structurée)
+4. Importance (score + justification courte)
+B. Architecture IA (dans le monolithe)
+* Un AI Service isolé :
+   * AiProvider (interface)
+   * OpenAIProvider (implémentation)
+* Output JSON strict (important pour fiabilité)
+* Cache / dédup IA : on ne réanalyse pas le même contenu (hash)
+C. Stratégie coût/perf
+* Ne pas envoyer le PDF complet si énorme :
+   * extraire texte, limiter à sections pertinentes
+* Batch IA (jobs) + retry + quotas
+* Mode “IA partielle” si budget limité (seulement résumé + tags au MVP)
+________________
+
+
+[a]données brutes non transformées

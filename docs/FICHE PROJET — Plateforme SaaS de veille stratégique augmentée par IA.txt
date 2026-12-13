@@ -1,0 +1,900 @@
+﻿FICHE PROJET — Plateforme SaaS de veille stratégique augmentée par IA
+1. Vision générale du projet
+Le projet consiste à développer une plateforme SaaS de veille stratégique permettant à un utilisateur individuel ou à une organisation de structurer, collecter, traiter, analyser et restituer des informations stratégiques.
+La plateforme ne se limite pas à collecter des contenus depuis Internet. Elle vise à transformer une problématique métier en une démarche de veille structurée, pilotée par des objectifs, des axes d’analyse, des hypothèses et des plans de collecte.
+L’objectif final est de produire des informations exploitables pour la prise de décision.
+________________
+
+
+2. Positionnement du MVP
+Le MVP doit démontrer une chaîne complète :
+Utilisateur
+→ Cadrage du projet
+→ Plans de collecte
+→ Collecte de données
+→ Nettoyage / structuration
+→ Analyse IA
+→ Restitution dashboard / rapport
+
+
+La logique centrale du produit est :
+Projet
+→ Objectifs
+→ Axes
+→ Hypothèses
+→ Collection Plans
+→ Données
+→ Analyse
+→ Décision
+
+
+________________
+
+
+3. Architecture cible du MVP
+L’architecture recommandée est un monolithe modulaire microservices-ready.
+Cela signifie que le projet démarre comme une seule application backend, mais organisée en modules métiers indépendants, afin de pouvoir évoluer plus tard vers des microservices sans refonte majeure.
+Stack technique recommandée
+Backend
+NestJS / Node.js
+Pourquoi :
+* architecture modulaire native,
+* très adapté aux API SaaS,
+* compatible microservices plus tard,
+* bon support des queues, jobs, guards, DTO, validation.
+Base de données
+PostgreSQL
+Pourquoi :
+* robuste,
+* fiable pour données relationnelles,
+* adapté au multi-tenant,
+* support JSONB pour métadonnées.
+ORM
+Prisma ou TypeORM
+Recommandation : Prisma pour le MVP.
+Pourquoi :
+* productivité élevée,
+* migrations simples,
+* typage fort,
+* lisibilité pour l’équipe.
+Frontend
+Next.js / React
+Pourquoi :
+* SaaS moderne,
+* routing propre,
+* SSR possible,
+* composants réutilisables,
+* dashboard efficace.
+Jobs / queues
+BullMQ + Redis
+Pourquoi :
+* nécessaire pour la collecte,
+* jobs asynchrones,
+* retry,
+* scheduling scalable.
+IA
+OpenAI API
+Pourquoi :
+* résumé,
+* extraction d’entités,
+* classification,
+* réponse aux questions,
+* génération de synthèses.
+Recherche
+MVP : PostgreSQL full-text search
+Évolution : Elasticsearch / OpenSearch
+Pourquoi :
+* PostgreSQL suffit au début,
+* OpenSearch peut être ajouté plus tard pour volume élevé.
+Stockage fichiers
+MVP : stockage local ou S3-compatible
+Évolution : AWS S3 / MinIO
+Pourquoi :
+* utile pour PDF, HTML brut, documents importés.
+________________
+
+
+4. Découpage du MVP par sprint
+________________
+
+
+Sprint 1 — Users, Authentification et Multi-tenant Foundation
+Objectif
+Mettre en place la base SaaS : utilisateurs, authentification, organisations et sécurité d’accès.
+Pourquoi ce sprint est nécessaire
+Avant de créer des projets de veille, il faut savoir :
+* qui est l’utilisateur,
+* s’il agit seul ou dans une organisation,
+* quelles données il peut consulter,
+* quelles actions il peut effectuer.
+C’est la base de l’isolation multi-tenant.
+Fonctionnalités à développer
+* inscription utilisateur,
+* connexion,
+* JWT access token,
+* refresh token,
+* gestion du profil utilisateur,
+* création / appartenance à une organisation,
+* rôles organisationnels simples :
+   * Owner,
+   * Editor,
+   * Viewer.
+Modules backend NestJS
+identity-access
+users
+organizations
+organization-members
+
+
+Tables principales
+users
+organizations
+organization_members
+refresh_tokens
+
+
+Technologies
+* NestJS Auth Module
+* Passport JWT
+* bcrypt / argon2 pour mots de passe
+* PostgreSQL
+* Prisma
+* Guards NestJS
+Résultat attendu
+À la fin du Sprint 1 :
+* un utilisateur peut créer un compte,
+* se connecter,
+* accéder à son espace,
+* appartenir à une organisation,
+* les bases de sécurité multi-tenant sont en place.
+________________
+
+
+Sprint 2 — Cadrage stratégique et pré-paramétrage de la collecte
+Objectif
+Permettre à l’utilisateur de créer un projet de veille structuré et prêt à être alimenté par la collecte.
+Ce sprint est le cœur métier du SaaS.
+Pourquoi ce sprint est critique
+Sans cadrage :
+* la collecte sera trop large,
+* les sources seront mal choisies,
+* l’IA produira des résultats génériques,
+* le dashboard sera peu utile,
+* les rapports manqueront de valeur décisionnelle.
+Le cadrage permet de transformer un besoin vague en dispositif exploitable.
+Structure métier
+Dossier
+→ Projet
+→ Objectifs
+→ Axes
+→ Hypothèses
+→ Collection Plans
+
+
+Fonctionnalités à développer
+1. Dossiers
+Un dossier regroupe plusieurs projets liés à une même stratégie.
+Exemple :
+Dossier : Expansion Afrique
+→ Projet : Veille réglementaire Sénégal
+→ Projet : Veille concurrentielle Maroc
+→ Projet : Veille technologique Afrique du Nord
+
+
+2. Projets
+Un projet représente une mission de veille.
+Champs principaux :
+name
+description
+veille_type
+start_date
+end_date
+folder_id
+organization_id
+owner_id
+status
+
+
+Types de veille :
+TECHNOLOGICAL
+REGULATORY
+COMPETITIVE
+
+
+3. Objectifs
+Un projet peut avoir jusqu’à 5 objectifs.
+Exemple :
+Identifier les risques réglementaires liés à l’entrée sur le marché sénégalais.
+
+
+4. Axes
+Chaque objectif peut avoir jusqu’à 5 axes.
+Exemple :
+Objectif : Comprendre le marché sénégalais
+Axe 1 : Réglementation
+Axe 2 : Concurrence
+Axe 3 : Distribution
+
+
+5. Hypothèses
+Chaque axe peut contenir plusieurs hypothèses.
+Exemple :
+Hypothèse : Le cadre réglementaire sénégalais favorise les importateurs locaux.
+
+
+Les hypothèses seront plus tard :
+* validées,
+* invalidées,
+* partiellement validées,
+* à approfondir.
+6. Périmètres
+Les périmètres sont hiérarchiques.
+Types :
+GEOGRAPHIC
+SECTORAL
+
+
+Exemple géographique :
+Afrique du Nord
+→ Tunisie
+→ Algérie
+→ Maroc
+
+
+Exemple sectoriel :
+Énergie
+→ Solaire
+→ Éolien
+
+
+Les périmètres peuvent être associés aux hypothèses pour contextualiser la collecte.
+7. Collection Plans
+Un collection plan représente :
+une question + une stratégie de collecte pour y répondre.
+Champs :
+question
+frequency
+collection_start_date
+collection_end_date
+status
+
+
+Fréquences :
+ON_DEMAND
+DAILY
+WEEKLY
+MONTHLY
+
+
+Chaque collection plan peut avoir :
+* plusieurs sources,
+* plusieurs mots-clés.
+8. Sources liées au collection plan
+Types de sources :
+RSS
+WEBSITE
+PDF_URL
+API
+DOCUMENT
+
+
+9. Keywords liés au collection plan
+Types :
+INCLUDE
+EXCLUDE
+
+
+Modules backend NestJS
+folders
+projects
+objectives
+axes
+hypotheses
+perimeters
+collection-plans
+stakeholders
+audit
+
+
+Tables principales
+folders
+projects
+project_objectives
+project_axes
+project_hypotheses
+project_perimeters
+hypothesis_perimeters
+collection_plans
+collection_plan_sources
+collection_plan_keywords
+project_stakeholders
+audit_logs
+
+
+Technologies
+* NestJS modules
+* Prisma
+* PostgreSQL
+* class-validator ou Zod
+* Guards / Policies
+* Audit logging
+Pourquoi ces technologies
+NestJS permet de structurer chaque domaine métier dans un module indépendant.
+PostgreSQL est adapté aux relations complexes :
+Projet → Objectifs → Axes → Hypothèses → Collection Plans
+
+
+Prisma facilite la gestion des relations et migrations.
+Résultat attendu
+À la fin du Sprint 2 :
+* un utilisateur peut créer un projet complet,
+* définir objectifs, axes et hypothèses,
+* configurer des collection plans,
+* rattacher sources et mots-clés,
+* préparer le projet pour la collecte.
+________________
+
+
+________________
+
+
+Sprint 3 — Collecte de données / RAW Layer
+Objectif
+Exécuter les collection plans pour récupérer des données réelles depuis les sources configurées.
+Pourquoi ce sprint est nécessaire
+Le Sprint 2 définit quoi chercher.
+Le Sprint 3 commence à récupérer les données.
+Il ne fait pas encore d’intelligence. Il collecte et stocke les données brutes.
+Fonctionnement
+Collection Plan
+→ Sources
+→ Keywords
+→ Connecteur
+→ Données brutes
+→ Stockage RAW
+
+
+Fonctionnalités à développer
+* lancement manuel d’un collection plan,
+* scheduler selon fréquence,
+* connecteur RSS,
+* connecteur web simple,
+* connecteur PDF URL simple,
+* filtrage basique par keywords,
+* déduplication simple,
+* stockage RAW.
+Ce que la collecte récupère
+Pour un article web ou RSS :
+title
+url
+raw_content
+published_at
+fetched_at
+source_type
+metadata
+hash
+
+
+Elle ne fait pas encore :
+* résumé,
+* scoring,
+* classification,
+* extraction d’entités.
+Modules backend NestJS
+collection-engine
+connectors
+raw-data
+scheduler
+
+
+Tables principales
+collection_jobs
+raw_items
+
+
+Exemple raw_items
+id
+project_id
+collection_plan_id
+source_url
+source_type
+title
+content_raw
+published_at
+fetched_at
+hash
+metadata
+created_at
+
+
+Technologies
+BullMQ + Redis
+Pour gérer :
+* jobs asynchrones,
+* retries,
+* fréquence,
+* collecte planifiée.
+Axios / Fetch
+Pour récupérer des pages web ou flux.
+rss-parser
+Pour lire les flux RSS.
+Cheerio
+Pour extraction HTML simple si nécessaire.
+PostgreSQL
+Pour stocker les données RAW et métadonnées.
+Pourquoi exclure l’IA à ce stade
+Parce que la collecte doit rester stable, traçable et peu coûteuse.
+Si on mélange collecte et IA dès maintenant :
+* les coûts explosent,
+* les erreurs sont difficiles à diagnostiquer,
+* on perd la capacité de retraiter les données.
+Résultat attendu
+À la fin du Sprint 3 :
+* des données réelles sont collectées,
+* elles sont reliées aux collection plans,
+* les doublons sont évités,
+* le système dispose d’un RAW Layer exploitable.
+________________
+
+
+Sprint 4 — Processing Layer / Nettoyage et structuration
+Objectif
+Transformer les données brutes collectées en contenus propres, lisibles et exploitables par l’IA.
+Pourquoi ce sprint est nécessaire
+Les données collectées sont souvent sales :
+* HTML complet,
+* menus,
+* footer,
+* publicités,
+* scripts,
+* doublons textuels,
+* encodage imparfait.
+Envoyer ces données directement à l’IA produit :
+* mauvais résultats,
+* coûts élevés,
+* résumés bruités.
+Fonctionnement
+raw_items
+→ nettoyage
+→ extraction contenu principal
+→ normalisation
+→ processed_items
+
+
+Fonctionnalités à développer
+* nettoyage HTML,
+* extraction du contenu principal,
+* suppression du bruit,
+* normalisation des dates,
+* détection de langue,
+* structuration du texte,
+* création d’un item processed.
+Modules backend NestJS
+processing
+processed-data
+content-cleaner
+language-detector
+
+
+Tables principales
+processed_items
+processing_jobs
+
+
+Exemple processed_items
+id
+raw_item_id
+project_id
+collection_plan_id
+title
+content_clean
+language
+word_count
+published_at
+processed_at
+metadata
+
+
+Technologies
+Cheerio
+Pour parser le HTML.
+Mozilla Readability
+Pour extraire le contenu principal d’un article.
+franc / languagedetect
+Pour détecter la langue.
+PostgreSQL
+Pour stocker les données nettoyées.
+Pourquoi ne pas faire l’IA ici
+Le rôle du Sprint 4 est technique : préparer des textes propres.
+L’IA doit arriver après, quand les contenus sont exploitables.
+Résultat attendu
+À la fin du Sprint 4 :
+* les contenus bruts sont nettoyés,
+* les articles sont lisibles,
+* le bruit est réduit,
+* les données sont prêtes pour l’analyse IA.
+________________
+
+
+🧠 Sprint 5 — AI Enrichment Layer 
+________________
+
+
+🎯 Objectif
+Transformer les contenus nettoyés en intelligence exploitable.
+C’est le sprint où la valeur métier devient visible.
+________________
+
+
+❓ Pourquoi ce sprint est stratégique
+Le SaaS ne doit pas simplement afficher des articles.
+Il doit aider l’utilisateur à comprendre :
+* ce que les données signifient
+* si elles répondent à la question
+* si elles confirment ou infirment une hypothèse
+* quelles conclusions peuvent être tirées
+________________
+
+
+⚙️ Fonctionnement
+Processed Item
++ Collection Plan Question
++ Hypothesis
++ Perimeters
+→ LLM (Ollama)
+→ Enriched Insight
+
+
+________________
+
+
+🧩 Fonctionnalités IA
+* résumé automatique
+* réponse à la question du collection plan
+* classification simple
+* extraction d’entités
+* sentiment simple
+* score de pertinence
+* statut de contribution à l’hypothèse
+________________
+
+
+📤 Sorties IA
+answer
+summary
+entities
+topics
+sentiment
+relevance_score
+hypothesis_impact
+confidence_score
+
+
+________________
+
+
+📊 Statuts hypothèses
+OPEN
+PARTIALLY_SUPPORTED
+SUPPORTED
+CONTRADICTED
+NEEDS_MORE_RESEARCH
+
+
+________________
+
+
+🧱 Modules backend NestJS
+ai-enrichment
+llm-provider
+prompt-templates
+enriched-data
+
+
+________________
+
+
+🗄️ Tables principales
+ai_enrichment_jobs
+enriched_items
+hypothesis_evaluations
+
+
+________________
+
+
+⚙️ Technologies (MVP GRATUIT)
+________________
+
+
+🧠 LLM principal
+👉 Ollama (local LLM runtime)
+Modèles recommandés :
+* llama3
+* mistral
+* gemma
+________________
+
+
+🔗 Intégration
+NestJS appelle :
+http://localhost:11434/api/generate
+
+
+________________
+
+
+🧾 Prompt templates versionnés
+Pourquoi :
+* garantir cohérence
+* améliorer progressivement
+* tester plusieurs versions
+* tracer résultats
+________________
+
+
+🗄️ Base de données
+👉 PostgreSQL (JSONB)
+Pour stocker :
+* résultats IA structurés
+* scores
+* entités
+* réponses
+________________
+
+
+📥 Exemple input IA
+{
+  "question": "Quelles nouvelles réglementations concernent le solaire en Tunisie ?",
+  "hypothesis": "Le cadre réglementaire du solaire en Tunisie se renforce.",
+  "perimeters": ["Tunisie", "Énergie solaire"],
+  "content": "..."
+}
+
+
+________________
+
+
+📤 Exemple output IA
+{
+  "answer": "...",
+  "summary": "...",
+  "relevance_score": 0.72,
+  "hypothesis_impact": "PARTIALLY_SUPPORTED",
+  "confidence_score": 0.65
+}
+
+
+________________
+
+
+🔄 Évolution future
+________________
+
+
+Phase 2
+👉 hybride :
+Ollama + OpenAI
+
+
+________________
+
+
+Phase 3
+👉 architecture avancée :
+NestJS → AI Service (Python ou Node)
+
+
+________________
+
+
+📊 Résultat attendu
+À la fin du Sprint 5 :
+✔ contenus résumés
+✔ questions commencent à recevoir des réponses
+✔ hypothèses évaluées
+✔ premiers insights disponibles
+________________
+
+
+Sprint 6 — Dashboard stratégique et restitution
+Objectif
+Afficher les résultats de veille de manière exploitable pour l’utilisateur.
+Pourquoi ce sprint est nécessaire
+L’utilisateur ne veut pas seulement voir des articles.
+Il veut comprendre :
+* quelles hypothèses avancent,
+* quelles questions ont reçu des réponses,
+* quels signaux sont importants,
+* quels axes doivent être suivis.
+Fonctionnement
+Enriched Items
+→ Aggregation
+→ Dashboard
+→ Decision support
+
+
+Fonctionnalités à développer
+* tableau de bord projet,
+* vue par objectif,
+* vue par axe,
+* vue par hypothèse,
+* état des collection plans,
+* liste des items enrichis,
+* filtres par source, date, score, périmètre,
+* indicateurs simples.
+Indicateurs MVP
+nombre d’items collectés
+nombre d’items traités
+nombre d’insights IA
+top sources
+top entités
+hypothèses supportées / contradites
+questions avec réponses
+score moyen de pertinence
+
+
+Modules backend NestJS
+dashboard
+analytics-read-model
+insights
+
+
+Frontend
+Next.js / React :
+* pages dashboard,
+* composants cartes,
+* filtres,
+* tableaux,
+* graphiques.
+Librairies frontend possibles
+* Recharts
+* TanStack Table
+* shadcn/ui
+* React Query / TanStack Query
+Pourquoi ces technologies
+Recharts est simple pour MVP.
+TanStack Query gère bien le cache API.
+TanStack Table est robuste pour les listes filtrables.
+shadcn/ui permet une UI SaaS rapide et propre.
+Résultat attendu
+À la fin du Sprint 6 :
+* l’utilisateur voit la valeur produite,
+* les hypothèses sont suivies,
+* les résultats sont filtrables,
+* la plateforme devient décisionnelle.
+________________
+
+
+Sprint 7 — Alertes et reporting MVP
+Objectif
+Permettre à l’utilisateur de recevoir et exporter les résultats importants.
+Pourquoi ce sprint est nécessaire
+Une plateforme de veille doit diffuser l’information pertinente au bon moment.
+Fonctionnalités à développer
+Alertes
+* alerte score élevé,
+* alerte nouveau contenu pertinent,
+* alerte hypothèse contradite,
+* notification in-app,
+* email simple.
+Reporting
+* rapport PDF simple,
+* rapport par projet,
+* structure :
+   * objectif,
+   * axe,
+   * hypothèse,
+   * réponses,
+   * sources clés,
+   * conclusion.
+Modules backend NestJS
+alerts
+notifications
+reports
+pdf-export
+
+
+Technologies
+Email
+* Resend
+* SendGrid
+* SMTP
+PDF
+* Puppeteer
+* Playwright
+* React PDF
+Recommandation MVP : Puppeteer avec template HTML.
+Pourquoi :
+* contrôle du rendu,
+* facile à styliser,
+* export PDF propre.
+Résultat attendu
+À la fin du Sprint 7 :
+* l’utilisateur reçoit des alertes,
+* il peut exporter un rapport,
+* la veille devient diffusable.
+________________
+
+
+5. Architecture globale par couches
+Presentation Layer
+→ Dashboard / Reports / UI
+
+
+API Layer
+→ NestJS REST API
+
+
+Domain Layer
+→ Projects, Hypotheses, Collection Plans
+
+
+Collection Layer
+→ Connectors, Jobs, RAW Data
+
+
+Processing Layer
+→ Cleaning, Normalization
+
+
+AI Layer
+→ Summaries, Scoring, Answers
+
+
+Data Layer
+→ PostgreSQL, JSONB, Files
+
+
+________________
+
+
+6. Pourquoi ce découpage
+1. Chaque sprint livre une valeur claire
+* Sprint 1 : sécurité
+* Sprint 2 : cadrage
+* Sprint 3 : données
+* Sprint 4 : qualité
+* Sprint 5 : intelligence
+* Sprint 6 : restitution
+* Sprint 7 : diffusion
+2. Le risque est réduit
+On ne fait pas IA avant d’avoir des données propres.
+On ne fait pas dashboard avant d’avoir des résultats.
+On ne collecte pas avant d’avoir un cadrage.
+3. L’architecture est scalable
+Chaque couche peut évoluer indépendamment.
+4. Le produit est différenciant
+La plateforme est pilotée par des questions et hypothèses, pas seulement par des mots-clés.
+________________
+
+
+7. Résumé exécutif pour partenaires
+Le MVP est conçu comme une chaîne de transformation :
+Cadrage stratégique
+→ Collecte ciblée
+→ Nettoyage
+→ Analyse IA
+→ Restitution
+→ Décision
+
+
+Cette approche permet de garantir :
+* une collecte plus pertinente,
+* une réduction du bruit,
+* une meilleure qualité IA,
+* une restitution exploitable,
+* une vraie valeur stratégique pour les utilisateurs.
+________________
+
+
+8. Conclusion
+Ce MVP ne cherche pas à tout faire immédiatement.
+Il construit progressivement une plateforme robuste :
+1. sécurisée,
+2. structurée,
+3. alimentée en données,
+4. nettoyée,
+5. enrichie par IA,
+6. restituée à l’utilisateur.
+C’est une approche réaliste pour un SaaS professionnel, adaptée à une équipe de développement, à des consultants en veille et à des partenaires business.

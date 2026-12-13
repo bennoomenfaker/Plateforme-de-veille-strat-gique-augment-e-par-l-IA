@@ -113,8 +113,34 @@ export async function assertSafeUrl(rawUrl: string): Promise<URL> {
 }
 
 /**
+ * Contrôle ASYNCHRONE d'une redirection axios (`beforeRedirect`).
+ *
+ * `assertSafeRedirectHost` seul ne regarde que le hostname littéral : un nom
+ * qui résout vers `127.0.0.1` passait le filtre. Cette variante résout le DNS
+ * et refuse toute adresse privée avant que la redirection ne soit suivie.
+ */
+export async function assertSafeRedirectTarget(options: {
+  hostname?: string;
+  host?: string;
+  protocol?: string;
+  href?: string;
+}): Promise<void> {
+  const protocol = (options.protocol || 'https:').replace(/:$/, '') + ':'.slice(1);
+  const host = options.hostname || (options.host || '').replace(/:\d+$/, '');
+  const port = options.host && /:(\d+)$/.test(options.host)
+    ? options.host.match(/:(\d+)$/)![1]
+    : undefined;
+
+  if (!host) return;
+  const target = `${protocol}//${host}${port ? `:${port}` : ''}/`;
+  await assertSafeUrl(target);
+}
+
+/**
  * Contrôle synchrone d'une redirection axios (`beforeRedirect`).
  * Refuse une cible littéralement interne, sans résolution DNS.
+ * Conservé pour les cas où l'on ne peut pas attendre ; la collecte utilise
+ * `assertSafeRedirectTarget`.
  */
 export function assertSafeRedirectHost(options: {
   hostname?: string;

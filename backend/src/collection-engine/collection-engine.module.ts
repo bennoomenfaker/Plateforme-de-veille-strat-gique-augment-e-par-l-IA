@@ -8,6 +8,11 @@ import { WebService } from './connectors/web.service';
 import { PdfScraperService } from './connectors/pdf-scraper.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  HostLimiter,
+  PoliteHttp,
+  RobotsCache,
+} from '../common/http-politeness';
 
 @Module({
   imports: [
@@ -19,6 +24,9 @@ import { PrismaService } from '../prisma/prisma.service';
   controllers: [CollectionController],
   providers: [
     CollectionManager,
+    RobotsCache,
+    HostLimiter,
+    PoliteHttp,
     RssService,
     WebService,
     PdfScraperService,

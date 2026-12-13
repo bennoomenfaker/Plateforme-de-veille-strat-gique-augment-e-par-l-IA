@@ -138,20 +138,20 @@ Le montage `useStaticAssets('/uploads')` est supprimé. `GET /uploads/*` passe p
 
 ### 4.7 CORS et en-têtes (V11, V12, V14)
 
-Liste blanche explicite, **jamais `*`**, `credentials: true` :
+Liste blanche explicite, **jamais `*`**, `credentials: true`, **séparée par environnement** :
 
-```
-http://91.134.139.163:8080     (accès existant, conservé)
-http://veille.falta.tn:8080
-https://veille.falta.tn
-https://veille.falta.tn:8080
-http://localhost:8080   http://127.0.0.1:8080   (dev)
-http://localhost:5173   http://127.0.0.1:5173   (Vite)
-```
+| `NODE_ENV` | Origines par défaut |
+|---|---|
+| `production` | `http://veille.falta.tn:8080`, `https://veille.falta.tn`, `https://veille.falta.tn:8080` |
+| autre (développement, test) | `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:8080`, `http://127.0.0.1:8080` |
 
-- Remplaçables par `CORS_ORIGINS` (séparées par des virgules).
-- Preflight `OPTIONS` → `204`, `maxAge: 600`, méthodes et en-têtes annoncés (`X-CSRF-Token` inclus).
+- **Aucune adresse IP publique n'est codée en dur.** L'accès par IP reste possible en l'ajoutant à `CORS_ORIGINS` dans l'environnement concerné.
+- `CORS_ORIGINS` (séparée par des virgules) **remplace entièrement** la liste de l'environnement ; une valeur vide retombe sur la liste par défaut.
+- `FRONTEND_URL` n'intervient plus dans CORS (elle sert aux liens d'email).
+- Préflight `OPTIONS` → `204`, `maxAge: 600`, méthodes et en-têtes annoncés (`X-CSRF-Token` inclus).
 - Une origine inconnue ne reçoit **aucun** en-tête CORS.
+
+**Chargement des fichiers `.env` (vérifié) :** le projet utilise `dotenv-cli` avec `-e .env.dev` dans les scripts (`package.json:11-13`). `.env.development` et `.env.production` **ne sont pas chargés automatiquement** ; il faut les passer avec `-e`. `start:prod` exécute `node dist/main` **sans aucun fichier d'environnement** : en production, les variables doivent venir du système (systemd, Docker) ou d'un `dotenv -e .env.production -- node dist/main`. Deux fichiers d'exemple sont fournis : `backend/.env.development.example` et `backend/.env.production.example`.
 - En-têtes ajoutés : `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-site`, `Strict-Transport-Security` en production seulement.
 - Corps JSON et urlencoded limités à 1 Mo.
 - `TRUST_PROXY=true` active `trust proxy` pour un reverse proxy TLS.

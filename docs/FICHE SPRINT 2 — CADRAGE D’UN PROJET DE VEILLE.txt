@@ -1,0 +1,361 @@
+﻿📄 FICHE SPRINT 2 — CADRAGE & PRÉ-PARAMÉTRAGE DE LA COLLECTE
+________________
+
+
+🧭 1. CONTEXTE
+Le cadrage est l’étape fondatrice d’un système de veille stratégique.
+Il permet de transformer un besoin métier en un dispositif structuré, exploitable par :
+* la collecte de données
+* l’analyse IA
+* les dashboards
+* les rapports décisionnels
+Dans cette version avancée du produit, le cadrage ne se limite plus à définir des axes.
+Il introduit une logique complète d’investigation :
+👉 Objectifs → Axes → Hypothèses → Plans de collecte (questions + paramètres)
+Sans ce cadrage :
+* la collecte est bruitée
+* les sources sont mal ciblées
+* l’IA produit des résultats génériques
+* les dashboards sont peu pertinents
+* les rapports sont peu exploitables
+👉 Ce sprint construit donc le moteur de réflexion du système
+________________
+
+
+🎯 2. OBJECTIF DU SPRINT
+Permettre à un utilisateur (individuel ou organisation) de :
+✔ créer un projet de veille structuré
+✔ définir une logique d’analyse stratégique
+✔ configurer les plans de collecte associés aux hypothèses
+👉 jusqu’au point où le projet est prêt à lancer la collecte
+________________
+
+
+📦 3. SCOPE DU SPRINT
+✅ Inclus
+Structuration
+* création de dossiers (optionnel)
+* création de projets
+* gestion type de veille
+Cadrage stratégique
+* objectifs
+* axes
+* hypothèses
+Paramétrage opérationnel
+* création de collection plans
+* définition des questions
+* association des sources
+* définition des mots-clés
+* définition de la fréquence
+* définition de la temporalité de collecte
+Périmètre
+* périmètres géographiques et sectoriels (hiérarchiques)
+* association des périmètres aux hypothèses
+Gouvernance
+* stakeholders (si organisation)
+________________
+
+
+❌ Exclus
+* ingestion (RSS, scraping…)
+* parsing / nettoyage
+* enrichissement IA
+* scoring
+* dashboard
+* alertes
+* reporting
+________________
+
+
+🧱 4. STRUCTURE FONCTIONNELLE
+________________
+
+
+4.1 Dossier (optionnel)
+Regroupe plusieurs projets liés à une stratégie.
+________________
+
+
+4.2 Projet
+Contient :
+* nom
+* description
+* type de veille
+* start_date (nullable)
+* end_date (nullable)
+👉 représente le cadre global
+________________
+
+
+4.3 Objectifs
+* orientés décision
+* définissent le “pourquoi”
+________________
+
+
+4.4 Axes (liés aux objectifs)
+* définissent les dimensions d’analyse
+________________
+
+
+4.5 Hypothèses (liées aux axes)
+* suppositions à tester
+* évolutives
+* peuvent être validées / invalidées plus tard
+________________
+
+
+4.6 Périmètres (hiérarchiques)
+Types :
+* GEOGRAPHIC
+* SECTORAL
+Niveaux :
+* niveau projet → cadre global
+* niveau hypothèse → contexte précis
+👉 une hypothèse peut cibler :
+* un pays spécifique
+* un secteur spécifique
+________________
+
+
+4.7 Collection Plans (élément central opérationnel)
+👉 remplace la notion de “question isolée”
+Chaque collection plan représente :
+une question + une stratégie de collecte pour y répondre
+________________
+
+
+Contenu d’un collection plan :
+🟡 Question
+* champ texte
+* obligatoire
+________________
+
+
+🔁 Fréquence
+* ON_DEMAND
+* DAILY
+* WEEKLY
+* MONTHLY
+________________
+
+
+⏱️ Temporalité
+* collection_start_date
+* collection_end_date
+Contraintes :
+* ≤ project.end_date si défini
+* ≥ project.start_date si défini
+________________
+
+
+🌐 Sources
+Multiples sources possibles :
+* RSS
+* site web
+* API
+* document
+________________
+
+
+🔍 Mots-clés
+* mots-clés principaux
+* synonymes
+* expressions
+________________
+
+
+4.8 Stakeholders
+* uniquement pour projets organisation
+* rôles :
+   * décideur
+   * analyste
+   * observateur
+________________
+
+
+🔗 5. LOGIQUE GLOBALE DU SYSTÈME
+Projet
+ → Objectifs
+ → Axes
+ → Hypothèses (avec périmètres)
+ → Collection Plans
+     → Question
+     → Sources
+     → Keywords
+     → Fréquence
+     → Temporalité
+
+
+________________
+
+
+🧠 6. LOGIQUE D’EXPLOITATION (POST-SPRINT)
+________________
+
+
+Collecte (Sprint 3)
+Collection Plan → Sources → Collecte ciblée
+
+
+________________
+
+
+IA (Sprint 4-5)
+Input :
+* question
+* hypothèse
+* périmètre
+* données collectées
+Output :
+* réponse
+* validation hypothèse
+________________
+
+
+Dashboard (Sprint 6)
+* suivi hypothèses
+* statut des plans de collecte
+* insights par axe
+________________
+
+
+Rapports (Sprint 7)
+Objectif → Axe → Hypothèse → Question → Réponse → Conclusion
+
+
+________________
+
+
+🧱 7. MODÈLE DE DONNÉES (FINAL)
+folders
+projects
+
+
+project_objectives
+project_axes
+project_hypotheses
+
+
+project_perimeters
+hypothesis_perimeters
+
+
+collection_plans
+collection_plan_sources
+collection_plan_keywords
+
+
+project_stakeholders
+
+
+________________
+
+
+⚙️ 8. RÈGLES MÉTIER
+________________
+
+
+Structure
+* axes liés à objectif
+* hypothèses liées à axe
+* collection_plan lié à hypothèse
+________________
+
+
+Collection Plans
+* question obligatoire
+* fréquence obligatoire
+* au moins une source ou keyword recommandé
+________________
+
+
+Temporalité
+collection_end_date ≤ project_end_date
+collection_start_date ≥ project_start_date
+
+
+________________
+
+
+Périmètre
+* hiérarchique
+* parent même type
+* lié au projet
+* utilisable au niveau hypothèse
+________________
+
+
+Sécurité SaaS
+* isolation multi-tenant stricte
+* contrôle accès projet
+* contrôle appartenance organisation
+________________
+
+
+🎨 9. UX RECOMMANDÉE
+________________
+
+
+Wizard de création
+Step 1 — Projet
+* nom
+* type
+* dates
+* dossier
+________________
+
+
+Step 2 — Objectifs
+________________
+
+
+Step 3 — Axes
+________________
+
+
+Step 4 — Hypothèses
+________________
+
+
+Step 5 — Périmètres
+________________
+
+
+Step 6 — Collection Plans
+* question
+* sources
+* mots-clés
+* fréquence
+* temporalité
+________________
+
+
+Step 7 — Stakeholders
+________________
+
+
+Step 8 — Review
+________________
+
+
+✅ 10. CRITÈRES D’ACCEPTATION
+* projet créé
+* objectifs OK (≤5)
+* axes OK (≤5 par objectif)
+* hypothèses liées aux axes
+* périmètres hiérarchiques fonctionnels
+* collection plans créés
+* sources et keywords associés
+* règles temporelles respectées
+* stakeholders limités aux projets organisation
+* données prêtes pour collecte
+________________
+
+
+🚀 11. RÉSULTAT ATTENDU
+À la fin du Sprint 2 :
+✔ projet structuré
+✔ hypothèses définies
+✔ collection plans configurés
+✔ collecte prête à être lancée

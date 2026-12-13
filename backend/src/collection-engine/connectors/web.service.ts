@@ -3,9 +3,10 @@ import axios from 'axios';
 import * as cheerio from 'cheerio';
 import * as crypto from 'crypto';
 import { RssService } from './rss.service';
+import { PoliteHttp } from '../../common/http-politeness';
 import {
   MAX_DOWNLOAD_BYTES,
-  assertSafeRedirectHost,
+  assertSafeRedirectTarget,
   assertSafeUrl,
 } from '../../common/url-safety';
 
@@ -13,7 +14,10 @@ import {
 export class WebService {
   private readonly logger = new Logger(WebService.name);
 
-  constructor(private readonly rssService: RssService) {}
+  constructor(
+    private readonly rssService: RssService,
+    private readonly polite: PoliteHttp,
+  ) {}
 
   private readonly HEADERS = {
     'User-Agent':
@@ -31,19 +35,21 @@ export class WebService {
       return this.rssService.fetch(url);
     }
 
-    // Protection SSRF : refuse localhost, le réseau privé et les protocoles
-    // non HTTP(S) avant toute sortie réseau.
-    await assertSafeUrl(url);
-
+    // Protection SSRF + robots.txt + limite par hôte + backoff 429.
     let response;
     try {
-      response = await axios.get(url, {
-        timeout: 20000,
-        headers: this.HEADERS,
-        maxRedirects: 5,
-        maxContentLength: MAX_DOWNLOAD_BYTES,
-        beforeRedirect: (options) => assertSafeRedirectHost(options as any),
-      });
+      response = await this.polite.run(url, () =>
+        axios.get(url, {
+          timeout: 20000,
+          headers: this.HEADERS,
+          maxRedirects: 5,
+          maxContentLength: MAX_DOWNLOAD_BYTES,
+          httpAgent: this.polite.httpAgent(),
+          httpsAgent: this.polite.httpsAgent(),
+          // La cible de chaque redirection est résolue et contrôlée.
+          beforeRedirect: (options) => assertSafeRedirectTarget(options as any),
+        }),
+      );
     } catch (error) {
       // Ne pas confondre « aucun article trouvé » et « collecte en échec » :
       // l'erreur doit remonter pour être comptée dans CollectionJob.logs.
@@ -128,14 +134,22 @@ export class WebService {
   }
 
   private async scrapeArticleContent(url: string): Promise<string> {
-    await assertSafeUrl(url);
-    const response = await axios.get(url, {
-      timeout: 10000,
-      headers: this.HEADERS,
-      maxRedirects: 3,
-      maxContentLength: MAX_DOWNLOAD_BYTES,
-      beforeRedirect: (options) => assertSafeRedirectHost(options as any),
-    });
+    const response = await this.polite.run(
+      url,
+      () =>
+        axios.get(url, {
+          timeout: 10000,
+          headers: this.HEADERS,
+          maxRedirects: 3,
+          maxContentLength: MAX_DOWNLOAD_BYTES,
+          httpAgent: this.polite.httpAgent(),
+          httpsAgent: this.polite.httpsAgent(),
+          beforeRedirect: (options) => assertSafeRedirectTarget(options as any),
+        }),
+      // Un article est une requête secondaire : on ne réapplique pas le délai
+      // complet de l'hôte déjà servi par la page parente.
+      { delayOverrideMs: 0 },
+    );
 
     const $ = cheerio.load(response.data);
     $(

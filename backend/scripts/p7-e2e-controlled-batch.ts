@@ -23,6 +23,11 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RssService } from '../src/collection-engine/connectors/rss.service';
 import { WebService } from '../src/collection-engine/connectors/web.service';
 import { PdfScraperService } from '../src/collection-engine/connectors/pdf-scraper.service';
+import {
+  HostLimiter,
+  PoliteHttp,
+  RobotsCache,
+} from '../src/common/http-politeness';
 import { KeywordFilter } from '../src/collection-engine/filters/keyword.filter';
 import { CollectionManager } from '../src/collection-engine/collection.manager';
 import { OrgAccessService } from '../src/common/org-access.service';
@@ -266,9 +271,14 @@ async function main() {
   const prisma = new PrismaClient();
   const prismaService = prisma as unknown as PrismaService;
 
-  const rss = new RssService();
-  const web = new WebService(rss);
-  const pdf = new PdfScraperService();
+  // Les connecteurs exigent désormais la couche de politesse (robots.txt,
+  // limite par hôte, SSRF). Ce script local respecte donc robots.txt.
+  const robotsCache = new RobotsCache();
+  const hostLimiter = new HostLimiter();
+  const politeHttp = new PoliteHttp(robotsCache, hostLimiter);
+  const rss = new RssService(politeHttp);
+  const web = new WebService(rss, politeHttp);
+  const pdf = new PdfScraperService(politeHttp);
   const keywordFilter = new KeywordFilter();
   const orgAccess = new OrgAccessService(prismaService);
   const collection = new CollectionManager(
