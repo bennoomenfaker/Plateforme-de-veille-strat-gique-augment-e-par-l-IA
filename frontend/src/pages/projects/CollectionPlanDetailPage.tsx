@@ -57,6 +57,7 @@ export default function CollectionPlanDetailPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState('');
+  const [uploadMsgType, setUploadMsgType] = useState<'success' | 'warning' | 'error'>('error');
   const [deletingPdfId, setDeletingPdfId] = useState<string | null>(null);
   const [showAddSource, setShowAddSource] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -300,12 +301,32 @@ export default function CollectionPlanDetailPage() {
     try {
       const res = await uploadService.uploadPdf(planId, uploadFile);
       const d = res.data;
-      setUploadMsg(d.duplicate ? 'Ce fichier existe deja' : 'PDF uploade avec succes');
+      const extraction = d.extraction;
+      if (d.duplicate) {
+        setUploadMsg('Ce fichier existe deja dans ce plan');
+        setUploadMsgType('warning');
+      } else if (extraction?.status === 'DONE') {
+        setUploadMsg(
+          `Document importe, texte extrait (${extraction.pages ?? 1} page(s), ${extraction.characters ?? 0} caracteres)`,
+        );
+        setUploadMsgType('success');
+      } else if (extraction?.ocr_required) {
+        setUploadMsg(
+          'Document importe, mais aucune couche texte : OCR necessaire. Le fichier est conserve.',
+        );
+        setUploadMsgType('warning');
+      } else {
+        setUploadMsg(
+          `Document importe, texte non exploitable : ${extraction?.message || 'extraction impossible'}`,
+        );
+        setUploadMsgType('warning');
+      }
       setUploadFile(null);
       await refetchUploads();
       await refetchRaw();
     } catch (e: any) {
       setUploadMsg(e.response?.data?.message || 'Erreur upload');
+      setUploadMsgType('error');
     } finally {
       setUploading(false);
     }
@@ -1061,9 +1082,9 @@ export default function CollectionPlanDetailPage() {
           <div className="space-y-6">
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">Uploader un PDF</h2>
+                <h2 className="text-sm font-bold text-white">Importer un document</h2>
                 <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
-                  Le fichier sera ajoute aux donnees brutes du plan
+                  PDF, DOCX ou TXT. Le fichier sera ajoute aux donnees brutes du plan, avec le texte extrait.
                 </p>
               </div>
               <div className="p-6">
@@ -1074,11 +1095,13 @@ export default function CollectionPlanDetailPage() {
                   onDrop={(e) => {
                     e.preventDefault();
                     const file = e.dataTransfer.files[0];
-                    if (file && file.type === 'application/pdf') {
+                    const name = (file?.name || '').toLowerCase();
+                    if (file && /\.(pdf|docx|txt|md|csv)$/.test(name)) {
                       setUploadFile(file);
                       setUploadMsg('');
                     } else {
-                      setUploadMsg('Seuls les fichiers PDF sont acceptes');
+                      setUploadMsg('Formats acceptes : PDF, DOCX, TXT');
+                      setUploadMsgType('error');
                     }
                   }}>
                   <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
@@ -1101,10 +1124,10 @@ export default function CollectionPlanDetailPage() {
                     </div>
                   ) : (
                     <div>
-                      <p className="text-sm font-semibold text-white mb-1">Glissez un PDF ici</p>
+                      <p className="text-sm font-semibold text-white mb-1">Glissez un document ici</p>
                       <p className="text-xs mb-4" style={{ color: '#6b7280' }}>ou</p>
                       <label className="cursor-pointer">
-                        <input type="file" accept=".pdf" className="hidden"
+                        <input type="file" accept=".pdf,.docx,.txt,.md,.csv" className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) { setUploadFile(file); setUploadMsg(''); }
@@ -1121,7 +1144,7 @@ export default function CollectionPlanDetailPage() {
 
                 {uploadMsg && (
                   <p className="mt-3 text-xs text-center"
-                    style={{ color: uploadMsg.includes('succes') ? '#34d399' : uploadMsg.includes('deja') ? '#fbbf24' : '#f87171' }}>
+                    style={{ color: uploadMsgType === 'success' ? '#34d399' : uploadMsgType === 'warning' ? '#fbbf24' : '#f87171' }}>
                     {uploadMsg}
                   </p>
                 )}

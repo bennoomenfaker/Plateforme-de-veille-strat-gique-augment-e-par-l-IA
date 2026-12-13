@@ -8,6 +8,7 @@ import { UploadService } from '../../upload/upload.service';
 import { OrgAccessService } from '../../common/org-access.service';
 import { LocalStorageService } from '../../storage/local-storage.service';
 import { StorageSettings } from '../../storage/storage.types';
+import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 
 /**
  * Déduplication multi-projets (intégration réelle).
@@ -87,6 +88,7 @@ describeDatabase(
         prismaService,
         new OrgAccessService(prismaService),
         new LocalStorageService(storageSettings),
+        fakeDocumentExtractor(),
       );
 
       mkdirSync(tmpDir, { recursive: true });

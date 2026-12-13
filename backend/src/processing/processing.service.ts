@@ -62,6 +62,20 @@ export class ProcessingService {
     }
   }
 
+  /**
+   * Nettoyage d'un contenu déjà textuel (PDF, DOCX, TXT).
+   *
+   * Le texte extrait n'est pas du HTML : le passer dans cheerio abîmerait les
+   * `<` et les `&`. La normalisation est la même que pour le web
+   * (`normalizeBlockText`), donc les offsets calculés à l'extraction restent
+   * valables après nettoyage.
+   */
+  private cleanPlainText(raw: string): string {
+    if (!raw) return '';
+    const looksLikeHtml = /<\/?[a-zA-Z!][^>]*>/.test(raw);
+    return looksLikeHtml ? this.cleanHtml(raw) : this.normalizeBlockText(raw);
+  }
+
   /** Compacte chaque ligne sans perdre les frontières de paragraphes. */
   private normalizeBlockText(value: string): string {
     return value
@@ -132,7 +146,9 @@ export class ProcessingService {
 
     try {
       const rawContent = rawItem.content_raw || '';
-      const contentClean = this.cleanHtml(rawContent);
+      const contentClean = this.cleanPlainText(rawContent);
+      const pdfInfo =
+        (rawItem.metadata as Record<string, any> | null)?.pdf ?? null;
 
       // T-4.4 — classification avant persistance. Un contenu vide, réduit à son
       // titre, trop court, de navigation ou issu d'une page d'erreur ne doit pas
@@ -142,6 +158,7 @@ export class ProcessingService {
         title: rawItem.title,
         body: contentClean,
         hasFile: Boolean(rawItem.file_path),
+        pdf: pdfInfo,
       });
 
       // Utiliser le texte le plus long entre le corps et le titre (cas RSS
@@ -174,6 +191,12 @@ export class ProcessingService {
         advertisement,
       };
       if (paragraphIndex) baseMetadata.paragraphs = paragraphIndex;
+      // Troncature de traitement : les offsets de pagination restent ceux du
+      // texte original (`metadata.pdf.pages`), jamais recalculés ici.
+      if (rawItem.file_path) {
+        baseMetadata.source_char_count = effectiveContent.length;
+        baseMetadata.truncated_in_processed = effectiveContent.length > 50000;
+      }
 
       if (quality.excludedFromQualification) {
         await this.prisma.processedItem.create({

@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { PassThrough, Readable } from 'stream';
 import { UploadService } from '../upload.service';
+import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 
 /**
  * Upload et restitution des documents avec le stockage objet.
@@ -74,7 +75,12 @@ describe('UploadService — stockage objet et isolation', () => {
       reference: (key: string) => `minio://veilleai-documents/${key}`,
     };
 
-    service = new UploadService(prisma, orgAccess, storage);
+    service = new UploadService(
+      prisma,
+      orgAccess,
+      storage,
+      fakeDocumentExtractor(),
+    );
   });
 
   afterEach(() => {

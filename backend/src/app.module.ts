@@ -26,6 +26,7 @@ import { UploadModule } from './upload/upload.module'; // ← AJOUTÉ
 import { ProcessingModule } from './processing/processing.module';
 import { CommonModule } from './common/common.module';
 import { StorageModule } from './storage/storage.module';
+import { DocumentExtractionModule } from './pdf-extraction/document-extraction.module';
 import { ReportsModule } from './reports/reports.module';
 import { InsightEngineModule } from './insight-engine/insight-engine.module';
 import { SourceRegistryModule } from './source-registry/source-registry.module';
@@ -37,6 +38,7 @@ import { NoiseModule } from './noise/noise.module';
   imports: [
     CommonModule,
     StorageModule,
+    DocumentExtractionModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
       throttlers: [{ name: 'auth', ttl: 60000, limit: 20 }],

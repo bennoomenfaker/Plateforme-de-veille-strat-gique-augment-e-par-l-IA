@@ -110,15 +110,81 @@ describe('T-4.4 — assessContentQuality', () => {
     expect(result.status).toBe('OK');
   });
 
-  it('ne considère pas vide un document PDF sans texte extrait', () => {
+  it('n’exploite jamais un fichier sans extraction enregistrée', () => {
+    // Défaut corrigé à l’étape 3 : un fichier attaché n’est pas un contenu.
     const result = assessContentQuality({
       title: 'Rapport annuel',
       body: '',
       hasFile: true,
     });
+    expect(result.status).toBe('EXTRACTION_MISSING');
+    expect(result.excludedFromQualification).toBe(true);
+  });
+
+  it('accepte un PDF dont l’extraction a produit du texte', () => {
+    const result = assessContentQuality({
+      title: 'Rapport annuel',
+      body: 'Le chiffre d’affaires progresse de douze pour cent sur le semestre.',
+      hasFile: true,
+      pdf: { status: 'DONE', totalPages: 3, totalCharacters: 60 },
+    });
     expect(result.status).toBe('OK');
-    expect(result.reasons).toContain('file_attached');
     expect(result.excludedFromQualification).toBe(false);
+  });
+
+  it('exclut un PDF sans couche texte et signale l’OCR', () => {
+    const result = assessContentQuality({
+      title: 'Scan',
+      body: '',
+      hasFile: true,
+      pdf: { status: 'SKIPPED', reason: 'no_text_layer', ocrRequired: true },
+    });
+    expect(result.status).toBe('NO_TEXT_LAYER');
+    expect(result.excludedFromQualification).toBe(true);
+  });
+
+  it('exclut un PDF protégé par un mot de passe', () => {
+    const result = assessContentQuality({
+      title: 'Protégé',
+      body: '',
+      hasFile: true,
+      pdf: { status: 'SKIPPED', reason: 'password_protected' },
+    });
+    expect(result.status).toBe('PDF_LIMIT');
+    expect(result.excludedFromQualification).toBe(true);
+  });
+
+  it('exclut un PDF corrompu', () => {
+    const result = assessContentQuality({
+      title: 'Corrompu',
+      body: '',
+      hasFile: true,
+      pdf: { status: 'FAILED', reason: 'corrupt' },
+    });
+    expect(result.status).toBe('EXTRACTION_FAILED');
+    expect(result.excludedFromQualification).toBe(true);
+  });
+
+  it('exclut un PDF trop volumineux', () => {
+    const result = assessContentQuality({
+      title: 'Énorme',
+      body: '',
+      hasFile: true,
+      pdf: { status: 'SKIPPED', reason: 'too_large' },
+    });
+    expect(result.status).toBe('PDF_LIMIT');
+    expect(result.excludedFromQualification).toBe(true);
+  });
+
+  it('exclut un PDF dont l’extraction est vide malgré un statut réussi', () => {
+    const result = assessContentQuality({
+      title: 'Vide',
+      body: '   ',
+      hasFile: true,
+      pdf: { status: 'DONE' },
+    });
+    expect(result.status).toBe('NO_TEXT_LAYER');
+    expect(result.excludedFromQualification).toBe(true);
   });
 
   it('expose des seuils documentés et cohérents', () => {

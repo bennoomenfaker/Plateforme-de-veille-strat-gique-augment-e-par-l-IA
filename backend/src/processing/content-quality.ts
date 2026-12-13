@@ -52,7 +52,13 @@ export type ContentQualityStatus =
   | 'TITLE_ONLY'
   | 'TOO_SHORT'
   | 'BOILERPLATE'
-  | 'EXTRACTION_FAILED';
+  | 'EXTRACTION_FAILED'
+  /** PDF sans couche texte (scan) : OCR nécessaire, aucun texte à qualifier. */
+  | 'NO_TEXT_LAYER'
+  /** Document au-delà des limites d'analyse (taille, pages, mot de passe). */
+  | 'PDF_LIMIT'
+  /** Fichier attaché mais aucune extraction enregistrée (document antérieur). */
+  | 'EXTRACTION_MISSING';
 
 export interface ContentQualityMetrics {
   titleChars: number;
@@ -73,12 +79,28 @@ export interface ContentQualityAssessment {
   version: typeof CONTENT_QUALITY_VERSION;
 }
 
+/**
+ * Résultat d'extraction tel qu'enregistré dans `metadata.pdf`.
+ * Le statut d'extraction est distinct du statut de stockage et du statut de
+ * qualification : cette structure ne porte que l'extraction.
+ */
+export interface ContentQualityPdfInfo {
+  status?: 'DONE' | 'SKIPPED' | 'FAILED' | string | null;
+  reason?: string | null;
+  ocrRequired?: boolean;
+  totalPages?: number;
+  totalCharacters?: number;
+  truncated?: boolean;
+}
+
 export interface ContentQualityInput {
   title?: string | null;
   /** Corps nettoyé (HTML retiré), tel qu'il sera stocké. */
   body?: string | null;
   /** Un fichier (PDF, upload) est rattaché au document. */
   hasFile?: boolean;
+  /** Résultat d'extraction du fichier rattaché, quand il existe. */
+  pdf?: ContentQualityPdfInfo | null;
 }
 
 /**
@@ -153,11 +175,48 @@ export function assessContentQuality(
   const title = (input.title || '').trim();
   const body = (input.body || '').trim();
   const hasFile = Boolean(input.hasFile);
+  const pdf = input.pdf ?? null;
 
-  // Un fichier rattaché est exploitable même si l'extraction textuelle n'a pas
-  // encore eu lieu : on ne le classe pas comme vide.
-  if (hasFile && body.length < CONTENT_QUALITY_THRESHOLDS.emptyBodyChars) {
-    return build('OK', ['file_attached'], title, body, 0, false);
+  // Un fichier attaché ne prouve jamais que son contenu est exploitable.
+  // Le statut d'extraction décide, et il est prioritaire sur le reste.
+  if (hasFile && pdf) {
+    if (pdf.status === 'FAILED') {
+      return build(
+        'EXTRACTION_FAILED',
+        [`pdf_${pdf.reason || 'failed'}`],
+        title,
+        body,
+        0,
+        true,
+      );
+    }
+    if (pdf.status === 'SKIPPED') {
+      if (pdf.reason === 'no_text_layer' || pdf.ocrRequired) {
+        return build('NO_TEXT_LAYER', ['pdf_no_text_layer'], title, body, 0, true);
+      }
+      return build(
+        'PDF_LIMIT',
+        [`pdf_${pdf.reason || 'limit'}`],
+        title,
+        body,
+        0,
+        true,
+      );
+    }
+    if (
+      pdf.status === 'DONE' &&
+      body.length < CONTENT_QUALITY_THRESHOLDS.emptyBodyChars
+    ) {
+      // Extraction annoncée réussie mais texte absent après nettoyage :
+      // jamais de qualification sur un contenu vide.
+      return build('NO_TEXT_LAYER', ['pdf_extraction_without_text'], title, body, 0, true);
+    }
+  }
+
+  // Fichier rattaché sans résultat d'extraction (document antérieur à
+  // l'étape 3) : aucun contenu ne doit être qualifié à l'aveugle.
+  if (hasFile && !pdf && body.length < CONTENT_QUALITY_THRESHOLDS.emptyBodyChars) {
+    return build('EXTRACTION_MISSING', ['file_without_extraction'], title, body, 0, true);
   }
 
   if (body.length < CONTENT_QUALITY_THRESHOLDS.emptyBodyChars) {

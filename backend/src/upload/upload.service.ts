@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -18,10 +19,18 @@ import {
   matchesSignature,
   parseStorageReference,
 } from '../storage/storage.types';
+import { DocumentExtractorService } from '../pdf-extraction/document-extractor.service';
+import {
+  PdfExtractionResult,
+  toPdfMetadataSummary,
+  describePdfStatus,
+} from '../pdf-extraction/pdf-extraction.types';
 
 /** Types MIME servis explicitement : aucune détection implicite. */
 const SERVED_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -29,15 +38,41 @@ const SERVED_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
 };
 
+/**
+ * Types de documents acceptés à l'upload.
+ *
+ * `docx` et `txt` sont acceptés parce que l'extracteur sait en lire le texte.
+ * L'extension déclarée ne suffit jamais : la signature binaire est vérifiée
+ * pour les formats qui en ont une.
+ */
+const UPLOAD_TYPES: Record<
+  string,
+  { contentType: string; extension: string; signature: string | null }
+> = {
+  pdf: { contentType: 'application/pdf', extension: '.pdf', signature: '.pdf' },
+  docx: {
+    contentType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    extension: '.docx',
+    signature: '.docx',
+  },
+  txt: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
+  md: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
+  csv: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
+};
+
 /** Dossiers accessibles à tout utilisateur authentifié (avatars). */
 const AUTHENTICATED_ONLY_DIRS = ['avatars'];
 
 @Injectable()
 export class UploadService {
+  private readonly logger = new Logger(UploadService.name);
+
   constructor(
     private prisma: PrismaService,
     private orgAccess: OrgAccessService,
     private storage: StorageService,
+    private extractor: DocumentExtractorService,
   ) {}
 
   async uploadPdf(file: any, planId: string, userId: string) {
@@ -71,14 +106,31 @@ export class UploadService {
       throw new ForbiddenException('Accès refusé');
     }
 
+    const uploadType = this.resolveUploadType(file.originalname);
+    if (!uploadType) {
+      this.removeFileQuietly(file.path);
+      throw new BadRequestException(
+        'Type de fichier non pris en charge (PDF, DOCX, TXT, MD, CSV)',
+      );
+    }
+
     const fileBuffer = fs.readFileSync(file.path);
     const hash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
 
     // Le `Content-Type` envoyé par le client ne prouve rien : la signature
-    // binaire est vérifiée avant tout stockage.
-    if (!matchesSignature('.pdf', fileBuffer.subarray(0, 8))) {
+    // binaire est vérifiée pour les formats qui en ont une.
+    if (
+      uploadType.signature &&
+      !matchesSignature(uploadType.signature, fileBuffer.subarray(0, 8))
+    ) {
       this.removeFileQuietly(file.path);
-      throw new BadRequestException("Le fichier envoyé n'est pas un PDF");
+      throw new BadRequestException(
+        "Le contenu du fichier ne correspond pas à son extension",
+      );
+    }
+    if (fileBuffer.length === 0) {
+      this.removeFileQuietly(file.path);
+      throw new BadRequestException('Fichier vide');
     }
     if (fileBuffer.length > this.storage.maxObjectBytes) {
       this.removeFileQuietly(file.path);
@@ -99,23 +151,12 @@ export class UploadService {
       };
     }
 
-    // Extraire le texte du PDF
-    let contentRaw: string | null = null;
-    try {
-      const pdfParse = require('pdf-parse');
-      const pdfData = await pdfParse(fileBuffer);
-      contentRaw = pdfData.text?.trim() || null;
-    } catch (err) {
-      // Si extraction échoue, on continue sans texte
-      contentRaw = null;
-    }
-
     // 1. Écrire l'objet dans le stockage configuré (local ou MinIO).
     const documentId = crypto.randomUUID();
     const objectKey = this.buildUploadKey(
       project,
       documentId,
-      file.originalname || `${hash}.pdf`,
+      file.originalname || `${hash}${uploadType.extension}`,
     );
 
     let stored;
@@ -124,7 +165,7 @@ export class UploadService {
         key: objectKey,
         body: fileBuffer,
         size: fileBuffer.length,
-        contentType: 'application/pdf',
+        contentType: uploadType.contentType,
         sha256: hash,
       });
     } finally {
@@ -133,6 +174,12 @@ export class UploadService {
     }
 
     const reference = this.storage.reference(stored.key);
+
+    // 2. Extraire le texte **après** le stockage réussi : un échec
+    // d'extraction ne supprime jamais le fichier original (il reste
+    // consultable et retraitable).
+    const extraction = await this.extractQuietly(reference);
+    const contentRaw = extraction.status === 'DONE' ? extraction.text : null;
 
     // 2. Créer la référence en base **après** le stockage réussi.
     try {
@@ -145,7 +192,7 @@ export class UploadService {
           source_url: null,
           article_url: null,
           file_path: reference,
-          title: file.originalname.replace('.pdf', '').replace(/_/g, ' '),
+          title: this.titleFromFilename(file.originalname),
           content_raw: contentRaw,
           published_at: new Date(),
           hash,
@@ -153,7 +200,8 @@ export class UploadService {
             originalName: file.originalname,
             size: stored.size,
             mimetype: file.mimetype,
-            pages: null,
+            fileType: uploadType.extension.replace('.', ''),
+            pdf: toPdfMetadataSummary(extraction, reference),
             storage: {
               provider: stored.provider,
               bucket: stored.bucket,
@@ -162,16 +210,29 @@ export class UploadService {
               size: stored.size,
               content_type: stored.contentType,
             },
-          },
+          } as any,
         },
       });
 
       return {
-        message: 'PDF uploadé avec succès',
+        message:
+          extraction.status === 'DONE'
+            ? 'Document importé et texte extrait'
+            : 'Document importé, texte non exploitable',
         raw_item_id: rawItem.id,
         file_path: reference,
         duplicate: false,
-        has_text: !!contentRaw,
+        file_type: uploadType.extension.replace('.', ''),
+        has_text: Boolean(contentRaw),
+        extraction: {
+          status: extraction.status,
+          reason: extraction.reason,
+          message: describePdfStatus(extraction.status, extraction.reason),
+          pages: extraction.totalPages,
+          characters: extraction.totalCharacters,
+          truncated: extraction.truncated,
+          ocr_required: extraction.ocrRequired,
+        },
         storage: { provider: stored.provider, key: stored.key },
       };
     } catch (err) {
@@ -228,6 +289,52 @@ export class UploadService {
       if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
     } catch {
       // Fichier déjà absent : rien à faire.
+    }
+  }
+
+  /** Type d'upload autorisé, déduit de l'extension du nom de fichier. */
+  private resolveUploadType(
+    originalName: string,
+  ): { contentType: string; extension: string; signature: string | null } | null {
+    const match = /\.([A-Za-z0-9]+)$/.exec(String(originalName || ''));
+    if (!match) return null;
+    return UPLOAD_TYPES[match[1].toLowerCase()] ?? null;
+  }
+
+  /** Titre lisible : nom de fichier sans extension ni tirets bas. */
+  private titleFromFilename(originalName: string): string {
+    const base = String(originalName || 'document').replace(/\.[A-Za-z0-9]+$/, '');
+    return base.replace(/[_-]+/g, ' ').trim() || 'Document';
+  }
+
+  /**
+   * Extraction tolérante : un échec ne doit jamais annuler un import réussi.
+   * Le fichier original reste stocké et le statut est enregistré.
+   */
+  private async extractQuietly(reference: string): Promise<PdfExtractionResult> {
+    try {
+      return await this.extractor.extract(reference);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`[Upload] Extraction impossible (${reference}) : ${message}`);
+      const limits = this.extractor.limits;
+      return {
+        status: 'FAILED',
+        reason: 'extraction_failed',
+        text: '',
+        totalPages: 0,
+        extractedPages: 0,
+        emptyPages: [],
+        totalCharacters: 0,
+        truncated: false,
+        ocrRequired: false,
+        pages: [],
+        sha256: null,
+        durationMs: 0,
+        extractor: 'none',
+        extractorVersion: '0',
+        limits,
+      };
     }
   }
 

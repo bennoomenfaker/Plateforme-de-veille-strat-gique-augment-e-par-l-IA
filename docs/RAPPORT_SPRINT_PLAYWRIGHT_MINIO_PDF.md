@@ -1,183 +1,190 @@
-# Rapport de sprint — Playwright, MinIO, upload et extraction PDF
+# Rapport de sprint — Playwright, MinIO, extraction PDF
 
-Date : 2026-12-13 · Branche : `main` · Dernier commit : `3b46866`
+Date : 2026-12-13 · Branche : `main` · Dernier commit : `c7b357c`
 
 | Étape | État |
 |---|---|
-| 1. Playwright (sites SPA) | **livrée et validée par l'utilisateur** |
-| 2. MinIO et stockage centralisé | **livrée** (ce rapport) |
-| 3. Upload et extraction PDF | **non commencée** — `pdf-parse` non installé, `content-quality.ts` non modifié |
-| 4. Validation globale | partielle (voir §5) |
+| 1. Playwright (sites SPA) | **livrée**, validée par l'utilisateur |
+| 2. MinIO et stockage centralisé | **livrée**, validée par l'utilisateur |
+| 3. Extraction du texte PDF/DOCX/TXT | **livrée** (ce rapport) |
+| OCR, embeddings, RAG | **non commencés** |
+
+Détail de l'étape 3 : `docs/INTEGRATION_EXTRACTION_PDF.md`.
+Détail de l'étape 2 : `docs/INTEGRATION_MINIO.md`.
+Détail de l'étape 1 : `docs/INTEGRATION_PLAYWRIGHT.md`.
 
 ---
 
-## 1. Architecture finale
-
-```
-UploadService ─┐
-PdfScraperService ─┴─→ StorageService (contrat) ─→ LocalStorageService (défaut)
-                                                 └→ MinioStorageService (S3/MinIO)
-                                        ↓
-                       RawItem.file_path = minio://bucket/clé | chemin local
-                       RawItem.metadata.storage = { provider, bucket, key, sha256, size }
-```
-
-- Le fournisseur par défaut reste **local** : aucune rupture pour les
-  installations existantes.
-- Les deux parcours (upload manuel, PDF collecté) utilisent le même service.
-- Détail complet : `docs/INTEGRATION_MINIO.md`.
-
----
-
-## 2. Dépendances et versions installées
+## 1. Dépendance et version exacte
 
 | Paquet | Version | Licence |
 |---|---|---|
 | `playwright` | 1.61.0 (exacte) | Apache-2.0 |
-| `minio` | **8.0.7** (exacte) | Apache-2.0 |
-| Serveur MinIO | RELEASE.2025-09-07T16-13-09Z | AGPL-3.0 (service, non lié au code) |
+| `minio` | 8.0.7 (exacte) | Apache-2.0 |
+| `pdf-parse` | **2.4.5** (exacte) | Apache-2.0 |
+| `pdfjs-dist` (transitive) | 5.4.296 | Apache-2.0 |
+| `@napi-rs/canvas` (transitive) | 0.1.80 | MIT |
+| Serveur MinIO | RELEASE.2025-09-07T16-13-09Z | AGPL-3.0 (service) |
 
-Aucune autre dépendance ajoutée.
-
----
-
-## 3. Services et fichiers
-
-### Créés (étape 2)
-
-- `backend/src/storage/` : `storage.types.ts`, `storage.service.ts`,
-  `storage.config.ts`, `local-storage.service.ts`,
-  `minio-storage.service.ts`, `storage.module.ts`
-- Tests : `storage-keys.spec.ts`, `local-storage.spec.ts`,
-  `storage-config.spec.ts`, `minio-storage.integration.spec.ts`,
-  `upload-multi-tenant.spec.ts`, `upload-minio.integration.spec.ts`,
-  `pdf-scraper-minio.integration.spec.ts`
-- `.env.example` (racine), `docs/INTEGRATION_MINIO.md`
-
-### Modifiés
-
-- `docker-compose.yml` (service `minio`, volume, variables `api`)
-- `backend/src/app.module.ts`, `upload/upload.service.ts`,
-  `upload/upload.controller.ts`, `pdf-scraper.service.ts`,
-  `collection.manager.ts`, `fixtures-server.ts`,
-  `http-politeness.spec.ts`, `deduplication.integration.spec.ts`,
-  `.gitignore`, `package.json`, `package-lock.json`
-
-### Supprimé
-
-- `docker/minio/docker-compose.yml` : un fichier Compose séparé avait été créé
-  avant de constater que le projet possède déjà `docker-compose.yml`. Le
-  service a été fusionné dans ce dernier. `docker/minio/.env` a été déplacé vers
-  le `.env` de la racine ; `.env.example` a été créé à la racine.
+`pdf-parse@2.4.5` accepte Node 24.18 (`engines`) et fournit un point d'entrée
+CommonJS. **Aucune dépendance ajoutée pour Word** : le DOCX est lu par un
+lecteur ZIP + XML interne.
 
 ---
 
-## 4. Configuration Docker Compose
+## 2. Architecture d'extraction
 
-Service `minio` ajouté au Compose du projet :
+```
+UploadService ─┐
+CollectionManager ─┴─► DocumentExtractorService ─┬─► PdfExtractorService (processus fils)
+                                                 ├─► DOCX (ZIP + XML)
+                                                 └─► TXT (UTF-8 / UTF-16)
+        │
+        ▼
+StorageService.download() → fichier temporaire 0600 → pdf-parse → pdf-text.ts
+        │
+        ▼
+RawItem.content_raw + metadata.pdf { status, pages[], offsets, sha256, … }
+```
 
-- ports `127.0.0.1:9100` (API) et `127.0.0.1:9101` (console) — 9000/9001 sont
-  occupés par un autre projet ;
-- volume nommé `veille-minio-data`, conservé après `down` ;
-- identifiants lus dans le `.env` de la racine, exclusivement locaux ;
-- bucket `veilleai-documents`, **privé**.
+- Le PDF est lu **via `StorageService`** : aucun chemin MinIO traité comme un
+  fichier local, aucun SDK S3 dans l'extracteur.
+- Une seule logique d'extraction pour l'import manuel et la collecte.
+- Un fichier temporaire par extraction, supprimé dans tous les cas.
 
 ---
 
-## 5. Tests réellement exécutés
+## 3. Fichiers créés et modifiés
+
+### Créés (étape 3)
+
+- `backend/src/pdf-extraction/` : `pdf-extraction.types.ts`, `pdf-text.ts`,
+  `pdf-extract.child.ts`, `pdf-extractor.service.ts`, `ooxml-text.ts`,
+  `document-extractor.service.ts`, `document-extraction.module.ts`
+- Tests : `pdf-text.spec.ts`, `ooxml-text.spec.ts`,
+  `pdf-extractor.integration.spec.ts`, `pipeline-pdf.integration.spec.ts`,
+  `upload-extraction.spec.ts`, `collection-pdf-extraction.spec.ts`,
+  `processing-pdf.spec.ts`, `fake-extractor.ts`
+- `backend/scripts/generate-pdf-fixtures.js`,
+  `backend/scripts/generate-docx-fixtures.py`
+- `backend/test/fixtures/pdf/*.pdf` (9), `backend/test/fixtures/docx/*.docx` (3)
+- `docs/INTEGRATION_EXTRACTION_PDF.md`
+
+### Modifiés (étape 3)
+
+- `backend/src/upload/upload.service.ts` : types PDF/DOCX/TXT, extraction après
+  stockage, réponse détaillée, fichier conservé en cas d'échec.
+- `backend/src/upload/upload.controller.ts` : routes `pdf` et `document`,
+  limite Multer 50 Mo.
+- `backend/src/collection-engine/collection.manager.ts` : extraction du PDF
+  collecté, suppression de l'objet si la base échoue.
+- `backend/src/processing/content-quality.ts` : `NO_TEXT_LAYER`, `PDF_LIMIT`,
+  `EXTRACTION_MISSING` ; un fichier joint n'est plus un contenu.
+- `backend/src/processing/processing.service.ts` : `cleanPlainText`,
+  `truncated_in_processed`, `source_char_count`.
+- `backend/src/app.module.ts` : `DocumentExtractionModule`.
+- `frontend/src/pages/projects/CollectionPlanDetailPage.tsx` : import
+  multi-format, message vert/orange/rouge selon l'extraction.
+- `backend/package.json`, `package-lock.json`, `.env.example`.
+
+---
+
+## 4. Intégration de l'import manuel
+
+`POST /uploads/pdf` (alias `POST /uploads/document`) : PDF, DOCX, TXT, MD, CSV.
+
+1. droits → 2. type et signature → 3. taille et vacuité → 4. SHA-256 et
+doublon → 5. stockage → 6. **extraction** → 7. `RawItem` → 8. réponse.
+
+Un échec d'extraction ne supprime jamais le fichier : `content_raw = null`,
+`metadata.pdf.status` explicite, fichier conservé pour un retraitement.
+
+---
+
+## 5. Intégration de la collecte automatique
+
+`CollectionManager` extrait le PDF juste après le téléchargement contrôlé et
+avant l'insertion. Les règles de collecte (SSRF, robots.txt, redirections,
+signature) ne sont pas modifiées, et Chromium n'est pas ouvert pour un PDF.
+
+---
+
+## 6. Statuts et règles de qualité
+
+| Situation | Statut qualité | Traitement |
+|---|---|---|
+| texte exploitable | `OK` | qualifié |
+| scan sans couche texte | `NO_TEXT_LAYER` | `SKIPPED` |
+| mot de passe, taille, pages | `PDF_LIMIT` | `SKIPPED` |
+| corrompu, absent | `EXTRACTION_FAILED` | `SKIPPED` |
+| extraction vide | `NO_TEXT_LAYER` | `SKIPPED` |
+| fichier sans extraction (ancien) | `EXTRACTION_MISSING` | `SKIPPED` |
+
+États distincts : stockage (`metadata.storage`), extraction (`metadata.pdf`),
+traitement (`processing_status`), qualification (`DocumentQualification`).
+
+---
+
+## 7. Traçabilité des pages et offsets
+
+`RawItem.metadata.pdf.pages[] = { n, start, end, chars, empty }`.
+
+`content_raw.slice(start, end)` renvoie exactement la page annoncée ; un
+vérificateur (`rangesMatchText`) contrôle cette propriété sur chaque corpus.
+Le séparateur `\n\n` entre pages est compté dans les offsets. Limite connue :
+`content_clean` est tronqué à 50 000 caractères sans table de correspondance
+vers `content_raw`.
+
+---
+
+## 8. Tests réellement exécutés
 
 | Commande | Résultat |
 |---|---|
 | `npx nest build` | succès |
-| `npx jest --runInBand` (sans MinIO) | **59 suites, 485 tests réussis**, 16 ignorés |
-| `npx jest src/storage src/upload …` avec MinIO | **8 suites, 68 tests réussis** |
-| `browser-connector.spec.ts` (Playwright) | **16/16 réussis** |
-| `minio-storage.integration.spec.ts` | 9/9 |
-| `upload-minio.integration.spec.ts` | 5/5 |
-| `pdf-scraper-minio.integration.spec.ts` | 2/2 |
-| Démarrage réel `dist/main` | dev : HTTP 200, 0 erreur · prod : HTTP 200, 0 erreur |
+| `npx tsc --noEmit` (backend) | succès |
+| `npx jest --runInBand` avec MinIO + base locale | **69 suites, 561 tests, 0 échec, 0 ignoré** |
+| `npx jest --runInBand` sans MinIO | 65 suites, 541 tests, 16 ignorés |
+| `npx tsc --noEmit` (frontend) | succès |
 
-Persistance vérifiée : objet écrit, `docker compose restart minio`, objet relu
-(20 octets) après redémarrage.
+Corpus : 9 PDF (simple, multipage, pages vides, long, sans texte, corrompu,
+chiffré, vide, 10 pages) et 3 DOCX. Cas couverts : offsets, SHA-256, troncature,
+délai, nettoyage des temporaires, limites de taille et de pages, bombe ZIP.
 
 ---
 
-## 6. Résultats des tests multi-tenant
+## 9. Validation de bout en bout
 
-| Cas | Résultat |
-|---|---|
-| Projet A lit le document du projet B | **404** (pas 403) |
-| Utilisateur B demande une URL présignée du document de A | **404**, aucune URL générée |
-| Utilisateur B supprime le document de A | **404**, ligne et objet conservés |
-| Chemin objet falsifié (`..`, `\`, NUL) | refusé avant tout accès au stockage |
-| Bucket privé, GET anonyme | **403** |
-| URL présignée expirée | refusée |
+`pipeline-pdf.integration.spec.ts` — base locale, MinIO local, processus fils :
 
----
+| Vérification | Scénario A (collecte) | Scénario B (import) |
+|---|---|---|
+| original dans MinIO | oui | oui |
+| texte extrait | oui | oui |
+| pages et offsets | 3 pages exactes | 1 page |
+| erreur explicite | — | scan → `SKIPPED` |
+| qualification | 2 décisions / 2 textes | incluse |
+| aucune qualification sur texte vide | vérifié | vérifié |
 
-## 7. Parcours démontrés
-
-- **Upload manuel** : PDF stocké dans MinIO, référence en base, restitution
-  octet pour octet, URL présignée, suppression de l'objet et de la ligne.
-- **Collecte automatique** : PDF téléchargé et contrôlé, stocké dans MinIO sous
-  l'arborescence organisation/projet/document, empreinte SHA-256 vérifiée.
-- **Collection Playwright** : toujours fonctionnelle (16/16).
+Le téléchargement réseau du scénario A est **simulé** (fixture déposée dans
+MinIO). Tout le reste est réel. Aucun document client réel n'a été testé.
 
 ---
 
-## 8. Limites restantes
+## 10. Limites restantes
 
-1. Aucune migration des fichiers locaux existants ; ils restent lisibles.
-2. Pas d'interface de configuration du stockage.
-3. Pas de versioning, de rétention ni de sauvegarde automatisée du bucket.
-4. Endpoint d'upload limité au PDF (les signatures DOCX/XLSX sont prêtes).
-5. Pas de contrôle antivirus au-delà de la vérification de signature.
-6. L'extraction du texte PDF reste absente (étape 3).
-
----
-
-## 9. État Git
-
-Modifications locales conservées ; aucun commit ni push pendant l'étape 2 avant
-l'autorisation explicite de l'utilisateur. Fichiers concernés :
-
-```
- M .gitignore
- M docker-compose.yml
- M backend/package.json
- M backend/package-lock.json
- M backend/src/app.module.ts
- M backend/src/upload/upload.service.ts
- M backend/src/upload/upload.controller.ts
- M backend/src/collection-engine/collection.manager.ts
- M backend/src/collection-engine/connectors/pdf-scraper.service.ts
- M backend/src/collection-engine/connectors/__tests__/fixtures-server.ts
- M backend/src/common/__tests__/http-politeness.spec.ts
- M backend/src/collection-engine/__tests__/deduplication.integration.spec.ts
-?? backend/src/storage/
-?? backend/src/upload/__tests__/
-?? backend/src/collection-engine/connectors/__tests__/pdf-scraper-minio.integration.spec.ts
-?? .env.example
-?? docs/INTEGRATION_MINIO.md
-?? docs/INTEGRATION_PLAYWRIGHT.md   (étape 1)
-?? docs/RAPPORT_SPRINT_PLAYWRIGHT_MINIO_PDF.md
-```
-
-Le `.env` de la racine contient maintenant les variables MinIO ; il est ignoré
-par git et n'est jamais versionné. `backend/.env` et `backend/.env.dev` n'ont
-pas été modifiés.
+1. OCR absent : un scan reste `SKIPPED` (`ocr_required = true`).
+2. Correspondance d'offsets `content_raw` → `content_clean` non fournie.
+3. DOCX/TXT : une seule page logique.
+4. Pas de re-extraction par API pour les documents antérieurs.
+5. Formats non pris en charge : XLSX, PPTX, ODT, RTF, images.
+6. Aucune mesure de performance au-delà de 10 pages.
+7. Pas d'index SQL sur les statuts d'extraction.
 
 ---
 
-## 10. Confirmation Playwright
+## 11. État Git
 
-`browser-connector.spec.ts` : **16/16 réussis** après l'étape 2. Le connecteur
-navigateur, le routeur de sources, la provenance `HTTP`/`BROWSER` et les
-garde-fous SSRF sont inchangés.
-
----
-
-## 11. Étape suivante
-
-L'étape 3 (extraction PDF) attend une validation explicite. Aucun paquet
-`pdf-parse` n'est installé, `content-quality.ts` n'est pas modifié.
+Aucun commit, aucun push. Les modifications de l'étape 3 restent locales.
+`backend/.env` et `backend/.env.dev` n'ont pas été modifiés ; `JWT_SECRET`
+n'a pas été lu ni modifié.

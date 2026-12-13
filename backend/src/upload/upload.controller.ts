@@ -22,8 +22,19 @@ import { UploadService } from './upload.service';
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
+  /**
+   * Import d'un document : PDF, DOCX ou TXT.
+   * Le nom de route reste `pdf` pour ne pas casser le frontend existant ;
+   * le type réel est détecté côté service, signature binaire comprise.
+   * Taille limitée avant écriture (50 Mo), un seul fichier par requête.
+   */
   @Post('pdf')
-  @UseInterceptors(FileInterceptor('file'))
+  @Post('document')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+    }),
+  )
   async uploadPdf(
     @UploadedFile() file: any,
     @Body('plan_id') planId: string,

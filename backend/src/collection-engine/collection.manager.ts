@@ -15,6 +15,13 @@ import {
 } from './connectors/source-router.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { OrgAccessService } from '../common/org-access.service';
+import { StorageService } from '../storage/storage.service';
+import { parseStorageReference } from '../storage/storage.types';
+import { DocumentExtractorService } from '../pdf-extraction/document-extractor.service';
+import {
+  PdfExtractionResult,
+  toPdfMetadataSummary,
+} from '../pdf-extraction/pdf-extraction.types';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import axios from 'axios';
@@ -31,6 +38,8 @@ export class CollectionManager {
     private sourceRouter: SourceRouter,
     private keywordFilter: KeywordFilter,
     private orgAccess: OrgAccessService,
+    private documentExtractor: DocumentExtractorService,
+    private storage: StorageService,
   ) {}
 
   // Legacy ETL
@@ -277,6 +286,13 @@ export class CollectionManager {
               );
             }
 
+            // Un PDF collecté est immédiatement converti en texte, avec le
+            // même extracteur que l'upload manuel. Un échec d'extraction ne
+            // supprime pas le fichier original.
+            const extraction = filePath
+              ? await this.extractQuietly(filePath)
+              : null;
+
             await this.prisma.rawItem.create({
               data: {
                 project_id: project.id,
@@ -287,7 +303,10 @@ export class CollectionManager {
                 article_url: item.url || null,
                 file_path: filePath,
                 title: item.title || null,
-                content_raw: item.content || null,
+                content_raw:
+                  (extraction?.status === 'DONE' ? extraction.text : null) ||
+                  item.content ||
+                  null,
                 published_at: item.publishedAt || new Date(),
                 hash: item.contentHash,
                 metadata: {
@@ -295,7 +314,10 @@ export class CollectionManager {
                   isPdf: item.isPdf || false,
                   // Provenance de collecte : HTTP ou BROWSER, avec le motif.
                   ...(provenance ? { provenance } : {}),
-                },
+                  ...(extraction && filePath
+                    ? { pdf: toPdfMetadataSummary(extraction, filePath) }
+                    : {}),
+                } as any,
               },
             });
             collected++;
@@ -312,7 +334,7 @@ export class CollectionManager {
                 `Echec stockage item (plan ${planId}, source ${source.source_label}): ${err.message}`,
               );
             }
-            if (filePath) this.removeFileQuietly(filePath);
+            await this.removeStoredQuietly(filePath);
           }
         }
 
@@ -514,6 +536,56 @@ export class CollectionManager {
     } catch {
       // Fichier déjà absent : rien à faire.
     }
+  }
+
+  /**
+   * Extraction tolérante : le document est enregistré même si le texte est
+   * illisible (PDF corrompu, protégé, sans couche texte). Le statut est stocké
+   * dans `metadata.pdf` et le pipeline décide ensuite d'exclure ou non.
+   */
+  private async extractQuietly(reference: string): Promise<PdfExtractionResult> {
+    try {
+      return await this.documentExtractor.extract(reference);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`[Collecte] Extraction impossible (${reference}) : ${message}`);
+      return {
+        status: 'FAILED',
+        reason: 'extraction_failed',
+        text: '',
+        totalPages: 0,
+        extractedPages: 0,
+        emptyPages: [],
+        totalCharacters: 0,
+        truncated: false,
+        ocrRequired: false,
+        pages: [],
+        sha256: null,
+        durationMs: 0,
+        extractor: 'none',
+        extractorVersion: '0',
+        limits: this.documentExtractor.limits,
+      };
+    }
+  }
+
+  /**
+   * Supprime un document stocké après un échec d'enregistrement en base.
+   * Les références MinIO passent par le stockage ; les chemins locaux
+   * historiques restent inchangés.
+   */
+  private async removeStoredQuietly(reference: string | null): Promise<void> {
+    if (!reference) return;
+    try {
+      const parsed = parseStorageReference(reference);
+      if (parsed.provider === 'minio') {
+        await this.storage.delete(parsed.key).catch(() => undefined);
+        return;
+      }
+    } catch {
+      return;
+    }
+    this.removeFileQuietly(reference);
   }
 
   private buildContextKeywords(plan: any, project: any): string[] {

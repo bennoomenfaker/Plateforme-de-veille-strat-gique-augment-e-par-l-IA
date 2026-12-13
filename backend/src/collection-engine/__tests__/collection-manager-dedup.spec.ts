@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { Prisma } from '../../../generated/prisma';
 import { CollectionManager } from '../collection.manager';
 import { KeywordFilter } from '../filters/keyword.filter';
+import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 import { EtlService } from '../../etl/etl.service';
 
 /**
@@ -74,6 +75,8 @@ function buildManager(prismaOverrides: any = {}) {
     } as any,
     new KeywordFilter(),
     { assertProjectWrite: jest.fn().mockResolvedValue(undefined) } as any,
+    fakeDocumentExtractor(),
+    { delete: jest.fn().mockResolvedValue(undefined) } as any,
   );
   return { manager, prisma, rss };
 }

@@ -9,6 +9,7 @@ import { OrgAccessService } from '../../common/org-access.service';
 import { UploadService } from '../upload.service';
 import { MinioStorageService } from '../../storage/minio-storage.service';
 import { StorageSettings } from '../../storage/storage.types';
+import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 
 /**
  * Parcours complet d'upload manuel avec MinIO réel et base locale réelle.
@@ -103,6 +104,7 @@ describeIntegration('Upload manuel → MinIO (intégration)', () => {
       prismaService,
       new OrgAccessService(prismaService),
       storage,
+      fakeDocumentExtractor(),
     );
 
     userAId = `${runId}-user-a`;
