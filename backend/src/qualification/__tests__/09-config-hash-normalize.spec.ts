@@ -95,6 +95,24 @@ describe('9. config_hash canonique et parité de normalisation', () => {
     expect(computeConfigHash(aliasChanged)).not.toBe(baseHash);
   });
 
+  it('(e) le référentiel géographique configuré entre dans le hash (T-5.12)', () => {
+    const withGeo = (terms: string[]) =>
+      buildConfig({
+        project: {
+          qualification_config: { geo_reference_terms: terms },
+          qualification_config_version: 1,
+        },
+      });
+
+    const japan = computeConfigHash(withGeo(['Japon']));
+    const china = computeConfigHash(withGeo(['Chine']));
+    // Casse et accents ne changent pas le hash canonique.
+    const japanLower = computeConfigHash(withGeo(['japon']));
+
+    expect(china).not.toBe(japan);
+    expect(japanLower).toBe(japan);
+  });
+
   it('(c) parité exacte avec la normalisation de référence', () => {
     const corpus = [
       '  Hôtellerie   & Tourisme  ',

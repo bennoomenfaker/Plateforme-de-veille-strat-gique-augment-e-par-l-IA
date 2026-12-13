@@ -4,7 +4,7 @@
  * La règle de base reprend à l'identique `normalizeForMatch` de
  * `ai-enrichment.service.ts` : apostrophes/guillemets courbes normalisés,
  * espaces compactés, trim, minuscules. Aucun retrait de diacritiques ici :
- * `normalized_phrase` stocké en base reste inchangé (`hôtellerie`, `algérie`).
+ * les accents restent donc dans `normalized_phrase` tel que saisi.
  *
  * Le folding des accents est une opération **de comparaison uniquement**,
  * appliquée en mémoire quand `accent_insensitive = true`.

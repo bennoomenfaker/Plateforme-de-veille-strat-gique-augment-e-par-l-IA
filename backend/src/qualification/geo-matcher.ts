@@ -5,11 +5,11 @@
  * participent pas à la couverture géographique (plan P3.3 §5.3, §7).
  *
  * `OUT_OF_SCOPE` nécessite de reconnaître un pays *autre* que les périmètres
- * configurés. Faute de référentiel géographique dans le schéma, une liste
- * volontairement courte de noms de pays (formes pleines, non ambiguës) sert
- * uniquement à distinguer « hors périmètre » de « aucune mention ». Les codes
- * ISO ambigus (`US`, `IT`, `DE`…) sont exclus de cette liste pour éviter les
- * faux positifs.
+ * configurés. Le référentiel de noms de pays (formes pleines, non ambiguës)
+ * provient de la configuration du projet (`geo_reference_terms`, T-5.12) ; il
+ * sert uniquement à distinguer « hors périmètre » de « aucune mention ». Les
+ * codes ISO ambigus (`US`, `IT`, `DE`…) restent exclus pour éviter les faux
+ * positifs.
  */
 import { compareStrings, findPhraseOffsets, foldDiacritics, normalizeForMatch, snippetAt } from '../common/text-normalize';
 import {
@@ -29,34 +29,6 @@ export interface GeoMatchResult {
 
 const MAX_OCCURRENCES = 5;
 
-/** Formes pleines et non ambiguës, déjà normalisées (sans accents). */
-const KNOWN_COUNTRY_TERMS: string[] = [
-  'algerie',
-  'arabie saoudite',
-  'belgique',
-  'canada',
-  'cote d ivoire',
-  'egypte',
-  'emirats arabes unis',
-  'espagne',
-  'etats unis',
-  'france',
-  'grece',
-  'italie',
-  'libye',
-  'luxembourg',
-  'maroc',
-  'mauritanie',
-  'pays bas',
-  'portugal',
-  'qatar',
-  'royaume uni',
-  'senegal',
-  'suisse',
-  'tunisie',
-  'turquie',
-];
-
 function fold(value: string, accentInsensitive: boolean): string {
   const base = normalizeForMatch(value);
   return accentInsensitive ? foldDiacritics(base) : base;
@@ -73,6 +45,7 @@ export function matchGeography(
   perimeters: EffectivePerimeter[],
   fields: TextField[],
   accentInsensitive: boolean,
+  referenceTerms: string[],
 ): GeoMatchResult {
   const geographic = perimeters.filter((perimeter) => perimeter.type === 'GEOGRAPHIC');
   const configured = geographic.length > 0;
@@ -135,8 +108,9 @@ export function matchGeography(
   }
 
   let outOfScopeTerm: string | null = null;
-  for (const country of KNOWN_COUNTRY_TERMS) {
-    const term = accentInsensitive ? foldDiacritics(country) : country;
+  for (const country of referenceTerms) {
+    const term = fold(country, accentInsensitive);
+    if (!term) continue;
     for (const field of fields) {
       if (field.text && findPhraseOffsets(field.text, term, 'WORD', 1).length > 0) {
         outOfScopeTerm = term;

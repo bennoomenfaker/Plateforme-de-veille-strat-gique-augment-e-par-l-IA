@@ -1,16 +1,41 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { getJwtSecret } from '../auth/jwt-secret';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProjectConfigurationController } from './configuration/project-configuration.controller';
+import { ProjectConfigurationService } from './configuration/project-configuration.service';
+import { QualificationController } from './qualification.controller';
 import { QualificationService } from './qualification.service';
+import { TaggingController } from './tagging/tagging.controller';
+import { TaggingService } from './tagging/tagging.service';
 
 /**
- * Module de qualification P3.3.
+ * Module de qualification.
  *
- * Aucun controller : P3.4 ajoutera l'API/UI. Le module est enregistré pour que
- * les futurs appelants (collecte, CLI, controller) puissent injecter le service
- * sans modifier l'architecture.
+ * T-5.6 : moteur + persistance append-only.
+ * T-5.7 : API de consultation, qualification unitaire et re-qualification bornée.
+ * T-5.10 : étiquetage multi-dimensions + offsets de preuve (TaggingService).
+ * T-5.13 : configuration éditable des mots-clés et concurrents.
+ * Le branchement dans le pipeline reste T-5.11 (étape distincte).
  */
 @Module({
-  providers: [QualificationService, PrismaService],
-  exports: [QualificationService],
+  imports: [
+    JwtModule.register({
+      secret: getJwtSecret(),
+      signOptions: { expiresIn: '1d' },
+    }),
+  ],
+  controllers: [
+    QualificationController,
+    TaggingController,
+    ProjectConfigurationController,
+  ],
+  providers: [
+    QualificationService,
+    TaggingService,
+    ProjectConfigurationService,
+    PrismaService,
+  ],
+  exports: [QualificationService, TaggingService, ProjectConfigurationService],
 })
 export class QualificationModule {}

@@ -30,6 +30,7 @@ const REASON_PRIORITY: ReasonCode[] = [
   'EXCLUDED_PRESENT',
   'CONFLICT_REQUIRED_EXCLUDED',
   'EXCLUDE_DISABLED',
+  'NEAR_DUPLICATE_SUSPECTED',
   'GEO_DIRECT',
   'GEO_UNKNOWN',
   'GEO_OUT_OF_SCOPE',
@@ -57,6 +58,8 @@ const MESSAGES: Record<ReasonCode, string> = {
     'Le document contient à la fois un signal fort (REQUIRED) et un mot-clé d’exclusion (EXCLUDED) : conflit à arbitrer manuellement.',
   EXCLUDE_DISABLED:
     'Le document aurait pu être exclu, mais l’exclusion automatique est désactivée pour ce projet.',
+  NEAR_DUPLICATE_SUSPECTED:
+    'Un quasi-doublon a été détecté : la décision est plafonnée à REVIEW, sans suppression automatique.',
   GEO_DIRECT: 'Le document mentionne un périmètre géographique configuré (correspondance directe).',
   GEO_UNKNOWN: 'Aucun périmètre géographique configuré n’est mentionné dans le document.',
   GEO_OUT_OF_SCOPE:
@@ -89,6 +92,7 @@ const SEVERITIES: Record<ReasonCode, ReasonSeverity> = {
   EXCLUDED_PRESENT: 'DECISION',
   CONFLICT_REQUIRED_EXCLUDED: 'DECISION',
   EXCLUDE_DISABLED: 'INFO',
+  NEAR_DUPLICATE_SUSPECTED: 'DECISION',
   GEO_DIRECT: 'DECISION',
   GEO_UNKNOWN: 'DECISION',
   GEO_OUT_OF_SCOPE: 'DECISION',
@@ -130,7 +134,7 @@ function sortReasons(reasons: QualificationReason[]): QualificationReason[] {
 }
 
 export function qualifyDocument(input: QualificationInput): QualificationResult {
-  const { config, document } = input;
+  const { config, document, nearDuplicate } = input;
   const accentInsensitive = config.accentInsensitive;
   const documentLanguage = normalizeForMatch(document.language) || 'und';
 
@@ -148,7 +152,12 @@ export function qualifyDocument(input: QualificationInput): QualificationResult 
     documentLanguage,
     accentInsensitive,
   );
-  const geoResult = matchGeography(config.perimeters, fields, accentInsensitive);
+  const geoResult = matchGeography(
+    config.perimeters,
+    fields,
+    accentInsensitive,
+    config.geoReferenceTerms,
+  );
   const competitorResult = matchCompetitors(
     config.competitors,
     fields,
@@ -202,6 +211,14 @@ export function qualifyDocument(input: QualificationInput): QualificationResult 
     decision = 'REVIEW';
   }
 
+  // Arbitrage métier 2026-12-12 : un quasi-doublon SUSPECTED ne supprime
+  // jamais le document, mais interdit un KEEP automatique. Un EXCLUDE (ou un
+  // REVIEW déjà décidé par une autre règle) reste inchangé.
+  const nearDuplicateSuspected = nearDuplicate?.status === 'SUSPECTED';
+  if (nearDuplicateSuspected && decision === 'KEEP') {
+    decision = 'REVIEW';
+  }
+
   const reasons: QualificationReason[] = [];
 
   if (requiredSatisfied) {
@@ -228,6 +245,16 @@ export function qualifyDocument(input: QualificationInput): QualificationResult 
 
   if (wouldExclude && !config.autoExclude) {
     reasons.push(reason('EXCLUDE_DISABLED'));
+  }
+
+  if (nearDuplicateSuspected) {
+    reasons.push(
+      reason('NEAR_DUPLICATE_SUSPECTED', {
+        score: nearDuplicate?.score ?? null,
+        method: nearDuplicate?.method ?? null,
+        of_processed_item_id: nearDuplicate?.of_processed_item_id ?? null,
+      }),
+    );
   }
 
   if (geoResult.geoDecision === 'DIRECT') {
@@ -316,6 +343,14 @@ export function qualifyDocument(input: QualificationInput): QualificationResult 
       accent_insensitive: accentInsensitive,
       scanned_title: fields[0].text.length > 0,
       scanned_content: fields[1].text.length > 0,
+      near_duplicate: nearDuplicate
+        ? {
+            status: nearDuplicate.status,
+            score: nearDuplicate.score ?? null,
+            of_processed_item_id: nearDuplicate.of_processed_item_id ?? null,
+            method: nearDuplicate.method ?? null,
+          }
+        : null,
     },
   };
 
@@ -340,6 +375,7 @@ export function qualifyDocument(input: QualificationInput): QualificationResult 
       blockingConflict: requiredSatisfied && excludedPresent,
       excludedPresent,
       languageCompatible: keywordResult.incompatible.length === 0,
+      nearDuplicateSuspected,
     },
   };
 }

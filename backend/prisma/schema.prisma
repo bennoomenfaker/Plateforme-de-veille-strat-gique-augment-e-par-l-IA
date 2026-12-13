@@ -203,6 +203,8 @@ model Project {
   scopes       Scope[] 
   stakeholders ProjectStakeholder[]
   processedItems ProcessedItem[]
+  tagDefinitions ProjectTagDefinition[]
+  informationTags InformationTag[]
 }
 
 model ProjectObjective {
@@ -656,6 +658,34 @@ enum SourceCategory {
   OTHER
 }
 
+/// Dimensions d'étiquetage (T-5.10, convention §3.4). Une information porte
+/// plusieurs étiquettes, y compris plusieurs valeurs dans une même dimension.
+enum TagDimension {
+  NATURE
+  SIGNAL_STRENGTH
+  ORIENTATION
+  EFFECT_TYPE
+  THEME
+  ATTACHMENT
+  TEMPORALITY
+  REVIEW_STATUS
+}
+
+/// Origine d'une étiquette : le LLM propose, le backend vérifie, l'analyste valide.
+enum TagSource {
+  LLM
+  ANALYST
+  RULE
+}
+
+/// Cible d'un rattachement (dimension ATTACHMENT uniquement).
+enum TagTargetType {
+  OBJECTIF
+  AXE
+  HYPOTHESE
+  QUESTION
+}
+
 /// Preuve vérifiable : une citation EXACTE de l'article, contrôlée par le backend.
 /// Le LLM propose la citation, le backend vérifie qu'elle existe mot pour mot dans
 /// le texte nettoyé ; une citation introuvable n'est jamais enregistrée.
@@ -690,10 +720,94 @@ model Evidence {
   independence_key String?
   created_at       DateTime         @default(now())
 
+  // Localisation vérifiée dans le document (T-5.10). Nullable : les preuves
+  // existantes restent valides. `page_number` reste null quand l'extracteur
+  // ne conserve pas la pagination (pdf-parse) — aucune page n'est inventée.
+  paragraph_index Int?
+  char_start      Int?
+  char_end        Int?
+  page_number     Int?
+
+  information_tags InformationTag[]
+
   @@unique([enriched_item_id, analysis_version, quote_hash])
+  // FK composite cible : garantit en base que l'étiquette et la preuve
+  // appartiennent au même projet (isolation multi-projets).
+  @@unique([project_id, id])
   @@index([hypothesis_id])
   @@index([project_id])
   @@index([verified])
+  @@index([enriched_item_id, paragraph_index])
+}
+
+/// Valeurs d'étiquetage autorisées, définies par projet (T-5.10, convention §3.4).
+/// Aucune valeur métier n'est codée en dur : le backend valide une étiquette
+/// contre ces définitions, et un alias peut pointer vers la valeur canonique.
+model ProjectTagDefinition {
+  id               String       @id @default(uuid())
+  project_id       String
+  project          Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  dimension        TagDimension
+  /// Valeur canonique affichée (ex. CONCURRENCE, MENACE, VALIDE).
+  value            String
+  /// Forme comparée (minuscules, sans accents/espaces superflus) : sert à
+  /// résoudre les alias sans dupliquer la définition.
+  normalized_value String
+  aliases          String[]     @default([])
+  description      String?      @db.Text
+  /// Catégorie personnalisée du projet (regroupement libre, ex. « Marché »).
+  category         String?
+  is_active        Boolean      @default(true)
+  /// Valeur de base fournie par la convention (non supprimable par l'UI).
+  is_system        Boolean      @default(false)
+  sort_order       Int          @default(0)
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  tags InformationTag[]
+
+  @@unique([project_id, dimension, normalized_value])
+  // Cible de la FK composite : garantit projet + dimension identiques.
+  @@unique([project_id, id, dimension])
+  @@index([project_id, dimension, is_active])
+}
+
+/// Étiquette multi-dimensions d'une preuve vérifiée (T-5.10, convention §3.4).
+/// Plusieurs lignes par preuve sont normales (une par dimension et par valeur).
+model InformationTag {
+  id            String       @id @default(uuid())
+  evidence_id   String
+  project_id    String
+  dimension     TagDimension
+  /// Valeur proposée puis validée (le backend vérifie, l'analyste valide).
+  tag_value     String
+  /// Renseigné uniquement pour la dimension ATTACHMENT.
+  target_type   TagTargetType?
+  /// Identifiant de la cible (objectif, axe, hypothèse, question) ; chaîne vide
+  /// sinon. Non nullable pour que l'unicité Postgres soit réellement garantie
+  /// (Postgres considère plusieurs NULL comme distincts).
+  target_id     String       @default("")
+  confidence    Float        @default(0)
+  source        TagSource    @default(LLM)
+  justification String?      @db.Text
+  /// Une étiquette `VALIDE` exige une validation humaine ou une règle du projet.
+  validated     Boolean      @default(false)
+  /// Définition projet utilisée, si elle existe (facultatif pour permettre
+  /// l'amorçage de valeurs de base avant le paramétrage du projet).
+  definition_id String?
+  created_at    DateTime     @default(now())
+
+  // FK composite : l'étiquette ne peut référencer une preuve d'un autre projet.
+  evidence Evidence @relation(fields: [project_id, evidence_id], references: [project_id, id], onDelete: Cascade)
+  project  Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  // FK composite : la définition doit appartenir au même projet et à la même dimension.
+  definition ProjectTagDefinition? @relation(fields: [project_id, definition_id, dimension], references: [project_id, id, dimension], onDelete: Restrict)
+
+  @@unique([evidence_id, dimension, tag_value, target_id])
+  @@index([project_id, dimension])
+  @@index([project_id, tag_value])
+  @@index([evidence_id])
+  @@index([definition_id])
 }
 
 /// Historique d'une analyse remplacée lors d'un ré-enrichissement.

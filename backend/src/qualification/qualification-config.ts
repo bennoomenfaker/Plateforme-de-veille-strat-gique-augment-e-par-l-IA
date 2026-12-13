@@ -8,6 +8,10 @@
 import { canonicalizeUrl, normalizeForMatch } from '../common/text-normalize';
 import { sha256Canonical } from './config-canonicalizer';
 import {
+  canonicalGeoReferenceTerms,
+  parseGeoReferenceTerms,
+} from './geo-reference';
+import {
   EffectiveCompetitor,
   EffectiveKeyword,
   EffectivePerimeter,
@@ -18,8 +22,9 @@ import {
 } from './qualification.types';
 
 /** Version du moteur : à incrémenter à chaque changement de règle. */
-export const ENGINE_VERSION = 1;
-export const CONFIG_SCHEMA_VERSION = 1;
+// v2 (T-5.12) : référentiel « hors périmètre » configurable par projet.
+export const ENGINE_VERSION = 3;
+export const CONFIG_SCHEMA_VERSION = 2;
 
 export const DEFAULT_WEIGHTS = { keyword: 0.5, geo: 0.2, competitor: 0.3 };
 export const DEFAULT_DIAGNOSTIC_RELEVANCE = 0.35;
@@ -235,6 +240,11 @@ export function buildEffectiveConfig(
     thresholds,
     keywords,
     perimeters,
+    // T-5.12 — référentiel « hors périmètre » lu dans la config du projet,
+    // avec repli sur un défaut générique (aucune liste de pays figée).
+    geoReferenceTerms: parseGeoReferenceTerms(
+      raw.geo_reference_terms ?? raw.geoReferenceTerms,
+    ),
     competitors,
     rawConfig: raw,
   };
@@ -260,6 +270,7 @@ export function buildConfigSnapshot(config: EffectiveQualificationConfig): Recor
       competitor: config.weights.competitor,
     },
     thresholds: { diagnostic_relevance: config.thresholds.diagnosticRelevance },
+    geo_reference_terms: config.geoReferenceTerms,
     keywords: config.keywords.map((keyword) => ({
       id: keyword.id,
       phrase: keyword.phrase,
@@ -308,6 +319,7 @@ export function buildConfigHashPayload(
       competitor: config.weights.competitor,
     },
     thresholds: { diagnostic_relevance: config.thresholds.diagnosticRelevance },
+    geo_reference_terms: canonicalGeoReferenceTerms(config.geoReferenceTerms),
     keywords: config.keywords.map((keyword) => ({
       normalized: keyword.normalized,
       group: keyword.group,

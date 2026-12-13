@@ -17,7 +17,13 @@ import { computeConfigHash, buildConfigSnapshot, buildEffectiveConfig } from './
 import { qualifyDocument } from './qualification.engine';
 import { computeDocumentFingerprint } from './document-fingerprint';
 import {
+  DOCUMENT_SELECT,
+  toHistoryView,
+  toQualificationView,
+} from './qualification.view';
+import {
   EffectiveQualificationConfig,
+  NearDuplicateInfo,
   QualificationDocument,
   QualificationPersistResult,
   QualificationResult,
@@ -32,6 +38,30 @@ export interface PreparedQualification {
   configSnapshot: Record<string, unknown>;
   fingerprint: string;
   result: QualificationResult;
+  /** Statut de quasi-doublon au moment du calcul (T-4.5). */
+  nearDuplicateStatus: 'NONE' | 'SUSPECTED';
+}
+
+/** Configuration effective d'un projet + empreintes, chargée une seule fois. */
+export interface ProjectQualificationConfig {
+  config: EffectiveQualificationConfig;
+  configHash: string;
+  configSnapshot: Record<string, unknown>;
+}
+
+/** Filtres de lecture de la liste des qualifications courantes. */
+export interface QualificationListQuery {
+  decision?: string;
+  geo_decision?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** Bornes de re-qualification en lot (aucune file asynchrone : T-7.1/T-7.3). */
+export interface QualificationRunOptions {
+  limit?: number;
+  onlyStale?: boolean;
 }
 
 type ProcessedItemRow = {
@@ -46,7 +76,37 @@ type ProcessedItemRow = {
   source_url: string | null;
   article_url: string | null;
   published_at: Date | null;
+  /** `metadata.duplicate` est écrit par le pré-traitement (T-4.5). */
+  metadata?: unknown;
 };
+
+/**
+ * Lit `ProcessedItem.metadata.duplicate` sans faire confiance à sa forme.
+ * Absent ou illisible ⇒ `NONE` (aucun effet sur la décision).
+ */
+export function readNearDuplicate(metadata: unknown): NearDuplicateInfo {
+  const none: NearDuplicateInfo = {
+    status: 'NONE',
+    score: null,
+    of_processed_item_id: null,
+    method: null,
+    version: null,
+  };
+  if (!metadata || typeof metadata !== 'object') return none;
+  const duplicate = (metadata as Record<string, unknown>).duplicate;
+  if (!duplicate || typeof duplicate !== 'object') return none;
+  const raw = duplicate as Record<string, unknown>;
+  return {
+    status: raw.status === 'SUSPECTED' ? 'SUSPECTED' : 'NONE',
+    score: typeof raw.score === 'number' ? raw.score : null,
+    of_processed_item_id:
+      typeof raw.of_processed_item_id === 'string'
+        ? raw.of_processed_item_id
+        : null,
+    method: typeof raw.method === 'string' ? raw.method : null,
+    version: typeof raw.version === 'string' ? raw.version : null,
+  };
+}
 
 function toQualificationDocument(row: ProcessedItemRow): QualificationDocument {
   return {
@@ -99,7 +159,43 @@ export class QualificationService {
     projectId: string,
     item: ProcessedItemRow,
     client: Prisma.TransactionClient | PrismaService = this.prisma,
+    preloaded?: ProjectQualificationConfig,
   ): Promise<PreparedQualification> {
+    const bundle =
+      preloaded ?? (await this.loadProjectConfig(projectId, client));
+
+    const document = toQualificationDocument(item);
+    const fingerprint = computeDocumentFingerprint(document);
+    const nearDuplicate = readNearDuplicate(item.metadata);
+
+    const result = qualifyDocument({
+      projectId,
+      document,
+      config: bundle.config,
+      nearDuplicate,
+    });
+
+    return {
+      projectId,
+      processedItemId: item.id,
+      config: bundle.config,
+      configHash: bundle.configHash,
+      configSnapshot: bundle.configSnapshot,
+      fingerprint,
+      result,
+      nearDuplicateStatus: nearDuplicate.status,
+    };
+  }
+
+  /**
+   * Charge la configuration effective du projet (mots-clés, périmètres,
+   * concurrents, réglages). Lecture seule, réutilisable pour qualifier un lot
+   * sans relire la configuration à chaque document.
+   */
+  async loadProjectConfig(
+    projectId: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<ProjectQualificationConfig> {
     const project = await client.project.findUnique({
       where: { id: projectId },
       select: { qualification_config: true, qualification_config_version: true },
@@ -120,22 +216,17 @@ export class QualificationService {
       }),
     ]);
 
-    const config = buildEffectiveConfig(project as never, keywords as never, perimeters as never, competitors as never);
-    const configHash = computeConfigHash(config);
-    const configSnapshot = buildConfigSnapshot(config);
-    const document = toQualificationDocument(item);
-    const fingerprint = computeDocumentFingerprint(document);
-
-    const result = qualifyDocument({ projectId, document, config });
+    const config = buildEffectiveConfig(
+      project as never,
+      keywords as never,
+      perimeters as never,
+      competitors as never,
+    );
 
     return {
-      projectId,
-      processedItemId: item.id,
       config,
-      configHash,
-      configSnapshot,
-      fingerprint,
-      result,
+      configHash: computeConfigHash(config),
+      configSnapshot: buildConfigSnapshot(config),
     };
   }
 
@@ -166,7 +257,8 @@ export class QualificationService {
     if (
       latest &&
       latest.config_hash === prepared.configHash &&
-      latestFingerprint === prepared.fingerprint
+      latestFingerprint === prepared.fingerprint &&
+      this.readNearDuplicateStatus(latest.matches) === prepared.nearDuplicateStatus
     ) {
       return {
         created: false,
@@ -207,11 +299,274 @@ export class QualificationService {
     };
   }
 
+  // ─── Lectures (T-5.7) ──────────────────────────────────────────────────────
+  // Aucune écriture ici : la consultation ne modifie jamais une décision.
+
+  /** Liste paginée des décisions **courantes** (tête de chaîne d'historique). */
+  async list(projectId: string, query: QualificationListQuery = {}) {
+    const page = Math.max(1, Math.floor(Number(query.page) || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit) || 20)));
+
+    const where: Prisma.DocumentQualificationWhereInput = {
+      project_id: projectId,
+      // `none` = aucune ligne ne supersède celle-ci → décision courante.
+      superseded_by: { none: {} },
+    };
+    if (query.decision) where.decision = query.decision as never;
+    if (query.geo_decision) where.geo_decision = query.geo_decision as never;
+
+    const search = query.search?.trim();
+    if (search) {
+      where.processed_item = {
+        is: {
+          OR: [
+            { title: { contains: search, mode: 'insensitive' } },
+            { source_name: { contains: search, mode: 'insensitive' } },
+            { article_url: { contains: search, mode: 'insensitive' } },
+          ],
+        },
+      };
+    }
+
+    const [rows, total] = await Promise.all([
+      this.prisma.documentQualification.findMany({
+        where,
+        orderBy: [{ evaluated_at: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { processed_item: { select: DOCUMENT_SELECT } },
+      }),
+      this.prisma.documentQualification.count({ where }),
+    ]);
+
+    return {
+      data: rows.map((row) => toQualificationView(row, 'list')),
+      total,
+      page,
+      limit,
+      pages: total === 0 ? 0 : Math.ceil(total / limit),
+    };
+  }
+
+  /** Compteurs par décision + couverture (qualifiés / traités). */
+  async summary(projectId: string) {
+    const currentWhere: Prisma.DocumentQualificationWhereInput = {
+      project_id: projectId,
+      superseded_by: { none: {} },
+    };
+
+    const [grouped, totalProcessed, totalQualified] = await Promise.all([
+      this.prisma.documentQualification.groupBy({
+        by: ['decision'],
+        where: currentWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.processedItem.count({ where: { project_id: projectId } }),
+      this.prisma.documentQualification.count({ where: currentWhere }),
+    ]);
+
+    const counts: Record<'KEEP' | 'REVIEW' | 'EXCLUDE', number> = {
+      KEEP: 0,
+      REVIEW: 0,
+      EXCLUDE: 0,
+    };
+    for (const group of grouped) {
+      counts[group.decision] = group._count._all;
+    }
+
+    return {
+      total_processed: totalProcessed,
+      total_qualified: totalQualified,
+      unqualified: Math.max(0, totalProcessed - totalQualified),
+      coverage:
+        totalProcessed === 0 ? 0 : totalQualified / totalProcessed,
+      counts,
+    };
+  }
+
+  /** Détail d'une décision + chaîne d'historique complète du document. */
+  async findById(projectId: string, qualificationId: string) {
+    const row = await this.prisma.documentQualification.findFirst({
+      where: { id: qualificationId, project_id: projectId },
+      include: { processed_item: { select: DOCUMENT_SELECT } },
+    });
+    if (!row) {
+      throw new NotFoundException(
+        `Qualification ${qualificationId} introuvable pour le projet ${projectId}`,
+      );
+    }
+
+    const history = await this.prisma.documentQualification.findMany({
+      where: {
+        project_id: projectId,
+        processed_item_id: row.processed_item_id,
+      },
+      orderBy: [{ evaluated_at: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        decision: true,
+        geo_decision: true,
+        trigger: true,
+        evaluated_at: true,
+        config_version: true,
+        config_hash: true,
+        supersedes_id: true,
+        relevance_score: true,
+      },
+    });
+    const current = await this.prisma.documentQualification.findFirst({
+      where: {
+        project_id: projectId,
+        processed_item_id: row.processed_item_id,
+        superseded_by: { none: {} },
+      },
+      select: { id: true },
+    });
+
+    return {
+      qualification: toQualificationView(row, 'detail'),
+      history: history.map(toHistoryView),
+      history_count: history.length,
+      is_current: current?.id === row.id,
+    };
+  }
+
+  /** Dernière décision courante d'un document (404 si jamais qualifié). */
+  async findLatestForItem(projectId: string, processedItemId: string) {
+    const row = await this.prisma.documentQualification.findFirst({
+      where: {
+        project_id: projectId,
+        processed_item_id: processedItemId,
+        superseded_by: { none: {} },
+      },
+      include: { processed_item: { select: DOCUMENT_SELECT } },
+    });
+    if (!row) {
+      throw new NotFoundException(
+        `Aucune qualification pour le document ${processedItemId} du projet ${projectId}`,
+      );
+    }
+    return toQualificationView(row, 'detail');
+  }
+
+  /**
+   * Re-qualification bornée et séquentielle d'un projet.
+   * `onlyStale` ne retient que les documents non qualifiés ou dont la
+   * configuration/le contenu a changé. Aucune file : T-7.1/T-7.3 hors périmètre.
+   */
+  async runProject(
+    projectId: string,
+    options: QualificationRunOptions = {},
+  ): Promise<{
+    project_id: string;
+    scanned: number;
+    selected: number;
+    created: number;
+    unchanged: number;
+    failed: number;
+    errors: Array<{ processed_item_id: string; message: string }>;
+    trigger: QualificationTriggerName;
+  }> {
+    const limit = Math.min(
+      100,
+      Math.max(1, Math.floor(Number(options.limit) || 50)),
+    );
+    const onlyStale = options.onlyStale !== false;
+    const bundle = await this.loadProjectConfig(projectId);
+
+    // On scanne un peu plus large que la limite pour trouver des documents
+    // obsolètes sans parcourir toute la table.
+    const scanLimit = onlyStale ? Math.max(limit * 5, 200) : limit;
+    const candidates = await this.prisma.processedItem.findMany({
+      where: { project_id: projectId },
+      orderBy: [{ processed_at: 'desc' }, { id: 'desc' }],
+      take: scanLimit,
+      include: {
+        qualifications: {
+          orderBy: [{ evaluated_at: 'desc' }, { id: 'desc' }],
+          take: 1,
+        },
+      },
+    });
+
+    const selected = candidates
+      .filter((item) => {
+        if (!onlyStale) return true;
+        const latest = item.qualifications[0];
+        if (!latest) return true;
+        if (latest.config_hash !== bundle.configHash) return true;
+        const fingerprint = computeDocumentFingerprint(
+          toQualificationDocument(item as unknown as ProcessedItemRow),
+        );
+        if (this.readFingerprint(latest.matches) !== fingerprint) return true;
+        // Le statut de quasi-doublon peut apparaître après une première
+        // qualification : il fait partie de l'état décisionnel, donc il rend
+        // la décision obsolète même si le contenu n'a pas changé.
+        const nearDuplicateStatus = readNearDuplicate(item.metadata).status;
+        return this.readNearDuplicateStatus(latest.matches) !== nearDuplicateStatus;
+      })
+      .slice(0, limit);
+
+    const trigger: QualificationTriggerName = onlyStale
+      ? 'RECONFIGURATION'
+      : 'MANUAL';
+
+    let created = 0;
+    let unchanged = 0;
+    let failed = 0;
+    const errors: Array<{ processed_item_id: string; message: string }> = [];
+
+    for (const item of selected) {
+      try {
+        const prepared = await this.prepare(
+          projectId,
+          item as unknown as ProcessedItemRow,
+          this.prisma,
+          bundle,
+        );
+        const result = await this.prisma.$transaction((tx) =>
+          this.persistInTransaction(tx, prepared, trigger),
+        );
+        if (result.created) created += 1;
+        else unchanged += 1;
+      } catch (error) {
+        failed += 1;
+        errors.push({
+          processed_item_id: item.id,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    return {
+      project_id: projectId,
+      scanned: candidates.length,
+      selected: selected.length,
+      created,
+      unchanged,
+      failed,
+      errors,
+      trigger,
+    };
+  }
+
   private readFingerprint(matches: unknown): string | null {
     if (!matches || typeof matches !== 'object') return null;
     const meta = (matches as Record<string, unknown>).meta;
     if (!meta || typeof meta !== 'object') return null;
     const fingerprint = (meta as Record<string, unknown>).document_fingerprint;
     return typeof fingerprint === 'string' ? fingerprint : null;
+  }
+
+  /** Statut de quasi-doublon persisté dans `matches.meta.near_duplicate`. */
+  private readNearDuplicateStatus(matches: unknown): 'NONE' | 'SUSPECTED' {
+    if (!matches || typeof matches !== 'object') return 'NONE';
+    const meta = (matches as Record<string, unknown>).meta;
+    if (!meta || typeof meta !== 'object') return 'NONE';
+    const duplicate = (meta as Record<string, unknown>).near_duplicate;
+    if (!duplicate || typeof duplicate !== 'object') return 'NONE';
+    return (duplicate as Record<string, unknown>).status === 'SUSPECTED'
+      ? 'SUSPECTED'
+      : 'NONE';
   }
 }

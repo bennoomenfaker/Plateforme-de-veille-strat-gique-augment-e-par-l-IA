@@ -22,6 +22,7 @@ export type ReasonCode =
   | 'EXCLUDED_PRESENT'
   | 'CONFLICT_REQUIRED_EXCLUDED'
   | 'EXCLUDE_DISABLED'
+  | 'NEAR_DUPLICATE_SUSPECTED'
   | 'GEO_DIRECT'
   | 'GEO_UNKNOWN'
   | 'GEO_OUT_OF_SCOPE'
@@ -87,6 +88,8 @@ export interface EffectiveQualificationConfig {
   thresholds: { diagnosticRelevance: number };
   keywords: EffectiveKeyword[];
   perimeters: EffectivePerimeter[];
+  /** Référentiel « hors périmètre » propre au projet (T-5.12). */
+  geoReferenceTerms: string[];
   competitors: EffectiveCompetitor[];
   /** Configuration brute conservée pour le snapshot (audit). */
   rawConfig: unknown;
@@ -109,6 +112,20 @@ export interface QualificationInput {
   projectId: string;
   document: QualificationDocument;
   config: EffectiveQualificationConfig;
+  /**
+   * T-4.5 — suspicion de quasi-doublon issue du pré-traitement.
+   * `SUSPECTED` plafonne un `KEEP` à `REVIEW` (arbitrage métier du
+   * 2026-12-12) : le doublon probable n'est pas supprimé, il est revu.
+   */
+  nearDuplicate?: NearDuplicateInfo | null;
+}
+
+export interface NearDuplicateInfo {
+  status: 'NONE' | 'SUSPECTED';
+  score: number | null;
+  of_processed_item_id: string | null;
+  method: string | null;
+  version?: string | null;
 }
 
 export interface KeywordMatchProof {
@@ -151,6 +168,12 @@ export interface QualificationMatches {
     accent_insensitive: boolean;
     scanned_title: boolean;
     scanned_content: boolean;
+    near_duplicate?: {
+      status: 'NONE' | 'SUSPECTED';
+      score: number | null;
+      of_processed_item_id: string | null;
+      method: string | null;
+    } | null;
   };
 }
 
@@ -167,6 +190,7 @@ export interface QualificationSignals {
   blockingConflict: boolean;
   excludedPresent: boolean;
   languageCompatible: boolean;
+  nearDuplicateSuspected: boolean;
 }
 
 export interface QualificationResult {
