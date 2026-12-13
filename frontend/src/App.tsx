@@ -11,6 +11,11 @@ import ProjectsPage from './pages/projects/ProjectsPage';
 import ProjectDetailPage from './pages/projects/ProjectDetailPage';
 import ProjectRawItemsPage from './pages/projects/ProjectRawItemsPage';
 import ProjectProcessedItemsPage from './pages/projects/ProjectProcessedItemsPage';
+import ProjectQualificationsPage from './pages/projects/ProjectQualificationsPage';
+import ProjectQualificationConfigPage from './pages/projects/ProjectQualificationConfigPage';
+import ProjectNoisePage from './pages/projects/ProjectNoisePage';
+import ProjectSourceReliabilityPage from './pages/projects/ProjectSourceReliabilityPage';
+import ProjectTagDefinitionsPage from './pages/projects/ProjectTagDefinitionsPage';
 import CollectionPlanDetailPage from './pages/projects/CollectionPlanDetailPage';
 import ProjectEnrichedItemsPage from './pages/projects/ProjectEnrichedItemsPage';
 import ProjectInsightDashboardPage from './pages/projects/ProjectInsightDashboardPage';
@@ -23,7 +28,16 @@ import AlertesPage from './pages/alertes/AlertesPage';
 import GraphPage from './pages/graph/GraphPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+  // Pendant l'amorçage (vérification du cookie), ne pas rediriger :
+  // sinon un rechargement de page renverrait systématiquement à /login.
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center " style={{ background: '#0f1117' }}>
+        <div className="text-sm" style={{ color: '#6b7280' }}>Chargement…</div>
+      </div>
+    );
+  }
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" />;
 }
 
@@ -68,6 +82,15 @@ export default function App() {
 
         {/* Sprint 4 */}
         <Route path="/projects/:id/processed" element={<PrivateRoute><ProjectProcessedItemsPage /></PrivateRoute>} />
+
+        {/* Qualification (T-5.7) */}
+        <Route path="/projects/:id/qualifications" element={<PrivateRoute><ProjectQualificationsPage /></PrivateRoute>} />
+        <Route path="/projects/:id/qualification-config" element={<PrivateRoute><ProjectQualificationConfigPage /></PrivateRoute>} />
+
+        {/* P7 / P8 — bruit et fiabilité des sources */}
+        <Route path="/projects/:id/noise" element={<PrivateRoute><ProjectNoisePage /></PrivateRoute>} />
+        <Route path="/projects/:id/sources" element={<PrivateRoute><ProjectSourceReliabilityPage /></PrivateRoute>} />
+        <Route path="/projects/:id/tags" element={<PrivateRoute><ProjectTagDefinitionsPage /></PrivateRoute>} />
 
         {/* Sprint 5 & 6 */}
         <Route path="/projects/:id/enriched" element={<PrivateRoute><ProjectEnrichedItemsPage /></PrivateRoute>} />

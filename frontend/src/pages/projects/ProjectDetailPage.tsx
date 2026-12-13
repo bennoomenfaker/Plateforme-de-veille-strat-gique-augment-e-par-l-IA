@@ -417,6 +417,34 @@ export default function ProjectDetailPage() {
                   Données nettoyées
                 </Link>
                 <Link
+                  to={`/projects/${id}/qualifications`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Qualification
+                </Link>
+                <Link
+                  to={`/projects/${id}/qualification-config`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Configurer la qualification
+                </Link>
+                <Link
+                  to={`/projects/${id}/noise`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Bruit
+                </Link>
+                <Link
+                  to={`/projects/${id}/sources`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Fiabilité des sources
+                </Link>
+                <Link
                   to={`/projects/${id}/enriched`}
                   className={headerBtnClass}
                   style={headerBtnStyle('#161b27', '#9ca3af')}
@@ -1414,6 +1442,67 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
               >
                 Voir les données →
               </Link>
+            </div>
+
+            {/* ── T-5.7 — Lien qualification ── */}
+            <div className="rounded-2xl p-4 flex items-center justify-between"
+              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+              <div>
+                <p className="text-sm font-semibold text-white">Qualification</p>
+                <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
+                  Décisions KEEP / REVIEW / EXCLUDE, motifs, scores et historique
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to={`/projects/${id}/qualification-config`}
+                  className="text-sm font-bold px-4 py-2 rounded-xl transition"
+                  style={{
+                    background: '#0f1117',
+                    color: '#9ca3af',
+                    border: '1px solid #1e2535',
+                  }}
+                >
+                  Configurer
+                </Link>
+                <Link
+                  to={`/projects/${id}/qualifications`}
+                  className="text-sm font-bold px-4 py-2 rounded-xl transition"
+                  style={{
+                    background: 'linear-gradient(135deg,#0f766e,#14b8a6)',
+                    color: 'white',
+                  }}
+                >
+                  Ouvrir la revue →
+                </Link>
+              </div>
+            </div>
+
+            {/* ── P7 / P8 — Bruit et fiabilité des sources ── */}
+            <div className="rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+              <div>
+                <p className="text-sm font-semibold text-white">Bruit et fiabilité</p>
+                <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
+                  Taux de bruit par lot, motifs de rejet, notes de sources A–E et dérogations
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to={`/projects/${id}/noise`}
+                  className="text-sm font-bold px-4 py-2 rounded-xl transition"
+                  style={{ background: 'linear-gradient(135deg,#b45309,#f59e0b)', color: 'white' }}
+                >
+                  Mesure du bruit →
+                </Link>
+                <Link
+                  to={`/projects/${id}/sources`}
+                  className="text-sm font-bold px-4 py-2 rounded-xl transition"
+                  style={{ background: 'linear-gradient(135deg,#1d4ed8,#3b82f6)', color: 'white' }}
+                >
+                  Fiabilité des sources →
+                </Link>
+              </div>
             </div>
 
             {/* Plans de collecte */}

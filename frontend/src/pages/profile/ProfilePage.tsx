@@ -5,7 +5,7 @@ import { authService } from '../../services/api';
 import { passwordError, PASSWORD_HELP } from '../../utils/password';
 
 export default function ProfilePage() {
-  const { user, login, token } = useAuth();
+  const { user, updateUser } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [nom, setNom] = useState(user?.nom ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -30,12 +30,8 @@ export default function ProfilePage() {
     setLoading(true); setMsg(''); setError('');
     try {
       const res = await authService.updateProfile({ nom });
-      const updatedUser = { ...user, ...res.data };
-      if (user && token) {
-        const refresh = localStorage.getItem('refresh_token');
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        login(token, refresh || '', updatedUser);
-      }
+      const updatedUser = { ...user, ...res.data } as typeof user;
+      if (updatedUser) updateUser(updatedUser);
       setMsg('Profil mis à jour avec succès');
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'Erreur lors de la mise à jour');
@@ -50,12 +46,8 @@ export default function ProfilePage() {
     setLoading(true); setMsg(''); setError('');
     try {
       const res = await authService.uploadAvatar(file);
-      const updatedUser = { ...user, ...res.data };
-      if (user && token) {
-        const refresh = localStorage.getItem('refresh_token');
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        login(token, refresh || '', updatedUser);
-      }
+      const updatedUser = { ...user, ...res.data } as typeof user;
+      if (updatedUser) updateUser(updatedUser);
       setMsg('Photo de profil mise à jour');
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'Erreur upload photo');

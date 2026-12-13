@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
@@ -10,17 +10,22 @@ export default function AdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('dashboard');
-  const [adminToken, setAdminToken] = useState(localStorage.getItem('admin_token') || '');
+  // Session super-admin portée par un cookie HttpOnly : aucun jeton en mémoire
+  // ni dans le stockage local. L'état est déduit d'un appel protégé.
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
-  const isLoggedIn = !!adminToken;
+  useEffect(() => {
+    api
+      .get('/admin/dashboard', { skipAuthRefresh: true } as any)
+      .then(() => setIsLoggedIn(true))
+      .catch(() => setIsLoggedIn(false));
+  }, []);
 
-  const adminApi = (url: string) => api.get(url, {
-    headers: { Authorization: `Bearer ${adminToken}` }
-  }).then(r => r.data);
+  const adminApi = (url: string) => api.get(url).then(r => r.data);
 
   const { data: dashboard } = useQuery({
     queryKey: ['admin-dashboard'],
@@ -56,10 +61,8 @@ export default function AdminPage() {
     setLoginError('');
     setLoginLoading(true);
     try {
-      const res = await api.post('/auth/admin/login', { email, password });
-      const token = res.data.access_token;
-      localStorage.setItem('admin_token', token);
-      setAdminToken(token);
+      await api.post('/auth/admin/login', { email, password });
+      setIsLoggedIn(true);
     } catch {
       setLoginError('Email ou mot de passe incorrect');
     } finally {
@@ -67,25 +70,27 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('admin_token');
-    setAdminToken('');
+  const handleLogout = async () => {
+    try {
+      await api.post('/auth/admin/logout', {});
+    } catch {
+      // Le cookie sera de toute façon rejeté s'il est invalide.
+    }
+    setIsLoggedIn(false);
   };
 
-  const adminHeaders = { headers: { Authorization: `Bearer ${adminToken}` } };
-
   const deleteUserMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/admin/users/${id}`, adminHeaders),
+    mutationFn: (id: string) => api.delete(`/admin/users/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
   });
 
   const suspendUserMutation = useMutation({
-    mutationFn: (id: string) => api.patch(`/admin/users/${id}/suspend`, {}, adminHeaders),
+    mutationFn: (id: string) => api.patch(`/admin/users/${id}/suspend`, {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
   });
 
   const deleteOrgMutation = useMutation({
-    mutationFn: (id: string) => api.delete(`/admin/organisations/${id}`, adminHeaders),
+    mutationFn: (id: string) => api.delete(`/admin/organisations/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-orgs'] }),
   });
 
@@ -317,7 +322,7 @@ export default function AdminPage() {
                       }>
                       {u.statut}
                     </span>
-                    <button onClick={async () => { const n = prompt('Nouveau nom', u.nom); if (n) { await api.patch(`/admin/users/${u.id}`, { nom: n }, adminHeaders); queryClient.invalidateQueries({ queryKey: ['admin-users'] }); } }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#60a5fa', border: '1px solid rgba(59,130,246,0.3)' }}>Modifier</button>
+                    <button onClick={async () => { const n = prompt('Nouveau nom', u.nom); if (n) { await api.patch(`/admin/users/${u.id}`, { nom: n }); queryClient.invalidateQueries({ queryKey: ['admin-users'] }); } }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#60a5fa', border: '1px solid rgba(59,130,246,0.3)' }}>Modifier</button>
                     {u.statut === 'ACTIF' && <button onClick={() => suspendUserMutation.mutate(u.id)} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#fbbf24', border: '1px solid rgba(251,191,36,0.3)' }}>Suspendre</button>}
                     <button onClick={() => { if (confirm('Supprimer ?')) deleteUserMutation.mutate(u.id); }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>Supprimer</button>
                   </div>
@@ -352,7 +357,7 @@ export default function AdminPage() {
                       onClick={async () => {
                         const n = prompt('Nouveau nom organisation', o.nom);
                         if (n) {
-                          await api.patch(`/admin/organisations/${o.id}`, { nom: n }, adminHeaders);
+                          await api.patch(`/admin/organisations/${o.id}`, { nom: n });
                           queryClient.invalidateQueries({ queryKey: ['admin-orgs'] });
                         }
                       }}

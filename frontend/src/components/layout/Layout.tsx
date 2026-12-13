@@ -117,7 +117,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <p className="text-xs truncate" style={{ color: '#4b5568' }}>{user?.email}</p>
           </div>
         </Link>
-        <button onClick={() => { logout(); navigate('/login'); }}
+        <button onClick={async () => { await logout(); navigate('/login'); }}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition"
           style={{ color: '#ef4444' }}>
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

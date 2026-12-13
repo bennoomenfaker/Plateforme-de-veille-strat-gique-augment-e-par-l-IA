@@ -21,7 +21,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const res = await api.post('/auth/login', form);
-      login(res.data.access_token, res.data.refresh_token, res.data.user);
+      // Les jetons sont dans des cookies HttpOnly : seul l'utilisateur est reçu.
+      login(res.data.user);
       navigate('/home');
     } catch (err: unknown) {
       const msg =

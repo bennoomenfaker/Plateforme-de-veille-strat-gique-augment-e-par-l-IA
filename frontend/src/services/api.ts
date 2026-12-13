@@ -21,35 +21,59 @@ export function formatApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+/**
+ * Client HTTP.
+ *
+ * Authentification par cookies `HttpOnly` : aucun jeton n'est lisible en
+ * JavaScript. `withCredentials` transmet les cookies de session.
+ * Les méthodes qui modifient l'état envoient l'en-tête CSRF (double
+ * soumission) lu depuis le cookie `va_csrf`, volontairement non `HttpOnly`.
+ */
 const api = axios.create({
   baseURL: '/api',
+  withCredentials: true,
 });
 
+function readCookie(name: string): string | null {
+  const match = document.cookie.match(
+    new RegExp('(?:^|; )' + name.replace(/[.$?*|{}()[\]\\\/^]/g, '\\$&') + '=([^;]*)'),
+  );
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+const SAFE_METHODS = new Set(['get', 'head', 'options']);
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const method = (config.method ?? 'get').toLowerCase();
+  if (!SAFE_METHODS.has(method)) {
+    const csrf = readCookie('va_csrf');
+    if (csrf) config.headers['X-CSRF-Token'] = csrf;
   }
   return config;
 });
 
+/**
+ * Sur 401 : tente un renouvellement (cookie de refresh) puis rejoue la requête.
+ * `skipAuthRefresh` évite la boucle pendant l'amorçage de session.
+ */
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.skipAuthRefresh
+    ) {
       originalRequest._retry = true;
       try {
-        const refreshToken = localStorage.getItem('refresh_token');
-        const response = await axios.post('/api/auth/refresh', { refresh_token: refreshToken });
-        const { access_token } = response.data;
-        localStorage.setItem('access_token', access_token);
-        originalRequest.headers.Authorization = `Bearer ${access_token}`;
+        await api.post('/auth/refresh', {}, { skipAuthRefresh: true } as any);
         return api(originalRequest);
       } catch {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        window.location.href = '/login';
+        if (!window.location.pathname.startsWith('/login')) {
+          window.location.href = '/login';
+        }
       }
     }
     return Promise.reject(error);
@@ -64,7 +88,7 @@ export const authService = {
     api.post('/auth/login', { email, mot_de_passe: password }),
   register: (data: any) => api.post('/auth/register', data),
   registerOrg: (data: any) => api.post('/auth/register/organisation', data),
-  logout: () => api.post('/auth/logout'),
+  logout: () => api.post('/auth/logout', {}),
   me: () => api.get('/auth/me'),
   updateProfile: (data: any) => api.patch('/auth/profile', data),
   changePassword: (data: any) => api.patch('/auth/change-password', data),
@@ -190,6 +214,147 @@ export const processingService = {
 
   getById: (id: string) =>
     api.get(`/processed-items/${id}`),
+};
+
+// --- 8b. QUALIFICATION (T-5.7) ---
+// Consultation, qualification unitaire et re-qualification bornée d'un projet.
+// Aucune route de modification de décision : l'historique est append-only.
+export const qualificationService = {
+  getSummary: (projectId: string) =>
+    api.get(`/projects/${projectId}/qualifications/summary`),
+
+  getList: (
+    projectId: string,
+    params: {
+      page?: number;
+      limit?: number;
+      decision?: string;
+      geo_decision?: string;
+      search?: string;
+    } = {},
+  ) => api.get(`/projects/${projectId}/qualifications`, { params }),
+
+  getById: (projectId: string, qualificationId: string) =>
+    api.get(`/projects/${projectId}/qualifications/${qualificationId}`),
+
+  getLatestForItem: (projectId: string, processedItemId: string) =>
+    api.get(
+      `/projects/${projectId}/processed-items/${processedItemId}/qualification`,
+    ),
+
+  qualifyItem: (projectId: string, processedItemId: string) =>
+    api.post(
+      `/projects/${projectId}/processed-items/${processedItemId}/qualify`,
+    ),
+
+  run: (
+    projectId: string,
+    options: { limit?: number; onlyStale?: boolean } = {},
+  ) => api.post(`/projects/${projectId}/qualifications/run`, options),
+};
+
+// --- 8c. BRUIT (T-6.2 / P7) ---
+// Lecture seule : les compteurs proviennent des documents et journaux déjà
+// persistés. Aucune statistique n'est calculée côté frontend.
+export const noiseService = {
+  getStats: (
+    projectId: string,
+    params: { plan_id?: string; from?: string; to?: string } = {},
+  ) => api.get(`/projects/${projectId}/noise-stats`, { params }),
+};
+
+// --- 8e. CONFIGURATION DE QUALIFICATION (T-5.13) ---
+// CRUD éditable des mots-clés (REQUIRED / CONTEXT / EXCLUDED) et des
+// concurrents. Toute écriture incrémente `qualification_config_version` et
+// rend les décisions existantes obsolètes jusqu'à `qualificationService.run`.
+export interface KeywordInput {
+  phrase: string;
+  group: "REQUIRED" | "CONTEXT" | "EXCLUDED";
+  weight?: number;
+  language?: string;
+  aliases?: string[];
+  match_mode?: "CONTAINS" | "WORD" | "EXACT";
+  is_active?: boolean;
+}
+
+export interface CompetitorInput {
+  name: string;
+  aliases?: string[];
+  type?: "DIRECT" | "INDIRECT";
+  website?: string | null;
+  is_active?: boolean;
+}
+
+export const projectConfigService = {
+  getSummary: (projectId: string) =>
+    api.get(`/projects/${projectId}/qualification-config`),
+
+  listKeywords: (
+    projectId: string,
+    params: { group?: string; active?: boolean } = {},
+  ) => api.get(`/projects/${projectId}/keywords`, { params }),
+
+  createKeyword: (projectId: string, body: KeywordInput) =>
+    api.post(`/projects/${projectId}/keywords`, body),
+
+  updateKeyword: (
+    projectId: string,
+    keywordId: string,
+    body: Partial<KeywordInput>,
+  ) => api.patch(`/projects/${projectId}/keywords/${keywordId}`, body),
+
+  deleteKeyword: (projectId: string, keywordId: string) =>
+    api.delete(`/projects/${projectId}/keywords/${keywordId}`),
+
+  listCompetitors: (projectId: string) =>
+    api.get(`/projects/${projectId}/competitors`),
+
+  createCompetitor: (projectId: string, body: CompetitorInput) =>
+    api.post(`/projects/${projectId}/competitors`, body),
+
+  updateCompetitor: (
+    projectId: string,
+    competitorId: string,
+    body: Partial<CompetitorInput>,
+  ) => api.patch(`/projects/${projectId}/competitors/${competitorId}`, body),
+
+  deleteCompetitor: (projectId: string, competitorId: string) =>
+    api.delete(`/projects/${projectId}/competitors/${competitorId}`),
+};
+
+// --- 8d. FIABILITÉ DES SOURCES (P8-A) ---// Registre global A–E + dérogations par projet. `UNKNOWN` est un état réel,
+// jamais converti en note implicite.
+export const sourceRegistryService = {
+  list: () => api.get('/source-registry'),
+  getByDomain: (domain: string) =>
+    api.get(`/source-registry/${encodeURIComponent(domain)}`),
+  getOverride: (projectId: string, domain: string) =>
+    api.get(
+      `/source-registry/projects/${projectId}/override/${encodeURIComponent(domain)}`,
+    ),
+  setOverride: (
+    projectId: string,
+    domain: string,
+    data: { reliability_grade?: string; reliability_score?: number; justification: string },
+  ) =>
+    api.put(
+      `/source-registry/projects/${projectId}/override/${encodeURIComponent(domain)}`,
+      data,
+    ),
+};
+
+// --- 8e. DÉFINITIONS D'ÉTIQUETTES (T-5.10) ---
+export const taggingService = {
+  listDefinitions: (projectId: string, dimension?: string) =>
+    api.get(`/projects/${projectId}/tag-definitions`, {
+      params: dimension ? { dimension } : undefined,
+    }),
+  seedDefinitions: (projectId: string) =>
+    api.post(`/projects/${projectId}/tag-definitions/seed`),
+  upsertDefinition: (projectId: string, data: any) =>
+    api.post(`/projects/${projectId}/tag-definitions`, data),
+  deleteDefinition: (projectId: string, definitionId: string) =>
+    api.delete(`/projects/${projectId}/tag-definitions/${definitionId}`),
 };
 
 // --- 9. UPLOAD ---
