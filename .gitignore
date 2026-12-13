@@ -12,7 +12,12 @@ backend/generated/
 
 # Environment variables (IMPORTANT - ne jamais commiter)
 backend/.env
+backend/.env.*
+!backend/.env.dev.example
+!backend/.env.example
 .env
+.env.*
+!.env.example
 
 # This project context — not for public repo
 CONTEXT.md
