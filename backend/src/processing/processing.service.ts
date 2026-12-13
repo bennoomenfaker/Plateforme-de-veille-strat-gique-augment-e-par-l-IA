@@ -1,33 +1,76 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { QualificationService } from '../qualification/qualification.service';
+import {
+  getDocumentParagraphs,
+  locateQuoteInParagraphs,
+  segmentParagraphs,
+} from '../common/paragraph-index';
+import { assessContentQuality } from './content-quality';
+import { detectAdvertisement } from './advertisement';
+import { findNearDuplicate } from './near-duplicate';
 import * as cheerio from 'cheerio';
 
 @Injectable()
 export class ProcessingService {
   private readonly logger = new Logger(ProcessingService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly qualificationService: QualificationService,
+  ) {}
 
   // ─── Nettoyage HTML ───────────────────────────────────────────────────────
+  /**
+   * T-5.10 — le nettoyage préserve les frontières de blocs (`<p>`, `<br>`,
+   * titres, listes…) sous forme de retours à la ligne. Sans cela, tous les
+   * paragraphes étaient fusionnés en un seul bloc et ne pouvaient plus être
+   * indexés avec des offsets utiles.
+   *
+   * Le texte est seulement compacté ligne par ligne (espaces) : aucun caractère
+   * de contenu n'est supprimé au-delà des balises déjà retirées. Les documents
+   * déjà traités restent lisibles : leur segmentation est recalculée à la volée.
+   */
   private cleanHtml(raw: string): string {
     if (!raw) return '';
     try {
       const $ = cheerio.load(raw);
       $('script, style, nav, footer, header, aside, iframe, noscript').remove();
+      $('br').replaceWith('\n');
+      $(
+        'p, div, li, h1, h2, h3, h4, h5, h6, section, article, blockquote, tr, table, ul, ol',
+      ).each((_index, element) => {
+        $(element).append('\n\n');
+      });
       let text = $('body').text();
       if (!text || text.trim().length < 50) {
         text = $.root().text();
       }
-      return text
-        .replace(/\s+/g, ' ')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
+      return this.normalizeBlockText(text);
     } catch {
-      return raw
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+      return this.normalizeBlockText(
+        raw
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<\/(p|div|li|h[1-6]|section|article|blockquote)>/gi, '\n\n')
+          .replace(/<[^>]+>/g, ' '),
+      );
     }
+  }
+
+  /** Compacte chaque ligne sans perdre les frontières de paragraphes. */
+  private normalizeBlockText(value: string): string {
+    return value
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map((line) => line.replace(/[ \t\f\v\u00a0]+/g, ' ').trim())
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   // ─── Détection langue ─────────────────────────────────────────────────────
@@ -91,34 +134,22 @@ export class ProcessingService {
       const rawContent = rawItem.content_raw || '';
       const contentClean = this.cleanHtml(rawContent);
 
-      // Contenu trop court → SKIPPED (seuil bas pour ne pas skipper les titres RSS)
-      if (contentClean.length < 10 && !rawItem.file_path && !rawItem.title) {
-        await this.prisma.processedItem.create({
-          data: {
-            raw_item_id: rawItem.id,
-            project_id: rawItem.project_id,
-            collection_plan_id: rawItem.collection_plan_id,
-            title: rawItem.title,
-            content_clean: null,
-            content_excerpt: null,
-            language: 'und',
-            word_count: 0,
-            char_count: 0,
-            source_type: rawItem.source_type,
-            source_name: rawItem.source_name,
-            source_url: rawItem.source_url,
-            article_url: rawItem.article_url,
-            published_at: rawItem.published_at,
-            processing_status: 'SKIPPED',
-            error_message: 'content_too_short',
-          },
-        });
-        return { status: 'skipped', reason: 'content_too_short' };
-      }
+      // T-4.4 — classification avant persistance. Un contenu vide, réduit à son
+      // titre, trop court, de navigation ou issu d'une page d'erreur ne doit pas
+      // être qualifié comme un document exploitable. Il est conservé (aucune
+      // suppression) avec le statut `SKIPPED` et un motif explicite.
+      const quality = assessContentQuality({
+        title: rawItem.title,
+        body: contentClean,
+        hasFile: Boolean(rawItem.file_path),
+      });
 
-      // Utiliser le titre comme contenu si le corps est vide (cas RSS snippet)
+      // Utiliser le texte le plus long entre le corps et le titre (cas RSS
+      // snippet). Ne jamais jeter un corps court au profit d'un titre plus court.
       const effectiveContent =
-        contentClean.length > 50 ? contentClean : rawItem.title || contentClean;
+        contentClean.length >= (rawItem.title || '').length
+          ? contentClean
+          : rawItem.title || contentClean;
       const language = this.detectLanguage(effectiveContent);
       const wordCount = effectiveContent
         ? effectiveContent.split(/\s+/).filter(Boolean).length
@@ -126,13 +157,74 @@ export class ProcessingService {
       const charCount = effectiveContent ? effectiveContent.length : 0;
       const excerpt = this.extractExcerpt(effectiveContent);
 
-      await this.prisma.processedItem.create({
+      // T-5.10 — index de paragraphes calculé sur le contenu réellement stocké
+      // (troncature incluse) pour que les offsets restent valides.
+      const storedContent = effectiveContent.slice(0, 50000);
+      const paragraphIndex = segmentParagraphs(storedContent);
+
+      // T-6.2 — la publicité est un motif de bruit mesuré, jamais un motif de
+      // suppression automatique.
+      const advertisement = detectAdvertisement(
+        rawItem.title,
+        effectiveContent,
+      );
+
+      const baseMetadata: Record<string, unknown> = {
+        content_quality: quality,
+        advertisement,
+      };
+      if (paragraphIndex) baseMetadata.paragraphs = paragraphIndex;
+
+      if (quality.excludedFromQualification) {
+        await this.prisma.processedItem.create({
+          data: {
+            raw_item_id: rawItem.id,
+            project_id: rawItem.project_id,
+            collection_plan_id: rawItem.collection_plan_id,
+            title: rawItem.title,
+            // Le contenu est conservé pour l'audit, même s'il est inexploitable.
+            content_clean: storedContent || null,
+            content_excerpt: excerpt || null,
+            language,
+            word_count: wordCount,
+            char_count: charCount,
+            source_type: rawItem.source_type,
+            source_name: rawItem.source_name,
+            source_url: rawItem.source_url,
+            article_url: rawItem.article_url,
+            published_at: rawItem.published_at,
+            processing_status: 'SKIPPED',
+            error_message: `content_quality:${quality.status}`,
+            // Pas de métadonnées pour un document totalement vide : le motif
+            // reste lisible dans `error_message`, sans bruit inutile.
+            ...(quality.status === 'EMPTY'
+              ? {}
+              : { metadata: baseMetadata as any }),
+          },
+        });
+        this.logger.warn(
+          `[Processing] Document ${rawItem.id} ignoré (${quality.status}) : ` +
+            `${quality.reasons.join(', ') || 'sans motif'}`,
+        );
+        return { status: 'skipped', reason: `content_quality:${quality.status}` };
+      }
+
+      // T-4.5 — suspicion de quasi-doublon, stockée sans suppression ni
+      // requalification. La comparaison reste bornée aux 500 documents récents
+      // du même projet.
+      const duplicate = await this.detectNearDuplicate(rawItem.project_id, {
+        title: rawItem.title,
+        contentClean: storedContent,
+      });
+      baseMetadata.duplicate = duplicate;
+
+      const created = await this.prisma.processedItem.create({
         data: {
           raw_item_id: rawItem.id,
           project_id: rawItem.project_id,
           collection_plan_id: rawItem.collection_plan_id,
           title: rawItem.title,
-          content_clean: effectiveContent.slice(0, 50000),
+          content_clean: storedContent,
           content_excerpt: excerpt,
           language,
           word_count: wordCount,
@@ -143,8 +235,18 @@ export class ProcessingService {
           article_url: rawItem.article_url,
           published_at: rawItem.published_at,
           processing_status: 'DONE',
+          metadata: baseMetadata as any,
         },
       });
+
+      // T-5.11 — qualification automatique APRÈS persistance réussie uniquement.
+      // Ne lève jamais : un échec de qualification ne doit pas perdre le document
+      // déjà traité (voir `qualifyPersistedItem`).
+      await this.qualifyPersistedItem(
+        rawItem.project_id,
+        created.id,
+        baseMetadata,
+      );
 
       return { status: 'done' };
     } catch (err) {
@@ -163,6 +265,137 @@ export class ProcessingService {
         });
       } catch {}
       return { status: 'failed', reason: err.message };
+    }
+  }
+
+  /**
+   * T-4.5 — compare le document candidat aux documents récents du même projet.
+   * Retourne une suspicion motivée, jamais une suppression.
+   */
+  private async detectNearDuplicate(
+    projectId: string,
+    candidate: { title?: string | null; contentClean?: string | null },
+  ) {
+    try {
+      const recent = await this.prisma.processedItem.findMany({
+        where: { project_id: projectId, processing_status: 'DONE' },
+        orderBy: { processed_at: 'desc' },
+        take: 500,
+        select: {
+          id: true,
+          title: true,
+          content_clean: true,
+          content_excerpt: true,
+        },
+      });
+
+      return findNearDuplicate(
+        {
+          id: '__candidate__',
+          title: candidate.title,
+          contentClean: candidate.contentClean,
+        },
+        recent.map((row) => ({
+          id: row.id,
+          title: row.title,
+          contentClean: row.content_clean,
+          contentExcerpt: row.content_excerpt,
+        })),
+      );
+    } catch (error) {
+      // La comparaison est un enrichissement : son échec ne doit jamais faire
+      // perdre le document ni bloquer la qualification.
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `[T-4.5] Comparaison de doublons impossible (projet ${projectId}) : ${message}`,
+      );
+      return findNearDuplicate(
+        { id: '__candidate__', title: null, contentClean: null },
+        [],
+      );
+    }
+  }
+
+  /**
+   * T-5.11 — qualification automatique d'un `ProcessedItem` persisté.
+   *
+   * - Réutilise le moteur T-5.6 via `QualificationService.qualifyDocument`
+   *   (aucune règle de qualification n'est dupliquée ici).
+   * - Utilise la configuration **du projet du document** (jamais une config
+   *   globale) : `qualifyDocument` vérifie `{ id, project_id }` et charge la
+   *   configuration effective du projet.
+   * - Trigger `COLLECTION` : distingue la décision automatique d'une décision
+   *   `MANUAL` ou `RECONFIGURATION` dans l'historique.
+   * - Idempotent : `persistInTransaction` ne crée une nouvelle décision que si
+   *   `config_hash` ou l'empreinte du document a changé ; un appel répété sur un
+   *   document identique ne produit aucun doublon.
+   * - **Ne lève jamais** : la qualification est un enrichissement post-traitement.
+   *   En cas d'échec, le `ProcessedItem` reste intact, l'échec est tracé dans
+   *   `metadata.qualification` (sans contenu sensible) et la qualification peut
+   *   être rejouée via l'API T-5.7.
+   */
+  private async qualifyPersistedItem(
+    projectId: string,
+    processedItemId: string,
+    baseMetadata?: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      const outcome = await this.qualificationService.qualifyDocument(
+        projectId,
+        processedItemId,
+        'COLLECTION',
+      );
+      await this.recordQualificationMetadata(processedItemId, baseMetadata, {
+        status: 'DONE',
+        decision: outcome.result.decision,
+        created: outcome.created,
+        trigger: 'COLLECTION',
+        evaluated_at: new Date().toISOString(),
+        version: 't5.11-v1',
+      });
+      this.logger.log(
+        `[Qualification] ${processedItemId} (projet ${projectId}) → ` +
+          `${outcome.result.decision}${outcome.created ? '' : ' (inchangé)'}`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const errorCode = error instanceof Error ? error.name : 'UnknownError';
+      await this.recordQualificationMetadata(processedItemId, baseMetadata, {
+        status: 'FAILED',
+        error_code: errorCode,
+        // Message borné, sans saut de ligne : aucun contenu du document.
+        message: message.replace(/\s+/g, ' ').trim().slice(0, 200),
+        attempted_at: new Date().toISOString(),
+        version: 't5.11-v1',
+      });
+      // Contexte utile, sans secret : étape, projet, document.
+      this.logger.error(
+        `[Qualification] Échec pour le document ${processedItemId} ` +
+          `(projet ${projectId}, étape PROCESSING→QUALIFICATION, code ${errorCode}) : ${message}`,
+      );
+    }
+  }
+
+  /**
+   * Trace l'état de qualification dans `ProcessedItem.metadata.qualification`.
+   * Best-effort : un échec de traçabilité ne doit pas faire échouer le pipeline.
+   */
+  private async recordQualificationMetadata(
+    processedItemId: string,
+    baseMetadata: Record<string, unknown> | undefined,
+    qualification: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      const metadata = { ...(baseMetadata || {}), qualification };
+      await this.prisma.processedItem.update({
+        where: { id: processedItemId },
+        data: { metadata: metadata as any },
+      });
+    } catch (traceError) {
+      const message = traceError instanceof Error ? traceError.message : String(traceError);
+      this.logger.warn(
+        `[Qualification] Impossible de tracer l'état du document ${processedItemId}: ${message}`,
+      );
     }
   }
 
@@ -357,6 +590,96 @@ export class ProcessingService {
       where: { id },
       include: { raw_item: true },
     });
+  }
+
+  /**
+   * T-5.10 — paragraphes d'un document avec offsets absolus.
+   *
+   * L'index stocké (`metadata.paragraphs`) est utilisé s'il correspond encore
+   * au contenu (longueur + hash) ; sinon il est recalculé sans réécrire le
+   * document. Les documents déjà traités restent donc exploitables.
+   */
+  async getParagraphs(id: string) {
+    const item = await this.prisma.processedItem.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        project_id: true,
+        content_clean: true,
+        content_excerpt: true,
+        metadata: true,
+      },
+    });
+    if (!item) throw new NotFoundException('Élément traité introuvable');
+
+    const content = item.content_clean || item.content_excerpt || '';
+    const { index, computed, stale } = getDocumentParagraphs(
+      content,
+      item.metadata,
+    );
+
+    return {
+      processed_item_id: item.id,
+      project_id: item.project_id,
+      segmentation_version: index?.version ?? null,
+      source_char_count: index?.sourceCharCount ?? 0,
+      source_hash: index?.sourceHash ?? null,
+      computed,
+      stale,
+      paragraphs: (index?.paragraphs ?? []).map((paragraph) => ({
+        ...paragraph,
+        text: content.slice(paragraph.charStart, paragraph.charEnd),
+      })),
+    };
+  }
+
+  /**
+   * T-5.10 — retrouve le paragraphe qui contient une citation exacte.
+   *
+   * La citation est vérifiée mot pour mot (`findQuoteRange`) : une citation
+   * inventée ou reformulée renvoie `verified=false` et aucun paragraphe.
+   */
+  async locateQuote(id: string, quote: string) {
+    if (!quote || quote.trim().length < 15) {
+      throw new BadRequestException(
+        'La citation doit contenir au moins 15 caractères.',
+      );
+    }
+
+    const item = await this.prisma.processedItem.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        project_id: true,
+        content_clean: true,
+        content_excerpt: true,
+        metadata: true,
+      },
+    });
+    if (!item) throw new NotFoundException('Élément traité introuvable');
+
+    const content = item.content_clean || item.content_excerpt || '';
+    const { index, computed, stale } = getDocumentParagraphs(
+      content,
+      item.metadata,
+    );
+    const location = index
+      ? locateQuoteInParagraphs(content, quote, index.paragraphs)
+      : null;
+
+    return {
+      processed_item_id: item.id,
+      project_id: item.project_id,
+      verified: location !== null,
+      computed,
+      stale,
+      ...(location
+        ? {
+            ...location,
+            quote: content.slice(location.charStart, location.charEnd),
+          }
+        : { quote: null }),
+    };
   }
 
   /** Résout le projet d'un plan via hypothèse → axe → objectif. */

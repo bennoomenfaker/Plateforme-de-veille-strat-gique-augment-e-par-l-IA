@@ -85,4 +85,24 @@ export class ProcessingController {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.processingService.getById(id);
   }
+
+  /** T-5.10 — index de paragraphes avec offsets absolus. */
+  @Get('processed-items/:id/paragraphs')
+  async getParagraphs(@Param('id') id: string, @Request() req: any) {
+    const projectId = await this.processingService.getProcessedItemProjectId(id);
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.processingService.getParagraphs(id);
+  }
+
+  /** T-5.10 — localise une citation exacte dans les paragraphes du document. */
+  @Get('processed-items/:id/paragraphs/locate')
+  async locateQuote(
+    @Param('id') id: string,
+    @Query('quote') quote: string,
+    @Request() req: any,
+  ) {
+    const projectId = await this.processingService.getProcessedItemProjectId(id);
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.processingService.locateQuote(id, quote);
+  }
 }

@@ -5,6 +5,7 @@ import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaClient, Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UploadService } from '../../upload/upload.service';
+import { OrgAccessService } from '../../common/org-access.service';
 
 /**
  * Déduplication multi-projets (intégration réelle).
@@ -64,7 +65,11 @@ describeDatabase(
         datasources: { db: { url: databaseUrl as string } },
       });
       await prisma.$connect();
-      uploadService = new UploadService(prisma as unknown as PrismaService);
+      const prismaService = prisma as unknown as PrismaService;
+      uploadService = new UploadService(
+        prismaService,
+        new OrgAccessService(prismaService),
+      );
 
       mkdirSync(tmpDir, { recursive: true });
 

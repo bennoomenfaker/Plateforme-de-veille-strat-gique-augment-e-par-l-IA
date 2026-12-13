@@ -30,6 +30,7 @@ import { InsightEngineModule } from './insight-engine/insight-engine.module';
 import { SourceRegistryModule } from './source-registry/source-registry.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { QualificationModule } from './qualification/qualification.module';
+import { NoiseModule } from './noise/noise.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { QualificationModule } from './qualification/qualification.module';
     SourceRegistryModule,
     EvidenceModule,
     QualificationModule,
+    NoiseModule,
   ],
   controllers: [AppController],
   providers: [AppService],
