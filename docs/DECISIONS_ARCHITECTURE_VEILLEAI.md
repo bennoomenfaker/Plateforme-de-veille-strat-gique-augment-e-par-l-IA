@@ -346,6 +346,193 @@ et il n'y a pas de RLS.
 
 ---
 
+## ADR-017 — Référentiel géographique « hors périmètre » configurable par projet
+
+**Contexte.** T-5.12 : `geo-matcher.ts` contenait 24 noms de pays codés en dur
+pour distinguer `OUT_OF_SCOPE` de `UNKNOWN`. Cette liste imposait la même
+logique à tous les projets et ne pouvait pas suivre un périmètre non couvert.
+
+**Décision.** Le référentiel est une **configuration projet** :
+`Project.qualification_config.geo_reference_terms` (JSON existant, **aucune
+migration**). Il est normalisé, plafonné et entre dans le snapshot et le
+`config_hash` (donc dans l'idempotence des décisions). En l'absence de champ, un
+défaut **générique** (mêmes 24 formes pleines, aucun code ISO ambigu) est
+utilisé ; un tableau vide retombe sur ce défaut plutôt que de désactiver
+silencieusement la détection. `ENGINE_VERSION` passe à 2 et
+`CONFIG_SCHEMA_VERSION` à 2.
+
+**Conséquences.** Chaque projet peut étendre ou restreindre sa détection « hors
+périmètre » sans redéploiement ni changement de schéma ; les décisions
+antérieures restent lisibles, mais leur `config_hash` diffère : une nouvelle
+qualification produit une nouvelle version, sans écraser l'historique.
+
+**Preuve.** `geo-reference.ts`, `qualification-config.ts`, tests `06-geography`
+(e, f, g) et `09-config-hash-normalize` (e).
+
+---
+
+## ADR-018 — Index de paragraphes dans `ProcessedItem.metadata` (sans migration)
+
+**Contexte.** T-5.10 demandait une extraction par paragraphe avec offsets
+vérifiables et la possibilité de retrouver le passage justifiant un fait. Le
+pipeline ne conservait que l'article entier ; le nettoyage HTML fusionnait tous
+les blocs en une seule ligne. Le modèle cible P9 (`InformationTag`,
+`ProjectTagDefinition`, colonnes d'offsets sur `Evidence`) exige une migration
+additive, non autorisée pendant cette série locale.
+
+**Décision.** Stocker un **index de paragraphes** sérialisé dans le champ JSON
+existant `ProcessedItem.metadata.paragraphs` :
+
+- segmentation déterministe sur `content_clean` (blocs, puis sous-découpage
+  borné), offsets absolus `charStart`/`charEnd`, version de segmentation et
+  hash SHA-256 du texte source ;
+- lecture défensive (`isParagraphIndex`) : toute forme invalide est ignorée ;
+- recalcul à la volée si l'index est absent, invalide ou périmé (longueur/hash
+  différents) — **aucun backfill, aucune réécriture** des documents existants ;
+- citation rattachée à un paragraphe uniquement après vérification mot pour mot
+  (`findQuoteRange`) ; les offsets sont ajoutés aux citations vérifiées dans
+  `EnrichedItem.raw_response`, sans colonne dédiée.
+
+**Conséquences.** La traçabilité `document → paragraphe → citation → fait` est
+disponible immédiatement, sans changement de schéma ni migration, et les
+documents déjà traités restent exploitables. L'index est un **cache
+dérivé** : la vérité reste `content_clean`, et un contenu modifié invalide
+l'index (détection par hash). La pagination PDF n'est pas disponible
+(`pageNumber = null`) tant qu'un extracteur conservant les pages n'est pas
+choisi. Les tables d'étiquetage et les offsets persistés sur `Evidence` font
+l'objet d'une migration préparée (ADR-019), **non appliquée** à ce stade.
+
+**Preuve.** `common/quote-range.ts`, `common/paragraph-index.ts`,
+`processing.service.ts`, `processing.controller.ts`, `ai-enrichment.service.ts`,
+tests `paragraph-index` et `processing-paragraphs` (30 tests),
+`GET /processed-items/:id/paragraphs` et `…/paragraphs/locate`.
+
+---
+
+## ADR-019 — Migration additive d'étiquetage, isolation par FK composites
+
+**Contexte.** T-5.10 exige l'étiquetage multi-dimensions de la convention §3.4
+(`InformationTag`, `ProjectTagDefinition`) et la persistance des offsets de
+preuve sur `Evidence`. L'utilisateur a d'abord autorisé la **préparation** d'une
+migration additive, puis, le 2026-12-11, son **application en local uniquement**
+(aucune production touchée).
+
+**Décision.**
+
+1. Le schéma Prisma contient la cible : `TagDimension` (8 dimensions),
+   `TagSource`, `TagTargetType`, `ProjectTagDefinition`, `InformationTag` et
+   quatre colonnes nullables sur `Evidence` (`paragraph_index`, `char_start`,
+   `char_end`, `page_number`).
+2. L'isolation multi-projets est portée par la base, pas seulement par le code :
+   `InformationTag(project_id, evidence_id) → Evidence(project_id, id)` et
+   `InformationTag(project_id, definition_id, dimension) →
+   ProjectTagDefinition(project_id, id, dimension)`. `Evidence` reçoit
+   `@@unique([project_id, id])` comme cible de FK.
+3. `target_id` est non nullable avec `''` par défaut (au lieu de `NULL`), afin
+   que l'unicité `(evidence_id, dimension, tag_value, target_id)` soit réellement
+   appliquée par PostgreSQL ; `''` signifie « pas de cible » et les CHECK imposent
+   une cible uniquement pour `ATTACHMENT`.
+4. `definition_id` est facultatif mais, lorsqu'il est renseigné, la FK composite
+   impose **même projet et même dimension** ; il permet d'amorcer des valeurs de
+   base avant le paramétrage complet d'un projet.
+5. Les contraintes que Prisma ne sait pas exprimer (confiance `[0,1]`, cohérence
+   `ATTACHMENT`, LLM interdit de produire `VALIDE`/de valider, offsets cohérents,
+   `page_number >= 1`) sont ajoutées en SQL dans la migration.
+6. Le SQL est généré **hors ligne** par
+   `prisma migrate diff --from-schema-datamodel … --to-schema-datamodel … --script`
+   et stocké dans
+   `prisma/migrations/20261210120000_t5_10_information_tags_and_evidence_offsets/`.
+   Aucune commande `migrate dev`, `deploy` ou `reset` n'a été exécutée.
+7. Les règles applicatives sont isolées dans un module pur
+   `qualification/tagging/tag-rules.ts` (résolution projet + dimension + alias,
+   statuts de revue, offsets), testé sans base. **Aucune écriture métier** n'est
+   branchée avant l'application de la migration.
+
+**Conséquences.** L'application future est **additive et sans réécriture** : les
+tables sont nouvelles (vides), les colonnes `Evidence` sont nullables (les
+preuves existantes restent valides), et `@@unique([project_id, id])` n'ajoute
+qu'un index. La FK composite vers `Evidence` suppose que `evidence.project_id`
+référence un projet existant ; c'est le cas des données produites par le
+pipeline. Tant que la migration n'est pas autorisée puis appliquée, les tags et
+offsets ne sont **pas persistés** : ils restent dans `raw_response` pour la
+traçabilité des citations. Un modèle JSON parallèle pour les tags est refusé
+(duplication métier, ADR-018).
+
+**Preuve.** `prisma/schema.prisma`, migration SQL, `tag-rules.ts`,
+`tag-rules.spec.ts`, `tag-schema.spec.ts` (47 tests), **36 suites / 264 tests
+backend PASS**, `tsc` 0, builds OK.
+
+**Mise à jour du 2026-12-11 — application locale + câblage.** Sur autorisation
+explicite, la migration a été appliquée **uniquement** à la base locale/dev
+`veille-db-1` (`127.0.0.1:5434`) via `prisma migrate deploy` (jamais `dev/reset`),
+après précontrôle read-only et sauvegarde `pg_dump` restaurée dans une base
+jetable (comptages identiques) puis supprimée. Post-application : 2 tables,
+3 enums, 4 colonnes nullables, 12 index, 4 FK, 8 CHECK ; données existantes
+intactes (offsets `NULL`). Le point 7 est complété : `TaggingService` +
+`TaggingController` écrivent désormais définitions et étiquettes (LLM propose,
+backend vérifie, analyste valide ; alias → valeur canonique ; validation
+`LLM → ANALYST` pour respecter le CHECK) et `ai-enrichment.service.ts` persiste
+les offsets des citations vérifiées. Preuves : **12 tests d'intégration DB**
+(isolation, FK composites, unicité, CHECK, offsets, historique `NULL`) inclus
+dans **37 suites / 276 tests backend PASS** ; `tsc` backend/frontend 0 ;
+`nest build` + `vite build` OK. Aucune production, aucun commit/push.
+
+---
+
+## ADR-020 — Arbitrages de qualification : hors-périmètre et quasi-doublon
+
+**Date** : 2026-12-12 · **Statut** : `ACCEPTÉE` · **Portée** : locale
+(decision humaine explicite ; aucun effet production).
+
+### Contexte
+
+Deux comportements observés sur le lot contrôlé P7 n'étaient pas arbitrés :
+un document dont le seul signal est `GEO_OUT_OF_SCOPE` restait `REVIEW`
+(correct mais non décidé), et un quasi-doublon `SUSPECTED` (T-4.5) pouvait
+rester `KEEP` alors qu'il gonfle le bruit.
+
+### Décision
+
+1. **Hors-périmètre seul ⇒ `REVIEW`**, jamais `EXCLUDE` automatique. Un seul
+   signal géographique ne justifie pas une suppression ; un `EXCLUDE` ne peut
+   venir que d'un mot-clé `EXCLUDED` (avec `auto_exclude`), et un `KEEP`
+   exige un signal fort et un périmètre direct.
+2. **Quasi-doublon `SUSPECTED` ⇒ plafond `REVIEW`** : la décision ne peut pas
+   être `KEEP`. Un `EXCLUDE` déjà décidé n'est pas dégradé. Aucune suppression :
+   le document est revu.
+3. Le statut est lu dans `ProcessedItem.metadata.duplicate` (écrit par
+   `ProcessingService` avant la qualification `COLLECTION`) et persisté dans
+   `DocumentQualification.matches.meta.near_duplicate` (aucune migration).
+4. Le statut fait partie de l'état décisionnel : un changement
+   `NONE → SUSPECTED` rend la décision obsolète pour `onlyStale`, même à
+   contenu et configuration identiques.
+5. `ENGINE_VERSION` passe de `2` à `3` (le moteur rend des décisions
+   différentes) ; le `config_hash` change en conséquence et les décisions
+   existantes seront recalculées à la prochaine relance.
+
+### Conséquences
+
+- Nouveau motif `NEAR_DUPLICATE_SUSPECTED` (`severity: DECISION`), visible
+  dans l'écran de revue sans changement d'UI.
+- Aucune dimension supplémentaire dans le hash : la suspicion est une donnée
+  du document, pas de la configuration.
+- `runProject(onlyStale)` re-sélectionne les documents dont le statut de
+  quasi-doublon a changé.
+- Limite assumée : si la détection tourne après coup et que le document n'est
+  pas rejoué, la décision reste `KEEP` jusqu'à la prochaine relance.
+
+### Preuve
+
+`13-business-arbitrations.spec.ts` (5 tests : hors-périmètre seul, REQUIRED +
+hors-périmètre, plafond `KEEP → REVIEW`, témoin sans suspicion, `EXCLUDE`
+préservé) et `14-near-duplicate.integration.spec.ts` (1 test DB : lecture du
+métadonnée, obsolescence, décision append-only avec `supersedes_id`,
+idempotence et `qualifyDocument` manuel). **20 suites / 150 tests** dans
+`src/qualification`, backend complet **48 suites / 362 tests PASS**, `tsc` 0.
+Aucune migration, aucun commit/push.
+
+---
+
 ## Décisions rejetées (conservées pour mémoire)
 
 | Décision rejetée | Raison |

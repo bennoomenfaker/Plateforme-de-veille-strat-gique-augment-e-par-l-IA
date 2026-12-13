@@ -1,13 +1,202 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-08 (audit initial : 2026-12-06)
+> **Date de cette mise à jour** : 2026-12-13 (audit initial : 2026-12-06)
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
 >
-> **Dernier changement (2026-12-08)** : **`T-0.10` `DONE`** — **décision humaine :
+> **Révision 2026-12-12 (arbitrages métier + moteur v3)** : les deux règles
+> en suspens sont **tranchées** (ADR-020). **(1)** Hors-périmètre seul ⇒
+> **`REVIEW`**, jamais `EXCLUDE` automatique. **(2)** Quasi-doublon
+> `SUSPECTED` (T-4.5) ⇒ **plafond `REVIEW`** : un `KEEP` devient `REVIEW`
+> avec le motif `NEAR_DUPLICATE_SUSPECTED`, un `EXCLUDE` est préservé, aucune
+> suppression. Le statut est lu dans `ProcessedItem.metadata.duplicate`,
+> persisté dans `matches.meta.near_duplicate`, et un changement de statut rend
+> la décision obsolète pour `onlyStale`. `ENGINE_VERSION` = **3** (hash de
+> configuration différent ⇒ décisions existantes à recalculer). Preuves :
+> `13-business-arbitrations.spec.ts` (5 tests) +
+> `14-near-duplicate.integration.spec.ts` (1 test DB) ; `src/qualification`
+> **20 suites / 150 tests** ; backend complet **48 suites / 362 tests PASS** ;
+> `tsc` 0. Aucune migration, aucun commit/push.
+>
+> **Révision 2026-12-12 (CRUD de configuration de qualification — `T-5.13`)** :
+> le CRUD `ProjectKeyword` / `Competitor` est **`DONE` (local)**. 9 routes
+> scopées projet (`GET qualification-config`, `GET/POST/PATCH/DELETE
+> keywords`, `GET/POST/PATCH/DELETE competitors`) protégées par
+> `OrgAccessService` (le rôle `LECTEUR` lit mais ne peut pas écrire, `403`).
+> Normalisation **serveur** (`normalizeForMatch`), unicité
+> `(project_id, normalized_phrase, group, language)` et
+> `(project_id, normalized_name)` (`409`), ressource hors projet (`404`),
+> corps vide (`400`) ; **chaque écriture incrémente
+> `Project.qualification_config_version` dans la transaction** et aucune
+> re-qualification n'est implicite. `DELETE` supprime la ligne (les snapshots
+> `DocumentQualification` conservent phrase/normalisé) ; `PATCH
+> is_active=false` désactive. UI `/projects/:id/qualification-config`
+> (résumé version/hash/compteurs, tableaux par groupe, éditeur, activation,
+> relance de qualification). Preuves : **3 suites T-5.13 / 30 tests** (16
+> unitaires, 13 HTTP réels, 1 E2E `REVIEW → EXCLUDE` avec nouvelle décision
+> append-only et idempotence) ; backend complet **46 suites / 356 tests
+> PASS** ; `tsc` 0 ; frontend `tsc -b` + `vite build` OK. Aucune migration,
+> aucune dépendance nouvelle, aucun commit/push.
+>
+> **Révision 2026-12-12 (P7 validé sur lot contrôlé)** : `T-4.4`, `T-4.5` et
+> `T-6.2` sont **validés de bout en bout** sur un lot contrôlé local (serveur
+> RSS local, projet isolé) : collecte 8 documents + 1 doublon exact, 6 `DONE` /
+> 2 `SKIPPED` motivés, 6 décisions `COLLECTION` (`KEEP=2`, `REVIEW=3`,
+> `EXCLUDE=1`), quasi-doublon `SUSPECTED` 0,844, `noise.total=7/9`,
+> `technical=0`, **18/18 contrôles**. Tests : `src/noise` 22/22, backend
+> **43 suites / 326 tests**, `tsc` 0, build frontend OK. Restent : CRUD de
+> configuration, lot réel web/PDF. Preuves :
+> `docs/RAPPORT_VALIDATION_PIPELINE_ET_FINALISATION_P7.md` et
+> `docs/AUDIT_PROCHAINES_ETAPES_VEILLEAI.md` §14.
+>
+> **Révision 2026-12-11 (audit lecture seule)** : **P7 est écrit localement mais
+> non validé** — `T-4.4` (`processing/content-quality.ts`), `T-4.5`
+> (`near-duplicate.ts`) et `T-6.2` (`noise/` + `GET /noise-stats`) ont du code et
+> des tests (53 tests purs PASS, `tsc` 0), mais **aucun** des 25 documents en base
+> ne porte de métadonnée P7 et la seule qualification est `MANUAL`
+> (`config_version=1`, sans `metadata.qualification`) : le pipeline `COLLECTION`
+> n'a jamais été observé en réel. Statuts corrigés en `🟡 LOCAL` sans accorder
+> `DONE`. Détail et preuves : `docs/AUDIT_PROCHAINES_ETAPES_VEILLEAI.md` (§12).
+>
+> **Dernier changement (2026-12-11)** : **`T-5.10` — migration APPLIQUÉE en
+> local + câblage métier — `DONE` (local)** — sur autorisation explicite, la
+> migration `20261210120000_t5_10_information_tags_and_evidence_offsets` a été
+> appliquée **uniquement** à la base locale/dev `veille-db-1`
+> (`127.0.0.1:5434`), après précontrôle read-only et sauvegarde `pg_dump`
+> restaurée dans une base jetable (comptages identiques). Post-application
+> vérifiée : 2 tables (`InformationTag`, `ProjectTagDefinition`), 3 enums,
+> 4 colonnes nullables sur `Evidence`, 12 index, 4 FK et 8 CHECK ; preuves
+> existantes intactes (`Evidence` 4, `EnrichedItem` 25, `Project` 1, nouvelles
+> tables vides). **Câblage métier** : `TaggingService` (définitions par projet,
+> amorçage idempotent des valeurs de la convention, résolution valeur/alias,
+> propositions validées, validation analyste, offsets) + `TaggingController`
+> (routes scopées projet) ; `ai-enrichment.service.ts` persiste désormais
+> `paragraph_index`/`char_start`/`char_end`/`page_number` de chaque citation
+> vérifiée. Preuves : **37 suites / 276 tests backend PASS** dont **12 tests
+> d'intégration réels** (isolation, FK composites, CHECK, offsets, preuves
+> historiques NULL) ; `tsc` backend/frontend 0 ; `nest build` + `vite build`
+> OK. **Aucun commit/push, aucune production touchée.**
+>
+> **Changement précédent (2026-12-10, migration préparée)** : **`T-5.10` — migration additive
+> préparée, NON appliquée** — le schéma Prisma propose désormais l'étiquetage
+> multi-dimensions de la convention §3.4 : enum `TagDimension` (8 dimensions),
+> `TagSource`, `TagTargetType`, modèles `ProjectTagDefinition` et
+> `InformationTag`, plus quatre colonnes d'offsets nullables sur `Evidence`
+> (`paragraph_index`, `char_start`, `char_end`, `page_number`). L'isolation
+> multi-projets est garantie **en base** par des FK composites :
+> `InformationTag(project_id, evidence_id) → Evidence(project_id, id)` et
+> `InformationTag(project_id, definition_id, dimension) →
+> ProjectTagDefinition(project_id, id, dimension)` ; `Evidence` reçoit
+> `@@unique([project_id, id])`. Unicité `(evidence_id, dimension, tag_value,
+> target_id)`, définitions uniques par `(project_id, dimension,
+> normalized_value)`, index `(project_id, dimension)` et `(project_id,
+> tag_value)`. Des CHECK non exprimables par Prisma verrouillent la confiance
+> `[0,1]`, la cohérence `ATTACHMENT` (cible obligatoire), l'interdiction pour le
+> LLM de produire `VALIDE` ou de valider, la cohérence des offsets et
+> `page_number >= 1`. Le dossier
+> `prisma/migrations/20261210120000_t5_10_information_tags_and_evidence_offsets/`
+> contient le SQL généré **hors ligne** par `prisma migrate diff
+> --from-schema-datamodel … --to-schema-datamodel … --script`, augmenté des
+> CHECK. **Aucune migration appliquée, aucune base modifiée** (ni `migrate dev`,
+> ni `migrate deploy`, ni `reset`), production inchangée. Règles validées par un
+> module pur `qualification/tagging/tag-rules.ts` (résolution projet +
+> dimension, alias, statuts de revue, offsets). Preuves : **47 nouveaux tests**
+> (`tag-rules` + `tag-schema`), **36 suites / 264 tests backend PASS**, `tsc`
+> backend/frontend 0 erreur, `nest build` et `vite build` OK. T-5.10 reste
+> **`PARTIEL`** : le code métier n'écrit pas encore les étiquettes ni les
+> offsets (interdit tant que la migration n'est pas autorisée puis appliquée).
+> Aucun commit/push.
+>
+> **Changement précédent (2026-12-10)** : **`T-5.10` — volet paragraphes
+> `DONE` (local) ; étiquetage en attente d'autorisation** — le nettoyage HTML
+> préserve désormais les frontières de blocs (`<p>`, `<br>`, titres, listes) au
+> lieu d'aplatir tout le document en une seule ligne. Chaque `ProcessedItem`
+> `DONE` reçoit un **index de paragraphes** (`metadata.paragraphs`) avec offsets
+> absolus (`charStart`/`charEnd`), version de segmentation et hash du texte
+> source ; `content_clean.slice(charStart, charEnd)` restitue exactement le
+> paragraphe. Les documents déjà traités restent exploitables : si l'index
+> manque ou est périmé (longueur/hash), il est recalculé à la volée, sans
+> réécriture ni backfill. Une citation n'est rattachée à un paragraphe
+> qu'après vérification **mot pour mot** (`findQuoteRange`, même règle que
+> `findExactQuote`) ; une citation inventée ou reformulée renvoie
+> `verified=false` et aucun offset. API : `GET /processed-items/:id/paragraphs`
+> et `GET /processed-items/:id/paragraphs/locate?quote=…`, protégées par
+> `OrgAccessService` (lecture du projet). Au moment de l'enrichissement, chaque
+> citation vérifiée est enrichie de son paragraphe dans
+> `EnrichedItem.raw_response.factual.citations[].paragraph` (aucune migration).
+> Preuves : **30 nouveaux tests** (20 `paragraph-index` + 10
+> `processing-paragraphs`), **34 suites / 217 tests backend PASS**, suite
+> d'intégration T-5.11 rejouée (5/5), `tsc` backend/frontend 0 erreur,
+> `nest build` et `vite build` OK. **Schéma Prisma et migrations inchangés.**
+> Reste du périmètre P9 : l'**étiquetage multi-dimensions** (`InformationTag`,
+> `ProjectTagDefinition`, colonnes d'offsets sur `Evidence`) exige une migration
+> additive **non autorisée à ce stade** ; il est spécifié mais non implémenté.
+> Aucun commit/push, production inchangée.
+>
+> **Changement antérieur (2026-12-10)** : **`T-5.12` — vérification indépendante
+> effectuée : CONFORME** — contrôle du code réel, des tests et de la doc. Le
+> référentiel « hors périmètre » est bien lu par projet dans
+> `Project.qualification_config.geo_reference_terms` puis transmis au matcher ;
+> aucun pays n'est codé en dur ailleurs (seul le **défaut générique** de
+> `geo-reference.ts` subsiste, sans logique Tunisie). `ProjectPerimeter` reste la
+> seule source des périmètres suivis ; le référentiel ne sert qu'à distinguer
+> `OUT_OF_SCOPE` de `UNKNOWN`, jamais au score direct. Isolation confirmée par un
+> nouveau test `06-geography` (h) : deux projets avec des référentiels différents
+> rendent des décisions différentes sur le **même** document. Preuves :
+> `src/qualification` **12 suites / 54 tests PASS** (dont 06 et 09 rejoués :
+> **13/13**) ; schéma Prisma et migrations **inchangés**. Limites documentées :
+> pas d'écran d'édition du référentiel, défaut historique `'cote d ivoire'`
+> (espace au lieu d'apostrophe) conservé, dédoublonnage snapshot sans folding
+> d'accents (le hash, lui, canonicalise). Aucun commit/push.
+>
+> **Changement précédent (2026-12-10)** : **`T-5.9` `DONE` (local) — couverture
+> finalisée** — ajout des tests manquants de l'étage 2 et du flux de bout en
+> bout : 13 tests `strategic-analysis` (recommandation sans fait vérifié,
+> conclusion sans `factId`, `evidence_sufficient` incohérent, identifiants hors
+> contexte, plages, JSON invalide) et 6 tests d'intégration
+> `ai-enrichment.two-stage` (Prompt 1 → citations vérifiées → Prompt 2 →
+> persistance, non-persistance sur sortie invalide, citation inventée exclue,
+> `hypothesis_id` hors projet rejeté, isolation de deux projets). Chemins sans
+> fait vérifié : **aucun appel à l'étage 2**, sortie déterministe
+> `evidence_sufficient=false`, `relevance_score=0`, `confidence_score=null`.
+> Preuves : **186/186 tests backend, 32 suites** (dont 48 tests T-5.9 sur 5
+> suites) ; `npx tsc --noEmit` backend + frontend 0 erreur ; `nest build` et
+> `vite build` OK. Schéma Prisma inchangé, aucune migration, aucun commit/push.
+>
+> **Changement précédent (2026-12-09)** : **`T-5.12` `DONE` (local)** — le
+> référentiel géographique « hors périmètre » n'est plus codé en dur : il est lu
+> dans `Project.qualification_config.geo_reference_terms` (JSON existant,
+> **aucune migration**), normalisé et intégré au snapshot + `config_hash`.
+> Défaut générique si absent ou vide ; `ENGINE_VERSION` et
+> `CONFIG_SCHEMA_VERSION` passent à 2. Tests : `06-geography` (e, f, g) et
+> `09-config-hash-normalize` (e). **178/178 tests backend, 31 suites** ; `tsc`
+> 0 erreur ; `nest build` OK. Aucun commit/push, production inchangée.
+>
+> **Changement précédent (2026-12-09)** : **`T-5.11` `DONE` (local)** — la
+> qualification est branchée dans le pipeline réel. `ProcessingService.processOneItem`
+> appelle `QualificationService.qualifyDocument(projectId, processedItemId, 'COLLECTION')`
+> **après** la persistance d'un `ProcessedItem` `DONE`, dans un try/catch isolé
+> (un échec de qualification ne perd pas le document, ne crée aucune décision
+> artificielle et n'interrompt pas le lot). Trigger `COLLECTION` distinct de
+> `MANUAL`/`RECONFIGURATION` ; idempotence conservée (aucun doublon sur relance).
+> Preuves : **134/134 tests backend, 27 suites** (dont 6 unitaires + 5 intégration
+> T-5.11 et 1 test de câblage Nest), `tsc` backend/frontend 0 erreur, `nest build`
+> et `vite build` OK, 28 tests T-5.6 et 22 tests T-5.7 intacts. **Aucune migration.**
+> Production inchangée, aucun commit/push.
+>
+> **Changement précédent (2026-12-09)** : **`T-5.7` `DONE` (local)** — API et UI de
+> qualification livrées sans migration : `GET /projects/:id/qualifications` (+
+> `summary`, détail + historique), `GET /projects/:id/processed-items/:pid/qualification`,
+> `POST …/qualify`, `POST /projects/:id/qualifications/run`, écran
+> `/projects/:id/qualifications`. Preuves : `tsc` backend/frontend 0 erreur,
+> `nest build` et `vite build` OK, **122/122 tests backend** (dont 22 nouveaux
+> T-5.7), 28 tests de qualification d'origine intacts. Production inchangée,
+> aucun commit/push.
+>
+> **Changement précédent (2026-12-08)** : **`T-0.10` `DONE`** — **décision humaine :
 > scénario A validé sous conditions** (les 5 migrations en une fenêtre contrôlée).
 > ADR-011 est **`ACCEPTÉE`** ; l'**exécution reste `NO-GO`** jusqu'aux prérequis
 > (sauvegarde restaurable, image alignée, fenêtre, répétition à blanc).
@@ -41,21 +230,22 @@ si le code et la preuve concordent.
 
 ## 1. Preuves transverses
 
-| Contrôle | Commande | Résultat (2026-12-07) |
+| Contrôle | Commande | Résultat (2026-12-10) |
 |---|---|---|
-| Compilation TypeScript | `npx tsc --noEmit` | **0 erreur** (backend + frontend, rejoué le 2026-12-07) |
-| Build backend | `npm run build` | **OK** (rejoué le 2026-12-07) |
-| Tests backend | `npx jest --runInBand` | **21 suites / 100 tests — 100 %** (rejoué le 2026-12-07) |
+| Compilation TypeScript | `npx tsc --noEmit` | **0 erreur** (backend + frontend, rejoué le 2026-12-10) |
+| Build backend | `npm run build` | **OK** (rejoué le 2026-12-10) |
+| Build frontend | `npm run build` | **OK** (rejoué le 2026-12-10) |
+| Tests backend | `npx jest --runInBand` | **46 suites / 356 tests — 100 %** (rejoué le 2026-12-12 ; dont 30 tests T-5.13, 22 tests `src/noise`, 48 tests T-5.9, 28 tests T-5.6, 22 tests T-5.7) |
 | CI GitHub (code) | run `47828869447` | ✅ **succès** — Backend 1 m 38 s, Frontend 1 m 14 s |
 | CI GitHub (docs) | run `47831012449` | ✅ **succès** — Backend 35 s, Frontend 23 s |
-| Worktree | `git status --porcelain -uall` | **5 docs suivis modifiés + 14 chemins non suivis** (10 docs de travail + 4 scripts `scripts/backup/`), **aucune modification de code** (comptage à la date de rédaction, 2026-12-08 ; l'ancienne mention « 3 docs + 1 » était périmée) |
+| Worktree | `git status --porcelain -uall` | **24 fichiers suivis modifiés** (15 backend : T-5.9, T-5.11, T-5.7 et T-5.12 ; 6 docs de suivi ; 3 frontend T-5.7) + **31 chemins non suivis** (22 code/tests : T-5.9, T-5.7, T-5.11 et T-5.12 ; 1 page frontend ; 4 docs dont la passation T-5.12 ; 4 scripts `scripts/backup/`), **aucun commit/push** (2026-12-10) |
 | Documentation | `git ls-files docs` | **35 fichiers suivis** + **9 docs non suivis** (`ANALYSE_T0_10…`, `AUDIT_PERIMETRES_DYNAMIQUES…`, `CLOTURE_SECURITE_LOCALE…`, `FICHE_DEMARRAGE_T5_7…`, `PASSATION_AGENT_IA…`, `PLAN_SAUVEGARDE_RESTAURATION_T0_6…`, `PROMPT_REPRISE_KILO_CODE_FREEBUFF…`, `PROPOSITION_PERIMETRES_ACTEUR_MARCHE…`, `RAPPORT_TEST_T0_6…`) |
 | Clôture sécurité locale | preuves T-0.6 + `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md` | **`DONE_LOCAL`** : chaîne dump → chiffrement → vérification → restauration prouvée ; **opérations de production toujours ouvertes** (dump prod, restauration de ce dump, copie hors site, passphrase séparée) |
-| `HEAD` local | `git log -1` | **`75d13ce`** — commit documentaire **local non poussé** ; `origin/main` = `28acd21` (divergence 0 / 1) |
+| `HEAD` local | `git log -1` | **`6318888`** — documentation poussée ; `origin/main` = `6318888` (divergence 0 / 0) ; T-5.7 reste **non commité** (autorisation requise) |
 | Sauvegarde du code | archives chiffrées hors dépôt | v1 `c34fcce9…` · v2 `34d27093…` · **v3 `c22ae442…`** |
 | Code déployé en production | `/srv/veille` | `408b6dc` — **antérieur** au HEAD local |
 | Schéma | `backend/prisma/schema.prisma` | 1 013 lignes, `RawItem @@unique([project_id, hash])` |
-| Migrations locales | `backend/prisma/migrations` | **16** dossiers |
+| Migrations locales | `backend/prisma/migrations` | **17** dossiers (17 appliqués en local ; dont `20261210120000_t5_10_information_tags_and_evidence_offsets`) |
 | Migrations production | `_prisma_migrations` | **11** appliquées, **5** en attente |
 
 ---
@@ -156,8 +346,8 @@ sur disque dans le conteneur.
 | T-4.1 | Nettoyage HTML | ✅ `DONE` | `processing.service.ts` (`cheerio`) | — | — |
 | T-4.2 | Détection de langue | 🟡 `PARTIAL` | `detectLanguage` heuristique ; `language = 'und'` par défaut | — | Étude `franc`/`cld` |
 | T-4.3 | Normalisation dates/métadonnées | 🟡 `PARTIAL` | champs stockés, pas de normalisation systématique | — | Règles par source |
-| T-4.4 | Documents vides/incomplets | ⬜ `TODO` | — | T-4.1 | Seuils + statut `SKIPPED` |
-| T-4.5 | Quasi-doublons | ⬜ `TODO` | Aucun `jaccard`/`levenshtein`/`fuzzy` | T-0.1 | Similarité sur titre + empreinte |
+| T-4.4 | Documents vides/incomplets | ✅ `DONE` (local, validé lot contrôlé) | `processing/content-quality.ts` (`EMPTY`/`TITLE_ONLY`/`TOO_SHORT`/`BOILERPLATE`/`EXTRACTION_FAILED`, `t4.4-v1`) ; lot E2E : 2 `SKIPPED` (`TITLE_ONLY` + `EXTRACTION_FAILED`) avec `error_message` et `metadata.content_quality` | T-4.1 | Lot réel web/PDF |
+| T-4.5 | Quasi-doublons | ✅ `DONE` (local, validé lot contrôlé) | `processing/near-duplicate.ts` (exact, Jaccard shingles/titres, `t4.5-v1`) ; lot E2E : `SUSPECTED` 0,844 `CONTENT_SHINGLE`, aucune suppression | T-0.1 | Arbitrer quasi-doublon → `REVIEW` ? |
 | T-4.6 | Traçabilité des transformations | 🟡 `PARTIAL` | `metadata`, `processing_status`, `error_message` | — | Journal de transformations |
 | T-4.7 | Conservation de l'original | 🟡 `PARTIAL` | `content_raw` conservé ; fichier non garanti | T-3.2 | Stockage objet |
 
@@ -173,16 +363,20 @@ sur disque dans le conteneur.
 | T-5.4 | Schéma de qualification | P3.1 | ✅ `DONE` (local) | migration `20261204170000_p3_qualification_schema` ; `P3_1_AUDIT_POST_MIGRATION…` | — | Inclure dans T-0.3 |
 | T-5.5 | Backfill `ProjectKeyword` | P3.2 | ✅ `DONE` (local) | `P3_2_BACKFILL…` : 6 créés, idempotent | T-5.4 | — |
 | T-5.6 | Moteur de qualification | P3.3 | ✅ `DONE` (local) | `qualification/`, 9 suites / 28 tests | T-5.4 | — |
-| T-5.7 | API + UI de qualification | P3.4 | ⬜ `TODO` | Aucun controller `qualification` ; aucun écran | T-5.6 | **Prochaine grande tâche** — fiche : `FICHE_DEMARRAGE_T5_7_QUALIFICATION_API_UI.md` |
+| T-5.7 | API + UI de qualification | P3.4 | ✅ `DONE` (local) | `qualification.controller.ts` + `qualification.view.ts` + `qualification.dto.ts` ; écran `ProjectQualificationsPage` ; 22 tests (`10-api`, `11-module`, `12-http`) ; `tsc`/build 0 ; 122/122 backend | T-5.6 | Inclure dans la prochaine publication (aucune migration) |
 | T-5.8 | CRAAP | P8 | ⬜ `TODO` | Aucun modèle `CraapEvaluation` | T-5.2 | Concevoir après T-6.2 |
-| T-5.9 | Deux prompts + `ProjectContext` | P4 | ⬜ `TODO` | `enrichment.prompt.ts` unique, centré hypothèse | T-5.7 | — |
-| T-5.10 | Extraction par paragraphe + étiquetage | P9 | ⬜ `TODO` | — | T-5.9 | — |
-| T-5.11 | Branchement réel dans le pipeline | P1-4 | ⬜ `TODO` | `QualificationService` **jamais injecté** hors module | T-5.7 | Injecter après `ProcessedItem` |
-| T-5.12 | Pays configurables | P1-5 | ⬜ `TODO` | 24 pays dans `geo-matcher.ts` | T-5.4 | Lire `ProjectPerimeter` |
+| T-5.9 | Deux prompts + `ProjectContext` | P4 | ✅ `DONE` (local) | `project-context.service.ts` + `project-context.types.ts` (contexte par projet, une requête imbriquée, sérialisation) ; `prompt-templates/factual-extraction.prompt.ts` (étage 1) + `strategic-analysis.prompt.ts` (étage 2) ; `two-stage-schema.ts` (validateurs croisés, mapping persistable) ; `quote-verification.ts` (citation exacte) ; `ai-enrichment.service.ts` (flux 2 étages, contexte par job, `hypothesis_id` vérifié, aucun appel étage 2 sans fait vérifié) ; 48 tests T-5.9 sur 5 suites (`project-context`, `factual-extraction`, `strategic-analysis`, `two-stage-flow`, `ai-enrichment.two-stage`) ; 186/186 backend | T-5.7 | Inclure dans la prochaine publication (aucune migration) |
+| T-5.10 | Extraction par paragraphe + étiquetage | P9 | ✅ `DONE` (local) | **Fait** : `common/quote-range.ts` (citation exacte + offsets) + `common/paragraph-index.ts` (segmentation, hash, lecture défensive, recalcul pour documents existants, `locateQuoteInParagraphs`) ; `processing.service.ts` (nettoyage HTML par blocs, index `metadata.paragraphs`, `getParagraphs`, `locateQuote`) ; `processing.controller.ts` (2 routes scoping projet) ; `ai-enrichment.service.ts` (paragraphe des citations vérifiées dans `raw_response` + offsets `Evidence` persistés) ; **migration `20261210120000_t5_10_information_tags_and_evidence_offsets` APPLIQUÉE en local** (précontrôle read-only + sauvegarde restaurée-vérifiée) : `TagDimension`/`TagSource`/`TagTargetType`, `ProjectTagDefinition`, `InformationTag` (FK composites projet), offsets `Evidence`, CHECK métier ; **câblage** `tagging/tagging.service.ts` + `tagging/tagging.controller.ts` (définitions par projet, amorçage convention, valeur/alias, validation analyste, offsets) ; **37 suites / 276 tests** dont 12 tests d'intégration réels (isolation, FK composites, CHECK, offsets) ; `tsc`/builds 0 | T-5.9 | T-5.8 |
+| T-5.11 | Branchement réel dans le pipeline | P1-4 | ✅ `DONE` (local) | `ProcessingService` injecte `QualificationService` ; `qualifyDocument(projectId, id, 'COLLECTION')` après persistance `DONE`, try/catch isolé ; `processing.module.ts` importe `QualificationModule` ; 6 unitaires + 5 intégration + 1 câblage Nest ; 134/134 backend | T-5.7 | Inclure dans la prochaine publication (aucune migration) |
+| T-5.12 | Pays configurables | P1-5 | ✅ `DONE` (local), vérifié | `geo-reference.ts` (défaut générique + parsing/normalisation) ; `qualification-config.ts` lit `geo_reference_terms` (projet) et l'inclut snapshot/hash ; `geo-matcher.ts` paramétré ; `ENGINE_VERSION`/`CONFIG_SCHEMA_VERSION` = 2 ; tests `06` (e,f,g,h) + `09` (e) ; `src/qualification` 12 suites/54 tests PASS ; passation `PASSATION_T-5.12_OPENCODE.md` (vérification **CONFORME** le 2026-12-10) | T-5.4 | T-5.10 |
+| T-5.13 | CRUD de configuration (`ProjectKeyword`, `Competitor`) + UI | P3.5 | ✅ `DONE` (local) | `qualification/configuration/` : `project-configuration.service.ts` + `project-configuration.controller.ts` (9 routes scopées), DTO explicites (aucune dépendance nouvelle), normalisation serveur, unicité `(project_id, normalized_phrase, group, language)` / `(project_id, normalized_name)` → `409`, hors projet → `404`, corps vide → `400` ; version `qualification_config_version` incrémentée dans la transaction, sans re-qualification implicite ; UI `ProjectQualificationConfigPage` + liens fiche/revue ; **30 tests** (16 unitaires, 13 HTTP réels, 1 E2E `REVIEW → EXCLUDE`) ; `tsc` 0 ; `tsc -b` + `vite build` OK ; **46 suites / 356 tests PASS** | T-5.4, T-5.7 | Arbitrages métier puis validation navigateur |
 
-**Preuve du non-branchement** : `grep -rn "QualificationService" backend/src` ne
-retourne que le module et les tests. `DocumentQualification` n'est écrit que par
-`qualification.service.ts`, lui-même jamais appelé par le pipeline.
+**Preuve du branchement** : `grep -rn "QualificationService" backend/src` retourne
+désormais, outre le module et les tests, `processing/processing.service.ts` (champ
+injecté dans le constructeur + appel `qualifyDocument`). `ProcessingModule` importe
+`QualificationModule` (aucune dépendance circulaire). `DocumentQualification` est
+écrit par `qualification.service.ts` à l'issue de chaque collecte/traitement réel,
+puis lu par l'API T-5.7.
 
 ---
 
@@ -191,7 +385,7 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | ID | Tâche | Alias | Statut | Preuve | Dépendance | Prochaine action |
 |---|---|---|---|---|---|---|
 | T-6.1 | Audit des scores existants | — | 🟡 `PARTIAL` | `enrichment-schema.ts` (relevance/confidence/sentiment) ; docs formules | — | Formaliser les seuils |
-| T-6.2 | Taux de bruit | P7 | ⬜ `TODO` | Aucun modèle/indicateur de bruit | T-5.7 | Concevoir statuts + raisons |
+| T-6.2 | Taux de bruit | P7 | ✅ `DONE` (local, validé lot contrôlé) | `noise/` (`computeNoise` pur + `GET /projects/:id/noise-stats` + 4 tests contrôleur), `advertisement.ts`, motifs et erreurs techniques séparées ; lot E2E : `noise.total=7/9`, `rate=0.7778`, `technical=0` ; UI `ProjectNoisePage` (Freebuff) | T-5.7 | Lot réel + validation navigateur |
 | T-6.3 | Importance / nouveauté / urgence | — | ⬜ `TODO` | — | T-6.2 | — |
 | T-6.4 | Criticité `P × I` (5×5) | — | ⬜ `TODO` | — | T-6.3 | — |
 | T-6.5 | Opportunité / menace / signaux | — | 🟡 `PARTIAL` | `weak-signal.service.ts`, `trend-detection.service.ts` | — | Sourcer les signaux |
@@ -297,6 +491,7 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | `P3.2` | backfill mots-clés | T-5.5 |
 | `P3.3` | moteur de qualification | T-5.6 |
 | `P3.4` | API + UI qualification | T-5.7 |
+| `P3.5` | CRUD de configuration (mots-clés, concurrents) | T-5.13 |
 | `P1-4` | branchement pipeline | T-5.11 |
 | `P1-5` | pays configurables | T-5.12 |
 | `P4` | deux prompts + `ProjectContext` | T-5.9 |
@@ -338,6 +533,17 @@ retourne que le module et les tests. `DocumentQualification` n'est écrit que pa
 | 2026-12-08 | **Décision humaine T-0.10 : scénario A** | T-0.10 `DONE` | Le décideur **valide officiellement A** (les 5 migrations ensemble, fenêtre de maintenance contrôlée) ; ADR-011 passe à **`ACCEPTÉE`** (périmètre tranché) ; **exécution toujours `NO-GO`** jusqu'aux prérequis P1/P4/P5/P6/P8 ; aucune action prod ; docs locales non commitées |
 | 2026-12-08 | **Clôture de la sécurité locale** | `T-0.6` **`DONE_LOCAL`** (local uniquement) | Vérification des preuves existantes, sans rejouer les tests : rapport T-0.6 et plan §8 concordants (critères 1–4, 6–7, 9–10 satisfaits ; 5 et 8 ouverts). Rapport de passation `CLOTURE_SECURITE_LOCALE_REPRISE_FONCTIONNELLE_2026-12-08.md` : clôture locale, reste **production** (dump prod, restauration de ce dump, égalité des comptes, copie hors site, passphrase séparée). Aucune action prod, aucune migration, aucun commit/push, aucun code modifié. |
 | 2026-12-08 | **T-0.6 — test local complet sauvegarde chiffrée + restauration** | T-0.6 `PARTIAL` (local prouvé) | Sur `veille_db` uniquement : passphrase créée (`600`, sur décision utilisateur) ; dump `-Fc` **192 148 octets** ; archive **GPG AES-256 104 891 octets**, SHA-256 des deux vérifié ; déchiffrement **identique octet à octet** ; mauvaise passphrase rejetée ; restauration en base jetable `veille_restore_test_*` **validée** (459 lignes, **61 lignes de rapport identiques**, doublons 0, migration échouée 0) ; base **supprimée après validation** ; test négatif (archive tronquée) → base **conservée** pour diagnostic ; `veille_db` **inchangée**. Deux défauts corrigés : manifeste `.gpg` et suppression d'une base non validée. Rapport `RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md`. **Aucun accès prod, aucune migration, aucun conteneur arrêté, aucune donnée modifiée, aucun commit/push.** |
+| 2026-12-09 | **T-5.7 — API + UI de qualification** | T-5.7 `DONE` (local) | API scopée projet : liste filtrée/paginée, `summary`, détail + historique, dernière décision, `qualify` unitaire, `run` borné (obsolètes ou forcé). Autorisations via `OrgAccessService` (lecture vs écriture) ; isolation inter-projets testée. UI `/projects/:id/qualifications` : compteurs, filtres KEEP/REVIEW/EXCLUDE + géo + recherche, tableau, panneau détail (scores, motifs, correspondances, historique, re-qualification), origines manuelle/reconfiguration/pipeline. **Aucune migration.** Preuves : 22 nouveaux tests (`10-api` : 5 unitaires + 11 intégration ; `11-module` : câblage Nest ; `12-http` : 5 requêtes HTTP réelles avec 401/403/400/200/201), 28 tests T-5.6 intacts, **24 suites / 122 tests OK**, `tsc` backend/frontend 0, `nest build` OK, `vite build` OK. Aucun commit/push. |
+| 2026-12-10 | **T-5.10 — extraction par paragraphe + traçabilité** | T-5.10 `PARTIEL` (local) | Nettoyage HTML par blocs (frontières `<p>`/`<br>` conservées) ; index `ProcessedItem.metadata.paragraphs` (offset absolus, version, hash) ; recalcul à la volée des documents existants ; citation vérifiée mot pour mot → paragraphe (`charStart`/`charEnd`, `pageNumber = null`) ; API lecture `paragraphs` + `locate` scopée projet ; paragraphe des citations persisté dans `EnrichedItem.raw_response`. **Aucune migration.** 30 nouveaux tests ; **34 suites / 217 tests PASS** ; intégration T-5.11 5/5 ; `tsc` backend/frontend 0 ; `nest build` + `vite build` OK. Reste P9 : tables d'étiquetage (`InformationTag`, `ProjectTagDefinition`) et offsets sur `Evidence` — migration à autoriser. Aucun commit/push. |
+| 2026-12-10 | **T-5.10 — préparation de la migration additive** | T-5.10 `PARTIEL` (local) — migration **préparée, non appliquée** | Schéma : `TagDimension` (8), `TagSource`, `TagTargetType`, `ProjectTagDefinition`, `InformationTag`, offsets `Evidence`. Isolation par FK composites `(project_id, evidence_id) → Evidence(project_id, id)` et `(project_id, definition_id, dimension) → ProjectTagDefinition(project_id, id, dimension)` ; `Evidence @@unique([project_id, id])` ; unicité d'étiquette et de définition ; index projet/dimension et projet/valeur ; CHECK confiance, ATTACHMENT, LLM ≠ validation, offsets cohérents, page ≥ 1. Migration `20261210120000_t5_10_information_tags_and_evidence_offsets` générée **hors ligne** (`migrate diff --script`) — **jamais exécutée** ; aucune base modifiée. Module pur `tag-rules.ts` + 47 tests (`tag-rules`, `tag-schema`) ; **36 suites / 264 tests PASS** ; `tsc` backend/frontend 0 ; `nest build` + `vite build` OK. Aucun commit/push. |
+| 2026-12-11 | **P7/P8 — intégration frontend** | UI locale (non validée sur lot) | Trois écrans connectés aux API existantes, sans endpoint ni migration nouveaux : `/projects/:id/noise` (cartes documents vus / taux / traités / erreurs techniques, 5 catégories, motifs, tableau par lot, formule `t6.2-v1`, filtres lot + période, états chargement/erreur/vide) ; `/projects/:id/sources` (registre A–E, recherche/filtre, détail + justification + historique, vérification d'un domaine avec `UNKNOWN` explicite, dérogation projet en écriture) ; `/projects/:id/tags` (amorçage convention, ajout valeur/alias/catégorie, suppression des valeurs non système). Liens ajoutés dans `ProjectDetailPage` et `ProjectQualificationsPage`. `tsc -b` + `vite build` **OK**. Non exercé dans un navigateur ni sur un lot réel ; mots-clés REQUIRED/EXCLUDED et concurrents sans API d'écriture, donc non éditables. Aucun commit/push. |
+| 2026-12-11 | **Audit lecture seule + vérification P7 après implémentation** | T-4.4/T-4.5/T-6.2 `LOCAL` (non validés) | Code P7 ajouté après la première rédaction de l'audit : `content-quality.ts`, `near-duplicate.ts`, `advertisement.ts`, `noise/` (calculateur pur + API `noise-stats`). Vérifications : 5 suites pures **53/53 PASS**, `tsc` 0, `jest --listTests` = 42 suites ; SQL lecture seule : 17 migrations, 1 qualification `MANUAL` (`config_version=1`), 25 `ProcessedItem` `DONE` dont **0** avec `content_quality`/`duplicate`/`advertisement`/`paragraphs`, 0 `SKIPPED`, 6 mots-clés tous `CONTEXT`, 0 concurrent, 0 définition/étiquette. Anomalies consignées : PDF par plan non converti en texte, erreurs web avalées, `fetchAsRss` stub, aucune UI bruit/tags. Aucune base modifiée, aucun commit/push. |
+| 2026-12-11 | **T-5.10 — application locale de la migration + câblage métier** | T-5.10 `DONE` (local) | **Cible confirmée locale** : `veille-db-1` (compose `veille`), Postgres 15, publiée uniquement sur `127.0.0.1:5434` ; précontrôle read-only (0 preuve orpheline, 0 doublon `(project_id,id)`, 16 migrations appliquées). **Sauvegarde** `pg_dump -Fc` (192 465 o, SHA-256 vérifié) **restaurée dans une base jetable** (comptages identiques : Evidence 4, Project 1, EnrichedItem 25, ProcessedItem 25) puis base jetable supprimée. **Migration appliquée par `prisma migrate deploy`** (seule migration en attente), jamais `migrate dev/reset`. Post-application : 2 tables, 3 enums, 4 colonnes nullables, 12 index, 4 FK, 8 CHECK ; **données préservées** (Evidence 4 dont 4 offsets NULL, EnrichedItem 25, Project 1, nouvelles tables 0). **Câblage** : `TaggingService` + `TaggingController` (définitions par projet, amorçage convention idempotent, valeur/alias, validation analyste, offsets) et `ai-enrichment.service.ts` (offsets des citations vérifiées). **37 suites / 276 tests PASS** dont 12 d'intégration DB (isolation, FK composites, CHECK, offsets, historique NULL) ; `tsc` backend/frontend 0 ; `nest build` + `vite build` OK. Aucune prod, aucun commit/push. |
+| 2026-12-12 | **P7 — validation E2E du pipeline sur lot contrôlé** | T-4.4, T-4.5, T-6.2 `DONE` (local, lot contrôlé) | Script `backend/scripts/p7-e2e-controlled-batch.ts` (serveur HTTP RSS local, projet isolé `p7e2e-*`) : collecte 8 documents + 1 doublon exact, 2 `SKIPPED` (`TITLE_ONLY`, `EXTRACTION_FAILED`), 1 quasi-doublon `SUSPECTED` 0,844 `CONTENT_SHINGLE`, 1 publicité détectée, qualification `COLLECTION` 6/6 (`KEEP=2`, `REVIEW=3`, `EXCLUDE=1`), bruit `documents_seen=9`, `noise.total=7`, `rate=0.7778`, `technical=0` ; **18/18 contrôles**. Nouveau `noise.controller.spec.ts` (4 tests). `src/noise` 22/22, backend **43 suites / 326 tests PASS**, `tsc` 0, `tsc -b` + `vite build` OK. Fixtures supprimées : `Project=1`, `p7e2e-*` = 0. Aucune migration, aucun commit/push, fichiers Freebuff préservés. Rapport : `docs/RAPPORT_VALIDATION_PIPELINE_ET_FINALISATION_P7.md`. |
+| 2026-12-12 | **T-5.13 — CRUD de configuration de qualification + UI** | T-5.13 `DONE` (local) | `qualification/configuration/` (service + contrôleur, 9 routes scopées) et DTO explicites (pas de `PartialType`, aucune dépendance nouvelle). **Normalisation serveur** de la phrase/nom (`normalizeForMatch`) ; unicité `(project_id, normalized_phrase, group, language)` et `(project_id, normalized_name)` → `409` ; ressource d'un autre projet → `404` ; corps de `PATCH` vide → `400`. **Chaque mutation incrémente `Project.qualification_config_version` dans la même transaction** ; aucune re-qualification implicite. `DELETE` = suppression réelle (snapshots de décision intacts) ; `PATCH is_active=false` = désactivation. UI `/projects/:id/qualification-config` : carte résumé (version, hash, compteurs), tableaux REQUIRED/CONTEXT/EXCLUDED, formulaire ajout/édition, activation/désactivation, suppression confirmée, bouton « Relancer la qualification » (`onlyStale`), liens depuis la fiche projet et l'écran de revue. **Preuves** : 16 unitaires + 13 HTTP réels (403 étranger, 403 `LECTEUR` en écriture, 404 inter-projets, 409 doublon, 400 validation/filtre) + **1 E2E de re-qualification** (document `REVIEW` → ajout `EXCLUDED` → nouvelle décision `EXCLUDE`, `config_hash` différent, `supersedes_id`, puis idempotence) ; `tsc` 0 ; `tsc -b` + `vite build` OK ; **46 suites / 356 tests backend PASS**. **Aucune migration**, aucun commit/push. |
+| 2026-12-13 | **Vérification indépendante du durcissement sécurité Freebuff** | Sécurité V1–V15/V21/V22 `DONE` (local, non commité) | Rejeu complet : `npx tsc --noEmit` 0, **52 suites / 393 tests PASS**, `tsc -b` + `vite build` OK. **Preuve runtime des cookies** sur serveur réel (`dist/main.js`, base locale) : `POST /auth/login` → **201**, `Set-Cookie` `va_at` (Path `/`, 24 h) et `va_rt` (Path `/api/auth`, 7 j) `HttpOnly; SameSite=Lax`, `va_csrf` lisible ; corps **sans jeton** ; `GET /auth/me` par cookie → 200 ; `POST /auth/refresh` par cookie → 201 ; mutation sans CSRF → **403** ; logout avec CSRF → cookies effacés ; refresh avec jeton révoqué → **401**. **Correction build** : `tsconfig.build.json` exclut `scripts/`, donc `dist/main.js` est produit (aligné sur `Dockerfile`/`start:prod`). Fixture de preuve supprimée (`User=2`, base inchangée). Aucun commit/push. |
+| 2026-12-13 | **Audit de généricité + fixtures neutres** | Généricité `DONE` (local) | Aucun mot-clé/concurrent/secteur/périmètre par défaut dans le code produit (seuls les CRUD utilisateur créent ces lignes ; aucun seed). Fixtures `Hôtellerie Durable` neutralisées en `Évaluation Qualitative` dans `project-configuration.service.spec.ts` et `.http.spec.ts` (normalisation, alias, doublon) ; commentaire de `text-normalize.ts` neutralisé. Isolation inter-projets déjà couverte (`404` sur ressource d'un autre projet, `403` étranger/`LECTEUR` en écriture). Suites configuration **30/30 PASS**, `tsc` 0, suite complète **52/393 PASS**. Prompt suivant écrit : `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`. Aucun commit/push. |
+| 2026-12-13 | **Validation navigateur des cookies + 2 régressions corrigées** | Session cookies `DONE` (local, navigateur) | Parcours réel (chrome-devtools, backend `dist/main.js` `:3100` + Vite `:5173`) : login → `/dashboard` ; `localStorage` = `["dashboard-widgets"]`, `sessionStorage` vide, `document.cookie` = `va_csrf` seul, **aucun motif JWT** dans les stockages ; F5 conserve la session (`/auth/me` 200) ; `refresh` 201 (rotation CSRF) ; `logout` 403 sans CSRF / 201 avec CSRF puis `/auth/me` 401 et cookie vide. Admin : `/admin` accessible, `/api/admin/dashboard` 200 ; après déconnexion admin, dashboard 403, session utilisateur toujours 200. **2 régressions corrigées + testées** : (1) `va_admin` jamais lu par `JwtStrategy` (`/admin` 403) → `extractSessionToken` privilégie `va_admin` sur `/admin` avec repli (`jwt-cookie-selection.spec.ts`, 5 tests) ; (2) cookie admin résiduel bloquait `POST /auth/login` (403 faute de CSRF lisible) → `CSRF_EXEMPT_PATHS`/`isCsrfExempt()` (`auth-session.http.spec.ts`, +3 tests). Fixtures navigateur supprimées. **53 suites / 402 tests PASS**, `tsc` backend 0, `tsc -b` frontend 0, `dist/main.js` présent. Aucun commit/push. |
 
 ---
 
@@ -352,25 +558,62 @@ production inchangée.
 sous conditions ; ADR-011 `ACCEPTÉE`. L'**exécution des migrations reste `NO-GO`**
 jusqu'aux prérequis P1–P9 de `ANALYSE_T0_10_ARBITRAGE_MIGRATIONS_2026-12-08.md`.
 
-Tâche en cours : **`T-0.6` `PARTIAL`** — chaîne **prouvée en local** le
-2026-12-08 (`RAPPORT_TEST_T0_6_SAUVEGARDE_RESTAURATION_2026-12-08.md`) : dump
-`-Fc` chiffré GPG, SHA-256, déchiffrement identique, restauration en base jetable
-validée (459 lignes, 0 écart), base supprimée après contrôle, conservation
-prouvée en cas d'échec. Aucune connexion ni commande sur la production.
+Tâche suivante (locale) : ~~rendre la configuration de qualification éditable
+(CRUD `ProjectKeyword` REQUIRED/CONTEXT/EXCLUDED et `Competitor`)~~ ✅ **fait le
+2026-12-12 (`T-5.13`, local)** ; ~~arbitrer deux règles métier~~ ✅ **tranché le
+2026-12-12** (hors périmètre géographique seul ⇒ `REVIEW` ; quasi-doublon
+`SUSPECTED` conservé ⇒ `REVIEW`, `ENGINE_VERSION = 3`) ; ~~valider la session
+dans un navigateur~~ ✅ **fait le 2026-12-13** (cookies `HttpOnly`, aucun jeton
+en stockage, F5, refresh/logout, `/admin`, 2 régressions corrigées) ; puis
+**valider P7 sur un lot réel** (web hétérogène + PDF) avant `T-5.8` (CRAAP,
+repli explicite `UNKNOWN`). P7
+(`T-4.4`, `T-4.5`, `T-6.2`) est désormais **prouvé de bout en bout sur un lot
+contrôlé local** (18/18 contrôles, 6 décisions `COLLECTION`, bruit `7/9`) : il
+n'y a plus rien à réécrire côté détection/mesure. Détail et preuves :
+`docs/RAPPORT_VALIDATION_PIPELINE_ET_FINALISATION_P7.md` et
+`docs/AUDIT_PROCHAINES_ETAPES_VEILLEAI.md` (§14). `T-5.10` est **terminé en local** : la migration additive a
+été appliquée le 2026-12-11 sur la base locale uniquement, après sauvegarde
+restaurée-vérifiée, et le backend écrit désormais les étiquettes
+(`InformationTag`/`ProjectTagDefinition`) et les offsets `Evidence`. Le LLM
+propose, le backend vérifie, l'analyste valide ; l'isolation multi-projets est
+garantie par les FK composites et testée en intégration. Aucun modèle parallèle
+en JSON.
 
-Restent à faire pour clore T-0.6 : dump **de production** rapatrié et vérifié,
-restauration de **ce** dump, égalité des comptes prod, copie hors machine.
+Restent **bloquées sur la production** (hors de cette série locale) : `T-0.3`
+(fenêtre de maintenance/migrations), `T-0.9` (volume uploads), et la clôture
+**production** de `T-0.6` (dump prod, restauration de ce dump, égalité des
+comptes, copie hors site).
 
-Après validation de T-0.6, l'ordre est :
+Ordre local retenu après T-5.11 :
 
-1. **`T-0.3`** — fenêtre de maintenance production (API/scheduler arrêtés,
-   `migrate deploy`, contrôle index et `_prisma_migrations`) — scénario A.
-2. **`T-0.9`** — volume de persistance des uploads + sauvegarde de l'existant
-   (prérequis P4).
-3. **`T-5.7`** — API + UI de qualification `KEEP`/`REVIEW`/`EXCLUDE`, en local.
-4. **`T-5.11`** — branchement réel du moteur dans le pipeline, **étape distincte**
-   de T-5.7 (vérifier que `DocumentQualification` est effectivement alimenté).
-5. **`T-5.12`** — périmètre géographique configurable (`ProjectPerimeter`).
+1. ~~**`T-5.11`** — injection du moteur dans le pipeline~~ ✅ fait le 2026-12-09 :
+   `DocumentQualification` est alimenté par le traitement réel, décision
+   `COLLECTION`, idempotent, erreurs isolées.
+2. ~~**`T-5.9`** — deux prompts + `ProjectContext`~~ ✅ fait le 2026-12-09 :
+   contexte par projet, extraction factuelle + analyse stratégique validées,
+   citations vérifiées avant l'étage 2.
+3. ~~**`T-5.12`** — pays configurables via `ProjectPerimeter`~~ ✅ fait le
+   2026-12-09 : référentiel `geo_reference_terms` par projet, sans migration ;
+   **vérifié indépendamment le 2026-12-10 (CONFORME)**.
+4. ~~**`T-5.10`** — extraction par paragraphe et étiquetage~~ ✅ **fait en local
+   le 2026-12-11** : offsets et traçabilité citation → paragraphe, documents
+   existants préservés, migration additive **appliquée localement** après
+   sauvegarde restaurée-vérifiée, câblage `TaggingService`/`TaggingController`
+   + offsets `Evidence`, 12 tests d'intégration DB.
+5. ~~**`T-5.13`** — CRUD de configuration de qualification~~ ✅ **fait en local
+   le 2026-12-12** : 9 routes scopées, normalisation et unicité serveur, version
+   de configuration incrémentée par transaction, UI dédiée, preuve de
+   re-qualification `REVIEW → EXCLUDE` ; 30 tests, aucune migration.
+6. **Sécurité Freebuff vérifiée en runtime (2026-12-13)** : cookies `HttpOnly`
+   prouvés sur serveur réel, CSRF, logout/révocation ; `dist/main.js` corrigé
+   pour le conteneur. **Session validée au navigateur** le 2026-12-13 : aucun
+   jeton en stockage, F5/refresh/logout OK, `/admin` opérationnel ; deux
+   régressions cookies corrigées et testées (`va_admin`, exemption CSRF).
+   **Généricité vérifiée** : aucun défaut métier, fixtures
+   neutres, isolation inter-projets testée. Le prochain lot d'amélioration de
+   l'existant est défini dans `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`
+   (filtres backend, alertes `success/warning/error`, messages clairs,
+   réglages plateforme).
 
 **Interdits maintenus jusqu'à nouvelle autorisation** : migration production,
 collecte production, backfill, déploiement, commit/push de code non autorisé,
@@ -382,6 +625,67 @@ toute action sur la base de production.
 |---|---|
 | `PASSATION_AGENT_IA_VEILLEAI.md` | contexte, état réel, garde-fous, backlog priorisé, incohérences constatées, points non vérifiés |
 | `PROMPT_REPRISE_KILO_CODE_FREEBUFF.md` | prompt autonome copiable (version longue + variante courte) |
+| `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md` | **prompt actif** du prochain lot (filtres backend, alertes `success/warning/error`, messages clairs, réglages plateforme) ; remplace le précédent pour ce lot |
 | `FICHE_DEMARRAGE_T5_7_QUALIFICATION_API_UI.md` | fiche complète T-5.7 (routes, règles, cas limites, tests, critères, risques) |
+| `PASSATION_T-5.12_OPENCODE.md` | vérification indépendante T-5.12 (**CONFORME**), limites et preuves |
+| `PASSATION_T-5.10_OPENCODE.md` | volet paragraphes/offsets/traçabilité, tests réels, limites, migration P9 à autoriser |
+| `MIGRATION_T-5.10_INFORMATION_TAGS_PREPARATION.md` | schéma, SQL, impacts données, isolation, vérifications ; **application locale du 2026-12-11** et câblage consignés |
 
-Ces trois documents sont **non commités** ; leur publication exige une autorisation.
+Ces documents sont **non commités** ; leur publication exige une autorisation.
+
+---
+
+## 9. Sécurité — session du 2026-12-12, vérifiée en runtime le 2026-12-13
+
+**Statut :** local, non commité. **402/402 tests backend** (53 suites), `tsc`
+frontend OK, `nest build` OK (`dist/main.js`), `vite build` OK.
+
+| Sujet | État |
+|---|---|
+| Secret JWT | **Inchangé** ; aucun repli en code ; échec au démarrage si absent |
+| Session | Cookies `HttpOnly` (`va_at`, `va_rt`, `va_admin`) + CSRF double soumission. **Vérifié en HTTP réel et en navigateur le 2026-12-13** : `login` 201, `va_at`/`va_rt` `HttpOnly; SameSite=Lax`, corps sans jeton, `me` 200, `refresh` 201 ; `localStorage`/`sessionStorage` sans jeton, F5 conserve la session |
+| Déconnexion | Révoque le refresh token côté serveur puis efface les cookies. **Vérifié** : mutation sans CSRF 403, logout avec CSRF efface les 3 cookies, refresh révoqué 401 |
+| Suspension | Refusée au refresh et au JWT (cache 30 s) |
+| Super-admin | Identifiants d'environnement ; refus total en production sans configuration ; route limitée à 5/min |
+| Rapports | HTML échappé (fin du XSS stocké) |
+| Codes d'invitation | Retirés de `login` et `/auth/me` |
+| `api_key` des sources | Masquée dans les réponses |
+| `uploads/` | Plus de statique public : JWT + contrôle d'accès projet |
+| CORS | Liste blanche explicite, `credentials: true`, jamais `*` |
+| SSRF | URL privées et protocoles non HTTP refusés |
+
+**Non fait :** hash des refresh tokens (migration), CSP, rate limiting global,
+tests d'isolation inter-tenant, TLS sur le serveur.
+
+**Preuve runtime (2026-12-13).** Serveur réel `dist/main.js` sur base locale,
+fixture `cookie-proof@example.test` créée puis supprimée après le test :
+`POST /auth/login` → 201 avec `Set-Cookie: va_at=…; HttpOnly; SameSite=Lax`,
+`va_rt=…; Path=/api/auth; HttpOnly`, `va_csrf=…` (lisible) et un corps sans
+aucun jeton ; `GET /auth/me` par cookie → 200 ; `POST /auth/refresh` → 201
+(nouvelle paire) ; `POST /auth/logout` sans CSRF → 403 ; avec CSRF → 201 et
+cookies effacés (`Expires=1970`) ; refresh avec le jeton révoqué → 401.
+`secure` reste `false` (HTTP clair `:8080`) ; bascule
+`COOKIE_SECURE=true` + `TRUST_PROXY=true` derrière TLS.
+Base après test : `User=2`, `Project=1`, `ProjectKeyword=6`, `Competitor=0`,
+`DocumentQualification=1`, `ProcessedItem=25` — inchangée.
+
+**Preuve navigateur (2026-12-13).** Chrome piloté (chrome-devtools), backend
+`:3100` + Vite `:5173`, fixture `browser-proof2@example.test` supprimée après
+test : login → `/dashboard` ; `localStorage` = `["dashboard-widgets"]`,
+`sessionStorage` vide, `document.cookie` = `va_csrf` seul, **aucun motif JWT**
+dans les stockages ; F5 conserve la session (`/auth/me` 200) ; `refresh` 201 ;
+`logout` 403 sans CSRF / 201 avec CSRF puis `/auth/me` 401 et cookie vide.
+Admin : `/admin` accessible, `/api/admin/dashboard` 200 ; après déconnexion
+admin, dashboard 403 et session utilisateur toujours 200. **Deux régressions du
+passage aux cookies corrigées et testées** : `va_admin` non lu par `JwtStrategy`
+(correctif `extractSessionToken` + 5 tests), et login bloqué par un cookie admin
+résiduel (exemption CSRF des points d'entrée non authentifiés + 3 tests).
+**Limite** : rôle `LECTEUR` non rejoué au navigateur (projet individuel sans
+organisation) ; son couple lecture 200 / écriture 403 reste prouvé en HTTP.
+
+**Build.** `backend/tsconfig.build.json` exclut désormais `scripts/`, ce qui
+place `main.js` à la racine de `dist/` : `node dist/main` (Dockerfile) et
+`npm run start:prod` sont de nouveau valides. Preuve : démarrage Nest OK sur
+`PORT=3101`.
+
+Détail et preuves : `docs/AUDIT_SECURITE_ET_PLAN_CORRECTION_VEILLEAI.md`.

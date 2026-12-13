@@ -83,7 +83,7 @@ Fichier de référence : **`.env.dev.example`**. En développement, les scripts 
 |---|---|---|
 | `DATABASE_URL` | — | Connexion PostgreSQL (Prisma) |
 | `PORT` | `3000` | Port HTTP |
-| `JWT_SECRET` | `SECRET_KEY_SUPER_FORTE` | Clé de signature JWT |
+| `JWT_SECRET` | **aucun** (obligatoire, ≥ 32 caractères) | Clé de signature JWT — le démarrage échoue si absente, trop courte ou égale à un placeholder |
 | `FRONTEND_URL` | `http://localhost:5173` | Base des liens d'email |
 | `OLLAMA_URL` | `http://localhost:11434` | Serveur Ollama |
 | `OLLAMA_MODEL` | `mistral` | Modèle local |

@@ -2,7 +2,8 @@
 
 > **Date** : 2026-12-06 (mises à jour : 2026-12-07 `T-0.7` publié, CI verte ;
 > 2026-12-08 `T-0.10` clos — scénario **A** validé, exécution `NO-GO` ;
-> 2026-12-08 **sécurité locale close** — `T-0.6` `DONE_LOCAL`, reste la production)
+> 2026-12-08 **sécurité locale close** — `T-0.6` `DONE_LOCAL`, reste la production ;
+> 2026-12-09 **`T-5.7` livré en local** — API + UI de qualification, 122/122 tests)
 > **Statut** : document de référence (audit + planification). **Aucune tâche de cette
 > roadmap n'est autorisée par sa seule présence ici** : chaque exécution exige une
 > autorisation explicite et une tâche nommée.
@@ -70,7 +71,7 @@ Principes non négociables (repris de `PLAN_AMELIORATION_VEILLEAI.md`) :
 | **CH-2** | Authentification et sécurité des sessions | **P0** | — | 🟡 JWT durci, stockage frontend à refaire |
 | **CH-3** | Gestion documentaire et stockage | **P0/P1** | CH-0 | 🔴 uploads non persistés en prod |
 | **CH-4** | Prétraitement et qualité des données | P1 | CH-1, CH-3 | 🟡 nettoyage de base |
-| **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur prêt, non branché |
+| **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur + API/UI + branchement pipeline prêts (local) ; configuration éditable et bruit à faire |
 | **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🔴 quasi absent |
 | **CH-7** | Orchestration et intelligence augmentée | P2 | CH-5, CH-6 | 🔴 manuel |
 | **CH-8** | Diffusion et aide à la décision | P2 | CH-6, CH-7 | 🟡 insights/alertes/rapports existants |
@@ -170,11 +171,11 @@ multi-appareils révocable.
 | ID | Tâche | Prio | État |
 |---|---|---|---|
 | T-2.1 | Suppression du secret JWT de repli (`getJwtSecret()`) | P0 | ✅ |
-| T-2.2 | Sortir access/refresh tokens de `localStorage` | P0 | ⬜ todo |
-| T-2.3 | Cookies `HttpOnly` + `Secure` + `SameSite` | P0 | ⬜ todo |
-| T-2.4 | Rotation, révocation, déconnexion, hash des refresh tokens | P1 | 🟡 partiel |
-| T-2.5 | CSRF/XSRF + vérification Origin/Referer (si cookies) | P0 | ⬜ todo |
-| T-2.6 | Tests HTTP de sécurité des sessions | P1 | ⬜ todo |
+| T-2.2 | Sortir access/refresh tokens de `localStorage` | P0 | ✅ 2026-12-12 (frontend sans stockage de jeton) |
+| T-2.3 | Cookies `HttpOnly` + `Secure` + `SameSite` | P0 | ✅ code ; `Secure` désactivé faute de TLS (§7 du rapport) |
+| T-2.4 | Rotation, révocation, déconnexion, hash des refresh tokens | P1 | 🟡 rotation + révocation ✅ ; **hash en base non fait** (migration) |
+| T-2.5 | CSRF/XSRF + vérification Origin/Referer (si cookies) | P0 | ✅ double soumission `X-CSRF-Token` ; `Origin` non vérifiée |
+| T-2.6 | Tests HTTP de sécurité des sessions | P1 | 🟡 7 tests cookies/CSRF/refresh ; isolation inter-tenant toujours ouverte |
 | T-2.7 | Gestion multi-appareils | P3 | 🟡 partiel |
 
 **Constat d'audit** : `frontend/src/services/api.ts` lit et écrit
@@ -222,13 +223,16 @@ inutilisables ou redondants avant l'analyse coûteuse.
 | T-4.1 | Nettoyage HTML et caractères parasites (`cheerio`) | P1 | ✅ |
 | T-4.2 | Détection de langue | P1 | 🟡 partiel |
 | T-4.3 | Normalisation dates / métadonnées | P2 | 🟡 partiel |
-| T-4.4 | Détection documents vides / incomplets | P1 | ⬜ todo |
-| T-4.5 | Quasi-doublons (similarité, pas seulement le hash exact) | P1 | ⬜ todo |
+| T-4.4 | Détection documents vides / incomplets | P1 | ✅ local (validé sur lot contrôlé : 2 `SKIPPED` motivés) |
+| T-4.5 | Quasi-doublons (similarité, pas seulement le hash exact) | P1 | ✅ local (validé sur lot contrôlé : `SUSPECTED` 0,844) |
 | T-4.6 | Traçabilité des transformations | P2 | 🟡 partiel |
 | T-4.7 | Conservation systématique de l'original | P2 | 🟡 partiel |
 
-**Constat d'audit** : aucune fonction de similarité (`jaccard`, `levenshtein`,
-`fuzzy`) dans `backend/src` ; la langue est détectée par heuristique interne.
+**Constat d'audit (révisé 2026-12-12)** : `near-duplicate.ts` fournit Jaccard de
+shingles/titres et `content-quality.ts` classe vides/incomplets ; la langue est
+toujours détectée par heuristique interne. Les deux tâches sont **validées sur
+lot contrôlé local** (`SKIPPED` motivés, `SUSPECTED` 0,844), pas encore sur un
+lot réel web/PDF.
 
 ---
 
@@ -246,16 +250,96 @@ pipeline réel.
 | T-5.4 | Schéma de qualification (migration additive) | P3.1 | P1 | ✅ local |
 | T-5.5 | Backfill `ProjectKeyword` | P3.2 | P1 | ✅ local |
 | T-5.6 | Moteur de qualification + service append-only | P3.3 | P1 | ✅ local |
-| T-5.7 | API + UI de qualification, écran de revue, re-qualification | P3.4 | **P1** | ⬜ todo |
+| T-5.7 | API + UI de qualification, écran de revue, re-qualification | P3.4 | **P1** | ✅ local |
 | T-5.8 | CRAAP (source + contenu, repli `UNKNOWN`) | P8 | P2 | ⬜ todo |
-| T-5.9 | Deux prompts + `ProjectContext` (sortie JSON validée) | P4 | P1 | ⬜ todo |
-| T-5.10 | Extraction par paragraphe + étiquetage multi-dimensions | P9 | P2 | ⬜ todo |
-| T-5.11 | Branchement réel du moteur dans le pipeline (après `ProcessedItem`) | P1-4 | **P1** | ⬜ todo |
-| T-5.12 | Externaliser les 24 pays de `geo-matcher.ts` en configuration projet | P1-5 | P1 | ⬜ todo |
+| T-5.9 | Deux prompts + `ProjectContext` (sortie JSON validée) | P4 | P1 | ✅ local |
+| T-5.10 | Extraction par paragraphe + étiquetage multi-dimensions | P9 | P2 | ✅ local (migration appliquée + câblage métier) |
+| T-5.11 | Branchement réel du moteur dans le pipeline (après `ProcessedItem`) | P1-4 | **P1** | ✅ local |
+| T-5.12 | Externaliser les 24 pays de `geo-matcher.ts` en configuration projet | P1-5 | P1 | ✅ local |
+| T-5.13 | CRUD de configuration de qualification (`ProjectKeyword`, `Competitor`) + UI | P3.5 | **P1** | ✅ local (API + UI + preuve de re-qualification) |
 
-**Constat d'audit décisif** : `QualificationService` **n'est appelé nulle part** hors
-de son module ; aucune route `qualification` ; `DocumentQualification` n'est jamais
-écrit en dehors des tests. Le moteur existe, il n'est pas exploitable.
+**Constat après T-5.11 (2026-12-09)** : `QualificationService` est désormais appelé
+par le pipeline réel — `ProcessingService.processOneItem` qualifie chaque
+`ProcessedItem` persisté (`trigger = 'COLLECTION'`) après le traitement. Les
+décisions sont lisibles par l'API T-5.7, et la re-qualification manuelle reste
+disponible. **`T-5.9` est `DONE` (local), couverture finalisée le 2026-12-10** :
+`ProjectContext` par projet, Prompt 1 (extraction factuelle) → validation →
+vérification des citations → Prompt 2 (analyse stratégique sur les seuls faits
+vérifiés) → validation, sans migration ; 48 tests sur 5 suites (contexte, étage
+1, étage 2, flux, intégration), 186/186 backend. Un document sans fait vérifié
+ne déclenche aucun appel à l'étage 2 et produit `evidence_sufficient=false`.
+`T-5.8` (CRAAP) reste `TODO` : il qualifie la source/contenu, pas la chaîne
+contextuelle, donc il n'a pas bloqué T-5.9. **`T-5.12` est `DONE` (local) le 2026-12-09** : le
+référentiel « hors périmètre » est lu dans
+`Project.qualification_config.geo_reference_terms` (JSON, aucune migration),
+normalisé et intégré au `config_hash` ; défaut générique si absent. Le jalon J5
+est complété localement. **Vérification indépendante effectuée le 2026-12-10 :
+CONFORME** (aucun pays codé en dur hors défaut générique ; `ProjectPerimeter`
+seule source des périmètres ; isolation prouvée par le test `06` (h) ; schéma et
+migrations inchangés). T-5.10 peut démarrer.
+
+**Constat après application locale de la migration T-5.10 (2026-12-11)** : la
+migration additive `20261210120000_t5_10_information_tags_and_evidence_offsets`
+a été **appliquée uniquement à la base locale/dev** `veille-db-1`
+(`127.0.0.1:5434`), après précontrôle read-only et sauvegarde `pg_dump`
+restaurée dans une base jetable (comptages identiques), puis base jetable
+supprimée. Post-application vérifiée : 2 tables (`InformationTag`,
+`ProjectTagDefinition`), 3 enums, 4 colonnes nullables sur `Evidence`, 12 index,
+4 FK, 8 CHECK ; preuves existantes intactes (offsets `NULL`). Le **câblage
+métier** est en place : `TaggingService` + `TaggingController` (définitions par
+projet, amorçage idempotent des valeurs de la convention, résolution
+valeur/alias, propositions LLM validées par le backend, validation analyste,
+offsets) et `ai-enrichment.service.ts` persiste les offsets de chaque citation
+vérifiée. L'isolation multi-projets est prouvée par **12 tests d'intégration
+réels** (FK composites, unicité, CHECK, offsets, historique `NULL`). Total :
+**37 suites / 276 tests backend PASS**, `tsc` backend/frontend 0,
+`nest build` + `vite build` OK. Aucune production touchée, aucun commit/push.
+**P7 est validé sur un lot contrôlé local (`T-4.4`, `T-4.5`, `T-6.2`).** Le
+2026-12-12, un lot neuf a été exécuté de bout en bout (RSS local → processing →
+qualification `COLLECTION` → `noise-stats`) : 8 documents + 1 doublon exact,
+6 `DONE` / 2 `SKIPPED` motivés, 6 décisions (`KEEP=2`, `REVIEW=3`, `EXCLUDE=1`),
+quasi-doublon `SUSPECTED` 0,844, bruit `7/9`, `technical=0`, **18/18 contrôles**.
+La prochaine étape est le **CRUD de configuration** de qualification
+(REQUIRED/EXCLUDED/concurrents) puis un **lot réel** (web/PDF), avant `T-5.8`
+(CRAAP). Détail : `docs/RAPPORT_VALIDATION_PIPELINE_ET_FINALISATION_P7.md` et
+`docs/AUDIT_PROCHAINES_ETAPES_VEILLEAI.md` §14.
+
+**Constat après T-5.13 (2026-12-12)** : le **CRUD de configuration** est
+`DONE` (local). `ProjectConfigurationService` + `ProjectConfigurationController`
+exposent 9 routes scopées projet (`qualification-config`, `keywords`,
+`competitors`) avec `OrgAccessService` (lecture/écriture, `LECTEUR` refusé en
+écriture). La phrase et le nom sont normalisés **côté serveur**
+(`normalizeForMatch`), l'unicité est vérifiée par `(project_id,
+normalized_phrase, group, language)` et `(project_id, normalized_name)`
+(doublon → `409`, hors projet → `404`), et **chaque mutation incrémente
+`Project.qualification_config_version` dans la même transaction** — sans
+re-qualification implicite (`POST qualifications/run` reste le seul
+déclencheur). `DELETE` supprime réellement (les snapshots de décision gardent
+phrase/normalisé) ; `PATCH is_active=false` désactive. UI
+`/projects/:id/qualification-config` : résumé (version, hash, compteurs),
+tableaux par groupe, éditeur mots-clés/concurrents, activation et relance.
+Preuves : **3 suites T-5.13 / 30 tests** (16 unitaires, 13 HTTP réels avec
+403/404/409/400, 1 preuve de re-qualification `REVIEW → EXCLUDE` après ajout
+d'un `EXCLUDED`, `supersedes_id` et idempotence) ; `tsc` 0 ; frontend
+`tsc -b` + `vite build` OK ; backend complet **46 suites / 356 tests PASS**.
+Aucune migration, aucune dépendance nouvelle, aucun commit/push. Prochaine
+étape : **arbitrages métier** (hors-périmètre seul, quasi-doublon) puis
+**validation navigateur** et **lot réel**.
+
+**Arbitrages métier validés le 2026-12-12 (ADR-020)** : **(1)** un document
+dont le seul signal est hors-périmètre géographique reste **`REVIEW`**, jamais
+`EXCLUDE` automatique ; **(2)** un quasi-doublon `SUSPECTED` (T-4.5) **plafonne
+la décision à `REVIEW`** (un `KEEP` devient `REVIEW`, un `EXCLUDE` est
+préservé), sans suppression. Le statut est lu dans
+`ProcessedItem.metadata.duplicate` et persisté dans
+`matches.meta.near_duplicate` ; il rend la décision obsolète pour `onlyStale`
+quand il change. `ENGINE_VERSION` passe à **3** (hash de configuration
+différent, décisions existantes à recalculer). Preuves : 5 tests d'arbitrage
+(`13-business-arbitrations.spec.ts`) + 1 test d'intégration réel
+(`14-near-duplicate.integration.spec.ts`), `src/qualification` **20 suites /
+150 tests**, backend complet **48 suites / 362 tests PASS**, `tsc` 0. Aucune
+migration. Prochaine étape : **validation navigateur** (CRUD + revue) puis
+**lot réel web/PDF**.
 
 **Critères d'acceptation** : chaque `ProcessedItem` traité reçoit une décision
 persistée avec raisons, `config_hash` et version ; l'écran affiche et permet de
@@ -270,7 +354,7 @@ re-qualifier ; aucun pays n'est codé en dur.
 | ID | Tâche | Alias | Prio | État |
 |---|---|---|---|---|
 | T-6.1 | Audit des scores existants (`relevance`, `confidence`, `sentiment`) | — | P2 | 🟡 partiel |
-| T-6.2 | Taux de bruit : doublons, incomplets, pub, hors périmètre, par lot | P7 | P1 | ⬜ todo |
+| T-6.2 | Taux de bruit : doublons, incomplets, pub, hors périmètre, par lot | P7 | P1 | ✅ local (API `noise-stats` + UI + validé sur lot contrôlé : `7/9`, `technical=0`) |
 | T-6.3 | Importance, nouveauté, urgence | — | P2 | ⬜ todo |
 | T-6.4 | Criticité `P × I`, matrice 5×5 | — | P2 | ⬜ todo |
 | T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel |
@@ -387,8 +471,9 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 6. **T-0.4** — recollecte des documents perdus.
 7. **T-0.5** — tests HTTP adversariaux multi-tenant.
 8. **T-3.5 / T-3.3 / T-2.2 / T-2.3** — sécurité documentaire et sessions (P0).
-9. **T-5.7 / T-5.11 / T-5.12** — qualification exploitable.
-10. **T-6.2** — bruit, puis **T-5.8** CRAAP, **T-5.9** prompts, **T-7.1** orchestration,
+9. **T-5.7 / T-5.11 / T-5.12** — qualification exploitable (✅ locaux).
+10. **T-6.2** — bruit (✅ local validé sur lot contrôlé), puis **T-5.8** CRAAP
+    après le CRUD de configuration et un lot réel, **T-5.9** prompts, **T-7.1** orchestration,
     **T-6.4** criticité.
 11. Puis CH-8 (recommandations, rapports, évaluation), CH-9 (RLS, CI, observabilité).
 12. En parallèle continu : T-0.8 (dettes sécurité), T-9.6 (legacy), T-4.4/T-4.5.
@@ -411,7 +496,7 @@ Une tâche ne passe `DONE` que si **tous** ces points sont vrais :
 - [ ] Le comportement est vérifié par un test automatisé ou une preuve reproductible.
 - [ ] `npx tsc --noEmit` = 0 erreur.
 - [ ] `npm run build` OK.
-- [ ] La suite de tests est verte (actuellement **21 suites / 100 tests**).
+- [ ] La suite de tests est verte (actuellement **24 suites / 122 tests**).
 - [ ] Aucune régression d'isolation multi-projets / multi-tenant.
 - [ ] Aucun pays, secteur, concurrent ou mot-clé codé en dur ajouté.
 - [ ] Aucun secret exposé (code, logs, documentation, dépôt).
@@ -466,4 +551,7 @@ Cette règle s'applique à **toutes** les missions futures.
 - Science : `ROADMAP_ANALYSE_SCIENTIFIQUE_VEILLEAI.md`, `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`, `FORMULAIRES_SCIENTIFIQUES_ET_INDICATEURS.md`
 - Fonctionnel : `ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`, `AUDIT_FONCTIONNALITES_ANALYSE_VEILLEAI.md`
 - Qualification : `P3_1_*`, `P3_2_*`, `P3_3_*`
+- Prochain lot d'exécution : `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`
+  (filtres backend, alertes `success/warning/error`, messages clairs, réglages
+  plateforme) ; passation antérieure : `PROMPT_REPRISE_KILO_CODE_FREEBUFF.md`
 - Exécution courante : `CONTEXTE_EXECUTION_P3_VEILLEAI.md`

@@ -1,12 +1,14 @@
 # Fiche de démarrage — T-5.7 « API + UI de qualification »
 
-> **Date** : 2026-12-08
-> **Statut** : fiche de préparation. **Aucun code écrit**, aucune migration, aucune
-> modification de base pendant sa rédaction.
+> **Date** : 2026-12-08 (fiche) — **implémentée le 2026-12-09**
+> **Statut** : **`T-5.7` `DONE` (local)** depuis le 2026-12-09. La fiche reste la
+> référence de cadrage ; le code livré est décrit dans
+> `ETAT_AVANCEMENT_VEILLEAI.md` §7. Aucune migration, aucune modification de
+> production.
 > **But** : permettre à un agent (Kilo Code / Freebuff) de démarrer T-5.7 sans
 > ré-auditer le module ni prendre de décision non validée.
 > **Documents liés** : `ROADMAP_GLOBALE_VEILLEAI.md` (CH-5, jalon J5),
-> `ETAT_AVANCEMENT_VEILLEAI.md` (T-5.6 `DONE`, T-5.7 `TODO`),
+> `ETAT_AVANCEMENT_VEILLEAI.md` (T-5.6 et T-5.7 `DONE (local)`),
 > `AUDIT_FONCTIONNALITES_ANALYSE_VEILLEAI.md` §1.3,
 > `ARCHITECTURE_TECHNIQUE_ANALYSE_INFORMATION.md` §2–§3,
 > `DECISIONS_ARCHITECTURE_VEILLEAI.md` (ADR-013).
@@ -355,7 +357,7 @@ npm run build
 | `Organization access` (`OrgAccessService`) | ✅ disponible (`CommonModule`) |
 | Base locale `veille_db` (`127.0.0.1:5434`) | ✅ `veille-db-1` |
 | Autorisation humaine | ✅ implicite pour le **local** ; **aucune** autorisation prod |
-| T-5.11 (branchement pipeline) | ⬜ **après** T-5.7, étape distincte |
+| T-5.11 (branchement pipeline) | ✅ **fait le 2026-12-09** (étape distincte, voir `ETAT_AVANCEMENT`) |
 | T-5.12 (pays configurables) | ⬜ après T-5.11 (le moteur lit déjà `ProjectPerimeter`) |
 
 **Point de vigilance** : le test d'intégration `08` est **ignoré** sans

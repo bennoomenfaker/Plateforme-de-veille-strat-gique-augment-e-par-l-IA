@@ -174,7 +174,8 @@ Project ─┬─ ProjectPerimeter
 
 | Prompt | Fichier | Format | Validation sortie |
 |---|---|---|---|
-| Enrichissement | `prompt-templates/enrichment.prompt.ts` (v2.0) | JSON strict | ❌ aucune (parse + défauts) |
+| **Prompt 1 — extraction factuelle** (T-5.9) | `prompt-templates/factual-extraction.prompt.ts` (v3.0-factual) | JSON strict | ✅ `validateFactualExtractionOutput` (`two-stage-schema.ts`) |
+| **Prompt 2 — analyse stratégique** (T-5.9) | `prompt-templates/strategic-analysis.prompt.ts` (v3.0-strategic) | JSON strict | ✅ `validateStrategicAnalysisOutput` (faits vérifiés uniquement) |
 | Copilote (suggest/refine) | `ai-copilot.controller.ts` (inline) | JSON | ❌ aucune |
 | Copilote (génération projet) | `ai-copilot.controller.ts` (inline) | JSON | ❌ aucune |
 | Copilote (correction) | `ai-copilot.controller.ts` (inline) | JSON | ❌ aucune |
@@ -186,12 +187,26 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 
 | Garantie | État |
 |---|---|
-| JSON parsable | ✅ (`JSON.parse` avec repli) |
-| Champs attendus présents | ⚠️ défauts silencieux (`?? 0`, `?? null`) |
-| Plages numériques valides | ❌ (pas de clamp à l'écriture, sauf usage ponctuel) |
-| Citation exacte | ✅ (`findExactQuote`) |
-| Fidélité du `claim` à la citation | ❌ |
-| Polarité correcte | ❌ (non vérifiée) |
+| JSON parsable | ✅ (`JSON.parse` avec repli, erreur explicite si vide) |
+| Champs attendus présents | ✅ (validateurs T-5.9, `EnrichmentValidationError` avec chemin) |
+| Plages numériques valides | ✅ (`0..1` vérifié, aucune réparation silencieuse) |
+| Citation exacte | ✅ (`quote-verification.ts`, partagé par les deux étages) |
+| Faits transmis à l'étage 2 | ✅ uniquement ceux dont une citation est vérifiée |
+| Identifiants du contexte | ✅ objectifs/axes/hypothèses/questions restreints au projet |
+| Fidélité du `claim` à la citation | ⚠️ le `claim` reste le `statement` du fait, non recoupé mot pour mot |
+| Polarité correcte | ⚠️ normalisée, non vérifiée sémantiquement |
+
+> **Mise à jour 2026-12-10 (T-5.9, couverture finalisée)** : la chaîne
+> d'enrichissement est désormais à deux étages — `ProjectContext` propre au projet →
+> Prompt 1 (faits + citations) → validation → vérification backend des citations →
+> Prompt 2 (analyse stratégique sur les seuls faits vérifiés) → validation →
+> persistance. Le contexte est chargé en une requête imbriquée par job (aucun N+1)
+> et `hypothesis_id` est résolu depuis le plan puis vérifié comme appartenant au
+> projet. Un document dont aucune citation n'est vérifiée ne déclenche **aucun**
+> appel à l'étage 2 : la sortie persistée est déterministe
+> (`evidence_sufficient=false`, `relevance_score=0`, `confidence_score=null`), ce
+> qui évite toute conclusion inventée. Couverture : 48 tests sur 5 suites,
+> 186/186 backend.
 
 ---
 
@@ -246,17 +261,110 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 | Capacité cible (docs) | Réel |
 |---|---|
 | Orchestrateur de pipeline | ❌ étages manuels |
-| Qualification branchée à la collecte | 🟡 moteur prêt, non branché |
+| Qualification branchée à la collecte | ✅ branchée (T-5.11, trigger `COLLECTION` après `ProcessedItem`) |
 | Matrice de criticité 5×5 | ❌ |
 | CRAAP de contenu / Admiralty | ❌ |
-| Extraction par paragraphe / offsets | ❌ (unité = article) |
+| Extraction par paragraphe / offsets | ✅ (T-5.10) : paragraphes + offsets + citation → paragraphe + étiquetage multi-dimensions (`InformationTag`, `ProjectTagDefinition`, offsets `Evidence`) |
 | RAG / contexte externe | ❌ |
-| Validation de schéma de la sortie LLM | ❌ |
+| Validation de schéma de la sortie LLM | ✅ deux étages validés (T-5.9) |
 | Métriques bruit / précision / rappel | ❌ |
 | Annotation humaine / corpus doré | ❌ |
 | QCV pondéré + indépendance | ✅ |
 | Registre de fiabilité versionné | ✅ |
 | Signaux / tendances / anomalies | ✅ (heuristiques) |
+
+### 8.1 Extraction par paragraphe et traçabilité (T-5.10)
+
+Le pipeline conserve désormais les frontières de blocs du HTML (`<p>`, `<br>`,
+titres, listes) : `content_clean` n'est plus aplati en une seule ligne. Chaque
+`ProcessedItem` `DONE` reçoit un index sérialisé dans `metadata.paragraphs` :
+
+```json
+{
+  "version": 1,
+  "sourceCharCount": 1234,
+  "sourceHash": "sha256…",
+  "paragraphs": [
+    { "index": 0, "charStart": 0, "charEnd": 87, "pageNumber": null }
+  ]
+}
+```
+
+- **Offsets absolus** : `content_clean.slice(charStart, charEnd)` restitue le
+  paragraphe ; aucun texte dupliqué, aucune position approximée.
+- **Source de vérité** : le contenu stocké (`content_clean`) ; si l'index manque
+  ou ne correspond plus (longueur + hash), il est **recalculé à la volée**. Les
+  documents déjà traités restent donc lisibles et interrogeables, sans backfill.
+- **Anti-hallucination** : une citation n'est rattachée à un paragraphe qu'après
+  vérification mot pour mot (`findQuoteRange`, même règle que `findExactQuote`).
+  Une citation inventée/reformulée renvoie `verified=false` et aucun offset.
+- **Traçabilité** : la localisation (`paragraphIndex`, `charStart`, `charEnd`,
+  `pageNumber`) accompagne les citations vérifiées dans
+  `EnrichedItem.raw_response.factual.citations[].paragraph`.
+- **API** : `GET /processed-items/:id/paragraphs` (index + texte),
+  `GET /processed-items/:id/paragraphs/locate?quote=…` (citation → paragraphe),
+  toutes deux soumises à `OrgAccessService` (lecture du projet).
+- **Limite assumée** : `pageNumber` vaut `null` — le texte extrait des PDF
+  (`pdf-parse`) ne conserve pas la pagination.
+
+### 8.2 Modèle d'étiquetage (T-5.10, migration appliquée en local)
+
+Le schéma Prisma implémente la cible de la convention §3.4 ; la **migration a
+été appliquée à la base locale/dev le 2026-12-11** après sauvegarde
+restaurée-vérifiée, et le code métier écrit désormais ces tables.
+
+| Élément | Rôle |
+|---|---|
+| `TagDimension` | 8 dimensions : `NATURE`, `SIGNAL_STRENGTH`, `ORIENTATION`, `EFFECT_TYPE`, `THEME`, `ATTACHMENT`, `TEMPORALITY`, `REVIEW_STATUS` |
+| `TagSource` | `LLM`, `ANALYST`, `RULE` |
+| `TagTargetType` | `OBJECTIF`, `AXE`, `HYPOTHESE`, `QUESTION` (dimension `ATTACHMENT`) |
+| `ProjectTagDefinition` | valeurs autorisées **par projet**, alias, description, catégorie, ordre, actif/système |
+| `InformationTag` | étiquette d'une `Evidence` : dimension, valeur, cible, confiance, origine, justification, validation, définition |
+| `Evidence` | offsets nullables `paragraph_index`, `char_start`, `char_end`, `page_number` |
+
+**Isolation multi-projets en base** (pas seulement applicative) :
+
+- `InformationTag(project_id, evidence_id) → Evidence(project_id, id)` : une
+  étiquette ne peut référencer une preuve d'un autre projet ;
+- `InformationTag(project_id, definition_id, dimension) →
+  ProjectTagDefinition(project_id, id, dimension)` : la définition doit être du
+  même projet **et** de la même dimension ;
+- `Evidence` reçoit `@@unique([project_id, id])` pour servir de cible composite.
+
+**Contraintes et index** :
+
+- unicité `(evidence_id, dimension, tag_value, target_id)` — `target_id` est une
+  chaîne vide hors `ATTACHMENT` afin que PostgreSQL applique réellement
+  l'unicité (plusieurs `NULL` y sont distincts) ;
+- unicité `(project_id, dimension, normalized_value)` des définitions ;
+- index `(project_id, dimension)`, `(project_id, tag_value)`,
+  `(project_id, dimension, is_active)`, `(enriched_item_id, paragraph_index)` ;
+- CHECK : confiance `[0,1]`, `ATTACHMENT` avec cible obligatoire et sans cible
+  ailleurs, LLM interdit de produire `VALIDE` ou de valider, offsets tous
+  présents ou tous absents avec `char_end > char_start`, `page_number >= 1`.
+
+**Validation applicative** : `qualification/tagging/tag-rules.ts` résout une
+valeur ou un alias dans les définitions **du seul projet** et de la seule
+dimension, applique les règles de revue, et valide les offsets. Il est pur (sans
+base) et couvert par 47 tests (`tag-rules`, `tag-schema`).
+
+**Câblage métier** : `qualification/tagging/tagging.service.ts` est le seul
+composant qui écrit `ProjectTagDefinition` et `InformationTag`. Il amorce
+idempotemment les valeurs de base de la convention (`tag-defaults.ts`), résout
+les alias vers la valeur canonique, refuse une valeur hors définitions quand
+`requireDefinition` est vrai, protège une étiquette déjà validée contre un
+nouveau passage du LLM, et convertit une validation analyste `LLM → ANALYST`
+pour satisfaire le CHECK. `TaggingController` expose les routes scopées projet
+(`tag-definitions`, `evidences/:id/tags`, validation, `location`) derrière
+`JwtAuthGuard` + `OrgAccessService`. `ai-enrichment.service.ts` persiste aussi
+les offsets `paragraph_index`/`char_start`/`char_end`/`page_number` de chaque
+citation vérifiée.
+
+**État** : migration appliquée **uniquement en local** (`prisma migrate deploy`,
+jamais `dev/reset`), vérifiée (2 tables, 3 enums, 4 colonnes, 12 index, 4 FK,
+8 CHECK, données existantes intactes). **12 tests d'intégration DB** couvrent
+isolation, FK composites, unicité, CHECK et offsets ; total backend
+**37 suites / 276 tests PASS**. Aucune production touchée.
 
 ---
 
@@ -267,7 +375,9 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 2. **Stub** : `AnalyseService.analyseProject` renvoie `analysed: 0`.
 3. **Méthodes mortes** : `detectSentiment`, `detectTrend`, `extractKeywords` dans `analyse.service.ts`.
 4. **Duplication de constantes** : `GRADE_SCORES`, défauts QCV, normaliseurs de texte.
-5. **Hardcode géographique** : liste de 24 pays dans `geo-matcher.ts`.
+5. **Hardcode géographique** — **corrigé depuis** (T-5.12 : référentiel par
+   projet via `geo_reference_terms`, défaut générique dans `geo-reference.ts`) ;
+   constat conservé comme historique de l'audit du 2026-12-05.
 6. **Secret JWT de repli** — **corrigé depuis** (T-2.1 : `auth/jwt-secret.ts`) ; constat
    conservé comme historique de l'audit du 2026-12-05.
 7. **Tests fragiles** : `scheduler.service.spec.ts` échouait (DI manquante) — **corrigé**
