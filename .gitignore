@@ -30,3 +30,9 @@ CONTEXT.md
 # OS
 .DS_Store
 Thumbs.db
+
+# Configuration locale du stockage objet (secrets locaux)
+docker/minio/.env
+backend/.env.storage
+backend/.env.storage.*
+!backend/.env.storage.example

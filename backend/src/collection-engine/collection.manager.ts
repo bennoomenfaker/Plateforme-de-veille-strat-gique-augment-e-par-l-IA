@@ -9,6 +9,10 @@ import { Prisma } from '../../generated/prisma';
 import { RssService } from './connectors/rss.service';
 import { WebService } from './connectors/web.service';
 import { PdfScraperService } from './connectors/pdf-scraper.service';
+import {
+  SourceRouter,
+  normalizeRenderingMode,
+} from './connectors/source-router.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { OrgAccessService } from '../common/org-access.service';
 import * as crypto from 'crypto';
@@ -24,6 +28,7 @@ export class CollectionManager {
     private rssService: RssService,
     private webService: WebService,
     private pdfScraperService: PdfScraperService,
+    private sourceRouter: SourceRouter,
     private keywordFilter: KeywordFilter,
     private orgAccess: OrgAccessService,
   ) {}
@@ -118,6 +123,10 @@ export class CollectionManager {
 
     await this.orgAccess.assertProjectWrite(project.id, userId);
 
+    // Budget navigateur commun à tout le run : le mode BROWSER ne doit jamais
+    // être ouvert page après page sans plafond.
+    this.sourceRouter.startRun();
+
     //  Créer le job en PENDING d'abord
     const job = await this.prisma.collectionJob.create({
       data: {
@@ -173,6 +182,7 @@ export class CollectionManager {
         };
 
         let rawItems: any[] = [];
+        let provenance: any = null;
         const sourceType = source.source_type?.toUpperCase();
 
         // ── Connecteurs selon source_type ──
@@ -180,7 +190,14 @@ export class CollectionManager {
           if (sourceType === 'RSS') {
             rawItems = await this.rssService.fetch(source.source_url);
           } else if (sourceType === 'WEB') {
-            rawItems = await this.webService.fetch(source.source_url);
+            const routed = await this.sourceRouter.fetchWebSource(
+              source.source_url,
+              normalizeRenderingMode(
+                (source.metadata as Record<string, any> | null)?.renderingMode,
+              ),
+            );
+            rawItems = routed.items;
+            provenance = routed.provenance;
           } else if (sourceType === 'PDF') {
             rawItems = await this.pdfScraperService.fetchPdfLinks(
               source.source_url,
@@ -209,7 +226,14 @@ export class CollectionManager {
             if (sourceType === 'RSS') {
               rawItems = await this.rssService.fetch(source.source_url);
             } else if (sourceType === 'WEB') {
-              rawItems = await this.webService.fetch(source.source_url);
+              const routed = await this.sourceRouter.fetchWebSource(
+                source.source_url,
+                normalizeRenderingMode(
+                  (source.metadata as Record<string, any> | null)?.renderingMode,
+                ),
+              );
+              rawItems = routed.items;
+              provenance = routed.provenance;
             } else if (sourceType === 'PDF') {
               rawItems = await this.pdfScraperService.fetchPdfLinks(
                 source.source_url,
@@ -246,6 +270,10 @@ export class CollectionManager {
               filePath = await this.pdfScraperService.downloadPdf(
                 item.url,
                 filename,
+                {
+                  organisationId: project.organisation_id ?? null,
+                  projectId: project.id,
+                },
               );
             }
 
@@ -265,6 +293,8 @@ export class CollectionManager {
                 metadata: {
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
+                  // Provenance de collecte : HTTP ou BROWSER, avec le motif.
+                  ...(provenance ? { provenance } : {}),
                 },
               },
             });

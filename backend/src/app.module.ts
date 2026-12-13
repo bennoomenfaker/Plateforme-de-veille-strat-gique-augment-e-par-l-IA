@@ -25,6 +25,7 @@ import { CollectionEngineModule } from './collection-engine/collection-engine.mo
 import { UploadModule } from './upload/upload.module'; // ← AJOUTÉ
 import { ProcessingModule } from './processing/processing.module';
 import { CommonModule } from './common/common.module';
+import { StorageModule } from './storage/storage.module';
 import { ReportsModule } from './reports/reports.module';
 import { InsightEngineModule } from './insight-engine/insight-engine.module';
 import { SourceRegistryModule } from './source-registry/source-registry.module';
@@ -35,6 +36,7 @@ import { NoiseModule } from './noise/noise.module';
 @Module({
   imports: [
     CommonModule,
+    StorageModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
       throttlers: [{ name: 'auth', ttl: 60000, limit: 20 }],

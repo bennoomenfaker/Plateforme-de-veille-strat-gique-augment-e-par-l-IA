@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import * as fs from 'fs';
+
+// Les tests robots.txt résolvent réellement `example.com` (vérification SSRF).
+// Sous charge, cette résolution DNS dépasse le délai par défaut de 5 s : le
+// délai est relevé pour éviter un échec sans rapport avec le comportement.
+jest.setTimeout(20_000);
 import * as path from 'path';
 import {
   HostLimiter,
@@ -305,6 +310,14 @@ describe('PdfScraperService — sécurité', () => {
   const uploadDir = path.resolve(process.cwd(), 'uploads', 'pdfs');
   const created: string[] = [];
 
+  // Fournisseur local simulé : ces tests vérifient l'écriture disque
+  // historique, pas MinIO.
+  const localOnlyStorage = {
+    provider: 'local',
+    bucket: '',
+    maxObjectBytes: 50 * 1024 * 1024,
+  } as any;
+
   afterEach(() => {
     jest.resetAllMocks();
     for (const file of created.splice(0)) {
@@ -331,7 +344,7 @@ describe('PdfScraperService — sécurité', () => {
       data: Buffer.from('<html>pas un pdf</html>'),
       headers: { 'content-type': 'text/html' },
     });
-    const service = new PdfScraperService(fakePolite);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage);
     const result = await service.downloadPdf('https://example.com/x.pdf', 'x');
     expect(result).toBeNull();
   });
@@ -349,7 +362,7 @@ describe('PdfScraperService — sécurité', () => {
         response: { status: 200 },
       }),
     );
-    const service = new PdfScraperService(fakePolite);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage);
     const result = await service.downloadPdf('https://example.com/big.pdf', 'big');
     expect(result).toBeNull();
     delete process.env.COLLECT_MAX_PDF_BYTES;
@@ -362,7 +375,7 @@ describe('PdfScraperService — sécurité', () => {
       data: pdf,
       headers: { 'content-type': 'application/pdf' },
     });
-    const service = new PdfScraperService(fakePolite);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage);
     const relative = await service.downloadPdf(
       'https://example.com/doc.pdf',
       '../Rapport détaillé.pdf',

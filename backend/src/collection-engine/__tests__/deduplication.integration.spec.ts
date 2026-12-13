@@ -6,6 +6,8 @@ import { PrismaClient, Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UploadService } from '../../upload/upload.service';
 import { OrgAccessService } from '../../common/org-access.service';
+import { LocalStorageService } from '../../storage/local-storage.service';
+import { StorageSettings } from '../../storage/storage.types';
 
 /**
  * Déduplication multi-projets (intégration réelle).
@@ -66,9 +68,25 @@ describeDatabase(
       });
       await prisma.$connect();
       const prismaService = prisma as unknown as PrismaService;
+      // Stockage local confiné au dossier temporaire du test : aucun fichier
+      // ne fuit dans `backend/uploads`.
+      const storageSettings: StorageSettings = {
+        provider: 'local',
+        endpoint: '',
+        port: 0,
+        useSsl: false,
+        accessKey: '',
+        secretKey: '',
+        bucket: '',
+        region: '',
+        presignTtlSeconds: 300,
+        localRoot: tmpDir,
+        maxObjectBytes: 50 * 1024 * 1024,
+      };
       uploadService = new UploadService(
         prismaService,
         new OrgAccessService(prismaService),
+        new LocalStorageService(storageSettings),
       );
 
       mkdirSync(tmpDir, { recursive: true });
@@ -386,7 +404,11 @@ describeDatabase(
         where: { id: created.raw_item_id },
       });
       expect(survivor?.project_id).toBe(projectAId);
-      expect(existsSync(file.path)).toBe(true);
+      // Le fichier stocké (référence en base) est toujours présent. Le fichier
+      // temporaire de Multer, lui, est supprimé dès que l'objet est stocké.
+      const storedPath = join(tmpDir, survivor?.file_path ?? '');
+      expect(existsSync(storedPath)).toBe(true);
+      expect(existsSync(file.path)).toBe(false);
 
       // Un id totalement inexistant produit la même réponse (404).
       await expect(

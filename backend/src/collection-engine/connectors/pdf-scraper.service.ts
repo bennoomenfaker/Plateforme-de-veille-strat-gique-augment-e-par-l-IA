@@ -10,6 +10,8 @@ import {
   assertSafeRedirectTarget,
   assertSafeUrl,
 } from '../../common/url-safety';
+import { StorageService } from '../../storage/storage.service';
+import { buildDocumentKey } from '../../storage/storage.types';
 
 /** Taille maximale d'un PDF téléchargé (30 Mo par défaut). */
 const MAX_PDF_BYTES = Number(process.env.COLLECT_MAX_PDF_BYTES) || 30 * 1024 * 1024;
@@ -39,7 +41,10 @@ export class PdfScraperService {
   private readonly logger = new Logger(PdfScraperService.name);
   private readonly uploadDir = path.resolve(process.cwd(), 'uploads', 'pdfs');
 
-  constructor(private readonly polite: PoliteHttp) {
+  constructor(
+    private readonly polite: PoliteHttp,
+    private readonly storage: StorageService,
+  ) {
     if (!fs.existsSync(this.uploadDir)) {
       fs.mkdirSync(this.uploadDir, { recursive: true });
     }
@@ -132,15 +137,17 @@ export class PdfScraperService {
    *
    * En cas d'échec, aucun fichier partiel n'est laissé derrière.
    */
-  async downloadPdf(pdfUrl: string, filename: string): Promise<string | null> {
+  async downloadPdf(
+    pdfUrl: string,
+    filename: string,
+    scope: { organisationId?: string | null; projectId: string } = {
+      projectId: 'unassigned',
+    },
+  ): Promise<string | null> {
     const safeName = sanitizeFilename(filename);
     const target = path.join(this.uploadDir, safeName);
 
-    if (!target.startsWith(this.uploadDir + path.sep)) {
-      this.logger.error(`[PDF] Chemin hors dossier refusé : ${safeName}`);
-      return null;
-    }
-
+    // Utilisé uniquement pour le fournisseur local (temporaire de contrôle).
     const tempPath = `${target}.part`;
 
     try {
@@ -178,6 +185,29 @@ export class PdfScraperService {
       if (!buffer.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) {
         this.logger.warn(`[PDF] Signature PDF absente : ${pdfUrl}`);
         return null;
+      }
+
+      // Stockage centralisé : un seul chemin pour l'upload manuel et la
+      // collecte automatique.
+      if (this.storage.provider === 'minio') {
+        const key = buildDocumentKey({
+          organisationId: scope.organisationId ?? null,
+          projectId: scope.projectId,
+          documentId: crypto.randomUUID(),
+          filename: safeName,
+          variant: 'original',
+        });
+        const stored = await this.storage.upload({
+          key,
+          body: buffer,
+          size: buffer.length,
+          contentType: 'application/pdf',
+          sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+        });
+        this.logger.log(
+          `[PDF] Stocké (${stored.provider}) : ${stored.key} (${buffer.length} octets)`,
+        );
+        return this.storage.reference(stored.key);
       }
 
       fs.writeFileSync(tempPath, buffer, { mode: 0o600 });

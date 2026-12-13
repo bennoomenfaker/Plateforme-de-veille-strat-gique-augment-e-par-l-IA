@@ -40,6 +40,24 @@ export class UploadController {
   }
 
   /**
+   * Sert le fichier d'un document (stockage objet ou fichier local) après
+   * vérification des droits du projet.
+   */
+  @Get('raw-item/:rawItemId/file')
+  async serveDocument(@Param('rawItemId') rawItemId: string, @Request() req: any, @Res() res: Response) {
+    return this.uploadService.serveDocument(rawItemId, req.user.userId, res);
+  }
+
+  /**
+   * URL temporaire d'un document (MinIO) ou route authentifiée (local).
+   * Les droits sont vérifiés avant toute génération d'URL.
+   */
+  @Get('raw-item/:rawItemId/url')
+  async getDocumentUrl(@Param('rawItemId') rawItemId: string, @Request() req: any) {
+    return this.uploadService.getDocumentUrl(rawItemId, req.user.userId);
+  }
+
+  /**
    * Sert un fichier (avatar ou PDF) après authentification.
    * Déclaré après les routes spécifiques. Remplace l'ancien montage statique
    * public de `uploads/` (`main.ts`).

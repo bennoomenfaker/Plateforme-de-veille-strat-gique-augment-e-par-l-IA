@@ -67,6 +67,11 @@ function buildManager(prismaOverrides: any = {}) {
     rss as any,
     {} as any,
     {} as any,
+    // Routeur WEB : les tests de déduplication n'exercent pas le connecteur.
+    {
+      startRun: jest.fn(),
+      fetchWebSource: jest.fn().mockResolvedValue({ items: [], provenance: null }),
+    } as any,
     new KeywordFilter(),
     { assertProjectWrite: jest.fn().mockResolvedValue(undefined) } as any,
   );

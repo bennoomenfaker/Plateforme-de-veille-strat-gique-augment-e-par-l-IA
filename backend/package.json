@@ -38,10 +38,12 @@
     "confbox": "^0.2.4",
     "external-editor": "^3.1.0",
     "html-pdf-node": "^1.0.8",
+    "minio": "8.0.7",
     "nodemailer": "^8.0.10",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdfkit": "^0.18.0",
+    "playwright": "1.61.0",
     "reflect-metadata": "^0.2.0",
     "rss-parser": "^3.13.0",
     "rxjs": "^7.8.1"

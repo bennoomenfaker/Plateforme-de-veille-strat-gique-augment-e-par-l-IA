@@ -11,6 +11,13 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Response } from 'express';
+import { StorageService } from '../storage/storage.service';
+import {
+  StorageError,
+  buildDocumentKey,
+  matchesSignature,
+  parseStorageReference,
+} from '../storage/storage.types';
 
 /** Types MIME servis explicitement : aucune détection implicite. */
 const SERVED_TYPES: Record<string, string> = {
@@ -30,6 +37,7 @@ export class UploadService {
   constructor(
     private prisma: PrismaService,
     private orgAccess: OrgAccessService,
+    private storage: StorageService,
   ) {}
 
   async uploadPdf(file: any, planId: string, userId: string) {
@@ -66,6 +74,17 @@ export class UploadService {
     const fileBuffer = fs.readFileSync(file.path);
     const hash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
 
+    // Le `Content-Type` envoyé par le client ne prouve rien : la signature
+    // binaire est vérifiée avant tout stockage.
+    if (!matchesSignature('.pdf', fileBuffer.subarray(0, 8))) {
+      this.removeFileQuietly(file.path);
+      throw new BadRequestException("Le fichier envoyé n'est pas un PDF");
+    }
+    if (fileBuffer.length > this.storage.maxObjectBytes) {
+      this.removeFileQuietly(file.path);
+      throw new BadRequestException('Fichier trop volumineux');
+    }
+
     // Vérifier le doublon **dans le projet courant uniquement** : un fichier
     // identique déposé dans un autre projet ne doit jamais être renvoyé ici.
     const existing = await this.prisma.rawItem.findUnique({
@@ -91,6 +110,31 @@ export class UploadService {
       contentRaw = null;
     }
 
+    // 1. Écrire l'objet dans le stockage configuré (local ou MinIO).
+    const documentId = crypto.randomUUID();
+    const objectKey = this.buildUploadKey(
+      project,
+      documentId,
+      file.originalname || `${hash}.pdf`,
+    );
+
+    let stored;
+    try {
+      stored = await this.storage.upload({
+        key: objectKey,
+        body: fileBuffer,
+        size: fileBuffer.length,
+        contentType: 'application/pdf',
+        sha256: hash,
+      });
+    } finally {
+      // Le fichier temporaire de Multer ne sert plus après l'upload.
+      this.removeFileQuietly(file.path);
+    }
+
+    const reference = this.storage.reference(stored.key);
+
+    // 2. Créer la référence en base **après** le stockage réussi.
     try {
       const rawItem = await this.prisma.rawItem.create({
         data: {
@@ -100,16 +144,24 @@ export class UploadService {
           source_name: 'Upload utilisateur',
           source_url: null,
           article_url: null,
-          file_path: file.path,
+          file_path: reference,
           title: file.originalname.replace('.pdf', '').replace(/_/g, ' '),
           content_raw: contentRaw,
           published_at: new Date(),
           hash,
           metadata: {
             originalName: file.originalname,
-            size: file.size,
+            size: stored.size,
             mimetype: file.mimetype,
             pages: null,
+            storage: {
+              provider: stored.provider,
+              bucket: stored.bucket,
+              key: stored.key,
+              sha256: stored.sha256 ?? hash,
+              size: stored.size,
+              content_type: stored.contentType,
+            },
           },
         },
       });
@@ -117,15 +169,18 @@ export class UploadService {
       return {
         message: 'PDF uploadé avec succès',
         raw_item_id: rawItem.id,
-        file_path: file.path,
+        file_path: reference,
         duplicate: false,
         has_text: !!contentRaw,
+        storage: { provider: stored.provider, key: stored.key },
       };
     } catch (err) {
       // Course concurrente : un autre upload du même fichier dans ce projet a
       // gagné entre le `findUnique` et le `create`. Seul P2002 (unicité
       // project_id + hash) signifie « doublon » ; toute autre erreur est
       // remontée telle quelle (panne DB, FK, etc.).
+      // Compensation : aucun objet orphelin si la ligne n'est pas créée.
+      await this.storage.delete(stored.key).catch(() => undefined);
       if (this.isProjectHashUniqueError(err)) {
         const winner = await this.prisma.rawItem.findUnique({
           where: { project_id_hash: { project_id: project.id, hash } },
@@ -223,10 +278,31 @@ export class UploadService {
     }
 
     if (rawItem.file_path) {
+      // Le fichier peut être local (ancien format) ou dans le stockage objet.
+      let fromStorage = false;
       try {
-        if (fs.existsSync(rawItem.file_path)) fs.unlinkSync(rawItem.file_path);
-      } catch {
-        // Fichier déjà absent sur disque
+        const parsed = parseStorageReference(rawItem.file_path);
+        if (parsed.provider === 'minio') {
+          fromStorage = true;
+          await this.storage.delete(parsed.key).catch((error) => {
+            if (!(error instanceof StorageError) || error.code !== 'NOT_FOUND') {
+              throw error;
+            }
+          });
+        }
+      } catch (error) {
+        if (!fromStorage) {
+          // Référence locale : suppression du fichier historique.
+          try {
+            if (fs.existsSync(rawItem.file_path)) {
+              fs.unlinkSync(rawItem.file_path);
+            }
+          } catch {
+            // Fichier déjà absent sur disque
+          }
+        } else {
+          throw error;
+        }
       }
     }
 
@@ -244,6 +320,128 @@ export class UploadService {
    *   auquel l'utilisateur a accès en lecture.
    * Toute tentative de traversée de répertoire est refusée.
    */
+  /**
+   * Clé objet d'un document, selon le fournisseur actif.
+   *  - MinIO : arborescence organisation / projet / document ;
+   *  - local : chemin historique `uploads/pdfs/…` (les anciens fichiers
+   *    restent lisibles).
+   */
+  private buildUploadKey(
+    project: { id: string; organisation_id?: string | null },
+    documentId: string,
+    filename: string,
+  ): string {
+    if (this.storage.provider === 'minio') {
+      return buildDocumentKey({
+        organisationId: project.organisation_id ?? null,
+        projectId: project.id,
+        documentId,
+        filename,
+        variant: 'original',
+      });
+    }
+    const safe =
+      path
+        .basename(filename)
+        .replace(/[^A-Za-z0-9._-]/g, '_')
+        .slice(-80) || 'document.pdf';
+    return `uploads/pdfs/${documentId}-${safe}`;
+  }
+
+  /**
+   * Sert le fichier d'un document après vérification des droits.
+   * Fonctionne avec le stockage objet **et** avec les fichiers locaux
+   * historiques : la référence en base décide.
+   */
+  async serveDocument(
+    rawItemId: string,
+    userId: string,
+    res: Response,
+  ): Promise<void> {
+    const rawItem = await this.prisma.rawItem.findUnique({
+      where: { id: rawItemId },
+      select: { project_id: true, file_path: true },
+    });
+    // Un document d'un autre tenant est indiscernable d'un identifiant
+    // inexistant : 404, jamais 403.
+    if (!rawItem?.file_path) throw new NotFoundException('Fichier introuvable');
+
+    try {
+      await this.orgAccess.assertProjectRead(rawItem.project_id, userId);
+    } catch {
+      throw new NotFoundException('Fichier introuvable');
+    }
+
+    let parsed;
+    try {
+      parsed = parseStorageReference(rawItem.file_path);
+    } catch {
+      throw new NotFoundException('Fichier introuvable');
+    }
+
+    if (parsed.provider === 'minio') {
+      let file;
+      try {
+        file = await this.storage.download(parsed.key);
+      } catch {
+        throw new NotFoundException('Fichier introuvable');
+      }
+      res.setHeader('Content-Type', file.contentType);
+      res.setHeader('Content-Length', String(file.size));
+      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      file.stream.pipe(res);
+      return;
+    }
+
+    // Référence locale : chemin relatif à la racine `uploads/`.
+    const relative = parsed.key.replace(/^uploads\//, '');
+    return this.serveFile(relative, userId, res);
+  }
+
+  /**
+   * URL d'accès temporaire à un document, après contrôle des droits.
+   * En local, aucune URL présignée n'existe : la route authentifiée est
+   * renvoyée (`url: null`).
+   */
+  async getDocumentUrl(rawItemId: string, userId: string) {
+    const rawItem = await this.prisma.rawItem.findUnique({
+      where: { id: rawItemId },
+      select: { project_id: true, file_path: true },
+    });
+    if (!rawItem?.file_path) throw new NotFoundException('Fichier introuvable');
+
+    try {
+      await this.orgAccess.assertProjectRead(rawItem.project_id, userId);
+    } catch {
+      throw new NotFoundException('Fichier introuvable');
+    }
+
+    const parsed = parseStorageReference(rawItem.file_path);
+    if (parsed.provider === 'minio') {
+      const url = await this.storage.getPresignedUrl(parsed.key);
+      return {
+        url,
+        expires_in: url ? this.presignTtlSeconds : 0,
+        provider: parsed.provider,
+      };
+    }
+
+    return {
+      url: null,
+      path: `/uploads/${parsed.key.replace(/^uploads\//, '')}`,
+      expires_in: 0,
+      provider: parsed.provider,
+    };
+  }
+
+  /** Durée annoncée des URLs présignées (alignée sur la configuration). */
+  private get presignTtlSeconds(): number {
+    const raw = Number(process.env.STORAGE_PRESIGN_TTL_SECONDS);
+    return Number.isFinite(raw) && raw > 0 ? Math.min(raw, 3600) : 300;
+  }
+
   async serveFile(relativePath: string, userId: string, res: Response) {
     const decoded = decodeURIComponent(relativePath || '');
     if (!decoded || decoded.includes('\0') || decoded.includes('..')) {

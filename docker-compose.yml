@@ -13,6 +13,31 @@ services:
       - veille_net
     restart: unless-stopped
 
+  # Stockage objet local (documents, PDF, rapports). Bucket privé, aucun accès
+  # anonyme. Ports non standard : 9000/9001 sont déjà pris sur cette machine.
+  # Les identifiants viennent du `.env` de la racine (ignoré par git).
+  minio:
+    image: ${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}
+    container_name: veille-minio
+    command: server /data --console-address ":9101"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:9100:9000"
+      - "127.0.0.1:9101:9101"
+    volumes:
+      - veille_minio_data:/data
+    networks:
+      - veille_net
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     container_name: veille-ollama-1
@@ -36,8 +61,20 @@ services:
     depends_on:
       - db
       - ollama
+      - minio
     env_file:
       - ./backend/.env
+    environment:
+      STORAGE_PROVIDER: minio
+      # Repris du `.env` de la racine : un seul endroit pour les secrets.
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      # Nom du service sur le réseau interne, pas 127.0.0.1.
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: "9000"
+      MINIO_USE_SSL: "false"
+      MINIO_BUCKET: veilleai-documents
+      MINIO_REGION: us-east-1
     ports:
       - "3000:3000"
     networks:
@@ -57,6 +94,10 @@ services:
 volumes:
   veille_pgdata:
   veille_ollama_data:
+  # Nom fixe : le volume survit à `docker compose down -v` du projet et garde
+  # les documents déjà stockés.
+  veille_minio_data:
+    name: veille-minio-data
 
 networks:
   veille_net:

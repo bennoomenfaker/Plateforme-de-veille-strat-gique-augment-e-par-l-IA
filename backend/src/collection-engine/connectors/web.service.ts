@@ -1,14 +1,31 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
-import * as cheerio from 'cheerio';
-import * as crypto from 'crypto';
 import { RssService } from './rss.service';
 import { PoliteHttp } from '../../common/http-politeness';
 import {
   MAX_DOWNLOAD_BYTES,
   assertSafeRedirectTarget,
-  assertSafeUrl,
 } from '../../common/url-safety';
+import {
+  RawCollectItem,
+  contentHashFor,
+  detectJavascriptRendering,
+  extractArticleLinks,
+  extractArticleText,
+  extractPublishedAt,
+  visibleTextLength,
+  JavascriptRenderingSignal,
+} from './html-extract';
+
+/** Résultat d'une collecte HTTP, avec les mesures nécessaires au routeur. */
+export interface HttpFetchDiagnostics {
+  items: RawCollectItem[];
+  html: string;
+  status: number;
+  finalUrl: string;
+  javascript: JavascriptRenderingSignal;
+  visibleChars: number;
+}
 
 @Injectable()
 export class WebService {
@@ -28,14 +45,26 @@ export class WebService {
     Connection: 'keep-alive',
   };
 
-  async fetch(url: string): Promise<any[]> {
+  /** Nombre maximal d'articles traités par page d'index. */
+  private readonly maxArticles = 20;
+
+  async fetch(url: string): Promise<RawCollectItem[]> {
     // D'abord : détecter si c'est un flux RSS déguisé. Le connecteur RSS est la
     // seule implémentation ; ne jamais renvoyer un tableau vide à sa place.
     if (url.includes('feed') || url.includes('rss') || url.includes('atom')) {
       return this.rssService.fetch(url);
     }
+    const diagnostics = await this.fetchHttpDiagnostics(url);
+    return diagnostics.items;
+  }
 
-    // Protection SSRF + robots.txt + limite par hôte + backoff 429.
+  /**
+   * Collecte HTTP complète, avec le HTML brut et les indices de rendu.
+   * Le routeur s'en sert pour décider d'un basculement vers le navigateur.
+   * Toute erreur HTTP (401/403/404/429, réseau) remonte : un refus d'accès
+   * n'est pas un problème de rendu et ne doit pas déclencher Playwright.
+   */
+  async fetchHttpDiagnostics(url: string): Promise<HttpFetchDiagnostics> {
     let response;
     try {
       response = await this.polite.run(url, () =>
@@ -57,69 +86,21 @@ export class WebService {
       throw error;
     }
 
-    const $ = cheerio.load(response.data);
-    const baseUrl = new URL(url).origin;
-    const items: any[] = [];
+    const html = typeof response.data === 'string' ? response.data : '';
+    const links = extractArticleLinks(html, url, this.maxArticles);
+    this.logger.log(`[WEB] ${links.length} articles trouvés sur ${url}`);
 
-    // Extraire les articles de la page (liens avec titres significatifs)
-    const articleSelectors = [
-      'article a[href]',
-      '.article a[href]',
-      '.post a[href]',
-      'h1 a[href]',
-      'h2 a[href]',
-      'h3 a[href]',
-      '.headline a[href]',
-      '.story a[href]',
-      '.news-item a[href]',
-    ];
-
-    const found = new Map<string, any>();
-
-    for (const selector of articleSelectors) {
-      $(selector).each((_, el) => {
-        const href = $(el).attr('href');
-        const title =
-          $(el).text().trim() ||
-          $(el).attr('title') ||
-          $(el).find('h1,h2,h3').first().text().trim();
-
-        if (!href || title.length < 15) return;
-
-        let articleUrl = href;
-        if (href.startsWith('/')) articleUrl = `${baseUrl}${href}`;
-        else if (!href.startsWith('http')) return;
-
-        // Ignorer les liens de navigation
-        if (this.isNavigationLink(articleUrl, url)) return;
-
-        const key = articleUrl;
-        if (!found.has(key)) {
-          found.set(key, { title: title.slice(0, 200), url: articleUrl });
-        }
-      });
-    }
-
-    // Scraper chaque article trouvé (limité à 20)
-    const articleList = Array.from(found.values()).slice(0, 20);
-    this.logger.log(`[WEB] ${articleList.length} articles trouvés sur ${url}`);
-
-    for (const article of articleList) {
+    const items: RawCollectItem[] = [];
+    for (const article of links) {
       try {
-        const content = await this.scrapeArticleContent(article.url);
-        const contentHash = crypto
-          .createHash('sha256')
-          .update(`${article.title}${article.url}`)
-          .digest('hex');
-
+        const content = await this.fetchArticleText(article.url);
         items.push({
           title: article.title,
           url: article.url,
           content: content || article.title,
-          publishedAt: new Date(),
-          contentHash,
+          publishedAt: extractPublishedAt(html) ?? new Date(),
+          contentHash: contentHashFor(article.title, article.url),
         });
-
         // Petit délai pour ne pas surcharger le serveur
         await this.sleep(500);
       } catch (error) {
@@ -130,10 +111,22 @@ export class WebService {
     }
 
     this.logger.log(`[WEB] ${items.length} articles scrapés depuis ${url}`);
-    return items;
+    return {
+      items,
+      html,
+      status: response.status,
+      finalUrl: response?.request?.res?.responseUrl || url,
+      javascript: detectJavascriptRendering(html),
+      visibleChars: visibleTextLength(html),
+    };
   }
 
-  private async scrapeArticleContent(url: string): Promise<string> {
+  /**
+   * Texte principal d'un article (requête secondaire, cadence réduite).
+   * La validation SSRF et robots.txt est appliquée par `PoliteHttp.run` :
+   * aucune seconde vérification n'est ajoutée ici.
+   */
+  async fetchArticleText(url: string): Promise<string> {
     const response = await this.polite.run(
       url,
       () =>
@@ -151,40 +144,8 @@ export class WebService {
       { delayOverrideMs: 0 },
     );
 
-    const $ = cheerio.load(response.data);
-    $(
-      'script, style, nav, footer, header, aside, iframe, .ad, .cookie, .popup, .sidebar, .menu',
-    ).remove();
-
-    const selectors = [
-      'article',
-      '[role="main"]',
-      '.article-content',
-      '.article-body',
-      '.post-content',
-      '.entry-content',
-      '.content-body',
-      'main',
-      '.main-content',
-    ];
-
-    for (const selector of selectors) {
-      const el = $(selector);
-      if (el.length && el.text().trim().length > 200) {
-        return el.text().replace(/\s+/g, ' ').trim().slice(0, 15000);
-      }
-    }
-
-    return $('body').text().replace(/\s+/g, ' ').trim().slice(0, 10000);
-  }
-
-  private isNavigationLink(url: string, basePageUrl: string): boolean {
-    const navPatterns = [
-      /\/(tag|category|author|page|search|login|register|contact|about)\//i,
-      /#/,
-      /\.(jpg|jpeg|png|gif|pdf|zip|mp4|mp3)$/i,
-    ];
-    return navPatterns.some((p) => p.test(url));
+    const html = typeof response.data === 'string' ? response.data : '';
+    return extractArticleText(html);
   }
 
   private sleep(ms: number): Promise<void> {

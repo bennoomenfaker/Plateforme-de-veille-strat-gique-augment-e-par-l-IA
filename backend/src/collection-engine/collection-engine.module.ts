@@ -6,7 +6,10 @@ import { CollectionManager } from './collection.manager';
 import { RssService } from './connectors/rss.service';
 import { WebService } from './connectors/web.service';
 import { PdfScraperService } from './connectors/pdf-scraper.service';
+import { BrowserService } from './connectors/browser.service';
+import { SourceRouter } from './connectors/source-router.service';
 import { KeywordFilter } from './filters/keyword.filter';
+import { BrowserSafety } from '../common/browser-safety';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   HostLimiter,
@@ -30,6 +33,9 @@ import {
     RssService,
     WebService,
     PdfScraperService,
+    BrowserSafety,
+    BrowserService,
+    SourceRouter,
     KeywordFilter,
     PrismaService,
   ],
