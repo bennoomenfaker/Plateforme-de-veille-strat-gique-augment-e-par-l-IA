@@ -5,13 +5,32 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { OrgAccessService } from '../common/org-access.service';
 import { Prisma } from '../../generated/prisma';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
+import * as path from 'path';
+import type { Response } from 'express';
+
+/** Types MIME servis explicitement : aucune détection implicite. */
+const SERVED_TYPES: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+/** Dossiers accessibles à tout utilisateur authentifié (avatars). */
+const AUTHENTICATED_ONLY_DIRS = ['avatars'];
 
 @Injectable()
 export class UploadService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private orgAccess: OrgAccessService,
+  ) {}
 
   async uploadPdf(file: any, planId: string, userId: string) {
     const plan = await this.prisma.collectionPlan.findUnique({
@@ -214,6 +233,62 @@ export class UploadService {
     await this.prisma.rawItem.delete({ where: { id: rawItemId } });
 
     return { message: 'PDF supprimé avec succès', id: rawItemId };
+  }
+
+  /**
+   * Sert un fichier de `uploads/` après authentification.
+   *
+   * Remplace le montage statique public : une URL seule ne suffit plus.
+   * - `avatars/*` : tout utilisateur authentifié.
+   * - tout autre fichier : doit appartenir à un `RawItem` d'un projet
+   *   auquel l'utilisateur a accès en lecture.
+   * Toute tentative de traversée de répertoire est refusée.
+   */
+  async serveFile(relativePath: string, userId: string, res: Response) {
+    const decoded = decodeURIComponent(relativePath || '');
+    if (!decoded || decoded.includes('\0') || decoded.includes('..')) {
+      throw new BadRequestException('Chemin invalide');
+    }
+
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const target = path.resolve(uploadsRoot, decoded.replace(/^\/+/, ''));
+    if (target !== uploadsRoot && !target.startsWith(uploadsRoot + path.sep)) {
+      throw new BadRequestException('Chemin invalide');
+    }
+
+    const segments = decoded.replace(/^\/+/, '').split('/');
+    const isPublicToAuthenticated = AUTHENTICATED_ONLY_DIRS.includes(
+      segments[0],
+    );
+
+    if (!isPublicToAuthenticated) {
+      const fileName = path.basename(target);
+      const rawItem = await this.prisma.rawItem.findFirst({
+        where: { file_path: { endsWith: fileName } },
+        select: { project_id: true },
+      });
+      if (!rawItem) throw new NotFoundException('Fichier introuvable');
+      await this.orgAccess.assertProjectRead(rawItem.project_id, userId);
+    }
+
+    const ext = path.extname(target).toLowerCase();
+    const type = SERVED_TYPES[ext];
+    if (!type) throw new NotFoundException('Fichier introuvable');
+
+    let stats: fs.Stats;
+    try {
+      stats = fs.statSync(target);
+    } catch {
+      throw new NotFoundException('Fichier introuvable');
+    }
+    if (!stats.isFile()) throw new NotFoundException('Fichier introuvable');
+
+    res.setHeader('Content-Type', type);
+    res.setHeader('Content-Length', String(stats.size));
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    fs.createReadStream(target).pipe(res);
   }
 
   private async getPlanProject(planId: string) {

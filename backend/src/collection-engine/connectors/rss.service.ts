@@ -3,6 +3,11 @@ import * as Parser from 'rss-parser';
 import * as crypto from 'crypto';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
+import {
+  MAX_DOWNLOAD_BYTES,
+  assertSafeRedirectHost,
+  assertSafeUrl,
+} from '../../common/url-safety';
 
 @Injectable()
 export class RssService {
@@ -25,6 +30,8 @@ export class RssService {
 
   async fetch(url: string): Promise<any[]> {
     try {
+      // Protection SSRF avant lecture du flux.
+      await assertSafeUrl(url);
       const feed = await this.parser.parseURL(url);
       const results: any[] = [];
 
@@ -102,8 +109,11 @@ export class RssService {
 
   private async scrapeArticle(url: string): Promise<string> {
     try {
+      await assertSafeUrl(url);
       const response = await axios.get(url, {
         timeout: 10000,
+        maxContentLength: MAX_DOWNLOAD_BYTES,
+        beforeRedirect: (options) => assertSafeRedirectHost(options as any),
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',

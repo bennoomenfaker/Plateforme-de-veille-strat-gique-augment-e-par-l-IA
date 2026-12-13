@@ -10,7 +10,9 @@ import {
   Request,
   BadRequestException,
   Body,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { UploadService } from './upload.service';
@@ -35,6 +37,16 @@ export class UploadController {
   @Get('plan/:planId')
   async getByPlan(@Param('planId') planId: string, @Request() req: any) {
     return this.uploadService.getUploadsByPlan(planId, req.user.userId);
+  }
+
+  /**
+   * Sert un fichier (avatar ou PDF) après authentification.
+   * Déclaré après les routes spécifiques. Remplace l'ancien montage statique
+   * public de `uploads/` (`main.ts`).
+   */
+  @Get('*')
+  async serveFile(@Request() req: any, @Res() res: Response) {
+    return this.uploadService.serveFile(req.params[0], req.user.userId, res);
   }
 
   @Delete('raw-item/:rawItemId')

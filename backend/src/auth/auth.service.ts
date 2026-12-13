@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
   ConflictException,
   BadRequestException,
@@ -13,6 +14,7 @@ import {
   assertValidPassword,
   BCRYPT_ROUNDS,
 } from './auth.utils';
+import { safeEqual } from './auth-cookies';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
@@ -20,8 +22,25 @@ function generateJoinCode(): string {
   return crypto.randomBytes(4).toString('hex').toUpperCase();
 }
 
+/**
+ * Champs d'organisation exposés au client authentifié.
+ *
+ * `join_code_equipe` et `join_code_lecteur` sont volontairement exclus :
+ * un simple membre (y compris LECTEUR) ne doit pas pouvoir lire un code
+ * d'invitation et s'octroyer des droits d'écriture avec un second compte.
+ * Les codes restent disponibles au propriétaire via `/organisations/me`.
+ */
+const PUBLIC_ORGANISATION_SELECT = {
+  id: true,
+  nom: true,
+  owner_id: true,
+  created_at: true,
+} as const;
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
@@ -389,7 +408,9 @@ export class AuthService {
       where: { email: normalizeEmail(data.email) },
       include: {
         memberships: {
-          include: { organisation: true },
+          include: {
+            organisation: { select: PUBLIC_ORGANISATION_SELECT },
+          },
         },
       },
     });
@@ -435,7 +456,7 @@ export class AuthService {
       include: {
         memberships: {
           include: {
-            organisation: true,
+            organisation: { select: PUBLIC_ORGANISATION_SELECT },
           },
         },
         individual_projects: {
@@ -493,23 +514,68 @@ export class AuthService {
   }
 
   // ─── LOGIN SUPER ADMIN ───────────────────────────────────────────────────────
+  /**
+   * Connexion super-admin.
+   *
+   * Les identifiants doivent venir de l'environnement :
+   *  - `SUPER_ADMIN_EMAIL` (obligatoire)
+   *  - `SUPER_ADMIN_PASSWORD_HASH` (bcrypt, recommandé)
+   *    ou `SUPER_ADMIN_PASSWORD` (clair, toléré pour compatibilité)
+   *
+   * En production, aucune valeur de repli n'est acceptée : sans configuration,
+   * la connexion est refusée. En développement, l'ancien identifiant par défaut
+   * reste accepté mais un avertissement explicite est journalisé à chaque essai.
+   *
+   * La comparaison est en temps constant pour ne pas fuiter d'information.
+   */
   async loginSuperAdmin(data: any) {
-    const SUPER_ADMIN_EMAIL =
-      process.env.SUPER_ADMIN_EMAIL || 'admin@veille.com';
-    const SUPER_ADMIN_PASSWORD =
-      process.env.SUPER_ADMIN_PASSWORD || 'SuperAdmin2024!';
+    const email = normalizeEmail(data?.email);
+    const password = typeof data?.password === 'string' ? data.password : '';
 
-    if (normalizeEmail(data.email) !== normalizeEmail(SUPER_ADMIN_EMAIL))
-      throw new UnauthorizedException('Accès refusé');
-    if (data.password !== SUPER_ADMIN_PASSWORD)
-      throw new UnauthorizedException('Accès refusé');
+    const configuredEmail = normalizeEmail(process.env.SUPER_ADMIN_EMAIL || '');
+    const configuredHash = (process.env.SUPER_ADMIN_PASSWORD_HASH || '').trim();
+    const configuredPassword = process.env.SUPER_ADMIN_PASSWORD || '';
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    const legacyEmail = 'admin@veille.com';
+    const legacyPassword = 'SuperAdmin2024!';
+
+    const isConfigured =
+      configuredEmail.length > 0 &&
+      (configuredHash.length > 0 || configuredPassword.length > 0);
+
+    if (!isConfigured) {
+      if (isProduction) {
+        this.logger.error(
+          'Connexion super-admin refusée : SUPER_ADMIN_EMAIL et ' +
+            'SUPER_ADMIN_PASSWORD(_HASH) ne sont pas configurés.',
+        );
+        throw new UnauthorizedException('Accès refusé');
+      }
+      this.logger.warn(
+        'Identifiants super-admin par défaut utilisés (développement). ' +
+          'Définissez SUPER_ADMIN_EMAIL et SUPER_ADMIN_PASSWORD_HASH.',
+      );
+      if (email !== legacyEmail || !safeEqual(password, legacyPassword)) {
+        throw new UnauthorizedException('Accès refusé');
+      }
+    } else {
+      if (!safeEqual(email, configuredEmail)) {
+        throw new UnauthorizedException('Accès refusé');
+      }
+      const passwordOk = configuredHash
+        ? await bcrypt.compare(password, configuredHash)
+        : safeEqual(password, configuredPassword);
+      if (!passwordOk) throw new UnauthorizedException('Accès refusé');
+    }
 
     const payload = {
       sub: 'super-admin',
-      email: SUPER_ADMIN_EMAIL,
+      email: isConfigured ? configuredEmail : legacyEmail,
       role: 'SUPER_ADMIN',
     };
     const accessToken = this.jwtService.sign(payload, { expiresIn: '8h' });
+    this.logger.log('Connexion super-admin réussie');
     return { access_token: accessToken, role: 'SUPER_ADMIN' };
   }
 
@@ -526,6 +592,15 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token expiré');
     }
 
+    // Un compte suspendu ou inactif ne peut plus renouveler sa session.
+    // Révoquer immédiatement ses refresh tokens empêche toute reprise.
+    if (stored.user.statut !== 'ACTIF') {
+      await this.prisma.refreshToken.deleteMany({
+        where: { user_id: stored.user.id },
+      });
+      throw new UnauthorizedException('Compte non actif');
+    }
+
     const payload = {
       sub: stored.user.id,
       email: stored.user.email,
@@ -538,10 +613,17 @@ export class AuthService {
   }
 
   // ─── LOGOUT ──────────────────────────────────────────────────────────────────
-  async logout(token: string, userId: string) {
-    await this.prisma.refreshToken.deleteMany({ where: { token } });
+  async logout(token: string | undefined, userId: string) {
+    if (token) {
+      await this.prisma.refreshToken.deleteMany({ where: { token } });
+    }
     await this.logActivity(userId, 'LOGOUT', 'user', userId);
     return { message: 'Déconnexion réussie' };
+  }
+
+  /** Révoque toutes les sessions d'un utilisateur (changement de mot de passe). */
+  async revokeAllSessions(userId: string) {
+    await this.prisma.refreshToken.deleteMany({ where: { user_id: userId } });
   }
 
   // ─── FORGOT PASSWORD ─────────────────────────────────────────────────────────

@@ -1,6 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
+/**
+ * Échappement HTML systématique.
+ *
+ * Le rapport est généré par interpolation de chaînes, puis ouvert dans un
+ * document de même origine (`blob:`). Toute valeur non échappée provenant de
+ * la base (nom de projet, contenu d'hypothèse, libellé de source, réponse IA)
+ * devient donc un vecteur de XSS stocké capable d'agir au nom de l'utilisateur.
+ */
+export function esc(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Injectable()
 export class ReportsService {
   constructor(private prisma: PrismaService) {}
@@ -131,15 +149,15 @@ export class ReportsService {
               <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
                 <span style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;">Hypothèse</span>
                 <span style="font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;background:${color}22;color:${color};">${label}</span>
-                ${eval_ ? `<span style="font-size:11px;color:#64748b;">QCV ${qcv} · ${exploitable} preuve(s) exploitable(s) sur ${verified} vérifiée(s)${excluded > 0 ? ` · ${excluded} exclue(s) pour pertinence` : ''} · ${independent} source(s) indép.</span>${reason ? `<span style="font-size:11px;color:#94a3b8;"> · motif : ${reason}</span>` : ''}` : ''}
+                ${eval_ ? `<span style="font-size:11px;color:#64748b;">QCV ${qcv} · ${exploitable} preuve(s) exploitable(s) sur ${verified} vérifiée(s)${excluded > 0 ? ` · ${excluded} exclue(s) pour pertinence` : ''} · ${independent} source(s) indép.</span>${reason ? `<span style="font-size:11px;color:#94a3b8;"> · motif : ${esc(reason)}</span>` : ''}` : ''}
               </div>
-              <p style="font-size:14px;color:#1e293b;margin:0 0 12px 0;">${hyp.content}</p>
+              <p style="font-size:14px;color:#1e293b;margin:0 0 12px 0;">${esc(hyp.content)}</p>
               ${
                 sources.length > 0
                   ? `
                 <div style="margin-bottom:8px;">
                   <p style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin:0 0 4px 0;">Sources clés</p>
-                  ${sources.map((s) => `<p style="font-size:12px;color:#3b82f6;margin:2px 0;">${s.source_label} ${s.source_url ? `<span style="color:#94a3b8;">(${s.source_url.slice(0, 60)}...)</span>` : ''}</p>`).join('')}
+                  ${sources.map((s) => `<p style="font-size:12px;color:#3b82f6;margin:2px 0;">${esc(s.source_label)} ${s.source_url ? `<span style="color:#94a3b8;">(${esc(s.source_url.slice(0, 60))}...)</span>` : ''}</p>`).join('')}
                 </div>
               `
                   : ''
@@ -149,7 +167,7 @@ export class ReportsService {
                   ? `
                 <div>
                   <p style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin:0 0 4px 0;">Réponses IA</p>
-                  ${answers.map((a) => `<p style="font-size:12px;color:#475569;margin:4px 0;font-style:italic;">"${(a.answer ?? '').slice(0, 200)}${(a.answer ?? '').length > 200 ? '...' : ''}"</p>`).join('')}
+                  ${answers.map((a) => `<p style="font-size:12px;color:#475569;margin:4px 0;font-style:italic;">"${esc((a.answer ?? '').slice(0, 200))}${(a.answer ?? '').length > 200 ? '...' : ''}"</p>`).join('')}
                 </div>
               `
                   : ''
@@ -163,7 +181,7 @@ export class ReportsService {
           <div style="margin-left:16px;margin-bottom:12px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
               <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;background:#ede9fe;color:#7c3aed;">Axe</span>
-              <span style="font-size:14px;font-weight:600;color:#1e293b;">${axe.name}</span>
+              <span style="font-size:14px;font-weight:600;color:#1e293b;">${esc(axe.name)}</span>
             </div>
             ${hypothesesHtml}
           </div>
@@ -175,7 +193,7 @@ export class ReportsService {
         <div style="margin-bottom:24px;padding:20px;background:white;border:1px solid #e2e8f0;border-radius:8px;">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #3b82f6;">
             <span style="font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;background:#dbeafe;color:#1d4ed8;">Objectif ${obj.priority}</span>
-            <span style="font-size:15px;font-weight:700;color:#0f172a;">${obj.content}</span>
+            <span style="font-size:15px;font-weight:700;color:#0f172a;">${esc(obj.content)}</span>
           </div>
           ${axesHtml}
         </div>
@@ -190,8 +208,8 @@ export class ReportsService {
         const color = IMPACT_COLORS[impact] ?? '#9ca3af';
         return `
         <tr style="background:${i % 2 === 0 ? 'white' : '#f8fafc'};">
-          <td style="padding:10px 12px;font-size:12px;color:#1e293b;border-bottom:1px solid #e2e8f0;">${item.summary?.slice(0, 80) ?? 'Sans résumé'}...</td>
-          <td style="padding:10px 12px;font-size:12px;font-weight:700;color:${color};border-bottom:1px solid #e2e8f0;">${IMPACT_LABELS[impact]}</td>
+          <td style="padding:10px 12px;font-size:12px;color:#1e293b;border-bottom:1px solid #e2e8f0;">${esc(item.summary?.slice(0, 80) ?? 'Sans résumé')}...</td>
+          <td style="padding:10px 12px;font-size:12px;font-weight:700;color:${color};border-bottom:1px solid #e2e8f0;">${esc(IMPACT_LABELS[impact])}</td>
           <td style="padding:10px 12px;font-size:12px;font-weight:700;color:#10b981;border-bottom:1px solid #e2e8f0;">${pct}%</td>
         </tr>
       `;
@@ -208,7 +226,7 @@ export class ReportsService {
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Rapport de veille — ${project.nom}</title>
+  <title>Rapport de veille — ${esc(project.nom)}</title>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family: 'Segoe UI', Arial, sans-serif; color:#1e293b; background:white; font-size:14px; line-height:1.6; }
@@ -220,7 +238,7 @@ export class ReportsService {
   <!-- En-tête -->
   <div style="background:linear-gradient(135deg,#1d4ed8,#4f46e5);color:white;padding:32px;border-radius:12px;margin-bottom:32px;">
     <p style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;opacity:0.7;margin-bottom:8px;">Rapport de veille stratégique</p>
-    <h1 style="font-size:28px;font-weight:800;margin-bottom:8px;">${project.nom}</h1>
+    <h1 style="font-size:28px;font-weight:800;margin-bottom:8px;">${esc(project.nom)}</h1>
     <p style="font-size:13px;opacity:0.8;">Généré le ${now}</p>
     <div style="display:flex;gap:24px;margin-top:20px;flex-wrap:wrap;">
       <div><p style="font-size:11px;opacity:0.6;text-transform:uppercase;">Items collectés</p><p style="font-size:22px;font-weight:700;">${stats.total_raw}</p></div>
@@ -261,7 +279,7 @@ export class ReportsService {
   <div style="padding:24px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:32px;">
     <h2 style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:12px;">Conclusion</h2>
     <p style="color:#475569;line-height:1.8;">
-      Ce rapport synthétise l'activité de veille du projet <strong>${project.nom}</strong>.
+      Ce rapport synthétise l'activité de veille du projet <strong>${esc(project.nom)}</strong>.
       Sur ${stats.total_raw} items collectés, ${stats.total_processed} ont été nettoyés et 
       ${stats.total_enriched} ont été enrichis par intelligence artificielle.
       Le score de pertinence moyen est de <strong>${Math.round(stats.avg_relevance * 100)}%</strong>.

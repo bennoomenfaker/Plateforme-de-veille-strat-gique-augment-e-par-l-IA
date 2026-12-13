@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
+import { redactSecretsDeep } from '../common/redact';
 
 // ─── Helper validation URL ────────────────────────────────────────────────────
 function isValidUrl(url: string): boolean {
@@ -182,11 +183,13 @@ export class CollectionPlansService {
 
   async getCollectionPlans(hypothesisId: string, userId: string) {
     await this.checkHypothesisAccess(hypothesisId, userId);
-    return this.prisma.collectionPlan.findMany({
+    const plans = await this.prisma.collectionPlan.findMany({
       where: { hypothesis_id: hypothesisId },
       include: { sources: true, keywords: true },
       orderBy: { created_at: 'asc' },
     });
+    // `metadata.api_key` / `api_headers` ne doivent jamais atteindre le client.
+    return redactSecretsDeep(plans);
   }
 
   async getPlanById(planId: string, userId: string) {
@@ -196,7 +199,7 @@ export class CollectionPlansService {
     });
     if (!plan) throw new NotFoundException('Plan introuvable');
     await this.checkHypothesisAccess(plan.hypothesis_id, userId);
-    return plan;
+    return redactSecretsDeep(plan);
   }
 
   async updateCollectionPlan(planId: string, userId: string, data: any) {

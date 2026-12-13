@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
+import { redactSecretsDeep } from '../common/redact';
 
 @Injectable()
 export class ProjectsService {
@@ -187,7 +188,7 @@ export class ProjectsService {
 
   async getProject(id: string, userId: string) {
     await this.checkAccess(id, userId);
-    return this.prisma.project.findUnique({
+    const project = await this.prisma.project.findUnique({
       where: { id },
       include: {
         sources: true,
@@ -215,6 +216,8 @@ export class ProjectsService {
         },
       },
     });
+    // Ne jamais exposer `metadata.api_key` / `api_headers` au client.
+    return redactSecretsDeep(project);
   }
 
   async updateProject(id: string, userId: string, data: any) {

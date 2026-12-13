@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { redactSecretsDeep } from '../common/redact';
 
 @Injectable()
 export class HypothesesService {
@@ -70,7 +71,7 @@ export class HypothesesService {
 
   async getHypotheses(axisId: string, userId: string) {
     await this.checkAxisAccess(axisId, userId);
-    return this.prisma.projectHypothesis.findMany({
+    const hypotheses = await this.prisma.projectHypothesis.findMany({
       where: { axis_id: axisId },
       include: {
         collection_plans: { include: { sources: true, keywords: true } },
@@ -78,6 +79,8 @@ export class HypothesesService {
       },
       orderBy: { priority: 'asc' },
     });
+    // Ne jamais exposer `metadata.api_key` / `api_headers` au client.
+    return redactSecretsDeep(hypotheses);
   }
 
   /**
