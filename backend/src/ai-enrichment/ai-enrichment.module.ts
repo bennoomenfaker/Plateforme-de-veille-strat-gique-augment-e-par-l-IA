@@ -4,6 +4,7 @@ import { getJwtSecret } from '../auth/jwt-secret';
 import { AiEnrichmentController } from './ai-enrichment.controller';
 import { AiEnrichmentService } from './ai-enrichment.service';
 import { LlmProviderService } from './llm-provider.service';
+import { ProjectContextService } from './project-context.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SourceRegistryModule } from '../source-registry/source-registry.module';
 
@@ -16,7 +17,12 @@ import { SourceRegistryModule } from '../source-registry/source-registry.module'
     SourceRegistryModule,
   ],
   controllers: [AiEnrichmentController],
-  providers: [AiEnrichmentService, LlmProviderService, PrismaService],
-  exports: [AiEnrichmentService],
+  providers: [
+    AiEnrichmentService,
+    LlmProviderService,
+    ProjectContextService,
+    PrismaService,
+  ],
+  exports: [AiEnrichmentService, ProjectContextService],
 })
 export class AiEnrichmentModule {}

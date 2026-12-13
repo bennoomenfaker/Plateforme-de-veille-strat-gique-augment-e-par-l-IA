@@ -1,3 +1,9 @@
+/**
+ * @deprecated T-5.9 — remplacé par la chaîne à deux prompts
+ * `factual-extraction.prompt.ts` → `strategic-analysis.prompt.ts`.
+ * Conservé uniquement pour référence historique ; plus aucun service ne
+ * l'importe. Ne pas réintroduire dans le pipeline.
+ */
 export const ENRICHMENT_PROMPT_VERSION = '2.0';
 
 export function buildEnrichmentPrompt(data: {

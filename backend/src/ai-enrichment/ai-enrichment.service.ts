@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -7,16 +8,41 @@ import {
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { LlmProviderService } from './llm-provider.service';
-import {
-  buildEnrichmentPrompt,
-  ENRICHMENT_PROMPT_VERSION,
-} from './prompt-templates/enrichment.prompt';
 import { SourceRegistryService } from '../source-registry/source-registry.service';
 import { evaluateQcv } from './qcv-status';
 import {
-  EnrichmentOutput,
-  validateEnrichmentOutput,
+  EnrichmentValidationError,
+  PersistableEnrichmentOutput,
 } from './enrichment-schema';
+import { ProjectContextService } from './project-context.service';
+import {
+  buildContextIdSets,
+  ProjectContext,
+} from './project-context.types';
+import {
+  buildFactualExtractionPrompt,
+  FACTUAL_PROMPT_VERSION,
+} from './prompt-templates/factual-extraction.prompt';
+import {
+  buildStrategicAnalysisPrompt,
+  STRATEGIC_PROMPT_VERSION,
+} from './prompt-templates/strategic-analysis.prompt';
+import {
+  FactualCitation,
+  FactualExtractionOutput,
+  StrategicAnalysisOutput,
+  toPersistableEnrichment,
+  validateFactualExtractionOutput,
+  validateStrategicAnalysisOutput,
+} from './two-stage-schema';
+import { findExactQuote } from './quote-verification';
+import {
+  getDocumentParagraphs,
+  locateQuoteInParagraphs,
+  ParagraphQuoteLocation,
+} from '../common/paragraph-index';
+
+const TWO_STAGE_PROMPT_VERSION = `${FACTUAL_PROMPT_VERSION}+${STRATEGIC_PROMPT_VERSION}`;
 
 export interface EnrichProjectOptions {
   processedItemIds?: string[];
@@ -32,6 +58,7 @@ export class AiEnrichmentService implements OnModuleInit {
     private prisma: PrismaService,
     private llm: LlmProviderService,
     private sources: SourceRegistryService,
+    private projectContext: ProjectContextService,
   ) {}
 
   async onModuleInit() {
@@ -54,11 +81,16 @@ export class AiEnrichmentService implements OnModuleInit {
     hypothesisId?: string,
     options: EnrichProjectOptions = {},
   ): Promise<any> {
-    // Si une hypothèse est ciblée, restreindre le périmètre à ses plans de collecte.
+    // T-5.9 — une hypothèse ciblée doit appartenir au projet (jamais de
+    // confiance au paramètre client), et le filtre des plans reste scopé projet.
     let planIds: string[] = [];
     if (hypothesisId) {
+      await this.assertHypothesisInProject(projectId, hypothesisId);
       const plans = await this.prisma.collectionPlan.findMany({
-        where: { hypothesis_id: hypothesisId },
+        where: {
+          hypothesis_id: hypothesisId,
+          hypothesis: { axis: { objective: { project_id: projectId } } },
+        },
         select: { id: true },
       });
       planIds = plans.map((p) => p.id);
@@ -111,6 +143,11 @@ export class AiEnrichmentService implements OnModuleInit {
         data: { processed, skipped, failed },
       });
 
+    // T-5.9 — contexte projet chargé UNE fois par job (requête imbriquée
+    // unique, aucun N+1), puis réutilisé pour chaque document.
+    const context =
+      items.length > 0 ? await this.projectContext.build(projectId) : null;
+
     // Traitement par lots de 5 pour éviter le timeout
     const BATCH_SIZE = 5;
       for (let i = 0; i < items.length; i += BATCH_SIZE) {
@@ -146,104 +183,37 @@ export class AiEnrichmentService implements OnModuleInit {
 
             const planId =
               item.raw_item?.collection_plan_id || item.collection_plan_id;
-            let question = 'Quelle est la pertinence de cet article ?';
-            let hypothesis = '';
-            let perimeters: string[] = [];
-            let resolvedHypothesisId: string | null = hypothesisId || null;
+            // Le plan, la question et l'hypothèse proviennent du contexte
+            // chargé en une fois : aucune requête par document.
+            const planEntry = planId
+              ? context!.questions.find((q) => q.id === planId)
+              : undefined;
+            const question =
+              planEntry?.question || 'Quelle est la pertinence de cet article ?';
+            const resolvedHypothesisId =
+              planEntry?.hypothesisId || hypothesisId || null;
+            const hypothesis = resolvedHypothesisId
+              ? context!.hypotheses.find((h) => h.id === resolvedHypothesisId)
+                  ?.content || ''
+              : '';
 
-            if (planId) {
-              const plan = await this.prisma.collectionPlan.findUnique({
-                where: { id: planId },
-                include: {
-                  hypothesis: {
-                    include: {
-                      hypothesis_perimeters: {
-                        include: { perimeter: true },
-                      },
-                      axis: {
-                        include: {
-                          objective: {
-                            include: {
-                              project: { include: { perimeters: true } },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              });
-              if (plan) {
-                question = plan.question;
-                hypothesis = plan.hypothesis?.content || '';
-                const hypothesisPerimeters =
-                  plan.hypothesis?.hypothesis_perimeters
-                    ?.map((hp) => hp.perimeter?.name || '')
-                    .filter(Boolean) || [];
-                const projectPerimeters =
-                  plan.hypothesis?.axis?.objective?.project?.perimeters
-                    ?.map((p) => p.name || '')
-                    .filter(Boolean) || [];
-                perimeters = Array.from(
-                  new Set([...hypothesisPerimeters, ...projectPerimeters]),
-                );
-                resolvedHypothesisId =
-                  plan.hypothesis_id || resolvedHypothesisId;
-              }
-            }
-
-            const prompt = buildEnrichmentPrompt({
+            const result = await this.enrichItemWithTwoStages({
+              item,
+              projectId,
+              planId: planId || null,
               question,
               hypothesis,
-              perimeters,
-              content: item.content_clean || item.content_excerpt || '',
-              title: item.title || '',
+              hypothesisId: resolvedHypothesisId,
+              context: context!,
             });
-
-            const raw = await this.llm.generate(prompt);
-            const parsed = this.llm.parseJsonResponse(raw);
-            if (!parsed) {
-              await this.prisma.enrichmentAttempt.update({
-                where: { id: attempt.id },
-                data: {
-                  status: 'FAILED_PERMANENT',
-                  error: 'Réponse LLM non exploitable (JSON invalide)',
-                },
-              });
-              failed++;
-              continue;
-            }
-
-            // Validation stricte : aucune analyse partielle/mal typée n'est
-            // stockée. Une sortie invalide est tracée et l'item échoue.
-            let validated: EnrichmentOutput;
-            try {
-              validated = validateEnrichmentOutput(parsed);
-            } catch (validationError) {
-              const message =
-                validationError instanceof Error
-                  ? validationError.message
-                  : String(validationError);
-              await this.prisma.enrichmentAttempt.update({
-                where: { id: attempt.id },
-                data: {
-                  status: 'FAILED_PERMANENT',
-                  error: message.slice(0, 4000),
-                },
-              });
-              this.logger.error(
-                `Sortie LLM invalide pour l'item ${item.id}: ${message}`,
-              );
-              failed++;
-              continue;
-            }
 
             const saved = await this.saveEnrichment({
               item,
-              parsed: validated,
+              parsed: result.parsed,
+              rawAnalysis: result.rawAnalysis,
               projectId,
               planId: planId || null,
-              hypothesisId: resolvedHypothesisId,
+              hypothesisId: result.hypothesisId,
             });
 
             await this.prisma.enrichmentAttempt.update({
@@ -255,9 +225,9 @@ export class AiEnrichmentService implements OnModuleInit {
               },
             });
 
-            if (resolvedHypothesisId) {
+            if (result.hypothesisId) {
               await this.updateHypothesisEvaluation(
-                resolvedHypothesisId,
+                result.hypothesisId,
                 projectId,
               );
             }
@@ -325,17 +295,10 @@ export class AiEnrichmentService implements OnModuleInit {
     });
     if (!plan) throw new Error('Plan introuvable');
 
-    const hypothesisPerimeters =
-      plan.hypothesis?.hypothesis_perimeters
-        ?.map((hp) => hp.perimeter?.name || '')
-        .filter(Boolean) || [];
-    const projectPerimeters =
-      plan.hypothesis?.axis?.objective?.project?.perimeters
-        ?.map((p) => p.name || '')
-        .filter(Boolean) || [];
-    const perimeters = Array.from(
-      new Set([...hypothesisPerimeters, ...projectPerimeters]),
-    );
+    const projectId = plan.hypothesis?.axis?.objective?.project_id;
+    if (!projectId) {
+      throw new NotFoundException('Projet du plan introuvable');
+    }
 
     const job = await this.prisma.aiEnrichmentJob.create({
       data: { plan_id: planId, status: 'RUNNING', started_at: new Date() },
@@ -345,6 +308,10 @@ export class AiEnrichmentService implements OnModuleInit {
       where: { collection_plan_id: planId },
       include: { processed_item: true },
     });
+
+    // T-5.9 — contexte du projet du plan, chargé une seule fois.
+    const context =
+      rawItems.length > 0 ? await this.projectContext.build(projectId) : null;
 
     let processed = 0,
       skipped = 0,
@@ -366,49 +333,35 @@ export class AiEnrichmentService implements OnModuleInit {
           continue;
         }
 
-        const prompt = buildEnrichmentPrompt({
-          question: plan.question,
-          hypothesis: plan.hypothesis?.content || '',
-          perimeters,
-          content: item.content_clean || item.content_excerpt || '',
-          title: item.title || '',
+        const planEntry = context!.questions.find((q) => q.id === planId);
+        const resolvedHypothesisId =
+          planEntry?.hypothesisId || plan.hypothesis_id || null;
+        const hypothesis = resolvedHypothesisId
+          ? context!.hypotheses.find((h) => h.id === resolvedHypothesisId)
+              ?.content || plan.hypothesis?.content || ''
+          : plan.hypothesis?.content || '';
+
+        const result = await this.enrichItemWithTwoStages({
+          item,
+          projectId,
+          planId,
+          question: planEntry?.question || plan.question,
+          hypothesis,
+          hypothesisId: resolvedHypothesisId,
+          context: context!,
         });
-
-        const rawResp = await this.llm.generate(prompt);
-        const parsed = this.llm.parseJsonResponse(rawResp);
-        if (!parsed) {
-          failed++;
-          continue;
-        }
-
-        let validated: EnrichmentOutput;
-        try {
-          validated = validateEnrichmentOutput(parsed);
-        } catch (validationError) {
-          this.logger.error(
-            `Sortie LLM invalide pour l'item ${item.id}: ${
-              validationError instanceof Error
-                ? validationError.message
-                : String(validationError)
-            }`,
-          );
-          failed++;
-          continue;
-        }
 
         await this.saveEnrichment({
           item,
-          parsed: validated,
-          projectId: item.project_id,
+          parsed: result.parsed,
+          rawAnalysis: result.rawAnalysis,
+          projectId,
           planId,
-          hypothesisId: plan.hypothesis_id || null,
+          hypothesisId: result.hypothesisId,
         });
 
-        if (plan.hypothesis_id) {
-          await this.updateHypothesisEvaluation(
-            plan.hypothesis_id,
-            item.project_id,
-          );
+        if (result.hypothesisId) {
+          await this.updateHypothesisEvaluation(result.hypothesisId, projectId);
         }
         processed++;
       } catch (error) {
@@ -599,44 +552,6 @@ export class AiEnrichmentService implements OnModuleInit {
 
   // ─── Persistance versionnée + preuves vérifiées ────────────────────────────
 
-  private normalizeForMatch(value: string): string {
-    return (value || '')
-      .replace(/[’‘]/g, "'")
-      .replace(/[“”]/g, '"')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
-  }
-
-  /**
-   * Retrouve la citation exacte dans le texte source.
-   * Retourne le fragment original (espaces conservés) ou null si la citation
-   * a été reformulée, traduite ou inventée. C'est le garde-fou anti-hallucination.
-   */
-  private findExactQuote(content: string, quote: string): string | null {
-    const raw = (quote || '').trim().replace(/^["'«»\s]+|["'«»\s]+$/g, '');
-    if (raw.length < 15 || raw.length > 600) return null;
-    if (!content) return null;
-
-    const tokens = raw
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    if (tokens.length < 3) return null;
-
-    const normalizedContent = content.replace(/[’‘]/g, "'");
-    const re = new RegExp(tokens.join('\\s+'), 'i');
-    const match = re.exec(normalizedContent);
-    if (!match) return null;
-
-    // Vérification supplémentaire : la citation doit être réellement contiguë
-    const found = match[0];
-    if (!this.normalizeForMatch(normalizedContent).includes(this.normalizeForMatch(found))) {
-      return null;
-    }
-    return found.trim();
-  }
-
   private normalizePolarity(value: any): 'SUPPORT' | 'CONTRADICT' | 'NEUTRAL' {
     const v = String(value || '').toUpperCase();
     if (v.startsWith('SUPP') || v === 'APPUIE') return 'SUPPORT';
@@ -749,14 +664,213 @@ export class AiEnrichmentService implements OnModuleInit {
     return { total: latest.size, counts, items: [...latest.values()] };
   }
 
+  /**
+   * T-5.9 — un identifiant d'hypothèse fourni par le client doit appartenir au
+   * projet demandé. On ne fait jamais confiance à l'identifiant reçu.
+   */
+  private async assertHypothesisInProject(
+    projectId: string,
+    hypothesisId: string,
+  ): Promise<void> {
+    const found = await this.prisma.projectHypothesis.findFirst({
+      where: {
+        id: hypothesisId,
+        axis: { objective: { project_id: projectId } },
+      },
+      select: { id: true },
+    });
+    if (!found) {
+      throw new BadRequestException(
+        "L'hypothèse ciblée n'appartient pas au projet",
+      );
+    }
+  }
+
+  /**
+   * T-5.9 — chaîne à deux étages pour un document :
+   *   Prompt 1 (faits + citations) → validation stricte → vérification backend
+   *   des citations → Prompt 2 (analyse stratégique sur les seuls faits
+   *   vérifiés) → validation stricte → objet persistable.
+   *
+   * Toute sortie invalide lève une `EnrichmentValidationError` : l'appelant
+   * trace l'échec et n'écrit aucune analyse.
+   */
+  private async enrichItemWithTwoStages(params: {
+    item: any;
+    projectId: string;
+    planId: string | null;
+    question: string;
+    hypothesis: string;
+    hypothesisId: string | null;
+    context: ProjectContext;
+  }): Promise<{
+    parsed: PersistableEnrichmentOutput;
+    rawAnalysis: {
+      factual: FactualExtractionOutput;
+      strategic: StrategicAnalysisOutput;
+    };
+    hypothesisId: string | null;
+    verifiedCount: number;
+    rejectedCount: number;
+  }> {
+    const { item, planId, question, hypothesis, context } = params;
+    const ids = buildContextIdSets(context);
+    const content = item.content_clean || item.content_excerpt || '';
+
+    // T-5.10 — index de paragraphes : index stocké s'il est cohérent, sinon
+    // recalcul à la volée. Les documents déjà traités restent exploitables.
+    const paragraphIndex = getDocumentParagraphs(content, item.metadata).index;
+
+    const contextText = this.projectContext.serialize(context, {
+      hypothesisId: params.hypothesisId,
+      questionId: planId,
+    });
+
+    // ── Étage 1 : faits et citations exactes ────────────────────────────────
+    const factualPrompt = buildFactualExtractionPrompt({
+      contextText,
+      title: item.title || '',
+      content,
+      sourceName: item.source_name || null,
+      sourceUrl: item.article_url || item.source_url || null,
+      publishedAt: item.published_at
+        ? new Date(item.published_at).toISOString()
+        : null,
+      collectedAt: item.processed_at
+        ? new Date(item.processed_at).toISOString()
+        : null,
+      question,
+      hypothesis,
+      hypothesisId: params.hypothesisId,
+      questionId: planId,
+    });
+
+    const factualRaw = await this.llm.generate(factualPrompt);
+    const factualParsed = this.llm.parseJsonResponse(factualRaw);
+    if (!factualParsed) {
+      throw new EnrichmentValidationError([
+        'étage 1: réponse JSON invalide ou vide',
+      ]);
+    }
+    const factual = validateFactualExtractionOutput(factualParsed, ids);
+
+    // Vérification backend : seules les citations retrouvées mot pour mot dans
+    // le document poursuivent la chaîne. Une citation inventée est écartée.
+    const verifiedCitations: Array<
+      FactualCitation & { paragraph?: ParagraphQuoteLocation }
+    > = [];
+    let rejectedCount = 0;
+    for (const citation of factual.citations) {
+      const found = findExactQuote(content, citation.quote);
+      if (!found) {
+        rejectedCount++;
+        continue;
+      }
+      // T-5.10 — rattache la citation vérifiée à son paragraphe. Une citation
+      // non retrouvée n'a déjà pas de paragraphe (elle est rejetée ci-dessus).
+      const paragraph = paragraphIndex
+        ? locateQuoteInParagraphs(content, found, paragraphIndex.paragraphs)
+        : null;
+      verifiedCitations.push({
+        ...citation,
+        quote: found,
+        ...(paragraph ? { paragraph } : {}),
+      });
+    }
+    const verifiedFactIds = new Set(verifiedCitations.map((c) => c.factId));
+    const verifiedFacts = factual.facts.filter((f) =>
+      verifiedFactIds.has(f.id),
+    );
+
+    if (rejectedCount > 0) {
+      this.logger.warn(
+        `Item ${item.id}: ${rejectedCount} citation(s) rejetée(s) à l'étage 1`,
+      );
+    }
+
+    // ── Étage 2 : analyse stratégique sur les faits vérifiés uniquement ─────
+    let strategic: StrategicAnalysisOutput;
+    if (verifiedFactIds.size === 0) {
+      // Aucun fait vérifié : pas d'appel LLM, pas de conclusion inventée.
+      // La sortie est déterministe et passe la validation (evidence_sufficient=false).
+      strategic = {
+        analysis: {
+          summary:
+            "Aucune citation vérifiable n'a pu être confirmée dans le document : aucune conclusion stratégique fiable ne peut être produite.",
+          meaning:
+            "Le document ne fournit pas de preuve exploitable pour le projet dans ce contexte.",
+          trend: null,
+          consequences: [],
+          objectiveIds: [],
+          hypothesisIds: [],
+          questionIds: [],
+        },
+        opportunities: [],
+        threats: [],
+        risks: [],
+        advantages: [],
+        recommendations: [],
+        sentiment: 'NEUTRE',
+        relevance_score: 0,
+        hypothesis_impact: 'NEEDS_MORE_RESEARCH',
+        confidence_score: null,
+        evidence_sufficient: false,
+      };
+    } else {
+      const strategicPrompt = buildStrategicAnalysisPrompt({
+        contextText,
+        question,
+        hypothesis,
+        facts: verifiedFacts,
+        citations: verifiedCitations,
+        limits: factual.limits,
+      });
+
+      const strategicRaw = await this.llm.generate(strategicPrompt);
+      const strategicParsed = this.llm.parseJsonResponse(strategicRaw);
+      if (!strategicParsed) {
+        throw new EnrichmentValidationError([
+          'étage 2: réponse JSON invalide ou vide',
+        ]);
+      }
+      strategic = validateStrategicAnalysisOutput(strategicParsed, {
+        verifiedFactIds,
+        ids,
+      });
+    }
+
+    const parsed = toPersistableEnrichment(
+      factual,
+      strategic,
+      verifiedCitations.map((c) => ({
+        factId: c.factId,
+        quote: c.quote,
+        polarity: c.polarity,
+      })),
+    );
+
+    return {
+      parsed,
+      rawAnalysis: {
+        factual: { ...factual, citations: verifiedCitations },
+        strategic,
+      },
+      hypothesisId: params.hypothesisId,
+      verifiedCount: verifiedCitations.length,
+      rejectedCount,
+    };
+  }
+
   private async saveEnrichment(params: {
     item: any;
-    parsed: EnrichmentOutput;
+    parsed: PersistableEnrichmentOutput;
+    rawAnalysis?: unknown;
     projectId: string;
     planId: string | null;
     hypothesisId: string | null;
   }) {
-    const { item, parsed, projectId, planId, hypothesisId } = params;
+    const { item, parsed, rawAnalysis, projectId, planId, hypothesisId } =
+      params;
 
     const existing = await this.prisma.enrichedItem.findUnique({
       where: { processed_item_id: item.id },
@@ -796,10 +910,11 @@ export class AiEnrichmentService implements OnModuleInit {
       relevance_score: parsed.relevance_score,
       hypothesis_impact: parsed.hypothesis_impact,
       confidence_score: parsed.confidence_score,
-      // Sortie validée (structure JSON simple) stockée pour audit.
-      raw_response: parsed as any,
+      // Deux étages validés (faits + citations vérifiées + analyse) stockés
+      // pour audit. Aucune sortie non validée n'arrive ici.
+      raw_response: (rawAnalysis ?? parsed) as any,
       model_used: this.llm.primaryModel,
-      prompt_version: ENRICHMENT_PROMPT_VERSION,
+      prompt_version: TWO_STAGE_PROMPT_VERSION,
       analysis_version: nextVersion,
     };
 
@@ -819,7 +934,7 @@ export class AiEnrichmentService implements OnModuleInit {
   private async saveEvidence(
     enriched: any,
     item: any,
-    parsed: EnrichmentOutput,
+    parsed: PersistableEnrichmentOutput,
     analysisVersion: number,
   ) {
     const content = item.content_clean || item.content_excerpt || '';
@@ -837,14 +952,22 @@ export class AiEnrichmentService implements OnModuleInit {
     const independenceKey =
       this.domainOf(sourceUrl) || item.source_name || null;
 
+    // T-5.10 — index de paragraphes (stocké s'il est cohérent, sinon recalcul).
+    // Il sert à localiser chaque citation vérifiée sans réécrire le document.
+    const paragraphIndex = getDocumentParagraphs(content, item.metadata).index;
+
     const rows: any[] = [];
     let rejected = 0;
     for (const candidate of candidates) {
-      const quote = this.findExactQuote(content, String(candidate?.quote || ''));
+      const quote = findExactQuote(content, String(candidate?.quote || ''));
       if (!quote) {
         rejected++;
         continue;
       }
+      // Offsets absolus de la citation (aucune page inventée : null si inconnue).
+      const location = paragraphIndex
+        ? locateQuoteInParagraphs(content, quote, paragraphIndex.paragraphs)
+        : null;
       const claim =
         String(candidate?.claim || '').trim().slice(0, 2000) || quote;
       rows.push({
@@ -868,6 +991,14 @@ export class AiEnrichmentService implements OnModuleInit {
         source_category: source.category,
         is_official: source.is_official,
         reliability_evaluated_at: source.evaluated_at || new Date(),
+        ...(location
+          ? {
+              paragraph_index: location.paragraphIndex,
+              char_start: location.charStart,
+              char_end: location.charEnd,
+              page_number: location.pageNumber,
+            }
+          : {}),
       });
     }
 

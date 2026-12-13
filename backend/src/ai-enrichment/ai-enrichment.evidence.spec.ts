@@ -9,7 +9,13 @@ function buildService(source: any) {
     resolveForUrl: jest.fn().mockResolvedValue(source),
     getQcvConfig: jest.fn(),
   };
-  const service = new AiEnrichmentService(prisma, llm, registry);
+  const projectContext: any = {};
+  const service = new AiEnrichmentService(
+    prisma,
+    llm,
+    registry,
+    projectContext,
+  );
   return { service, prisma, registry };
 }
 

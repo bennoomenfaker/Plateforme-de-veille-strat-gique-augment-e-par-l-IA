@@ -6,6 +6,13 @@
  * `EnrichmentValidationError` explicite (chemins + raisons), que l'appelant
  * journalise dans `EnrichmentAttempt.error` sans écrire de données métier.
  */
+import {
+  isPlainObject,
+  requireEnum,
+  requireScore,
+  requireString,
+  requireStringArray,
+} from './validation-helpers';
 
 export const SENTIMENT_VALUES = ['POSITIF', 'NEGATIF', 'NEUTRE'] as const;
 export type Sentiment = (typeof SENTIMENT_VALUES)[number];
@@ -40,6 +47,12 @@ export interface EnrichmentOutput {
   evidence: EnrichmentEvidence[];
 }
 
+/** Sortie persistable du pipeline à deux étages : confiance facultative. */
+export interface PersistableEnrichmentOutput
+  extends Omit<EnrichmentOutput, 'confidence_score'> {
+  confidence_score: number | null;
+}
+
 export class EnrichmentValidationError extends Error {
   readonly issues: string[];
 
@@ -54,92 +67,8 @@ export class EnrichmentValidationError extends Error {
   }
 }
 
-type UnknownRecord = Record<string, unknown>;
-
-function isPlainObject(value: unknown): value is UnknownRecord {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.getPrototypeOf(value) !== null &&
-    Object.getPrototypeOf(value) === Object.prototype
-  );
-}
-
-function requireString(
-  root: UnknownRecord,
-  key: string,
-  issues: string[],
-): string | undefined {
-  const value = root[key];
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    issues.push(`${key}: chaîne non vide requise`);
-    return undefined;
-  }
-  return value.trim();
-}
-
-function requireStringArray(
-  root: UnknownRecord,
-  key: string,
-  issues: string[],
-): string[] | undefined {
-  const value = root[key];
-  if (!Array.isArray(value)) {
-    issues.push(`${key}: tableau de chaînes requis`);
-    return undefined;
-  }
-  const out: string[] = [];
-  value.forEach((entry, index) => {
-    if (typeof entry !== 'string' || entry.trim().length === 0) {
-      issues.push(`${key}[${index}]: chaîne non vide requise`);
-      return;
-    }
-    out.push(entry.trim());
-  });
-  return out;
-}
-
-function requireEnum<T extends string>(
-  root: UnknownRecord,
-  key: string,
-  allowed: readonly T[],
-  issues: string[],
-): T | undefined {
-  const raw = root[key];
-  if (typeof raw !== 'string') {
-    issues.push(`${key}: valeur parmi ${allowed.join(', ')} requise`);
-    return undefined;
-  }
-  const normalized = raw.trim().toUpperCase() as T;
-  if (!allowed.includes(normalized)) {
-    issues.push(
-      `${key}: valeur "${raw}" invalide (attendu : ${allowed.join(', ')})`,
-    );
-    return undefined;
-  }
-  return normalized;
-}
-
-function requireScore(
-  root: UnknownRecord,
-  key: string,
-  issues: string[],
-): number | undefined {
-  const value = root[key];
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    issues.push(`${key}: nombre fini requis`);
-    return undefined;
-  }
-  if (value < 0 || value > 1) {
-    issues.push(`${key}: doit être compris entre 0 et 1 (reçu : ${value})`);
-    return undefined;
-  }
-  return value;
-}
-
 function requireEvidence(
-  root: UnknownRecord,
+  root: Record<string, unknown>,
   key: string,
   issues: string[],
 ): EnrichmentEvidence[] | undefined {
@@ -166,9 +95,7 @@ function requireEvidence(
       POLARITY_VALUES,
       localIssues,
     );
-    localIssues.forEach((issue) =>
-      issues.push(`${key}[${index}].${issue}`),
-    );
+    localIssues.forEach((issue) => issues.push(`${key}[${index}].${issue}`));
     if (claimValue && quoteValue && polarityValue) {
       out.push({
         claim: claimValue,
@@ -195,12 +122,7 @@ export function validateEnrichmentOutput(input: unknown): EnrichmentOutput {
   const summary = requireString(input, 'summary', issues);
   const entities = requireStringArray(input, 'entities', issues);
   const topics = requireStringArray(input, 'topics', issues);
-  const sentiment = requireEnum(
-    input,
-    'sentiment',
-    SENTIMENT_VALUES,
-    issues,
-  );
+  const sentiment = requireEnum(input, 'sentiment', SENTIMENT_VALUES, issues);
   const relevance_score = requireScore(input, 'relevance_score', issues);
   const hypothesis_impact = requireEnum(
     input,
