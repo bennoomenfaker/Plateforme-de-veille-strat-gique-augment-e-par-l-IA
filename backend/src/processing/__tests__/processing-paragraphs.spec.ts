@@ -44,14 +44,24 @@ function buildService(options: {
     processingJob: {
       create: jest.fn().mockResolvedValue({ id: 'job-1' }),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn().mockResolvedValue(null),
     },
     processedItem: {
       findUnique: jest.fn().mockResolvedValue(options.processedItem ?? null),
       create: jest
         .fn()
         .mockImplementation(async ({ data }: any) => ({ id: 'pi-1', ...data })),
+      update: jest.fn().mockResolvedValue({ id: 'pi-1' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(0),
   };
+  prisma.$transaction.mockImplementation(async (callback: any) =>
+    callback(prisma),
+  );
   const qualification = {
     qualifyDocument: jest.fn().mockResolvedValue({
       created: true,
@@ -71,7 +81,7 @@ describe('T-5.10 — index de paragraphes au traitement', () => {
 
     await service.processByPlan('plan-1');
 
-    const data = prisma.processedItem.create.mock.calls[0][0].data;
+    const data = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(data.content_clean).toContain('\n');
     expect(data.content_clean.split(/\n\n+/).filter(Boolean)).toHaveLength(2);
     expect(data.content_clean).not.toContain('<p>');
@@ -84,7 +94,7 @@ describe('T-5.10 — index de paragraphes au traitement', () => {
 
     await service.processByPlan('plan-1');
 
-    const data = prisma.processedItem.create.mock.calls[0][0].data;
+    const data = prisma.processedItem.updateMany.mock.calls[0][0].data;
     const index = data.metadata?.paragraphs;
     expect(index).toBeTruthy();
     expect(index.sourceCharCount).toBe(data.content_clean.length);
@@ -111,9 +121,9 @@ describe('T-5.10 — index de paragraphes au traitement', () => {
 
     await service.processByPlan('plan-1');
 
-    const data = prisma.processedItem.create.mock.calls[0][0].data;
+    const data = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(data.processing_status).toBe('SKIPPED');
-    expect(data.metadata).toBeUndefined();
+    expect(data.metadata).toBeNull();
   });
 });
 

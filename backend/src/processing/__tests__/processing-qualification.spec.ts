@@ -39,16 +39,24 @@ function buildService(
     processingJob: {
       create: jest.fn().mockResolvedValue({ id: 'job-1' }),
       update: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn().mockResolvedValue(null),
     },
     processedItem: {
       findUnique: options.findUnique ?? jest.fn().mockResolvedValue(null),
       create:
         options.create ??
-        jest.fn().mockImplementation(async ({ data }: any) => ({
-          id: data.processing_status === 'DONE' ? 'pi-1' : 'pi-x',
-        })),
+        jest.fn().mockImplementation(async () => ({ id: 'pi-1' })),
+      update: jest.fn().mockResolvedValue({ id: 'pi-1' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $transaction: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $executeRaw: jest.fn().mockResolvedValue(0),
   };
+  prisma.$transaction.mockImplementation(async (callback: any) =>
+    callback(prisma),
+  );
   const qualification = {
     qualifyDocument:
       options.qualify ??
@@ -121,7 +129,7 @@ describe('T-5.11 — traitement → qualification (unitaire)', () => {
 
     // Les deux documents sont traités malgré l'échec de qualification du premier.
     expect(result).toMatchObject({ processed: 2, failed: 0 });
-    // Un seul create par document : aucun enregistrement FAILED parasite.
+    // Un seul create (réservation) par document : aucun enregistrement FAILED parasite.
     expect(prisma.processedItem.create).toHaveBeenCalledTimes(2);
     expect(qualify).toHaveBeenCalledTimes(2);
   });
@@ -177,8 +185,9 @@ describe('T-5.11 — traitement → qualification (unitaire)', () => {
         }),
       }),
     );
-    expect(prisma.processingJob.update).toHaveBeenCalledWith(
+    expect(prisma.processingJob.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'job-1', status: 'RUNNING' },
         data: expect.objectContaining({
           status: 'DONE',
           total: 1,
@@ -186,5 +195,24 @@ describe('T-5.11 — traitement → qualification (unitaire)', () => {
         }),
       }),
     );
+  });
+
+  it('borne la sélection à 100 RawItems éligibles du plan (non traités ou FAILED)', async () => {
+    const { service, prisma } = buildService([buildRawItem()]);
+
+    await service.processByPlan('plan-1');
+
+    expect(prisma.rawItem.findMany).toHaveBeenCalledWith({
+      where: {
+        collection_plan_id: 'plan-1',
+        OR: [
+          { processed_item: { is: null } },
+          { processed_item: { processing_status: 'FAILED' } },
+        ],
+      },
+      include: { processed_item: true },
+      orderBy: { created_at: 'asc' },
+      take: 100,
+    });
   });
 });

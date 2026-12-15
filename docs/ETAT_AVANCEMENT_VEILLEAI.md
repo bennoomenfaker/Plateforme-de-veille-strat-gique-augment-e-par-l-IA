@@ -7,6 +7,54 @@
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
 >
+> **Validation 2026-12-15 (Lot 1.1 — concurrence multi-instance)** : verrou
+> mémoire supprimé, remplacé par un verrou consultatif PostgreSQL
+> (`pg_advisory_xact_lock`) dans une transaction courte pour la création de
+> job, réservation atomique des documents (`ProcessedItem RUNNING` pour les
+> nouveaux, `UPDATE` conditionnel avec incrément de `attempts` pour les
+> `FAILED`), heartbeat `logs.heartbeat_at` avant/après chaque élément,
+> expiration fondée sur la dernière activité et ciblée projet/plan,
+> finalisations conditionnelles (`status = RUNNING` / `processing_status =
+> RUNNING`), `DONE` non écrasable, réconciliation des jobs et réservations
+> abandonnés. Preuves : **8 scénarios multi-instance** sur PostgreSQL local
+> avec deux clients Prisma et deux `ProcessingService` distincts ; `tsc` 0 ;
+> `nest build` OK ; **8 suites / 57 tests ciblés PASS** + **2 suites / 9 tests
+> PDF/qualification PASS**. **Aucune migration, aucun commit/push.** Rapports :
+> `docs/VALIDATION_LOT1_1_CONCURRENCE.md`,
+> `docs/VALIDATION_LOT1_CYCLE_AUTOMATIQUE.md`.
+
+> **Validation 2026-12-15 (Lot 1 — cycle automatique)** : verrou par projet et
+> contrôle des `ProcessingJob RUNNING` récents (libération des jobs abandonnés),
+> reprise des `ProcessedItem FAILED` avec compteur plafonné
+> (`PROCESSING_MAX_RETRY_ATTEMPTS=3`, état dans `metadata.processing_retry`),
+> aucun `ProcessingJob` vide, état réel `DONE`/`PARTIAL`/`FAILED`
+> (`logs.outcome` + `error`, enum inchangé), rattrapage limité aux plans actifs
+> non terminés et aux documents de moins de 30 jours
+> (`PROCESSING_CATCHUP_MAX_AGE_DAYS`), `getStats` séparant `pending`, `done`,
+> `skipped` et `failed`. Tests : **5 suites unitaires / 37 tests**,
+> **1 suite paragraphes / 10 tests**, **3 suites d'intégration base locale /
+> 17 tests** (dont concurrence, reprise après échec réel simulé, lot partiel,
+> filtrage des plans) ; `tsc` 0 ; `nest build` OK. **Aucune migration, aucun
+> commit/push.** Rapport : `docs/VALIDATION_LOT1_CYCLE_AUTOMATIQUE.md`.
+
+> **Validation 2026-12-15 (Collection Engine, processing, qualification)** :
+> le travail OpenCode (commit `64123cd`) est vérifié et complété. Deux défauts
+> bloquants du cron de rattrapage sont corrigés : filtre Prisma invalide
+> (`{ not: null }` sur colonne non nulle) qui faisait échouer le cron à chaque
+> tick, et `distinct` + `take` qui limitait les lignes au lieu des plans.
+> Preuves en base locale réelle : `ProcessingJob`, `ProcessedItem` et
+> `DocumentQualification` **KEEP**, **REVIEW** et **EXCLUDE** créés par
+> `processByPlan` et par le cron. Audit sémantique : 7 cas exécutés ; synonymes
+> et reformulations restent en `REVIEW`, un faux positif lexical « acquisition
+> de compétences » devient `KEEP` ; aucun LLM n'est branché sur la décision.
+> Rejeu complet : `tsc` backend 0, `tsc -b` frontend 0, `nest build` OK,
+> **71 suites / 582 tests / 0 échec / 0 ignoré** (MinIO et base locaux actifs).
+> Verdict **B** (local validé avec réseau simulé ; réserves : verrou de
+> concurrence, âge des documents repris, job vide sur relance, sémantique).
+> **Aucun commit, aucun push, aucune migration.** Rapports :
+> `VALIDATION_FINALE_COLLECTION_ENGINE.md`,
+> `VALIDATION_PROCESSING_QUALIFICATION.md`.
+>
 > **Révision 2026-12-12 (arbitrages métier + moteur v3)** : les deux règles
 > en suspens sont **tranchées** (ADR-020). **(1)** Hors-périmètre seul ⇒
 > **`REVIEW`**, jamais `EXCLUDE` automatique. **(2)** Quasi-doublon
@@ -544,6 +592,7 @@ puis lu par l'API T-5.7.
 | 2026-12-13 | **Vérification indépendante du durcissement sécurité Freebuff** | Sécurité V1–V15/V21/V22 `DONE` (local, non commité) | Rejeu complet : `npx tsc --noEmit` 0, **52 suites / 393 tests PASS**, `tsc -b` + `vite build` OK. **Preuve runtime des cookies** sur serveur réel (`dist/main.js`, base locale) : `POST /auth/login` → **201**, `Set-Cookie` `va_at` (Path `/`, 24 h) et `va_rt` (Path `/api/auth`, 7 j) `HttpOnly; SameSite=Lax`, `va_csrf` lisible ; corps **sans jeton** ; `GET /auth/me` par cookie → 200 ; `POST /auth/refresh` par cookie → 201 ; mutation sans CSRF → **403** ; logout avec CSRF → cookies effacés ; refresh avec jeton révoqué → **401**. **Correction build** : `tsconfig.build.json` exclut `scripts/`, donc `dist/main.js` est produit (aligné sur `Dockerfile`/`start:prod`). Fixture de preuve supprimée (`User=2`, base inchangée). Aucun commit/push. |
 | 2026-12-13 | **Audit de généricité + fixtures neutres** | Généricité `DONE` (local) | Aucun mot-clé/concurrent/secteur/périmètre par défaut dans le code produit (seuls les CRUD utilisateur créent ces lignes ; aucun seed). Fixtures `Hôtellerie Durable` neutralisées en `Évaluation Qualitative` dans `project-configuration.service.spec.ts` et `.http.spec.ts` (normalisation, alias, doublon) ; commentaire de `text-normalize.ts` neutralisé. Isolation inter-projets déjà couverte (`404` sur ressource d'un autre projet, `403` étranger/`LECTEUR` en écriture). Suites configuration **30/30 PASS**, `tsc` 0, suite complète **52/393 PASS**. Prompt suivant écrit : `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`. Aucun commit/push. |
 | 2026-12-13 | **Validation navigateur des cookies + 2 régressions corrigées** | Session cookies `DONE` (local, navigateur) | Parcours réel (chrome-devtools, backend `dist/main.js` `:3100` + Vite `:5173`) : login → `/dashboard` ; `localStorage` = `["dashboard-widgets"]`, `sessionStorage` vide, `document.cookie` = `va_csrf` seul, **aucun motif JWT** dans les stockages ; F5 conserve la session (`/auth/me` 200) ; `refresh` 201 (rotation CSRF) ; `logout` 403 sans CSRF / 201 avec CSRF puis `/auth/me` 401 et cookie vide. Admin : `/admin` accessible, `/api/admin/dashboard` 200 ; après déconnexion admin, dashboard 403, session utilisateur toujours 200. **2 régressions corrigées + testées** : (1) `va_admin` jamais lu par `JwtStrategy` (`/admin` 403) → `extractSessionToken` privilégie `va_admin` sur `/admin` avec repli (`jwt-cookie-selection.spec.ts`, 5 tests) ; (2) cookie admin résiduel bloquait `POST /auth/login` (403 faute de CSRF lisible) → `CSRF_EXEMPT_PATHS`/`isCsrfExempt()` (`auth-session.http.spec.ts`, +3 tests). Fixtures navigateur supprimées. **53 suites / 402 tests PASS**, `tsc` backend 0, `tsc -b` frontend 0, `dist/main.js` présent. Aucun commit/push. |
+| 2026-12-15 | **Validation finale Collection Engine + rattrapage + qualification** | Chaîne collecte → processing → qualification validée en local | 13 fichiers OpenCode (`64123cd`) vérifiés ; 2 défauts bloquants du cron corrigés (`{ not: null }` invalide, `distinct`+`take`) ; tests réels : `ProcessingJob`, `ProcessedItem`, décisions **KEEP/REVIEW/EXCLUDE** en base locale ; audit sémantique (7 cas, faux positif lexical démontré, aucun LLM branché) ; `tsc` backend 0, `tsc -b` frontend 0, `nest build` OK, **71 suites / 582 tests / 0 échec / 0 ignoré** ; verdict **B** ; rapports `VALIDATION_FINALE_COLLECTION_ENGINE.md` et `VALIDATION_PROCESSING_QUALIFICATION.md`. Aucun commit/push, aucune migration. |
 
 ---
 

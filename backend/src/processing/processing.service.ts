@@ -14,7 +14,24 @@ import {
 import { assessContentQuality } from './content-quality';
 import { detectAdvertisement } from './advertisement';
 import { findNearDuplicate } from './near-duplicate';
+import {
+  ProcessingOutcome,
+  ProcessingRetryState,
+  computeProcessingOutcome,
+  getMaxRetryAttempts,
+  getJobStaleMinutes,
+  getRetryAttempts,
+} from './processing.config';
 import * as cheerio from 'cheerio';
+
+export interface ProcessingRunResult {
+  processed: number;
+  skipped: number;
+  failed: number;
+  total: number;
+  /** `DONE`, `PARTIAL`, `FAILED`, ou `SKIPPED` si aucun job n'a été lancé. */
+  outcome: ProcessingOutcome | 'SKIPPED';
+}
 
 @Injectable()
 export class ProcessingService {
@@ -133,16 +150,315 @@ export class ProcessingService {
     return truncated + '...';
   }
 
-  // ─── Traiter un item ──────────────────────────────────────────────────────
-  private async processOneItem(rawItem: any): Promise<{
+  // ─── Verrous, réservation et heartbeat (Lot 1.1) ─────────────────────────
+  private emptyRunResult(): ProcessingRunResult {
+    return { processed: 0, skipped: 0, failed: 0, total: 0, outcome: 'SKIPPED' };
+  }
+
+  /**
+   * Réconcilie les jobs `RUNNING` réellement abandonnés (heartbeat absent ou
+   * trop ancien). Le heartbeat est stocké dans `ProcessingJob.logs.heartbeat_at`
+   * (aucune migration). Un job actif avec heartbeat récent n'est jamais touché.
+   *
+   * Si `scope` est fourni, la libération est limitée au projet/plan concerné.
+   */
+  async reconcileAbandonedJobs(scope?: {
+    projectId?: string;
+    planId?: string;
+  }): Promise<{ jobs: number; items: number }> {
+    const staleBefore = new Date(
+      Date.now() - getJobStaleMinutes() * 60 * 1000,
+    );
+    const projectId = scope?.projectId ?? null;
+    const planId = scope?.planId ?? null;
+
+    const jobs = await this.prisma.$executeRaw`
+      UPDATE "ProcessingJob"
+      SET status = 'FAILED',
+          finished_at = NOW(),
+          error = 'stale_job_abandoned'
+      WHERE status = 'RUNNING'
+        AND (
+          (${projectId}::text IS NULL AND ${planId}::text IS NULL)
+          OR (${projectId}::text IS NOT NULL AND project_id = ${projectId})
+          OR (${planId}::text IS NOT NULL AND plan_id = ${planId})
+        )
+        AND COALESCE(
+          (logs->>'heartbeat_at')::timestamptz,
+          started_at,
+          created_at
+        ) < ${staleBefore}
+    `;
+
+    const items = await this.prisma.$executeRaw`
+      UPDATE "ProcessedItem"
+      SET processing_status = 'FAILED',
+          error_message = 'stale_claim_abandoned'
+      WHERE processing_status = 'RUNNING'
+        AND processed_at < ${staleBefore}
+        AND (${projectId}::text IS NULL OR project_id = ${projectId})
+        AND (${planId}::text IS NULL OR collection_plan_id = ${planId})
+    `;
+
+    if (jobs > 0 || items > 0) {
+      this.logger.warn(
+        `[Processing] Réconciliation : ${jobs} job(s) et ${items} réservation(s) abandonnés marqués FAILED`,
+      );
+    }
+    return { jobs, items };
+  }
+
+  /**
+   * Vérifie qu'aucun job `RUNNING` récent n'existe pour ce plan/projet.
+   * Utilisé dans la transaction qui détient le verrou consultatif PostgreSQL.
+   */
+  private async hasRecentRunningJob(
+    db: any,
+    scope: { planId?: string; projectId?: string },
+  ): Promise<boolean> {
+    const scoped: Array<Record<string, string>> = [];
+    if (scope.planId) scoped.push({ plan_id: scope.planId });
+    if (scope.projectId) scoped.push({ project_id: scope.projectId });
+    if (scoped.length === 0) return false;
+
+    const running = await db.processingJob.findFirst({
+      where: { status: 'RUNNING', OR: scoped },
+      select: { id: true },
+    });
+    return Boolean(running);
+  }
+
+  /**
+   * Crée le job de façon atomique entre instances : verrou consultatif
+   * PostgreSQL (`pg_advisory_xact_lock`) dans une transaction courte, qui
+   * couvre la réconciliation ciblée, le contrôle `RUNNING` et la création.
+   * Le verrou est libéré automatiquement à la fin de la transaction.
+   */
+  private async createJobIfIdle(params: {
+    projectId: string;
+    planId?: string;
+    triggerType: string;
+    total: number;
+  }): Promise<{ id: string } | null> {
+    const { projectId, planId, triggerType, total } = params;
+    const nowIso = new Date().toISOString();
+    try {
+      return await this.prisma.$transaction(async (tx: any) => {
+        await tx.$queryRaw`
+          SELECT 1 AS locked FROM (
+            SELECT pg_advisory_xact_lock(
+              hashtextextended(${`processing:project:${projectId}`}, 0)
+            )
+          ) AS _lock
+        `;
+        await this.reconcileAbandonedJobsWith(tx, {
+          projectId,
+          planId,
+        });
+        if (
+          await this.hasRecentRunningJob(tx, {
+            projectId,
+            planId,
+          })
+        ) {
+          return null;
+        }
+        const job = await tx.processingJob.create({
+          data: {
+            plan_id: planId ?? null,
+            project_id: projectId ?? null,
+            status: 'RUNNING',
+            trigger_type: triggerType,
+            started_at: new Date(),
+            total,
+            logs: { heartbeat_at: nowIso } as any,
+          },
+          select: { id: true },
+        });
+        return { id: job.id };
+      }, { maxWait: 10_000, timeout: 10_000 });
+    } catch (error) {
+      this.logger.error(
+        `[Processing] Création de job impossible (projet ${projectId}, plan ${planId ?? '-'}): ` +
+          `${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
+  /** Variante interne de la réconciliation utilisable dans une transaction. */
+  private async reconcileAbandonedJobsWith(
+    db: any,
+    scope: { projectId?: string; planId?: string },
+  ): Promise<void> {
+    const staleBefore = new Date(
+      Date.now() - getJobStaleMinutes() * 60 * 1000,
+    );
+    const projectId = scope.projectId ?? null;
+    const planId = scope.planId ?? null;
+    await db.$executeRaw`
+      UPDATE "ProcessingJob"
+      SET status = 'FAILED',
+          finished_at = NOW(),
+          error = 'stale_job_abandoned'
+      WHERE status = 'RUNNING'
+        AND (
+          (${projectId}::text IS NULL AND ${planId}::text IS NULL)
+          OR (${projectId}::text IS NOT NULL AND project_id = ${projectId})
+          OR (${planId}::text IS NOT NULL AND plan_id = ${planId})
+        )
+        AND COALESCE(
+          (logs->>'heartbeat_at')::timestamptz,
+          started_at,
+          created_at
+        ) < ${staleBefore}
+    `;
+    await db.$executeRaw`
+      UPDATE "ProcessedItem"
+      SET processing_status = 'FAILED',
+          error_message = 'stale_claim_abandoned'
+      WHERE processing_status = 'RUNNING'
+        AND processed_at < ${staleBefore}
+        AND (${projectId}::text IS NULL OR project_id = ${projectId})
+        AND (${planId}::text IS NULL OR collection_plan_id = ${planId})
+    `;
+  }
+
+  /** Réconciliation ciblée avant la sélection des éléments candidats. */
+  private async reconcileBeforeSelect(scope: {
+    projectId?: string;
+    planId?: string;
+  }): Promise<void> {
+    try {
+      await this.reconcileAbandonedJobsWith(this.prisma, scope);
+    } catch (error) {
+      this.logger.warn(
+        `[Processing] Réconciliation ciblée impossible : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
+  /**
+   * Sélectionne un lot borné d'éléments candidats. La sélection n'est pas une
+   * réservation : chaque élément est ensuite réservé atomiquement
+   * (`claimItem`) avant traitement.
+   */
+  private async selectEligibleRawItems(
+    scope: { project_id?: string; collection_plan_id?: string },
+    take: number,
+  ) {
+    const items = await this.prisma.rawItem.findMany({
+      where: {
+        ...scope,
+        OR: [
+          { processed_item: { is: null } },
+          { processed_item: { processing_status: 'FAILED' } },
+        ],
+      },
+      include: { processed_item: true },
+      orderBy: { created_at: 'asc' },
+      take,
+    });
+    const maxAttempts = getMaxRetryAttempts();
+    return items.filter((item) => {
+      const existing = (item as any).processed_item;
+      if (!existing) return true;
+      if (existing.processing_status !== 'FAILED') return false;
+      return getRetryAttempts(existing.metadata) < maxAttempts;
+    });
+  }
+
+  /**
+   * Réserve atomiquement un document à un seul exécutant.
+   *
+   * - Document neuf : `INSERT` d'un `ProcessedItem RUNNING` ; l'unicité de
+   *   `raw_item_id` sert de réservation (un seul gagnant en cas de course).
+   * - `FAILED` : `UPDATE ... WHERE attempts < plafond RETURNING` atomique ;
+   *   le compteur est incrémenté dans la même opération que la réservation.
+   */
+  private async claimItem(
+    rawItem: any,
+  ): Promise<{ id: string; metadata: any; attempts: number } | null> {
+    const maxAttempts = getMaxRetryAttempts();
+    const existing = await this.prisma.processedItem.findUnique({
+      where: { raw_item_id: rawItem.id },
+      select: { id: true, processing_status: true, metadata: true },
+    });
+
+    if (!existing) {
+      const nowIso = new Date().toISOString();
+      const metadata = {
+        processing_retry: {
+          attempts: 1,
+          max_attempts: maxAttempts,
+          exhausted: false,
+          last_error: '',
+          last_attempt_at: nowIso,
+        },
+      };
+      try {
+        const created = await this.prisma.processedItem.create({
+          data: {
+            raw_item_id: rawItem.id,
+            project_id: rawItem.project_id,
+            collection_plan_id: rawItem.collection_plan_id ?? null,
+            title: rawItem.title,
+            source_type: rawItem.source_type,
+            processing_status: 'RUNNING',
+            metadata: metadata as any,
+          },
+          select: { id: true },
+        });
+        return { id: created.id, metadata, attempts: 1 };
+      } catch (error: any) {
+        if (error?.code === 'P2002') return null;
+        throw error;
+      }
+    }
+
+    if (existing.processing_status !== 'FAILED') return null;
+
+    const claimed = await this.prisma.$queryRaw<
+      Array<{ id: string; metadata: any }>
+    >`
+      UPDATE "ProcessedItem"
+      SET processing_status = 'RUNNING',
+          processed_at = NOW(),
+          metadata = jsonb_set(
+            COALESCE(metadata, '{}'::jsonb),
+            '{processing_retry}',
+            jsonb_build_object(
+              'attempts', COALESCE((metadata->'processing_retry'->>'attempts')::int, 0) + 1,
+              'max_attempts', ${maxAttempts}::int,
+              'exhausted', (COALESCE((metadata->'processing_retry'->>'attempts')::int, 0) + 1) >= ${maxAttempts}::int,
+              'last_error', COALESCE(metadata->'processing_retry'->>'last_error', ''),
+              'last_attempt_at', ${new Date().toISOString()}::text
+            ),
+            true
+          )
+      WHERE id = ${existing.id}
+        AND processing_status = 'FAILED'
+        AND COALESCE((metadata->'processing_retry'->>'attempts')::int, 0) < ${maxAttempts}::int
+      RETURNING id, metadata
+    `;
+    if (claimed.length !== 1) return null;
+    const metadata = claimed[0].metadata;
+    const attempts =
+      (metadata?.processing_retry?.attempts as number | undefined) ?? 1;
+    return { id: claimed[0].id, metadata, attempts };
+  }
+
+  // ─── Traiter un item réservé ──────────────────────────────────────────────
+  private async processClaimedItem(
+    rawItem: any,
+    claimed: { id: string; metadata: any; attempts: number },
+  ): Promise<{
     status: 'done' | 'skipped' | 'failed';
     reason?: string;
   }> {
-    // Vérifier si déjà traité
-    const existing = await this.prisma.processedItem.findUnique({
-      where: { raw_item_id: rawItem.id },
-    });
-    if (existing) return { status: 'skipped', reason: 'already_processed' };
+    const maxAttempts = getMaxRetryAttempts();
 
     try {
       const rawContent = rawItem.content_raw || '';
@@ -199,32 +515,39 @@ export class ProcessingService {
       }
 
       if (quality.excludedFromQualification) {
-        await this.prisma.processedItem.create({
-          data: {
-            raw_item_id: rawItem.id,
-            project_id: rawItem.project_id,
-            collection_plan_id: rawItem.collection_plan_id,
-            title: rawItem.title,
-            // Le contenu est conservé pour l'audit, même s'il est inexploitable.
-            content_clean: storedContent || null,
-            content_excerpt: excerpt || null,
-            language,
-            word_count: wordCount,
-            char_count: charCount,
-            source_type: rawItem.source_type,
-            source_name: rawItem.source_name,
-            source_url: rawItem.source_url,
-            article_url: rawItem.article_url,
-            published_at: rawItem.published_at,
-            processing_status: 'SKIPPED',
-            error_message: `content_quality:${quality.status}`,
-            // Pas de métadonnées pour un document totalement vide : le motif
-            // reste lisible dans `error_message`, sans bruit inutile.
-            ...(quality.status === 'EMPTY'
-              ? {}
-              : { metadata: baseMetadata as any }),
-          },
+        const skippedData = {
+          raw_item_id: rawItem.id,
+          project_id: rawItem.project_id,
+          collection_plan_id: rawItem.collection_plan_id,
+          title: rawItem.title,
+          // Le contenu est conservé pour l'audit, même s'il est inexploitable.
+          content_clean: storedContent || null,
+          content_excerpt: excerpt || null,
+          language,
+          word_count: wordCount,
+          char_count: charCount,
+          source_type: rawItem.source_type,
+          source_name: rawItem.source_name,
+          source_url: rawItem.source_url,
+          article_url: rawItem.article_url,
+          published_at: rawItem.published_at,
+          processing_status: 'SKIPPED' as const,
+          error_message: `content_quality:${quality.status}`,
+          // Pas de métadonnées pour un document totalement vide : le motif
+          // reste lisible dans `error_message`, sans bruit inutile.
+          metadata:
+            quality.status === 'EMPTY' ? null : (baseMetadata as any),
+        };
+        const updated = await this.prisma.processedItem.updateMany({
+          where: { id: claimed.id, processing_status: 'RUNNING' },
+          data: skippedData,
         });
+        if (updated.count === 0) {
+          this.logger.warn(
+            `[Processing] Réservation perdue pour ${rawItem.id} avant finalisation SKIPPED.`,
+          );
+          return { status: 'skipped', reason: 'claim_lost' };
+        }
         this.logger.warn(
           `[Processing] Document ${rawItem.id} ignoré (${quality.status}) : ` +
             `${quality.reasons.join(', ') || 'sans motif'}`,
@@ -241,53 +564,87 @@ export class ProcessingService {
       });
       baseMetadata.duplicate = duplicate;
 
-      const created = await this.prisma.processedItem.create({
-        data: {
-          raw_item_id: rawItem.id,
-          project_id: rawItem.project_id,
-          collection_plan_id: rawItem.collection_plan_id,
-          title: rawItem.title,
-          content_clean: storedContent,
-          content_excerpt: excerpt,
-          language,
-          word_count: wordCount,
-          char_count: charCount,
-          source_type: rawItem.source_type,
-          source_name: rawItem.source_name,
-          source_url: rawItem.source_url,
-          article_url: rawItem.article_url,
-          published_at: rawItem.published_at,
-          processing_status: 'DONE',
-          metadata: baseMetadata as any,
-        },
+      const doneData = {
+        raw_item_id: rawItem.id,
+        project_id: rawItem.project_id,
+        collection_plan_id: rawItem.collection_plan_id,
+        title: rawItem.title,
+        content_clean: storedContent,
+        content_excerpt: excerpt,
+        language,
+        word_count: wordCount,
+        char_count: charCount,
+        source_type: rawItem.source_type,
+        source_name: rawItem.source_name,
+        source_url: rawItem.source_url,
+        article_url: rawItem.article_url,
+        published_at: rawItem.published_at,
+        processing_status: 'DONE' as const,
+        error_message: null,
+        metadata: baseMetadata as any,
+      };
+      const updated = await this.prisma.processedItem.updateMany({
+        where: { id: claimed.id, processing_status: 'RUNNING' },
+        data: doneData,
       });
+      if (updated.count === 0) {
+        this.logger.warn(
+          `[Processing] Réservation perdue pour ${rawItem.id} avant finalisation DONE.`,
+        );
+        return { status: 'skipped', reason: 'claim_lost' };
+      }
 
       // T-5.11 — qualification automatique APRÈS persistance réussie uniquement.
       // Ne lève jamais : un échec de qualification ne doit pas perdre le document
       // déjà traité (voir `qualifyPersistedItem`).
       await this.qualifyPersistedItem(
         rawItem.project_id,
-        created.id,
+        claimed.id,
         baseMetadata,
       );
 
       return { status: 'done' };
-    } catch (err) {
-      this.logger.error(`Erreur processing item ${rawItem.id}: ${err.message}`);
+    } catch (err: any) {
+      const message = err?.message ? String(err.message) : String(err);
+      this.logger.error(`Erreur processing item ${rawItem.id}: ${message}`);
       try {
-        await this.prisma.processedItem.create({
-          data: {
-            raw_item_id: rawItem.id,
-            project_id: rawItem.project_id,
-            collection_plan_id: rawItem.collection_plan_id ?? null,
-            title: rawItem.title,
-            source_type: rawItem.source_type,
-            processing_status: 'FAILED',
-            error_message: err.message?.slice(0, 255),
-          },
+        // Le compteur a déjà été incrémenté lors de la réservation atomique.
+        const attempts = claimed.attempts;
+        const retry: ProcessingRetryState = {
+          attempts,
+          max_attempts: maxAttempts,
+          exhausted: attempts >= maxAttempts,
+          last_error: message.slice(0, 255),
+          last_attempt_at: new Date().toISOString(),
+        };
+        const previousMetadata =
+          claimed.metadata && typeof claimed.metadata === 'object'
+            ? (claimed.metadata as Record<string, unknown>)
+            : {};
+        const failedData = {
+          error_message: message.slice(0, 255),
+          processing_status: 'FAILED' as const,
+          metadata: { ...previousMetadata, processing_retry: retry } as any,
+        };
+        // Mise à jour conditionnelle : n'écrase jamais un état terminal obtenu
+        // par une autre exécution (notamment `DONE`).
+        const updated = await this.prisma.processedItem.updateMany({
+          where: { id: claimed.id, processing_status: 'RUNNING' },
+          data: failedData,
         });
-      } catch {}
-      return { status: 'failed', reason: err.message };
+        if (updated.count === 0) {
+          this.logger.warn(
+            `[Processing] Échec ignoré pour ${rawItem.id} : la réservation n'est plus active.`,
+          );
+          return { status: 'skipped', reason: 'claim_lost' };
+        }
+      } catch (persistError) {
+        this.logger.error(
+          `[Processing] Impossible de tracer l'échec du document ${rawItem.id}: ` +
+            `${persistError instanceof Error ? persistError.message : String(persistError)}`,
+        );
+      }
+      return { status: 'failed', reason: message };
     }
   }
 
@@ -422,70 +779,199 @@ export class ProcessingService {
     }
   }
 
-  // ─── Traiter tous les raw_items d'un projet ───────────────────────────────
-  async processProject(projectId: string): Promise<{
-    processed: number;
-    skipped: number;
-    failed: number;
-    total: number;
-  }> {
-    this.logger.log(`[Processing] Démarrage projet ${projectId}`);
-
-    const job = await this.prisma.processingJob.create({
-      data: {
-        project_id: projectId,
-        status: 'RUNNING',
-        trigger_type: 'MANUAL',
-        started_at: new Date(),
-      },
+  /**
+   * Met à jour le heartbeat du job uniquement s'il est encore `RUNNING`.
+   * Retourne `false` si le job a déjà été terminé/réconcilié par ailleurs.
+   */
+  private async touchHeartbeat(
+    jobId: string,
+    logs: Record<string, any>,
+  ): Promise<boolean> {
+    const heartbeatAt = new Date().toISOString();
+    const updated = await this.prisma.processingJob.updateMany({
+      where: { id: jobId, status: 'RUNNING' },
+      data: { logs: { ...logs, heartbeat_at: heartbeatAt } as any },
     });
+    if (updated.count === 1) {
+      logs.heartbeat_at = heartbeatAt;
+      return true;
+    }
+    return false;
+  }
 
-    // ✅ Syntaxe correcte pour "pas encore traité"
-    const rawItems = await this.prisma.rawItem.findMany({
-      where: {
-        project_id: projectId,
-        processed_item: { is: null },
-      },
-      take: 200,
-    });
+  /** Marque un job en échec sans jamais écraser un état terminal. */
+  private async markJobFailed(jobId: string, error: unknown): Promise<void> {
+    try {
+      await this.prisma.processingJob.updateMany({
+        where: { id: jobId, status: 'RUNNING' },
+        data: {
+          status: 'FAILED',
+          finished_at: new Date(),
+          error: String(error instanceof Error ? error.message : error).slice(
+            0,
+            500,
+          ),
+        },
+      });
+    } catch (updateError) {
+      this.logger.error(
+        `[Processing] Impossible de marquer le job ${jobId} FAILED: ` +
+          `${updateError instanceof Error ? updateError.message : String(updateError)}`,
+      );
+    }
+  }
 
-    this.logger.log(`[Processing] ${rawItems.length} items à traiter`);
+  /**
+   * Exécute un lot déjà sélectionné. Chaque élément est réservé atomiquement
+   * avant traitement ; le heartbeat est actualisé après chaque élément. La
+   * finalisation du job est conditionnelle (`status = RUNNING`).
+   */
+  private async runBatch(
+    jobId: string,
+    rawItems: any[],
+  ): Promise<ProcessingRunResult> {
+    const logs: Record<string, any> = {
+      heartbeat_at: new Date().toISOString(),
+    };
+    let processed = 0;
+    let skipped = 0;
+    let failed = 0;
+    let aborted = false;
 
-    let processed = 0,
-      skipped = 0,
-      failed = 0;
     for (const item of rawItems) {
-      const result = await this.processOneItem(item);
-      if (result.status === 'done') processed++;
-      else if (result.status === 'skipped') skipped++;
-      else failed++;
+      if (!(await this.touchHeartbeat(jobId, logs))) {
+        this.logger.warn(
+          `[Processing] Job ${jobId} n'est plus RUNNING : arrêt du lot.`,
+        );
+        aborted = true;
+        break;
+      }
+
+      let claimed: { id: string; metadata: any; attempts: number } | null;
+      try {
+        claimed = await this.claimItem(item);
+      } catch (error) {
+        this.logger.error(
+          `[Processing] Réservation impossible pour ${item.id}: ` +
+            `${error instanceof Error ? error.message : String(error)}`,
+        );
+        failed += 1;
+        continue;
+      }
+      if (!claimed) {
+        skipped += 1;
+        continue;
+      }
+
+      const result = await this.processClaimedItem(item, claimed);
+      if (result.status === 'done') processed += 1;
+      else if (result.status === 'skipped') skipped += 1;
+      else failed += 1;
+
+      if (!(await this.touchHeartbeat(jobId, logs))) {
+        this.logger.warn(
+          `[Processing] Job ${jobId} réconcilié pendant le lot : arrêt après ${processed + skipped + failed} élément(s).`,
+        );
+        aborted = true;
+        break;
+      }
     }
 
-    await this.prisma.processingJob.update({
-      where: { id: job.id },
-      data: {
-        status:
-          failed === rawItems.length && rawItems.length > 0 ? 'FAILED' : 'DONE',
-        finished_at: new Date(),
-        total: rawItems.length,
-        processed,
-        skipped,
-        failed,
-      },
-    });
+    const total = processed + skipped + failed;
+    const outcome = computeProcessingOutcome(total, processed, skipped, failed);
 
-    this.logger.log(
-      `[Processing] Terminé: ${processed} traités, ${skipped} ignorés, ${failed} erreurs`,
+    if (!aborted) {
+      // Mise à jour conditionnelle : n'écrase jamais un job déjà terminé.
+      const terminal = await this.prisma.processingJob.updateMany({
+        where: { id: jobId, status: 'RUNNING' },
+        data: {
+          // L'enum `ProcessingStatus` ne contient pas `PARTIAL` : un lot partiel
+          // reste `DONE` mais `logs.outcome` et `error` portent l'état réel.
+          status: outcome === 'FAILED' ? 'FAILED' : 'DONE',
+          finished_at: new Date(),
+          total,
+          processed,
+          skipped,
+          failed,
+          error:
+            outcome === 'PARTIAL'
+              ? `PARTIAL: ${failed}/${total} élément(s) en échec`.slice(0, 500)
+              : null,
+          logs: { ...logs, outcome } as any,
+        },
+      });
+      if (terminal.count === 0) {
+        this.logger.warn(
+          `[Processing] Job ${jobId} déjà terminé : résultat non réécrit.`,
+        );
+      }
+    }
+
+    return { processed, skipped, failed, total, outcome };
+  }
+
+  private async runWithJob(params: {
+    projectId: string;
+    planId?: string;
+    triggerType: string;
+    rawItems: any[];
+  }): Promise<ProcessingRunResult> {
+    const job = await this.createJobIfIdle({
+      projectId: params.projectId,
+      planId: params.planId,
+      triggerType: params.triggerType,
+      total: params.rawItems.length,
+    });
+    if (!job) {
+      this.logger.warn(
+        `[Processing] Traitement déjà en cours pour le projet ${params.projectId}` +
+          `${params.planId ? ` / plan ${params.planId}` : ''} : lancement ignoré`,
+      );
+      return this.emptyRunResult();
+    }
+
+    try {
+      const result = await this.runBatch(job.id, params.rawItems);
+      this.logger.log(
+        `[Processing] Terminé (${result.outcome}): ${result.processed} traités, ` +
+          `${result.skipped} ignorés, ${result.failed} erreurs`,
+      );
+      return result;
+    } catch (error) {
+      await this.markJobFailed(job.id, error);
+      throw error;
+    }
+  }
+
+  // ─── Traiter tous les raw_items d'un projet ───────────────────────────────
+  async processProject(projectId: string): Promise<ProcessingRunResult> {
+    this.logger.log(`[Processing] Démarrage projet ${projectId}`);
+
+    await this.reconcileBeforeSelect({ projectId });
+    const rawItems = await this.selectEligibleRawItems(
+      { project_id: projectId },
+      200,
     );
-    return { processed, skipped, failed, total: rawItems.length };
+    if (rawItems.length === 0) {
+      this.logger.debug(
+        `[Processing] Aucun élément à traiter pour le projet ${projectId}`,
+      );
+      return this.emptyRunResult();
+    }
+
+    return this.runWithJob({
+      projectId,
+      triggerType: 'MANUAL',
+      rawItems,
+    });
   }
 
   // ─── Traiter les raw_items d'un plan ─────────────────────────────────────
   /**
-   * Traite un lot borné de `RawItem` d'un plan. Crée désormais un
-   * `ProcessingJob` traçable, comme `processProject`, afin que la chaîne
-   * `collecte → processing → qualification` soit observable même quand le
-   * traitement est déclenché par le scheduler ou l'API « par plan ».
+   * Traite un lot borné de `RawItem` d'un plan. Crée un `ProcessingJob`
+   * traçable uniquement s'il reste des éléments éligibles. Le verrou de
+   * création est en base (verrou consultatif PostgreSQL) et chaque document est
+   * réservé atomiquement avant traitement.
    *
    * Le lot est volontairement borné à 100 : un tick de rattrapage ne doit
    * jamais monopoliser le process. Une relance reprend les items non traités.
@@ -493,65 +979,28 @@ export class ProcessingService {
   async processByPlan(
     planId: string,
     triggerType = 'MANUAL',
-  ): Promise<{
-    processed: number;
-    skipped: number;
-    failed: number;
-    total: number;
-  }> {
-    const job = await this.prisma.processingJob.create({
-      data: {
-        plan_id: planId,
-        status: 'RUNNING',
-        trigger_type: triggerType,
-        started_at: new Date(),
-      },
-    });
-
-    try {
-      const rawItems = await this.prisma.rawItem.findMany({
-        where: {
-          collection_plan_id: planId,
-          processed_item: { is: null },
-        },
-        take: 100,
-      });
-
-      let processed = 0,
-        skipped = 0,
-        failed = 0;
-      for (const item of rawItems) {
-        const result = await this.processOneItem(item);
-        if (result.status === 'done') processed++;
-        else if (result.status === 'skipped') skipped++;
-        else failed++;
-      }
-
-      await this.prisma.processingJob.update({
-        where: { id: job.id },
-        data: {
-          status:
-            failed === rawItems.length && rawItems.length > 0 ? 'FAILED' : 'DONE',
-          finished_at: new Date(),
-          total: rawItems.length,
-          processed,
-          skipped,
-          failed,
-        },
-      });
-
-      return { processed, skipped, failed, total: rawItems.length };
-    } catch (error) {
-      await this.prisma.processingJob.update({
-        where: { id: job.id },
-        data: {
-          status: 'FAILED',
-          finished_at: new Date(),
-          error: String(error instanceof Error ? error.message : error).slice(0, 500),
-        },
-      });
-      throw error;
+  ): Promise<ProcessingRunResult> {
+    await this.reconcileBeforeSelect({ planId });
+    const rawItems = await this.selectEligibleRawItems(
+      { collection_plan_id: planId },
+      100,
+    );
+    if (rawItems.length === 0) {
+      this.logger.debug(
+        `[Processing] Aucun élément à traiter pour le plan ${planId}`,
+      );
+      return this.emptyRunResult();
     }
+
+    const projectIds = Array.from(
+      new Set(rawItems.map((item) => item.project_id as string)),
+    );
+    return this.runWithJob({
+      projectId: projectIds[0],
+      planId,
+      triggerType,
+      rawItems,
+    });
   }
 
   // ─── Récupérer processed items d'un projet ───────────────────────────────
@@ -614,34 +1063,58 @@ export class ProcessingService {
   }
 
   // ─── Statistiques projet ──────────────────────────────────────────────────
+  /**
+   * Distingue les éléments réellement en attente (sans `ProcessedItem`) des
+   * `DONE`/`SKIPPED`/`FAILED` déjà persistés. Avant le Lot 1, `SKIPPED` et
+   * `FAILED` étaient comptés à tort comme « en attente ».
+   */
   async getStats(projectId: string) {
-    const [totalRaw, totalProcessed, byLanguage, bySourceType] =
-      await Promise.all([
-        this.prisma.rawItem.count({ where: { project_id: projectId } }),
-        this.prisma.processedItem.count({
-          where: { project_id: projectId, processing_status: 'DONE' },
-        }),
-        this.prisma.processedItem.groupBy({
-          by: ['language'],
-          where: { project_id: projectId, processing_status: 'DONE' },
-          _count: { language: true },
-          orderBy: { _count: { language: 'desc' } },
-        }),
-        this.prisma.processedItem.groupBy({
-          by: ['source_type'],
-          where: { project_id: projectId },
-          _count: { source_type: true },
-        }),
-      ]);
+    const [
+      totalRaw,
+      pending,
+      done,
+      skipped,
+      failed,
+      byLanguage,
+      bySourceType,
+    ] = await Promise.all([
+      this.prisma.rawItem.count({ where: { project_id: projectId } }),
+      this.prisma.rawItem.count({
+        where: { project_id: projectId, processed_item: { is: null } },
+      }),
+      this.prisma.processedItem.count({
+        where: { project_id: projectId, processing_status: 'DONE' },
+      }),
+      this.prisma.processedItem.count({
+        where: { project_id: projectId, processing_status: 'SKIPPED' },
+      }),
+      this.prisma.processedItem.count({
+        where: { project_id: projectId, processing_status: 'FAILED' },
+      }),
+      this.prisma.processedItem.groupBy({
+        by: ['language'],
+        where: { project_id: projectId, processing_status: 'DONE' },
+        _count: { language: true },
+        orderBy: { _count: { language: 'desc' } },
+      }),
+      this.prisma.processedItem.groupBy({
+        by: ['source_type'],
+        where: { project_id: projectId },
+        _count: { source_type: true },
+      }),
+    ]);
 
-    const pending = totalRaw - totalProcessed;
     const completionRate =
-      totalRaw > 0 ? Math.round((totalProcessed / totalRaw) * 100) : 0;
+      totalRaw > 0 ? Math.round((done / totalRaw) * 100) : 0;
 
     return {
       total_raw: totalRaw,
-      total_processed: totalProcessed,
-      pending: Math.max(0, pending),
+      pending,
+      done,
+      skipped,
+      failed,
+      // Conservé pour les clients existants : `total_processed` = DONE.
+      total_processed: done,
       completion_rate: completionRate,
       by_language: byLanguage.map((l) => ({
         language: l.language,

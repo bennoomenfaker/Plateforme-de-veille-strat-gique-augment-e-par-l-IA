@@ -3,6 +3,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { CollectionManager } from '../collection-engine/collection.manager';
 import { ProcessingService } from '../processing/processing.service';
+import {
+  getCatchUpMaxAgeDays,
+  getMaxRetryAttempts,
+} from '../processing/processing.config';
 
 /** Nombre maximal de plans rattrapés par tick, pour borner le travail. */
 const MAX_CATCHUP_PLANS_PER_TICK = 5;
@@ -106,15 +110,49 @@ export class SchedulerService {
   async handleProcessingCatchUp() {
     this.logger.log('Rattrapage processing des RawItem non traités...');
     try {
-      const pending = await this.prisma.rawItem.findMany({
-        where: {
-          processed_item: { is: null },
-          collection_plan_id: { not: null },
-        },
-        select: { collection_plan_id: true },
-        distinct: ['collection_plan_id'],
-        take: MAX_CATCHUP_PLANS_PER_TICK,
-      });
+      // Réconciliation globale des jobs/réservations abandonnés (heartbeat
+      // périmé), y compris pour les plans sans nouvel élément en attente.
+      try {
+        await this.processingService.reconcileAbandonedJobs();
+      } catch (reconcileError) {
+        this.logger.error(
+          `Réconciliation processing impossible: ${
+            reconcileError instanceof Error
+              ? reconcileError.message
+              : String(reconcileError)
+          }`,
+        );
+      }
+
+      // `collection_plan_id` est non nul dans le schéma. `findMany` avec
+      // `distinct` + `take` ne convenait pas : Prisma applique `take` (5 lignes)
+      // avant le `distinct` en mémoire, donc un plan avec 5 items en attente
+      // bloquait les 4 autres places. De même `{ not: null }` sur une colonne
+      // non nulle est refusé par Prisma. Cette requête SQL distincte + LIMIT
+      // réelle borne les plans, pas les lignes.
+      const since = new Date(
+        Date.now() - getCatchUpMaxAgeDays() * 24 * 60 * 60 * 1000,
+      );
+      const maxAttempts = getMaxRetryAttempts();
+      const pending = await this.prisma.$queryRaw<
+        Array<{ collection_plan_id: string }>
+      >`
+        SELECT DISTINCT r.collection_plan_id
+        FROM "RawItem" r
+        JOIN "CollectionPlan" cp ON cp.id = r.collection_plan_id
+        LEFT JOIN "ProcessedItem" p ON p.raw_item_id = r.id
+        WHERE cp.is_active = true
+          AND (cp.collection_end_date IS NULL OR cp.collection_end_date >= NOW())
+          AND r.created_at >= ${since}
+          AND (
+            p.id IS NULL
+            OR (
+              p.processing_status = 'FAILED'
+              AND COALESCE((p.metadata->'processing_retry'->>'attempts')::int, 0) < ${maxAttempts}
+            )
+          )
+        LIMIT ${MAX_CATCHUP_PLANS_PER_TICK}
+      `;
 
       if (pending.length === 0) {
         this.logger.debug('Aucun RawItem en attente de traitement.');
@@ -130,8 +168,9 @@ export class SchedulerService {
             'SCHEDULED',
           );
           this.logger.log(
-            `Rattrapage plan ${planId} : ${result.processed} traités, ` +
-              `${result.skipped} ignorés, ${result.failed} erreurs`,
+            `Rattrapage plan ${planId} (${result.outcome}) : ` +
+              `${result.processed} traités, ${result.skipped} ignorés, ` +
+              `${result.failed} erreurs`,
           );
         } catch (error) {
           this.logger.error(

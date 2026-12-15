@@ -107,9 +107,12 @@ alertes qui tournent par cron horaire.
 | 6 | **Insights** | `POST /insight-engine/...` | `TrendPoint`, `WeakSignal`, `Insight` | ❌ manuel |
 | 7 | **Analyse / rapports / alertes** | GET + `@Cron(EVERY_HOUR)` pour alertes | dashboards, HTML, `Alert` | ⚠️ alertes auto, reste manuel |
 
-**Conséquence fonctionnelle majeure** : aucun orchestrateur ne chaîne
-collecte → traitement → enrichissement → insights. Un utilisateur doit lancer chaque étape
-depuis l'interface. Seule la collecte est planifiée.
+**Mise à jour 2026-12-15 (Lot 1)** : la collecte (cron horaire) et le
+rattrapage `traitement → qualification` (cron minute 30) sont planifiés. Le
+rattrapage ne reprend que les plans actifs non terminés et les documents de
+moins de 30 jours ; il reprend aussi les documents en échec sous un plafond de
+tentatives, sans créer de job vide. Les étages enrichissement → insights
+restent lancés manuellement.
 
 ---
 
@@ -136,16 +139,20 @@ depuis l'interface. Seule la collecte est planifiée.
 - `ProcessingService` nettoie le HTML (`cheerio`), retire `script/style/nav/footer/header/aside/iframe/noscript`,
   normalise les espaces, détecte la langue (comptage de caractères arabes / mots français /
   mots anglais), calcule `word_count`, `char_count`, `content_excerpt`.
-- Écrit `ProcessedItem` avec `processing_status = DONE`.
+- Écrit `ProcessedItem` avec `processing_status = DONE`, `SKIPPED` (contenu vide/
+  inexploitable) ou `FAILED` (erreur technique, reprise automatique plafonnée).
+- Un lot est `DONE`, `PARTIAL` (certains éléments en échec, `logs.outcome` et
+  `error` explicites) ou `FAILED` (tous en échec).
+- Un seul traitement à la fois par plan/projet ; un job vide n'est pas créé.
 - **Pas d'OCR** : un PDF scanné sans couche texte ne produit pas de contenu exploitable.
-- **Pas de segmentation en paragraphes ni d'offsets** : l'unité d'analyse reste l'article.
+- Les paragraphes et offsets sont conservés dans `ProcessedItem.metadata.paragraphs`.
 
-### 5.3 Qualification (présente mais non branchée)
+### 5.3 Qualification
 
-Le moteur P3.3 existe et est testé, mais **`DocumentQualification` n'est jamais écrit en
-production** : `QualificationModule` n'a pas de controller et `QualificationService` n'est
-référencé nulle part hors tests/`app.module.ts`. Fonctionnellement, un utilisateur ne peut donc
-pas voir ni configurer la décision `KEEP` / `REVIEW` / `EXCLUDE`.
+La qualification est automatique après chaque `ProcessedItem` persisté (`DONE`),
+avec le déclencheur `COLLECTION` et la configuration du projet. La décision
+`KEEP` / `REVIEW` / `EXCLUDE` est historisée dans `DocumentQualification` et
+consultable/relançable via l'API de qualification.
 
 Règles du moteur (pour mémoire) :
 - `KEEP` exige un signal fort (`REQUIRED` présent, ou concurrent si `strong_signal_competitor`)

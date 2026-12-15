@@ -33,14 +33,23 @@ describe('ProcessingService — documents PDF', () => {
       processingJob: {
         create: jest.fn().mockResolvedValue({ id: 'job-1' }),
         update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       processedItem: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'processed-1' }),
         update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      $transaction: jest.fn(),
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
     };
+    prisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(prisma),
+    );
     qualification = {
       qualifyDocument: jest.fn().mockResolvedValue({
         result: { decision: 'PERTINENT' },
@@ -60,7 +69,7 @@ describe('ProcessingService — documents PDF', () => {
     const result = await service.processByPlan('plan-1');
 
     expect(result.skipped).toBe(1);
-    const created = prisma.processedItem.create.mock.calls[0][0].data;
+    const created = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(created.processing_status).toBe('SKIPPED');
     expect(created.error_message).toBe('content_quality:NO_TEXT_LAYER');
     // Aucun texte de document : seul le titre est conservé pour l'audit.
@@ -76,7 +85,7 @@ describe('ProcessingService — documents PDF', () => {
 
     await service.processByPlan('plan-1');
 
-    const created = prisma.processedItem.create.mock.calls[0][0].data;
+    const created = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(created.processing_status).toBe('SKIPPED');
     expect(created.error_message).toBe('content_quality:EXTRACTION_FAILED');
     expect(qualification.qualifyDocument).not.toHaveBeenCalled();
@@ -96,7 +105,7 @@ describe('ProcessingService — documents PDF', () => {
     const result = await service.processByPlan('plan-1');
 
     expect(result.processed).toBe(1);
-    const created = prisma.processedItem.create.mock.calls[0][0].data;
+    const created = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(created.processing_status).toBe('DONE');
     expect(created.content_clean).toContain('chiffre d affaires');
     expect(created.metadata.content_quality.status).toBe('OK');
@@ -119,7 +128,7 @@ describe('ProcessingService — documents PDF', () => {
 
     await service.processByPlan('plan-1');
 
-    const created = prisma.processedItem.create.mock.calls[0][0].data;
+    const created = prisma.processedItem.updateMany.mock.calls[0][0].data;
     expect(created.content_clean.length).toBe(50_000);
     expect(created.metadata.truncated_in_processed).toBe(true);
     expect(created.metadata.source_char_count).toBeGreaterThan(50_000);

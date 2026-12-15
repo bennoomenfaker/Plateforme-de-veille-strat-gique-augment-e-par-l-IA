@@ -9,9 +9,13 @@ describe('SchedulerService', () => {
   let prisma: {
     collectionPlan: { findMany: jest.Mock; update: jest.Mock };
     rawItem: { findMany: jest.Mock };
+    $queryRaw: jest.Mock;
   };
   let collectionManager: { runCollectionPlan: jest.Mock };
-  let processingService: { processByPlan: jest.Mock };
+  let processingService: {
+    processByPlan: jest.Mock;
+    reconcileAbandonedJobs: jest.Mock;
+  };
 
   beforeEach(async () => {
     prisma = {
@@ -20,6 +24,7 @@ describe('SchedulerService', () => {
         update: jest.fn().mockResolvedValue({}),
       },
       rawItem: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     collectionManager = {
       runCollectionPlan: jest.fn().mockResolvedValue({}),
@@ -27,7 +32,10 @@ describe('SchedulerService', () => {
     processingService = {
       processByPlan: jest
         .fn()
-        .mockResolvedValue({ processed: 0, skipped: 0, failed: 0, total: 0 }),
+        .mockResolvedValue({ processed: 0, skipped: 0, failed: 0, total: 0, outcome: 'DONE' }),
+      reconcileAbandonedJobs: jest
+        .fn()
+        .mockResolvedValue({ jobs: 0, items: 0 }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -57,20 +65,12 @@ describe('SchedulerService', () => {
     it('ne traite rien quand aucun RawItem n’est en attente', async () => {
       await service.handleProcessingCatchUp();
 
-      expect(prisma.rawItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            processed_item: { is: null },
-            collection_plan_id: { not: null },
-          }),
-          take: expect.any(Number),
-        }),
-      );
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
       expect(processingService.processByPlan).not.toHaveBeenCalled();
     });
 
     it('rattrape chaque plan avec un déclencheur SCHEDULED', async () => {
-      prisma.rawItem.findMany.mockResolvedValue([
+      prisma.$queryRaw.mockResolvedValue([
         { collection_plan_id: 'plan-1' },
         { collection_plan_id: 'plan-2' },
       ]);
@@ -89,7 +89,7 @@ describe('SchedulerService', () => {
     });
 
     it('continue sur les autres plans quand l’un échoue', async () => {
-      prisma.rawItem.findMany.mockResolvedValue([
+      prisma.$queryRaw.mockResolvedValue([
         { collection_plan_id: 'plan-1' },
         { collection_plan_id: 'plan-2' },
       ]);
@@ -106,16 +106,12 @@ describe('SchedulerService', () => {
       const many = Array.from({ length: 12 }, (_, i) => ({
         collection_plan_id: `plan-${i + 1}`,
       }));
-      // La borne est appliquée par la base via `take` : le mock la reflète.
-      prisma.rawItem.findMany.mockImplementation((args: any) =>
-        Promise.resolve(many.slice(0, args.take)),
-      );
+      // La borne est appliquée par la requête SQL (LIMIT 5) : le mock la reflète.
+      prisma.$queryRaw.mockResolvedValue(many.slice(0, 5));
 
       await service.handleProcessingCatchUp();
 
-      expect(prisma.rawItem.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: 5 }),
-      );
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
       expect(processingService.processByPlan).toHaveBeenCalledTimes(5);
     });
   });

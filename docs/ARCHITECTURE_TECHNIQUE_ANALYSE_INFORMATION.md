@@ -91,8 +91,8 @@ CollectionPlan / Sources                                                        
 | Étage | Déclencheur | Fichier |
 |---|---|---|
 | Collecte | `@Cron(EVERY_HOUR)` + `POST /collection-plans/:id/run` | `scheduler.service.ts`, `collection.manager.ts` |
-| Traitement | `POST /projects/:id/process`, `POST /collection-plans/:id/process` | `processing.service.ts` |
-| Qualification | **aucun** | — |
+| Traitement | `POST /projects/:id/process`, `POST /collection-plans/:id/process`, `@Cron('30 * * * *')` rattrapage | `processing.service.ts`, `scheduler.service.ts` |
+| Qualification | automatique après chaque `ProcessedItem DONE` (trigger `COLLECTION`), ou `POST /qualification/*` | `qualification.service.ts` |
 | Enrichissement | `POST /projects/:id/enrich`, `POST /collection-plans/:id/enrich` | `ai-enrichment.service.ts` |
 | Preuves / QCV | pendant l'enrichissement | `saveEvidence`, `updateHypothesisEvaluation` |
 | Insights | `POST /insight-engine/*/detect/:projectId`, `POST /insight-engine/generate/:projectId` | `insight-*` services |
@@ -101,7 +101,15 @@ CollectionPlan / Sources                                                        
 
 **Aucun orchestrateur** ne chaîne les étages. La collecte n'appelle ni le traitement ni
 l'enrichissement. C'est une architecture **en étages indépendants**, pilotée manuellement
-(hors crons).
+(hors crons : collecte horaire, rattrapage traitement/qualification à la minute 30).
+
+**Concurrence du traitement (Lot 1.1)** : la création d'un `ProcessingJob` est
+protégée par un verrou consultatif PostgreSQL (`pg_advisory_xact_lock` sur le
+projet) dans une transaction courte ; chaque document est réservé atomiquement
+(`ProcessedItem` `RUNNING` ou `UPDATE` conditionnel des `FAILED` avec incrément
+du compteur) ; un heartbeat est écrit dans `ProcessingJob.logs.heartbeat_at`
+avant et après chaque élément ; l'expiration et les finalisations sont
+conditionnelles (`status = RUNNING`).
 
 ---
 
