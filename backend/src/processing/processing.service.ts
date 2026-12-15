@@ -481,30 +481,77 @@ export class ProcessingService {
   }
 
   // ─── Traiter les raw_items d'un plan ─────────────────────────────────────
-  async processByPlan(planId: string): Promise<{
+  /**
+   * Traite un lot borné de `RawItem` d'un plan. Crée désormais un
+   * `ProcessingJob` traçable, comme `processProject`, afin que la chaîne
+   * `collecte → processing → qualification` soit observable même quand le
+   * traitement est déclenché par le scheduler ou l'API « par plan ».
+   *
+   * Le lot est volontairement borné à 100 : un tick de rattrapage ne doit
+   * jamais monopoliser le process. Une relance reprend les items non traités.
+   */
+  async processByPlan(
+    planId: string,
+    triggerType = 'MANUAL',
+  ): Promise<{
     processed: number;
     skipped: number;
     failed: number;
     total: number;
   }> {
-    const rawItems = await this.prisma.rawItem.findMany({
-      where: {
-        collection_plan_id: planId,
-        processed_item: { is: null },
+    const job = await this.prisma.processingJob.create({
+      data: {
+        plan_id: planId,
+        status: 'RUNNING',
+        trigger_type: triggerType,
+        started_at: new Date(),
       },
-      take: 100,
     });
 
-    let processed = 0,
-      skipped = 0,
-      failed = 0;
-    for (const item of rawItems) {
-      const result = await this.processOneItem(item);
-      if (result.status === 'done') processed++;
-      else if (result.status === 'skipped') skipped++;
-      else failed++;
+    try {
+      const rawItems = await this.prisma.rawItem.findMany({
+        where: {
+          collection_plan_id: planId,
+          processed_item: { is: null },
+        },
+        take: 100,
+      });
+
+      let processed = 0,
+        skipped = 0,
+        failed = 0;
+      for (const item of rawItems) {
+        const result = await this.processOneItem(item);
+        if (result.status === 'done') processed++;
+        else if (result.status === 'skipped') skipped++;
+        else failed++;
+      }
+
+      await this.prisma.processingJob.update({
+        where: { id: job.id },
+        data: {
+          status:
+            failed === rawItems.length && rawItems.length > 0 ? 'FAILED' : 'DONE',
+          finished_at: new Date(),
+          total: rawItems.length,
+          processed,
+          skipped,
+          failed,
+        },
+      });
+
+      return { processed, skipped, failed, total: rawItems.length };
+    } catch (error) {
+      await this.prisma.processingJob.update({
+        where: { id: job.id },
+        data: {
+          status: 'FAILED',
+          finished_at: new Date(),
+          error: String(error instanceof Error ? error.message : error).slice(0, 500),
+        },
+      });
+      throw error;
     }
-    return { processed, skipped, failed, total: rawItems.length };
   }
 
   // ─── Récupérer processed items d'un projet ───────────────────────────────

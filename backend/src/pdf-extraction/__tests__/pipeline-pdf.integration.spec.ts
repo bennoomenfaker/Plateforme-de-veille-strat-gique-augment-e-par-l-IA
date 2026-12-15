@@ -219,6 +219,13 @@ describeIntegration('Pipeline PDF — collecte et upload (intégration)', () => 
       new OrgAccessService(prismaService),
       documents,
       storage,
+      // Le téléchargement PDF est simulé par le serveur de fixtures local :
+      // aucun appel réseau n'est fait via PoliteHttp dans ce scénario.
+      {
+        run: jest.fn(async (_url: string, fn: () => unknown) => fn()),
+        httpAgent: jest.fn(),
+        httpsAgent: jest.fn(),
+      } as any,
     );
 
     const qualification = new QualificationService(prismaService);

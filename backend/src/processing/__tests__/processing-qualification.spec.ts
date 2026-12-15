@@ -36,6 +36,10 @@ function buildService(
 ) {
   const prisma = {
     rawItem: { findMany: jest.fn().mockResolvedValue(rawItems) },
+    processingJob: {
+      create: jest.fn().mockResolvedValue({ id: 'job-1' }),
+      update: jest.fn().mockResolvedValue({}),
+    },
     processedItem: {
       findUnique: options.findUnique ?? jest.fn().mockResolvedValue(null),
       create:
@@ -157,5 +161,30 @@ describe('T-5.11 — traitement → qualification (unitaire)', () => {
 
     expect(result).toMatchObject({ processed: 0, total: 0 });
     expect(qualification.qualifyDocument).not.toHaveBeenCalled();
+  });
+
+  it('trace le traitement par plan dans un ProcessingJob avec son déclencheur', async () => {
+    const { service, prisma } = buildService([buildRawItem()]);
+
+    await service.processByPlan('plan-1', 'SCHEDULED');
+
+    expect(prisma.processingJob.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          plan_id: 'plan-1',
+          status: 'RUNNING',
+          trigger_type: 'SCHEDULED',
+        }),
+      }),
+    );
+    expect(prisma.processingJob.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'DONE',
+          total: 1,
+          processed: 1,
+        }),
+      }),
+    );
   });
 });

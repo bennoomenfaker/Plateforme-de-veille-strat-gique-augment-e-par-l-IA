@@ -15,6 +15,8 @@ import {
 } from './connectors/source-router.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { OrgAccessService } from '../common/org-access.service';
+import { PoliteHttp } from '../common/http-politeness';
+import { assertSafeRedirectTarget } from '../common/url-safety';
 import { StorageService } from '../storage/storage.service';
 import { parseStorageReference } from '../storage/storage.types';
 import { DocumentExtractorService } from '../pdf-extraction/document-extractor.service';
@@ -25,6 +27,9 @@ import {
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import axios from 'axios';
+
+/** Réponse API maximale acceptée (2 Mo), avant mise en mémoire. */
+const MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 @Injectable()
 export class CollectionManager {
@@ -40,6 +45,7 @@ export class CollectionManager {
     private orgAccess: OrgAccessService,
     private documentExtractor: DocumentExtractorService,
     private storage: StorageService,
+    private polite: PoliteHttp,
   ) {}
 
   // Legacy ETL
@@ -284,6 +290,17 @@ export class CollectionManager {
                   projectId: project.id,
                 },
               );
+              // Un lien PDF refusé (type, taille, signature, réseau) ne doit
+              // jamais être compté comme un document collecté : aucun RawItem
+              // n'est créé et l'échec reste visible dans les compteurs.
+              if (!filePath) {
+                failed++;
+                sourceLog.errors++;
+                this.logger.warn(
+                  `[Collecte] PDF non téléchargé (${item.url}) : item ignoré`,
+                );
+                continue;
+              }
             }
 
             // Un PDF collecté est immédiatement converti en texte, avec le
@@ -312,6 +329,17 @@ export class CollectionManager {
                 metadata: {
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
+                  // Traçabilité page HTML d'origine → PDF découvert, sans
+                  // changer le schéma : `source_url` reste la page source et
+                  // `article_url` l'URL du PDF, ces champs explicites évitent
+                  // toute ambiguïté pour les consommateurs aval.
+                  ...(sourceType === 'PDF' && item.isPdf
+                    ? {
+                        source_kind: 'pdf_link',
+                        discovered_from_page_url: source.source_url,
+                        pdf_url: item.url || null,
+                      }
+                    : {}),
                   // Provenance de collecte : HTTP ou BROWSER, avec le motif.
                   ...(provenance ? { provenance } : {}),
                   ...(extraction && filePath
@@ -629,12 +657,24 @@ export class CollectionManager {
       headers.Authorization = headers.Authorization || `Bearer ${meta.api_key}`;
     }
 
-    const response = await axios.request({
-      url: source.source_url,
-      method,
-      headers,
-      timeout: 30000,
-    });
+    // Une source API reste une sortie réseau comme les autres : même
+    // validation SSRF, même robots.txt, même cadence et mêmes agents que le
+    // connecteur HTTP. Les redirections sont revalidées une par une.
+    const response = await this.polite.run(source.source_url, () =>
+      axios.request({
+        url: source.source_url,
+        method,
+        headers,
+        timeout: 30000,
+        maxContentLength: MAX_API_RESPONSE_BYTES,
+        maxBodyLength: MAX_API_RESPONSE_BYTES,
+        httpAgent: this.polite.httpAgent(),
+        httpsAgent: this.polite.httpsAgent(),
+        maxRedirects: 5,
+        beforeRedirect: (options) =>
+          assertSafeRedirectTarget(options as any),
+      }),
+    );
 
     const payload = response.data;
     const items = Array.isArray(payload)

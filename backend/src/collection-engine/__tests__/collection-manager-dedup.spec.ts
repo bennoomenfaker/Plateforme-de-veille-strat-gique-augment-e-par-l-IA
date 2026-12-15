@@ -77,6 +77,12 @@ function buildManager(prismaOverrides: any = {}) {
     { assertProjectWrite: jest.fn().mockResolvedValue(undefined) } as any,
     fakeDocumentExtractor(),
     { delete: jest.fn().mockResolvedValue(undefined) } as any,
+    // Aucun connecteur réseau n'est exercé par ces cas de déduplication.
+    {
+      run: jest.fn(async (_url: string, fn: () => unknown) => fn()),
+      httpAgent: jest.fn(),
+      httpsAgent: jest.fn(),
+    } as any,
   );
   return { manager, prisma, rss };
 }

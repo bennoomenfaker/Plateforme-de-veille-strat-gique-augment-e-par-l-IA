@@ -30,6 +30,10 @@ describe('ProcessingService — documents PDF', () => {
   beforeEach(() => {
     prisma = {
       rawItem: { findMany: jest.fn() },
+      processingJob: {
+        create: jest.fn().mockResolvedValue({ id: 'job-1' }),
+        update: jest.fn().mockResolvedValue({}),
+      },
       processedItem: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'processed-1' }),

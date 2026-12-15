@@ -122,6 +122,12 @@ describeIfBuilt('CollectionManager — PDF collecté puis extrait', () => {
       { assertProjectWrite: jest.fn().mockResolvedValue(undefined) } as any,
       documents,
       storage,
+      // Le téléchargement PDF est simulé : aucun appel réseau ne passe ici.
+      {
+        run: jest.fn(async (_url: string, fn: () => unknown) => fn()),
+        httpAgent: jest.fn(),
+        httpsAgent: jest.fn(),
+      } as any,
     );
   });
 

@@ -23,11 +23,18 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { RssService } from '../src/collection-engine/connectors/rss.service';
 import { WebService } from '../src/collection-engine/connectors/web.service';
 import { PdfScraperService } from '../src/collection-engine/connectors/pdf-scraper.service';
+import { BrowserService } from '../src/collection-engine/connectors/browser.service';
+import { SourceRouter } from '../src/collection-engine/connectors/source-router.service';
+import { BrowserSafety } from '../src/common/browser-safety';
 import {
   HostLimiter,
   PoliteHttp,
   RobotsCache,
 } from '../src/common/http-politeness';
+import { LocalStorageService } from '../src/storage/local-storage.service';
+import { StorageSettings } from '../src/storage/storage.types';
+import { DocumentExtractorService } from '../src/pdf-extraction/document-extractor.service';
+import { PdfExtractorService } from '../src/pdf-extraction/pdf-extractor.service';
 import { KeywordFilter } from '../src/collection-engine/filters/keyword.filter';
 import { CollectionManager } from '../src/collection-engine/collection.manager';
 import { OrgAccessService } from '../src/common/org-access.service';
@@ -278,7 +285,30 @@ async function main() {
   const politeHttp = new PoliteHttp(robotsCache, hostLimiter);
   const rss = new RssService(politeHttp);
   const web = new WebService(rss, politeHttp);
-  const pdf = new PdfScraperService(politeHttp);
+
+  // Stockage local isolé : aucun MinIO, aucun secret, aucun réseau objet.
+  const storageSettings: StorageSettings = {
+    provider: 'local',
+    endpoint: '',
+    port: 0,
+    useSsl: false,
+    accessKey: '',
+    secretKey: '',
+    bucket: '',
+    region: '',
+    presignTtlSeconds: 300,
+    localRoot: process.cwd(),
+    maxObjectBytes: 50 * 1024 * 1024,
+  };
+  const storageService = new LocalStorageService(storageSettings);
+  const pdf = new PdfScraperService(politeHttp, storageService);
+  const sourceRouter = new SourceRouter(
+    web,
+    new BrowserService(new BrowserSafety(), robotsCache),
+  );
+  const documents = new DocumentExtractorService(
+    new PdfExtractorService(storageService),
+  );
   const keywordFilter = new KeywordFilter();
   const orgAccess = new OrgAccessService(prismaService);
   const collection = new CollectionManager(
@@ -286,8 +316,12 @@ async function main() {
     rss,
     web,
     pdf,
+    sourceRouter,
     keywordFilter,
     orgAccess,
+    documents,
+    storageService,
+    politeHttp,
   );
   const qualification = new QualificationService(prismaService);
   const processing = new ProcessingService(prismaService, qualification);

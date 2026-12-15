@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { assertSafeUrl, isBlockedAddress } from '../url-safety';
+import {
+  assertSafeRedirectTarget,
+  assertSafeUrl,
+  isBlockedAddress,
+} from '../url-safety';
 import { redactSecretsDeep } from '../redact';
 import { esc } from '../../reports/reports.service';
 import { readCookie, safeEqual } from '../../auth/auth-cookies';
@@ -48,6 +52,21 @@ describe('SSRF — assertSafeUrl', () => {
     expect(isBlockedAddress('172.32.0.1')).toBe(false);
     expect(isBlockedAddress('::1')).toBe(true);
     expect(isBlockedAddress('2001:4860:4860::8888')).toBe(false);
+  });
+});
+
+describe('SSRF — assertSafeRedirectTarget', () => {
+  it('autorise une redirection publique (protocole correctement reconstruit)', async () => {
+    // IP littérale publique : aucun DNS externe n'est résolu par ce test.
+    await expect(
+      assertSafeRedirectTarget({ hostname: '8.8.8.8', protocol: 'https:' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuse une redirection vers une adresse privée', async () => {
+    await expect(
+      assertSafeRedirectTarget({ hostname: '127.0.0.1', protocol: 'http:' }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
 

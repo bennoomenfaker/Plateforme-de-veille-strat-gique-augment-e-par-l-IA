@@ -125,7 +125,10 @@ export async function assertSafeRedirectTarget(options: {
   protocol?: string;
   href?: string;
 }): Promise<void> {
-  const protocol = (options.protocol || 'https:').replace(/:$/, '') + ':'.slice(1);
+  // Le protocole fourni par axios est `http:` / `https:` ; conserver le `:`
+  // séparateur. `''.slice(1)` produisait `https//hôte/` (URL invalide), ce qui
+  // faisait rejeter par `assertSafeUrl` toute redirection, même sûre.
+  const protocol = (options.protocol || 'https:').replace(/:$/, '') + ':';
   const host = options.hostname || (options.host || '').replace(/:\d+$/, '');
   const port = options.host && /:(\d+)$/.test(options.host)
     ? options.host.match(/:(\d+)$/)![1]
