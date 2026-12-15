@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
@@ -220,7 +221,10 @@ export class UploadService {
             ? 'Document importé et texte extrait'
             : 'Document importé, texte non exploitable',
         raw_item_id: rawItem.id,
-        file_path: reference,
+        file_name: this.safeDisplayName(
+          file.originalname,
+          reference,
+        ),
         duplicate: false,
         file_type: uploadType.extension.replace('.', ''),
         has_text: Boolean(contentRaw),
@@ -233,7 +237,7 @@ export class UploadService {
           truncated: extraction.truncated,
           ocr_required: extraction.ocrRequired,
         },
-        storage: { provider: stored.provider, key: stored.key },
+        storage: { provider: stored.provider },
       };
     } catch (err) {
       // Course concurrente : un autre upload du même fichier dans ce projet a
@@ -340,10 +344,59 @@ export class UploadService {
 
   async getUploadsByPlan(planId: string, userId: string) {
     await this.assertPlanAccess(planId, userId);
-    return this.prisma.rawItem.findMany({
+    const items = await this.prisma.rawItem.findMany({
       where: { collection_plan_id: planId, source_type: 'UPLOAD' },
       orderBy: { fetched_at: 'desc' },
     });
+    return items.map((item: any) => this.sanitizeRawItemForApi(item));
+  }
+
+  /**
+   * Retire des réponses API les chemins internes et identifiants de stockage
+   * (`file_path`, clé/bucket, chemins PDF). Le nom affichable reste disponible.
+   */
+  private sanitizeRawItemForApi(rawItem: any) {
+    const metadata =
+      rawItem?.metadata && typeof rawItem.metadata === 'object'
+        ? { ...rawItem.metadata }
+        : rawItem?.metadata;
+
+    if (metadata && typeof metadata === 'object') {
+      if (metadata.storage && typeof metadata.storage === 'object') {
+        const { provider, sha256, size, content_type } = metadata.storage;
+        metadata.storage = { provider, sha256, size, content_type };
+      }
+      if (metadata.pdf && typeof metadata.pdf === 'object') {
+        const { filePath: _filePath, ...safePdf } = metadata.pdf;
+        metadata.pdf = safePdf;
+      }
+    }
+
+    const { file_path: filePath, ...rest } = rawItem || {};
+    const originalName =
+      typeof rawItem?.metadata?.originalName === 'string'
+        ? rawItem.metadata.originalName
+        : null;
+    return {
+      ...rest,
+      metadata,
+      file_name: this.safeDisplayName(originalName, filePath),
+    };
+  }
+
+  /** Nom de fichier affichable uniquement (jamais le chemin de stockage). */
+  private safeDisplayName(
+    originalName: string | null | undefined,
+    reference: string | null | undefined,
+  ): string | null {
+    const candidate =
+      typeof originalName === 'string' && originalName.trim()
+        ? originalName
+        : reference
+          ? String(reference).split(/[\\/]/).pop()
+          : null;
+    if (!candidate) return null;
+    return path.basename(candidate).replace(/[\0\r\n]/g, '').slice(0, 255);
   }
 
   async deleteUpload(rawItemId: string, userId: string) {
@@ -378,6 +431,18 @@ export class UploadService {
     const processedId = rawItem.processed_item?.id;
 
     if (processedId) {
+      // Décision fonctionnelle Lot 2 : un document qualifié est un document
+      // d'historique. La contrainte FK `onDelete: Restrict` est volontaire :
+      // on refuse la suppression avant toute écriture, sans supprimer la
+      // qualification ni le ProcessedItem.
+      const qualificationCount = await this.prisma.documentQualification.count({
+        where: { processed_item_id: processedId },
+      });
+      if (qualificationCount > 0) {
+        throw new ConflictException(
+          'Suppression impossible : ce document possède un historique de qualification à conserver.',
+        );
+      }
       await this.prisma.enrichedItem.deleteMany({
         where: { processed_item_id: processedId },
       });
@@ -537,7 +602,8 @@ export class UploadService {
 
     return {
       url: null,
-      path: `/uploads/${parsed.key.replace(/^uploads\//, '')}`,
+      // Route authentifiée dédiée : aucun chemin de fichier interne exposé.
+      path: `/uploads/raw-item/${rawItemId}/file`,
       expires_in: 0,
       provider: parsed.provider,
     };
@@ -567,9 +633,14 @@ export class UploadService {
     );
 
     if (!isPublicToAuthenticated) {
-      const fileName = path.basename(target);
+      // Correspondance exacte de la référence locale : un simple nom de
+      // fichier identique dans un autre projet ne doit jamais donner accès.
+      const cleanRelative = decoded.replace(/^\/+/, '');
+      const localRef = `uploads/${cleanRelative}`;
       const rawItem = await this.prisma.rawItem.findFirst({
-        where: { file_path: { endsWith: fileName } },
+        where: {
+          file_path: { in: [localRef, cleanRelative, target] },
+        },
         select: { project_id: true },
       });
       if (!rawItem) throw new NotFoundException('Fichier introuvable');

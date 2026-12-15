@@ -163,9 +163,9 @@ export default function ProjectRawItemsPage() {
                           {item.article_url}
                         </a>
                       )}
-                      {item.file_path && (
+                      {(item.file_name || item.file_path) && (
                         <p className="text-xs truncate" style={{ color: '#6b7280' }}>
-                          {item.file_path.split('/').pop()}
+                          {item.file_name || item.file_path?.split('/').pop()}
                         </p>
                       )}
                     </div>

@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -59,9 +63,12 @@ describe('UploadService — stockage objet et isolation', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        delete: jest.fn(),
       },
       processedItem: { delete: jest.fn() },
       enrichedItem: { deleteMany: jest.fn() },
+      documentQualification: { count: jest.fn().mockResolvedValue(0) },
     };
     orgAccess = { assertProjectRead: jest.fn().mockResolvedValue(undefined) };
     storage = {
@@ -114,11 +121,13 @@ describe('UploadService — stockage objet et isolation', () => {
     const result = await service.uploadPdf(file, 'plan-1', 'user-A');
 
     expect(storage.upload).toHaveBeenCalledTimes(1);
-    expect(result.file_path).toMatch(/^minio:\/\/veilleai-documents\//);
     expect(result.duplicate).toBe(false);
+    expect(result.file_name).toBe('doc.pdf');
+    expect((result as any).file_path).toBeUndefined();
+    expect(result.storage).toEqual({ provider: 'minio' });
 
     const created = prisma.rawItem.create.mock.calls[0][0].data;
-    expect(created.file_path).toBe(result.file_path);
+    expect(created.file_path).toMatch(/^minio:\/\/veilleai-documents\//);
     expect(created.metadata.storage.provider).toBe('minio');
     expect(created.metadata.storage.sha256).toHaveLength(64);
   });
@@ -231,10 +240,92 @@ describe('UploadService — stockage objet et isolation', () => {
     const result = await service.getDocumentUrl('raw-1', 'user-A');
     expect(result).toMatchObject({
       url: null,
-      path: '/uploads/pdfs/ancien.pdf',
+      path: '/uploads/raw-item/raw-1/file',
       provider: 'local',
     });
+    expect(JSON.stringify(result)).not.toContain('uploads/pdfs');
     expect(storage.getPresignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('ne divulgue ni chemin ni clé de stockage dans la liste des uploads', async () => {
+    prisma.rawItem.findMany.mockResolvedValue([
+      {
+        id: 'raw-1',
+        project_id: 'project-A',
+        source_type: 'UPLOAD',
+        file_path:
+          'minio://veilleai-documents/organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+        hash: 'a'.repeat(64),
+        metadata: {
+          originalName: 'doc.pdf',
+          storage: {
+            provider: 'minio',
+            bucket: 'veilleai-documents',
+            key: 'organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+            sha256: 'a'.repeat(64),
+            size: 12,
+            content_type: 'application/pdf',
+          },
+          pdf: {
+            filePath:
+              'minio://veilleai-documents/organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+            status: 'DONE',
+            pages: [],
+          },
+        },
+      },
+    ]);
+
+    const result = await service.getUploadsByPlan('plan-1', 'user-A');
+
+    expect(result).toHaveLength(1);
+    expect(result[0].file_name).toBe('doc.pdf');
+    expect(result[0].file_path).toBeUndefined();
+    expect(result[0].metadata.storage.key).toBeUndefined();
+    expect(result[0].metadata.storage.bucket).toBeUndefined();
+    expect(result[0].metadata.pdf.filePath).toBeUndefined();
+    expect(JSON.stringify(result)).not.toMatch(/minio:\/\/|organizations\//);
+  });
+
+  it('refuse la suppression d’un upload qualifié sans rien supprimer', async () => {
+    prisma.rawItem.findUnique.mockResolvedValue({
+      id: 'raw-1',
+      project_id: 'project-A',
+      collection_plan_id: 'plan-1',
+      source_type: 'UPLOAD',
+      file_path:
+        'minio://veilleai-documents/organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+      processed_item: { id: 'proc-1' },
+    });
+    prisma.documentQualification.count.mockResolvedValue(1);
+
+    await expect(service.deleteUpload('raw-1', 'user-A')).rejects.toThrow(
+      ConflictException,
+    );
+    await expect(service.deleteUpload('raw-1', 'user-A')).rejects.toThrow(
+      /historique de qualification/,
+    );
+    expect(prisma.documentQualification.count).toHaveBeenCalledWith({
+      where: { processed_item_id: 'proc-1' },
+    });
+    expect(prisma.enrichedItem.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.processedItem.delete).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
+    expect(prisma.rawItem.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuse un accès local par simple nom de fichier identique', async () => {
+    prisma.rawItem.findFirst.mockResolvedValue(null);
+    const res: any = new PassThrough();
+    res.setHeader = jest.fn();
+
+    await expect(
+      service.serveFile('pdfs/rapport.pdf', 'user-A', res),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const where = prisma.rawItem.findFirst.mock.calls[0][0].where;
+    expect(where.file_path).toHaveProperty('in');
+    expect(where.file_path).not.toHaveProperty('endsWith');
   });
 
   it('refuse une URL présignée pour un document d’un autre projet', async () => {

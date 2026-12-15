@@ -37,7 +37,9 @@
 - **Frontend** : React + Vite + TypeScript, client API centralisé (`services/api.ts`),
   graphiques Recharts.
 - **LLM** : appels HTTP directs (pas de SDK obligatoire), chaîne de repli.
-- **Stockage fichiers** : répertoire `uploads/` servi statiquement sur `/uploads/`.
+- **Stockage fichiers** : `StorageService` commun (`STORAGE_PROVIDER=local` ou `minio`),
+  accès via routes authentifiées `/uploads/*` et contrôle d'accès projet (plus de
+  statique public). Audit en lecture seule des références de stockage (Lot 2).
 
 ---
 
@@ -60,7 +62,7 @@
 | `alertes` | `src/alertes` | Cron horaire, alertes | ✅ |
 | `ai-copilot` | `src/ai-copilot` | Suggestions, génération de projet | ✅ |
 | `scheduler` | `src/scheduler` | Cron de collecte horaire | ⚙️ (interne) |
-| `upload` | `src/upload` | Upload PDF + extraction texte | ✅ |
+| `upload` | `src/upload` | Upload PDF/DOCX/TXT, stockage, extraction, suppression contrôlée, audit références | ✅ |
 | `prisma` | `src/prisma` | Accès base | ⚙️ |
 | `common` | `src/common` | Normalisation texte partagée | ⚙️ |
 
@@ -261,6 +263,7 @@ change (et donc la qualité/le coût/la latence). Il n'y a **pas de spécialisat
 | Rapports | `GET /reports/:projectId` (HTML) |
 | Alertes | `GET /alertes`, `PATCH /alertes/:id/read` |
 | Copilote | `POST /ai-copilot/suggest`, `/generate-project`, `/chat` |
+| Upload / stockage | `POST /uploads/pdf` (`document`), `GET /uploads/plan/:planId`, `GET /uploads/raw-item/:id/file|url`, `DELETE /uploads/raw-item/:id`, `GET /uploads/projects/:projectId/storage-audit` |
 
 ---
 
@@ -315,7 +318,31 @@ titres, listes) : `content_clean` n'est plus aplati en une seule ligne. Chaque
 - **Limite assumée** : `pageNumber` vaut `null` — le texte extrait des PDF
   (`pdf-parse`) ne conserve pas la pagination.
 
-### 8.2 Modèle d'étiquetage (T-5.10, migration appliquée en local)
+### 8.2 Stockage et extraction documentaire (Lot 2)
+
+> **Lot 2 (2026-12-15) — stockage et extraction documentaire** : voir aussi
+> `docs/AUDIT_STOCKAGE_EXTRACTION_LOT2.md` et
+> `docs/VALIDATION_LOT2_STOCKAGE_EXTRACTION.md`.
+>
+> - **Suppression** : un `RawItem` `UPLOAD` lié à une `DocumentQualification`
+>   est refusé (`409`) avant toute écriture ; `ProcessedItem`, qualification,
+>   historique et fichier restent intacts (FK `onDelete: Restrict`).
+> - **Stockage** : `StorageService` local/MinIO ; références `minio://bucket/clé`
+>   ou chemins locaux historiques ; bucket privé ; URL présignées MinIO bornées.
+> - **Extraction** : un seul `DocumentExtractorService` pour l'upload manuel et
+>   la collecte (`PdfExtractorService` en processus fils pour PDF, `ooxml-text`
+>   pour DOCX, lecture UTF-8 pour TXT). Conservations : original, SHA-256, texte,
+>   pages/offsets, source/URL. PDF scanné : `SKIPPED/no_text_layer` +
+>   `ocrRequired` (pas d'OCR). Panne de stockage : `storage_unavailable`.
+> - **API** : les réponses n'exposent ni `file_path`, ni clé/bucket, ni
+>   `metadata.pdf.filePath` ; `file_name` est fourni pour l'affichage ; l'URL
+>   locale pointe vers la route authentifiée dédiée.
+> - **Audit** : `StorageReferenceAuditService` + `GET
+>   /uploads/projects/:projectId/storage-audit` + script
+>   `backend/scripts/audit-storage-references.ts` ; rapport `read_only` sans
+>   chemins/secrets ; aucune suppression automatique.
+
+### 8.3 Modèle d'étiquetage (T-5.10, migration appliquée en local)
 
 Le schéma Prisma implémente la cible de la convention §3.4 ; la **migration a
 été appliquée à la base locale/dev le 2026-12-11** après sauvegarde

@@ -27,6 +27,7 @@ export type PdfExtractionReason =
   | 'empty_file'
   | 'timeout'
   | 'file_missing'
+  | 'storage_unavailable'
   | 'not_a_pdf'
   | 'unsupported_type'
   | 'extraction_failed';
@@ -159,6 +160,8 @@ export function describePdfStatus(
       return 'PDF corrompu : contenu illisible.';
     case 'empty_file':
       return 'Fichier vide.';
+    case 'storage_unavailable':
+      return 'Stockage temporairement indisponible : texte non extrait.';
     case 'timeout':
       return "L'analyse du PDF a dépassé le temps maximal.";
     case 'file_missing':

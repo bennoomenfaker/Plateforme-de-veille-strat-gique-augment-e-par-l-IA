@@ -95,6 +95,26 @@ describe('LocalStorageService', () => {
     expect(await storage.getPresignedUrl('uploads/pdfs/doc.pdf')).toBeNull();
   });
 
+  it('conserve les objets après recréation du service (redémarrage)', async () => {
+    const body = Buffer.from('%PDF-1.7 persistant');
+    await storage.upload({
+      key: 'uploads/pdfs/persistant.pdf',
+      body,
+      contentType: 'application/pdf',
+    });
+
+    const restarted = new LocalStorageService(settings());
+    const file = await restarted.download('uploads/pdfs/persistant.pdf');
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.stream) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).equals(body)).toBe(true);
+    expect(await restarted.exists('uploads/pdfs/persistant.pdf')).toBe(true);
+  });
+
+  it('ne détecte aucune métadonnée incohérente côté stockage absent', async () => {
+    expect(await storage.getMetadata('uploads/pdfs/absent.pdf')).toBeNull();
+  });
+
   it('refuse un objet trop volumineux', async () => {
     const small = new LocalStorageService(settings({ maxObjectBytes: 8 }));
     await expect(

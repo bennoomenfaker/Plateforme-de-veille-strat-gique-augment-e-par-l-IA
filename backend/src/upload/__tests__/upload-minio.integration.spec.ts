@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { OrgAccessService } from '../../common/org-access.service';
 import { UploadService } from '../upload.service';
 import { MinioStorageService } from '../../storage/minio-storage.service';
+import { StorageReferenceAuditService } from '../../storage/storage-reference-audit.service';
 import { StorageSettings } from '../../storage/storage.types';
 import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 
@@ -222,14 +223,16 @@ describeIntegration('Upload manuel → MinIO (intégration)', () => {
     const result = await uploadService.uploadPdf(file, planAId, userAId);
 
     rawItemId = result.raw_item_id;
-    expect(result.file_path).toMatch(
-      new RegExp(`^minio://${settings.bucket}/organizations/.*/projects/`),
-    );
-    objectKey = result.file_path.replace(`minio://${settings.bucket}/`, '');
-    expect(await storage.exists(objectKey)).toBe(true);
+    expect((result as any).file_path).toBeUndefined();
+    expect(result.storage).toEqual({ provider: 'minio' });
+    expect(JSON.stringify(result)).not.toMatch(/minio:\/\/|organizations\//);
 
     const row = await prisma.rawItem.findUnique({ where: { id: rawItemId } });
-    expect(row?.file_path).toBe(result.file_path);
+    expect(row?.file_path).toMatch(
+      new RegExp(`^minio://${settings.bucket}/organizations/.*/projects/`),
+    );
+    objectKey = row!.file_path!.replace(`minio://${settings.bucket}/`, '');
+    expect(await storage.exists(objectKey)).toBe(true);
     expect((row?.metadata as any)?.storage?.sha256).toBe(pdfSha);
     expect((row?.metadata as any)?.storage?.provider).toBe('minio');
     // Le fichier temporaire de Multer est supprimé.
@@ -272,6 +275,80 @@ describeIntegration('Upload manuel → MinIO (intégration)', () => {
     await expect(
       uploadService.getDocumentUrl(rawItemId, userBId),
     ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      uploadService.deleteUpload(rawItemId, userBId),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(await storage.exists(objectKey)).toBe(true);
+  });
+
+  it('produit un rapport d’audit en lecture seule sans exposer les chemins internes', async () => {
+    const prismaService = prisma as unknown as PrismaService;
+    const audit = new StorageReferenceAuditService(
+      prismaService,
+      storage,
+      new OrgAccessService(prismaService),
+    );
+
+    const raw = await prisma.rawItem.findUniqueOrThrow({
+      where: { id: rawItemId },
+    });
+    const report = await audit.auditProject(raw.project_id, userAId);
+
+    expect(report.read_only).toBe(true);
+    expect(report.with_reference).toBeGreaterThanOrEqual(1);
+    expect(report.ok).toBeGreaterThanOrEqual(1);
+    expect(report.anomalies).toBe(0);
+    expect(JSON.stringify(report)).not.toMatch(/minio:\/\/|organizations\//);
+    expect(await storage.exists(objectKey)).toBe(true);
+  });
+
+  it('refuse la suppression d’un upload qualifié et conserve tout l’historique', async () => {
+    const raw = await prisma.rawItem.findUniqueOrThrow({
+      where: { id: rawItemId },
+    });
+    const processed = await prisma.processedItem.create({
+      data: {
+        raw_item_id: rawItemId,
+        project_id: raw.project_id,
+        collection_plan_id: raw.collection_plan_id,
+        processing_status: 'DONE',
+      },
+    });
+    const qualification = await prisma.documentQualification.create({
+      data: {
+        project_id: raw.project_id,
+        processed_item_id: processed.id,
+        decision: 'KEEP',
+        reasons: [],
+        config_hash: 'test-lot2',
+        config_snapshot: {},
+      },
+    });
+    try {
+      await expect(
+        uploadService.deleteUpload(rawItemId, userAId),
+      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(
+        uploadService.deleteUpload(rawItemId, userAId),
+      ).rejects.toThrow(/historique de qualification/);
+      expect(await storage.exists(objectKey)).toBe(true);
+      expect(
+        await prisma.rawItem.findUnique({ where: { id: rawItemId } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.processedItem.findUnique({ where: { id: processed.id } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.documentQualification.findUnique({
+          where: { id: qualification.id },
+        }),
+      ).not.toBeNull();
+    } finally {
+      await prisma.documentQualification.delete({
+        where: { id: qualification.id },
+      });
+      await prisma.processedItem.delete({ where: { id: processed.id } });
+    }
   });
 
   it('supprime l’objet MinIO et la ligne associée', async () => {

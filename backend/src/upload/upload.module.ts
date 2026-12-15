@@ -1,32 +1,44 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
+import { mkdirSync } from 'fs';
 import { extname } from 'path';
 import { UploadController } from './upload.controller';
 import { UploadService } from './upload.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { OrgAccessService } from '../common/org-access.service';
+import { StorageReferenceAuditService } from '../storage/storage-reference-audit.service';
 
 @Module({
   imports: [
     MulterModule.register({
       storage: diskStorage({
-        destination: './uploads/pdfs',
+        destination: (req, file, cb) => {
+          const dir = './uploads/pdfs';
+          try {
+            mkdirSync(dir, { recursive: true });
+            cb(null, dir);
+          } catch (error) {
+            cb(error as Error, dir);
+          }
+        },
         filename: (req, file, cb) => {
           const uniqueSuffix =
             Date.now() + '-' + Math.round(Math.random() * 1e9);
           cb(null, `${uniqueSuffix}${extname(file.originalname)}`);
         },
       }),
-      fileFilter: (req, file, cb) => {
-        if (file.mimetype !== 'application/pdf') {
-          return cb(new Error('Seuls les fichiers PDF sont acceptés'), false);
-        }
-        cb(null, true);
-      },
-      limits: { fileSize: 50 * 1024 * 1024 },
+      // Le type réel est contrôlé dans UploadService (extension + signature
+      // binaire) : ne pas rejeter DOCX/TXT à cause du Content-Type client.
+      limits: { fileSize: 50 * 1024 * 1024, files: 1 },
     }),
   ],
   controllers: [UploadController],
-  providers: [UploadService, PrismaService],
+  providers: [
+    UploadService,
+    PrismaService,
+    OrgAccessService,
+    StorageReferenceAuditService,
+  ],
 })
 export class UploadModule {}

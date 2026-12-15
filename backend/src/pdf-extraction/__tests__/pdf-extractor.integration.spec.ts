@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { LocalStorageService } from '../../storage/local-storage.service';
-import { StorageSettings } from '../../storage/storage.types';
+import { StorageError, StorageSettings } from '../../storage/storage.types';
 import { PdfExtractorService } from '../pdf-extractor.service';
 import { DocumentExtractorService } from '../document-extractor.service';
 import { rangesMatchText } from '../pdf-text';
@@ -253,6 +253,61 @@ describeIfBuilt('PdfExtractorService — intégration', () => {
     expect(result.status).toBe('DONE');
     expect(result.extractor).toBe('text');
     expect(result.text).toContain('Corps du rapport en clair.');
+  });
+
+  it('refuse un DOCX corrompu', async () => {
+    const body = readFileSync(path.join(DOCX_FIXTURES, 'corrupt.docx'));
+    await storage.upload({
+      key: 'documents/corrupt.docx',
+      body,
+      size: body.length,
+      contentType:
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+
+    const result = await documents.extract(storage.reference('documents/corrupt.docx'));
+    expect(result.status).toBe('FAILED');
+    expect(result.reason).toBe('corrupt');
+  });
+
+  it('extrait un TXT UTF-8 en français, anglais et arabe', async () => {
+    const samples = [
+      { key: 'documents/fr.txt', text: 'Rapport stratégique — décision validée.' },
+      { key: 'documents/en.txt', text: 'Strategic report — decision approved.' },
+      { key: 'documents/ar.txt', text: 'تقرير استراتيجي — تمت الموافقة على القرار.' },
+    ];
+    for (const sample of samples) {
+      const body = Buffer.from(sample.text, 'utf8');
+      await storage.upload({
+        key: sample.key,
+        body,
+        size: body.length,
+        contentType: 'text/plain; charset=utf-8',
+      });
+      const result = await documents.extract(storage.reference(sample.key));
+      expect(result.status).toBe('DONE');
+      expect(result.reason).toBeNull();
+      expect(result.extractor).toBe('text');
+      expect(result.text).toContain(sample.text);
+      expect(result.sha256).toBe(
+        crypto.createHash('sha256').update(body).digest('hex'),
+      );
+    }
+  });
+
+  it('signale un stockage indisponible sans le confondre avec un fichier absent', async () => {
+    const unavailable = new PdfExtractorService({
+      provider: 'minio',
+      bucket: 'test',
+      maxObjectBytes: 1024,
+      download: jest.fn().mockRejectedValue(
+        new StorageError('UNAVAILABLE', 'MinIO injoignable'),
+      ),
+    } as any);
+    const result = await unavailable.extract('documents/simple.pdf');
+    expect(result.status).toBe('FAILED');
+    expect(result.reason).toBe('storage_unavailable');
+    expect(result.text).toBe('');
   });
 
   it('refuse un type non pris en charge sans lire le stockage', async () => {

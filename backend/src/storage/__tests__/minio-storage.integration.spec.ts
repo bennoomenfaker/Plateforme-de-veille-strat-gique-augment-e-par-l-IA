@@ -93,6 +93,18 @@ describeMinio('MinioStorageService (intégration)', () => {
     );
   });
 
+  it('conserve l’objet après recréation du service (redémarrage)', async () => {
+    const restarted = new MinioStorageService(settings);
+    const file = await restarted.download(key);
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.stream) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).equals(body)).toBe(true);
+    expect(await restarted.exists(key)).toBe(true);
+    const url = await restarted.getPresignedUrl(key, 60);
+    const response = await fetch(url as string);
+    expect(response.status).toBe(200);
+  });
+
   it('garde le bucket privé : aucun accès anonyme', async () => {
     const anonymous = await fetch(
       `${settings.useSsl ? 'https' : 'http'}://${settings.endpoint}:${settings.port}/${settings.bucket}/${key}`,
@@ -133,5 +145,20 @@ describeMinio('MinioStorageService (intégration)', () => {
     await storage.delete(key);
     expect(await storage.exists(key)).toBe(false);
     expect(await storage.getMetadata(key)).toBeNull();
+  });
+
+  it('signale proprement un MinIO indisponible (connexion refusée)', async () => {
+    const down = new MinioStorageService({ ...settings, port: 1 });
+    const health = await down.healthCheck();
+    expect(health.ok).toBe(false);
+    expect(health.provider).toBe('minio');
+    await expect(
+      down.upload({
+        key: `${key}.down`,
+        body: Buffer.from('%PDF-1.4'),
+        contentType: 'application/pdf',
+      }),
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(down.download(key)).rejects.toBeInstanceOf(StorageError);
   });
 });

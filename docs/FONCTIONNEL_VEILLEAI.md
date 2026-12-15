@@ -120,7 +120,7 @@ restent lancés manuellement.
 
 ### 5.1 Collecte
 
-- Sources supportées : `RSS`, `WEB`, `PDF`, `API`, `DOCUMENT` (upload).
+- Sources supportées : `RSS`, `WEB`, `PDF`, `API`, `DOCUMENT` (upload PDF, DOCX, TXT, MD, CSV).
 - Connecteurs : `RssService`, `WebService`, `PdfScraperService` (`backend/src/collection-engine/connectors/`).
 - Le service web détecte les flux RSS déguisés (URL contenant `feed`, `rss`, `atom`) et
   délègue au connecteur RSS.
@@ -146,6 +146,26 @@ restent lancés manuellement.
 - Un seul traitement à la fois par plan/projet ; un job vide n'est pas créé.
 - **Pas d'OCR** : un PDF scanné sans couche texte ne produit pas de contenu exploitable.
 - Les paragraphes et offsets sont conservés dans `ProcessedItem.metadata.paragraphs`.
+
+### 5.2 bis Stockage et documents (Lot 2)
+
+- Les fichiers sont stockés via le `StorageService` commun : local (`uploads/`)
+  ou MinIO privé (`minio://bucket/clé`), avec URL présignée temporaire côté MinIO
+  et route authentifiée côté local.
+- Un document importé conserve son fichier original, son hash SHA-256, le texte
+  extrait, le nombre de pages et les offsets lorsqu'ils existent, ainsi que la
+  source et l'URL d'origine.
+- Un upload lié à une qualification (`DocumentQualification`) **ne peut pas être
+  supprimé** : le serveur répond `409` avec un message clair et conserve le
+  document, sa qualification et son historique. Un upload non qualifié peut être
+  supprimé par son propriétaire.
+- Un PDF scanné sans couche texte est signalé « OCR nécessaire » ; aucun texte
+  n'est inventé et aucune OCR n'est exécutée.
+- Un rapport de contrôle en lecture seule permet de vérifier les références de
+  stockage (fichier absent, inaccessible, métadonnées incohérentes) sans supprimer
+  aucun fichier et sans exposer de chemin interne dans l'API.
+- Les réponses API n'exposent plus les chemins internes ni les clés/bucket ;
+  l'interface affiche un simple nom de fichier.
 
 ### 5.3 Qualification
 

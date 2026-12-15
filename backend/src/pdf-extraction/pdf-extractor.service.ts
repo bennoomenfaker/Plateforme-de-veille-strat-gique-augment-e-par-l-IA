@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { StorageService } from '../storage/storage.service';
-import { parseStorageReference } from '../storage/storage.types';
+import { StorageError, parseStorageReference } from '../storage/storage.types';
 import {
   DEFAULT_PDF_LIMITS,
   PDF_EXTRACTOR_NAME,
@@ -136,7 +136,15 @@ export class PdfExtractorService {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`[Storage] Lecture impossible (${reference}) : ${message}`);
-      return { ok: false, buffer: null, reason: 'file_missing', sha256: null };
+      const unavailable =
+        error instanceof StorageError &&
+        (error.code === 'UNAVAILABLE' || error.code === 'BUCKET_MISSING');
+      return {
+        ok: false,
+        buffer: null,
+        reason: unavailable ? 'storage_unavailable' : 'file_missing',
+        sha256: null,
+      };
     }
 
     const chunks: Buffer[] = [];

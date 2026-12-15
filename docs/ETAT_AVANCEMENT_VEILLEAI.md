@@ -1,11 +1,30 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-13 (audit initial : 2026-12-06)
+> **Date de cette mise à jour** : 2026-12-15 (audit initial : 2026-12-06)
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
+>
+> **Validation 2026-12-15 (Lot 2 — stockage et extraction documentaire)** :
+> suppression d'un upload qualifié refusée avant toute écriture (`409`, message
+> métier clair, `ProcessedItem`/`DocumentQualification`/fichier conservés, FK
+> `onDelete: Restrict` intacte) ; réponses API assainies (`file_name`, sans
+> `file_path`, clé/bucket ni `metadata.pdf.filePath` ; route locale authentifiée
+> sans chemin interne) ; `serveFile` en correspondance exacte de référence ;
+> filtre MIME PDF-only retiré (contrôle extension/signature dans le service) ;
+> audit en lecture seule des références `minio://` et locales
+> (`StorageReferenceAuditService`, route `GET /uploads/projects/:id/storage-audit`,
+> script `backend/scripts/audit-storage-references.ts`, rapport sans chemins ni
+> secrets) ; distinction `storage_unavailable` / `file_missing`. Preuves :
+> `tsc` 0, `nest build` OK ; **7 suites / 77 tests** unitaires/intégration locale ;
+> **2 suites / 18 tests** MinIO réel + DB réelle ; **1 suite / 4 tests** pipeline
+> PDF collecte+upload (réseau de collecte simulé, MinIO/DB réels) ; rapport local
+> lecture seule : 25 `RawItem`, 0 référence, 0 anomalie. **Aucune migration,
+> aucune dépendance, aucun commit/push.** Rapports :
+> `docs/AUDIT_STOCKAGE_EXTRACTION_LOT2.md`,
+> `docs/VALIDATION_LOT2_STOCKAGE_EXTRACTION.md`. Production non testée.
 >
 > **Validation 2026-12-15 (Lot 1.1 — concurrence multi-instance)** : verrou
 > mémoire supprimé, remplacé par un verrou consultatif PostgreSQL
@@ -377,8 +396,8 @@ same-origin via nginx (`/api` → `api:3000`), donc pas de CORS ouvert constaté
 | T-3.2 | Persistance (volume/objet) | 🟡 `PARTIAL` | local : `./uploads/pdfs` ; prod : **aucun volume** | T-0.9 | Stratégie (ADR-009) |
 | T-3.3 | Validation MIME / taille / malware | ⬜ `TODO` | `FileInterceptor('file')` sans `limits` ni `fileFilter` | — | Ajouter 10 Mo + `application/pdf` |
 | T-3.4 | Étude disque vs MinIO vs S3 | ⬜ `TODO` | — | T-3.2 | Matrice de décision (archi cible §6) |
-| T-3.5 | Accès fichiers authentifié | ⬜ `TODO` | `main.ts` sert `/uploads` en statique public | — | Route protégée + suppression du statique |
-| T-3.6 | Rétention / suppression / orphelins | 🟡 `PARTIAL` | `deleteUpload` supprime le fichier ; pas de purge | — | Politique de rétention |
+| T-3.5 | Accès fichiers authentifié | ✅ `DONE` (local, Lot 2) | route protégée JWT + contrôle projet ; plus de statique public ; `serveFile` exact ; URL locale sans chemin interne | — | Valider en production |
+| T-3.6 | Rétention / suppression / orphelins | 🟡 `PARTIAL` (Lot 2) | suppression refusée si `DocumentQualification` (`409`) ; audit lecture seule des références ; pas de purge automatique | — | Politique de rétention |
 | T-3.7 | OCR / bureautique | ⬜ `TODO` | Aucune dépendance OCR (`tesseract`) | T-3.1 | Étude |
 | T-3.8 | Cycle documentaire complet | 🟡 `PARTIAL` | upload → extraction → `ProcessedItem` → enrichissement | T-3.2 | Unifier avec la collecte |
 
@@ -593,6 +612,7 @@ puis lu par l'API T-5.7.
 | 2026-12-13 | **Audit de généricité + fixtures neutres** | Généricité `DONE` (local) | Aucun mot-clé/concurrent/secteur/périmètre par défaut dans le code produit (seuls les CRUD utilisateur créent ces lignes ; aucun seed). Fixtures `Hôtellerie Durable` neutralisées en `Évaluation Qualitative` dans `project-configuration.service.spec.ts` et `.http.spec.ts` (normalisation, alias, doublon) ; commentaire de `text-normalize.ts` neutralisé. Isolation inter-projets déjà couverte (`404` sur ressource d'un autre projet, `403` étranger/`LECTEUR` en écriture). Suites configuration **30/30 PASS**, `tsc` 0, suite complète **52/393 PASS**. Prompt suivant écrit : `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`. Aucun commit/push. |
 | 2026-12-13 | **Validation navigateur des cookies + 2 régressions corrigées** | Session cookies `DONE` (local, navigateur) | Parcours réel (chrome-devtools, backend `dist/main.js` `:3100` + Vite `:5173`) : login → `/dashboard` ; `localStorage` = `["dashboard-widgets"]`, `sessionStorage` vide, `document.cookie` = `va_csrf` seul, **aucun motif JWT** dans les stockages ; F5 conserve la session (`/auth/me` 200) ; `refresh` 201 (rotation CSRF) ; `logout` 403 sans CSRF / 201 avec CSRF puis `/auth/me` 401 et cookie vide. Admin : `/admin` accessible, `/api/admin/dashboard` 200 ; après déconnexion admin, dashboard 403, session utilisateur toujours 200. **2 régressions corrigées + testées** : (1) `va_admin` jamais lu par `JwtStrategy` (`/admin` 403) → `extractSessionToken` privilégie `va_admin` sur `/admin` avec repli (`jwt-cookie-selection.spec.ts`, 5 tests) ; (2) cookie admin résiduel bloquait `POST /auth/login` (403 faute de CSRF lisible) → `CSRF_EXEMPT_PATHS`/`isCsrfExempt()` (`auth-session.http.spec.ts`, +3 tests). Fixtures navigateur supprimées. **53 suites / 402 tests PASS**, `tsc` backend 0, `tsc -b` frontend 0, `dist/main.js` présent. Aucun commit/push. |
 | 2026-12-15 | **Validation finale Collection Engine + rattrapage + qualification** | Chaîne collecte → processing → qualification validée en local | 13 fichiers OpenCode (`64123cd`) vérifiés ; 2 défauts bloquants du cron corrigés (`{ not: null }` invalide, `distinct`+`take`) ; tests réels : `ProcessingJob`, `ProcessedItem`, décisions **KEEP/REVIEW/EXCLUDE** en base locale ; audit sémantique (7 cas, faux positif lexical démontré, aucun LLM branché) ; `tsc` backend 0, `tsc -b` frontend 0, `nest build` OK, **71 suites / 582 tests / 0 échec / 0 ignoré** ; verdict **B** ; rapports `VALIDATION_FINALE_COLLECTION_ENGINE.md` et `VALIDATION_PROCESSING_QUALIFICATION.md`. Aucun commit/push, aucune migration. |
+| 2026-12-15 | **Lot 2 — stockage et extraction documentaire** | B1–B6 `DONE` (local, MinIO/DB réels ; production non testée) | Suppression d'upload qualifié refusée `409` avant toute suppression ; API sans chemins/clés internes (`file_name`) ; route locale sans chemin ; `serveFile` par référence exacte ; filtre MIME PDF-only retiré ; audit lecture seule des références `minio://`/locales (route + script, sans chemins/secrets) ; `storage_unavailable` distinct de `file_missing`. `tsc` 0, `nest build` OK ; **7 suites / 77 tests** unitaires, **2 suites / 18 tests** MinIO+DB, **1 suite / 4 tests** pipeline PDF (réseau collecte simulé, MinIO/DB réels) ; rapport local : 25 scannés, 0 référence, 0 anomalie. Aucune migration/dépendance/commit/push. Rapports `AUDIT_STOCKAGE_EXTRACTION_LOT2.md`, `VALIDATION_LOT2_STOCKAGE_EXTRACTION.md`. |
 
 ---
 

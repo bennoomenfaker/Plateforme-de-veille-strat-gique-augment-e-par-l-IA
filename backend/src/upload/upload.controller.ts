@@ -16,11 +16,15 @@ import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { UploadService } from './upload.service';
+import { StorageReferenceAuditService } from '../storage/storage-reference-audit.service';
 
 @Controller('uploads')
 @UseGuards(JwtAuthGuard)
 export class UploadController {
-  constructor(private readonly uploadService: UploadService) {}
+  constructor(
+    private readonly uploadService: UploadService,
+    private readonly storageAudit: StorageReferenceAuditService,
+  ) {}
 
   /**
    * Import d'un document : PDF, DOCX ou TXT.
@@ -66,6 +70,18 @@ export class UploadController {
   @Get('raw-item/:rawItemId/url')
   async getDocumentUrl(@Param('rawItemId') rawItemId: string, @Request() req: any) {
     return this.uploadService.getDocumentUrl(rawItemId, req.user.userId);
+  }
+
+  /**
+   * Rapport de contrôle en lecture seule des références de stockage d'un
+   * projet. Aucun chemin interne ni clé de stockage n'est renvoyé.
+   */
+  @Get('projects/:projectId/storage-audit')
+  async auditProjectStorage(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.storageAudit.auditProject(projectId, req.user.userId);
   }
 
   /**

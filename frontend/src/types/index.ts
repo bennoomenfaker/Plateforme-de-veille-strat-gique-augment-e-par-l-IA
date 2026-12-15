@@ -140,6 +140,7 @@ export interface RawItem {
   source_url?: string;
   article_url?: string;
   file_path?: string;
+  file_name?: string;
   title?: string;
   content_raw?: string;
   published_at?: string;
