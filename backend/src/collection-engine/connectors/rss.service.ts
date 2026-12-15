@@ -8,6 +8,7 @@ import {
   MAX_DOWNLOAD_BYTES,
   assertSafeRedirectTarget,
 } from '../../common/url-safety';
+import { normalizePublishedDate } from '../published-date';
 
 @Injectable()
 export class RssService {
@@ -69,13 +70,15 @@ export class RssService {
           .createHash('sha256')
           .update(`${title}${link}`.trim())
           .digest('hex');
+        const published = normalizePublishedDate(item.pubDate ?? item.isoDate);
 
         results.push({
           title,
           url: link,
           content: finalContent,
           feedTitle: feed.title || null,
-          publishedAt: item.pubDate ? new Date(item.pubDate) : new Date(),
+          publishedAt: published.value,
+          publishedAtRaw: published.raw,
           contentHash,
         });
       }

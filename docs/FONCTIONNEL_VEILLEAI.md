@@ -6,6 +6,14 @@
 > fonctionnalité n'est déclarée « existante » sur la seule base d'un type, d'une interface,
 > d'un test ou d'un nom de service : chaque affirmation est rattachée à un fichier.
 > **Statut** : document d'audit, lecture seule. Aucun développement n'a été réalisé.
+>
+> **Mise à jour Lot 3 (2026-12-15)** : les dates de publication absentes ou
+> invalides ne sont plus remplacées par la date de collecte ; elles sont
+> enregistrées à `null` avec la valeur brute dans les métadonnées. Le nettoyage,
+> la détection de langue (`fr`/`en`/`ar`/`und`) et les transformations sont
+> versionnés et visibles dans les métadonnées des documents traités. Le filtrage
+> de collecte tient compte des accents, des limites de mots et des groupes de
+> mots-clés du projet. Les décisions `KEEP / REVIEW / EXCLUDE` ne changent pas.
 
 ---
 

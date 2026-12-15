@@ -5,6 +5,16 @@
 > modèles de données, chaîne LLM, points d'entrée), et signaler les écarts avec
 > l'architecture cible.
 > **Statut** : lecture seule, aucun développement.
+>
+> **Mise à jour Lot 3 (2026-12-15)** — chaîne de qualité documentaire :
+> `published-date.ts` normalise les dates en UTC (`null` si absente/invalide) ;
+> `keyword.filter.ts` applique la normalisation partagée et les groupes
+> `ProjectKeyword` ; `cleaning.ts` et `language.ts` sont des modules purs,
+> versionnés (`lot3-v1`), appelés par `ProcessingService` et tracés dans
+> `ProcessedItem.metadata` (`transformation`, `language_detection`). Aucun
+> framework d'orchestration IA (LangChain/LangGraph/n8n/Hexabot) n'est introduit
+> dans ce lot ; ces modules restent indépendants de la base et du réseau pour un
+> futur moteur d'analyse.
 
 ---
 

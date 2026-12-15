@@ -13,7 +13,14 @@ import {
   SourceRouter,
   normalizeRenderingMode,
 } from './connectors/source-router.service';
-import { KeywordFilter } from './filters/keyword.filter';
+import {
+  CollectionKeywordTerm,
+  KeywordFilter,
+} from './filters/keyword.filter';
+import {
+  normalizeItemPublishedDate,
+  publishedDateMetadata,
+} from './published-date';
 import { OrgAccessService } from '../common/org-access.service';
 import { PoliteHttp } from '../common/http-politeness';
 import { assertSafeRedirectTarget } from '../common/url-safety';
@@ -72,12 +79,19 @@ export class CollectionManager {
         // exactement comme dans `EtlService`, pour qu'un projet ne réutilise
         // jamais la ligne d'un autre projet.
         const contentHash = this.scopeLegacyHash(project.id, item.contentHash);
+        const published = normalizeItemPublishedDate(item);
+        const { publishedAtRaw: _publishedAtRaw, ...legacyItem } = item;
         try {
           await this.prisma.rawData.upsert({
             where: { contentHash },
             update: {},
             create: {
-              ...item,
+              ...legacyItem,
+              // RawData.publishedAt est non nul (schéma historique) : on
+              // conserve ce fallback uniquement pour cette table legacy, en
+              // gardant la date brute dans metadata.published_date.
+              publishedAt: published.value ?? new Date(),
+              metadata: { published_date: publishedDateMetadata(published) },
               contentHash,
               projectId: project.id,
               sourceId: source.id,
@@ -120,6 +134,9 @@ export class CollectionManager {
                     project: {
                       include: {
                         perimeters: true,
+                        qualification_keywords: {
+                          where: { is_active: true },
+                        },
                         organisation: { include: { members: true } },
                       },
                     },
@@ -166,20 +183,45 @@ export class CollectionManager {
       },
     });
 
-    // Préparer keywords (plan + périmètres + objectifs du projet)
+    // Préparer keywords (plan + périmètres + objectifs + groupes projet).
     const contextTerms = this.buildContextKeywords(plan, project);
-    const includeKeywords = [
-      ...plan.keywords
-        .filter(
-          (k) => k.keyword_type === 'INCLUDE' || k.keyword_type === 'PRINCIPAL',
-        )
-        .map((k) => k.keyword),
-      ...contextTerms,
-    ].filter((k, i, arr) => k && arr.indexOf(k) === i);
+    const projectKeywords = Array.isArray(project.qualification_keywords)
+      ? project.qualification_keywords
+      : [];
+    const planIncludeTerms: CollectionKeywordTerm[] = plan.keywords
+      .filter(
+        (k) => k.keyword_type === 'INCLUDE' || k.keyword_type === 'PRINCIPAL',
+      )
+      .map((k) => ({ phrase: k.keyword }));
+    const projectIncludeTerms: CollectionKeywordTerm[] = projectKeywords
+      .filter(
+        (k: any) => k.group === 'REQUIRED' || k.group === 'CONTEXT',
+      )
+      .map((k: any) => ({
+        phrase: k.phrase,
+        aliases: k.aliases || [],
+        matchMode: k.match_mode,
+      }));
+    const includeKeywordTerms: CollectionKeywordTerm[] = [
+      ...planIncludeTerms,
+      ...contextTerms.map((phrase) => ({ phrase })),
+      ...projectIncludeTerms,
+    ].filter((k) => k.phrase && String(k.phrase).trim());
 
-    const excludeKeywords = plan.keywords
+    const planExcludeTerms: CollectionKeywordTerm[] = plan.keywords
       .filter((k) => k.keyword_type === 'EXCLUDE')
-      .map((k) => k.keyword.toLowerCase());
+      .map((k) => ({ phrase: k.keyword }));
+    const projectExcludeTerms: CollectionKeywordTerm[] = projectKeywords
+      .filter((k: any) => k.group === 'EXCLUDED')
+      .map((k: any) => ({
+        phrase: k.phrase,
+        aliases: k.aliases || [],
+        matchMode: k.match_mode,
+      }));
+    const excludeKeywordTerms = [
+      ...planExcludeTerms,
+      ...projectExcludeTerms,
+    ].filter((k) => k.phrase && String(k.phrase).trim());
 
     let collected = 0;
     let duplicates = 0;
@@ -265,14 +307,14 @@ export class CollectionManager {
         }
 
         let filtered =
-          includeKeywords.length > 0
-            ? this.keywordFilter.filterInclude(rawItems, includeKeywords)
+          includeKeywordTerms.length > 0
+            ? this.keywordFilter.filterInclude(rawItems, includeKeywordTerms)
             : rawItems;
 
-        if (excludeKeywords.length > 0) {
+        if (excludeKeywordTerms.length > 0) {
           filtered = this.keywordFilter.filterExclude(
             filtered,
-            excludeKeywords,
+            excludeKeywordTerms,
           );
         }
 
@@ -310,6 +352,7 @@ export class CollectionManager {
               ? await this.extractQuietly(filePath)
               : null;
 
+            const published = normalizeItemPublishedDate(item);
             await this.prisma.rawItem.create({
               data: {
                 project_id: project.id,
@@ -324,11 +367,12 @@ export class CollectionManager {
                   (extraction?.status === 'DONE' ? extraction.text : null) ||
                   item.content ||
                   null,
-                published_at: item.publishedAt || new Date(),
+                published_at: published.value,
                 hash: item.contentHash,
                 metadata: {
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
+                  published_date: publishedDateMetadata(published),
                   // Traçabilité page HTML d'origine → PDF découvert, sans
                   // changer le schéma : `source_url` reste la page source et
                   // `article_url` l'URL du PDF, ces champs explicites évitent
@@ -699,12 +743,16 @@ export class CollectionManager {
         .update(`${title}${content}${url}`)
         .digest('hex');
 
+      const published = normalizeItemPublishedDate({
+        publishedAt: item.publishedAt ?? item.pubDate ?? item.published_at ?? item.date,
+      });
       return {
         title,
         content,
         url,
         contentHash,
-        publishedAt: item.publishedAt ? new Date(item.publishedAt) : new Date(),
+        publishedAt: published.value,
+        publishedAtRaw: published.raw,
       };
     });
   }

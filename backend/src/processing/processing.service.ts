@@ -14,6 +14,8 @@ import {
 import { assessContentQuality } from './content-quality';
 import { detectAdvertisement } from './advertisement';
 import { findNearDuplicate } from './near-duplicate';
+import { cleanContent } from './cleaning';
+import { detectLanguageDetailed } from './language';
 import {
   ProcessingOutcome,
   ProcessingRetryState,
@@ -22,7 +24,6 @@ import {
   getJobStaleMinutes,
   getRetryAttempts,
 } from './processing.config';
-import * as cheerio from 'cheerio';
 
 export interface ProcessingRunResult {
   processed: number;
@@ -41,99 +42,6 @@ export class ProcessingService {
     private readonly prisma: PrismaService,
     private readonly qualificationService: QualificationService,
   ) {}
-
-  // ─── Nettoyage HTML ───────────────────────────────────────────────────────
-  /**
-   * T-5.10 — le nettoyage préserve les frontières de blocs (`<p>`, `<br>`,
-   * titres, listes…) sous forme de retours à la ligne. Sans cela, tous les
-   * paragraphes étaient fusionnés en un seul bloc et ne pouvaient plus être
-   * indexés avec des offsets utiles.
-   *
-   * Le texte est seulement compacté ligne par ligne (espaces) : aucun caractère
-   * de contenu n'est supprimé au-delà des balises déjà retirées. Les documents
-   * déjà traités restent lisibles : leur segmentation est recalculée à la volée.
-   */
-  private cleanHtml(raw: string): string {
-    if (!raw) return '';
-    try {
-      const $ = cheerio.load(raw);
-      $('script, style, nav, footer, header, aside, iframe, noscript').remove();
-      $('br').replaceWith('\n');
-      $(
-        'p, div, li, h1, h2, h3, h4, h5, h6, section, article, blockquote, tr, table, ul, ol',
-      ).each((_index, element) => {
-        $(element).append('\n\n');
-      });
-      let text = $('body').text();
-      if (!text || text.trim().length < 50) {
-        text = $.root().text();
-      }
-      return this.normalizeBlockText(text);
-    } catch {
-      return this.normalizeBlockText(
-        raw
-          .replace(/<br\s*\/?>/gi, '\n')
-          .replace(/<\/(p|div|li|h[1-6]|section|article|blockquote)>/gi, '\n\n')
-          .replace(/<[^>]+>/g, ' '),
-      );
-    }
-  }
-
-  /**
-   * Nettoyage d'un contenu déjà textuel (PDF, DOCX, TXT).
-   *
-   * Le texte extrait n'est pas du HTML : le passer dans cheerio abîmerait les
-   * `<` et les `&`. La normalisation est la même que pour le web
-   * (`normalizeBlockText`), donc les offsets calculés à l'extraction restent
-   * valables après nettoyage.
-   */
-  private cleanPlainText(raw: string): string {
-    if (!raw) return '';
-    const looksLikeHtml = /<\/?[a-zA-Z!][^>]*>/.test(raw);
-    return looksLikeHtml ? this.cleanHtml(raw) : this.normalizeBlockText(raw);
-  }
-
-  /** Compacte chaque ligne sans perdre les frontières de paragraphes. */
-  private normalizeBlockText(value: string): string {
-    return value
-      .replace(/\r\n?/g, '\n')
-      .split('\n')
-      .map((line) => line.replace(/[ \t\f\v\u00a0]+/g, ' ').trim())
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  // ─── Détection langue ─────────────────────────────────────────────────────
-  private detectLanguage(text: string): string {
-    if (!text || text.length < 20) return 'und';
-    try {
-      const sample = text.toLowerCase().slice(0, 500);
-      const arabicChars = (sample.match(/[\u0600-\u06FF]/g) || []).length;
-      if (arabicChars > sample.length * 0.2) return 'ar';
-
-      const patterns: Record<string, RegExp> = {
-        fr: /\b(le|la|les|de|du|des|et|est|un|une|pour|dans|avec|sur|par|au|aux|qui|que|pas|plus|bien|tout|mais|comme|sont|cette|ces|nous|vous|ils|très)\b/g,
-        en: /\b(the|is|are|was|were|have|has|had|will|would|could|should|and|or|but|in|on|at|to|for|of|with|by|from|this|that|these|those|it|he|she|we|they)\b/g,
-        es: /\b(el|la|los|las|de|del|en|con|por|para|que|es|son|un|una|como|pero|más|muy|todo|también|se|su|al|lo)\b/g,
-        de: /\b(der|die|das|den|dem|des|ein|eine|und|ist|sind|war|haben|werden|ich|sie|er|wir|mit|für|auf|von|zu)\b/g,
-      };
-
-      let maxCount = 0;
-      let detectedLang = 'und';
-      for (const [lang, pattern] of Object.entries(patterns)) {
-        const matches = sample.match(pattern);
-        const count = matches ? matches.length : 0;
-        if (count > maxCount) {
-          maxCount = count;
-          detectedLang = lang;
-        }
-      }
-      return maxCount >= 3 ? detectedLang : 'und';
-    } catch {
-      return 'und';
-    }
-  }
 
   // ─── Extraire extrait ─────────────────────────────────────────────────────
   private extractExcerpt(text: string, maxLength = 500): string {
@@ -462,7 +370,8 @@ export class ProcessingService {
 
     try {
       const rawContent = rawItem.content_raw || '';
-      const contentClean = this.cleanPlainText(rawContent);
+      const cleaning = cleanContent(rawContent);
+      const contentClean = cleaning.text;
       const pdfInfo =
         (rawItem.metadata as Record<string, any> | null)?.pdf ?? null;
 
@@ -483,7 +392,8 @@ export class ProcessingService {
         contentClean.length >= (rawItem.title || '').length
           ? contentClean
           : rawItem.title || contentClean;
-      const language = this.detectLanguage(effectiveContent);
+      const languageDetection = detectLanguageDetailed(effectiveContent);
+      const language = languageDetection.language;
       const wordCount = effectiveContent
         ? effectiveContent.split(/\s+/).filter(Boolean).length
         : 0;
@@ -505,6 +415,18 @@ export class ProcessingService {
       const baseMetadata: Record<string, unknown> = {
         content_quality: quality,
         advertisement,
+        language_detection: languageDetection,
+        transformation: {
+          version: cleaning.version,
+          input_kind: cleaning.kind,
+          input_chars: cleaning.metrics.inputChars,
+          cleaned_chars: cleaning.metrics.outputChars,
+          removed_chars: cleaning.metrics.removedChars,
+          blocks: cleaning.metrics.blocks,
+          effective_chars: effectiveContent.length,
+          stored_chars: storedContent.length,
+          truncated: storedContent.length < effectiveContent.length,
+        },
       };
       if (paragraphIndex) baseMetadata.paragraphs = paragraphIndex;
       // Troncature de traitement : les offsets de pagination restent ceux du

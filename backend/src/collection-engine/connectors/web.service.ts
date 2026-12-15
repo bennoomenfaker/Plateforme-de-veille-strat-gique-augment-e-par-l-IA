@@ -12,7 +12,7 @@ import {
   detectJavascriptRendering,
   extractArticleLinks,
   extractArticleText,
-  extractPublishedAt,
+  extractPublishedDate,
   visibleTextLength,
   JavascriptRenderingSignal,
 } from './html-extract';
@@ -91,6 +91,7 @@ export class WebService {
     this.logger.log(`[WEB] ${links.length} articles trouvés sur ${url}`);
 
     const items: RawCollectItem[] = [];
+    const indexPublished = extractPublishedDate(html);
     for (const article of links) {
       try {
         const content = await this.fetchArticleText(article.url);
@@ -98,7 +99,8 @@ export class WebService {
           title: article.title,
           url: article.url,
           content: content || article.title,
-          publishedAt: extractPublishedAt(html) ?? new Date(),
+          publishedAt: indexPublished.value,
+          publishedAtRaw: indexPublished.raw,
           contentHash: contentHashFor(article.title, article.url),
         });
         // Petit délai pour ne pas surcharger le serveur

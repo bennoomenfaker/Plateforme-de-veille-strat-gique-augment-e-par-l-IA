@@ -1,5 +1,9 @@
 import * as cheerio from 'cheerio';
 import * as crypto from 'crypto';
+import {
+  NormalizedPublishedDate,
+  normalizePublishedDate,
+} from '../published-date';
 
 /**
  * Extraction HTML partagée par les connecteurs.
@@ -29,7 +33,9 @@ export interface RawCollectItem {
   title: string;
   url: string;
   content: string | null;
-  publishedAt: Date;
+  /** Date réelle normalisée en UTC, ou `null` si la source n'en publie pas. */
+  publishedAt: Date | null;
+  publishedAtRaw?: string | null;
   contentHash: string;
 }
 
@@ -178,7 +184,7 @@ export function detectJavascriptRendering(
  * JSON-LD). Utilisée pour éviter une date de collecte quand la source en
  * publie une.
  */
-export function extractPublishedAt(html: string): Date | null {
+export function extractPublishedDate(html: string): NormalizedPublishedDate {
   const $ = cheerio.load(html);
   const candidates: Array<string | undefined> = [
     $('time[datetime]').first().attr('datetime'),
@@ -187,10 +193,20 @@ export function extractPublishedAt(html: string): Date | null {
     $('meta[itemprop="datePublished"]').first().attr('content'),
   ];
 
+  let firstInvalidRaw: string | null = null;
   for (const candidate of candidates) {
-    if (!candidate) continue;
-    const parsed = new Date(candidate);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
+    if (!candidate || !candidate.trim()) continue;
+    const parsed = normalizePublishedDate(candidate);
+    if (parsed.value) return parsed;
+    firstInvalidRaw = firstInvalidRaw ?? parsed.raw;
   }
-  return null;
+  if (firstInvalidRaw) {
+    return normalizePublishedDate(firstInvalidRaw);
+  }
+  return normalizePublishedDate(null);
+}
+
+/** Date de publication publiée dans le HTML, ou `null` si absente/invalide. */
+export function extractPublishedAt(html: string): Date | null {
+  return extractPublishedDate(html).value;
 }

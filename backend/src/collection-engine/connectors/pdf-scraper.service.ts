@@ -113,7 +113,10 @@ export class PdfScraperService {
         title: candidate.title,
         url: candidate.url,
         content: null,
-        publishedAt: new Date(),
+        // Un lien PDF ne publie aucune date de publication : ne pas inventer
+        // la date de collecte.
+        publishedAt: null,
+        publishedAtRaw: null,
         contentHash: hash,
         isPdf: true,
       });

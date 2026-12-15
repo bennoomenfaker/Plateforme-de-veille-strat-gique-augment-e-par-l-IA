@@ -7,6 +7,22 @@
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
 >
+> **Validation 2026-12-15 (Lot 3 — qualité, nettoyage et traçabilité)** :
+> normalisation UTC des dates de publication (`null` si absente/invalide, valeur
+> brute et statut dans `metadata.published_date`, aucun fallback de date courante
+> dans le pipeline `RawItem`) ; filtre de collecte aligné sur la normalisation
+> partagée (casse/accents, limites de mots, alias, modes) et groupes
+> `ProjectKeyword` (`REQUIRED`/`CONTEXT`/`EXCLUDED`) ; nettoyage versionné
+> (`lot3-v1`) avec compteurs avant/après dans `metadata.transformation` ;
+> détection de langue déterministe `fr`/`en`/`ar`/`und` avec confiance et version
+> dans `metadata.language_detection`. Preuves : `tsc` backend 0, `nest build` OK,
+> `tsc` frontend 0 ; **10 suites / 77 tests** ciblés PASS ; **8 suites /
+> 54 tests** non-régression PASS ; **3 suites / 16 tests** intégration DB/MinIO
+> réels PASS ; **2 suites / 8 tests** pipeline PDF (réseau de collecte simulé)
+> PASS. **Aucune migration, aucune dépendance, aucun changement KEEP/REVIEW/EXCLUDE,
+> aucun commit/push.** Rapports : `docs/AUDIT_QUALITE_NETTOYAGE_LOT3.md`,
+> `docs/VALIDATION_LOT3_QUALITE_NETTOYAGE.md`. Production non testée.
+>
 > **Validation 2026-12-15 (Lot 2 — stockage et extraction documentaire)** :
 > suppression d'un upload qualifié refusée avant toute écriture (`409`, message
 > métier clair, `ProcessedItem`/`DocumentQualification`/fichier conservés, FK

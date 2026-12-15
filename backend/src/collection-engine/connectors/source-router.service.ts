@@ -5,7 +5,7 @@ import {
   RawCollectItem,
   contentHashFor,
   extractArticleText,
-  extractPublishedAt,
+  extractPublishedDate,
 } from './html-extract';
 
 /**
@@ -178,7 +178,7 @@ export class SourceRouter {
     let failures = 0;
     let blockedRequests = index.stats.blockedRequests;
 
-    const indexPublishedAt = extractPublishedAt(index.html) ?? null;
+    const indexPublished = extractPublishedDate(index.html);
 
     for (const link of index.links.slice(0, this.maxBrowserArticles)) {
       if (!this.browser.canOpenPage()) {
@@ -201,7 +201,8 @@ export class SourceRouter {
               title: link.title,
               url: link.url,
               content: text,
-              publishedAt: indexPublishedAt ?? new Date(),
+              publishedAt: indexPublished.value,
+              publishedAtRaw: indexPublished.raw,
               contentHash: contentHashFor(link.title, link.url),
             });
             continue;
@@ -213,11 +214,16 @@ export class SourceRouter {
         blockedRequests += rendered.stats.blockedRequests;
         const text = extractArticleText(html);
 
+        const articlePublished = extractPublishedDate(html);
+        const chosenPublished = articlePublished.value
+          ? articlePublished
+          : indexPublished;
         items.push({
           title: link.title,
           url: link.url,
           content: text || link.title,
-          publishedAt: extractPublishedAt(html) ?? indexPublishedAt ?? new Date(),
+          publishedAt: chosenPublished.value,
+          publishedAtRaw: chosenPublished.raw,
           contentHash: contentHashFor(link.title, link.url),
         });
       } catch (error: any) {
