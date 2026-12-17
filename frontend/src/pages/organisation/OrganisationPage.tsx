@@ -30,6 +30,12 @@ export default function OrganisationPage() {
   onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
 });
 
+  const roleMutation = useMutation({
+    mutationFn: ({ memberId, role }: { memberId: string; role: string }) =>
+      api.patch(`/organisations/${org?.id}/membres/${memberId}/role`, { role }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+
   const { data: invitations } = useQuery({
     queryKey: ['invitations', org?.id],
     queryFn: () => api.get(`/organisations/${org?.id}/invitations`).then(r => r.data),
@@ -44,12 +50,14 @@ export default function OrganisationPage() {
 
   const roleLabel = (role: string) => {
     if (role === 'PROPRIETAIRE') return 'Propriétaire';
+    if (role === 'MANAGER') return 'Manager';
     if (role === 'EQUIPE_VEILLE') return 'Équipe de veille';
     return 'Lecteur';
   };
 
   const roleStyle = (role: string) => {
     if (role === 'PROPRIETAIRE') return {background:'rgba(245,158,11,0.1)', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.2)'};
+    if (role === 'MANAGER') return {background:'rgba(139,92,246,0.1)', color:'#a78bfa', border:'1px solid rgba(139,92,246,0.2)'};
     if (role === 'EQUIPE_VEILLE') return {background:'rgba(59,130,246,0.1)', color:'#60a5fa', border:'1px solid rgba(59,130,246,0.2)'};
     return {background:'rgba(107,114,128,0.1)', color:'#9ca3af', border:'1px solid rgba(107,114,128,0.2)'};
   };
@@ -137,6 +145,7 @@ export default function OrganisationPage() {
                     onChange={e => setInviteForm({...inviteForm, role: e.target.value})}
                     style={inputStyle}>
                     <option value="EQUIPE_VEILLE">Équipe de veille</option>
+                    <option value="MANAGER">Manager</option>
                     <option value="LECTEUR">Lecteur</option>
                   </select>
                 </div>
@@ -212,6 +221,20 @@ export default function OrganisationPage() {
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold" style={roleStyle(m.role)}>
                       {roleLabel(m.role)}
                     </span>
+                    {isOwner && m.role !== 'PROPRIETAIRE' && (
+                      <select
+                        value={m.role}
+                        onChange={(e) => roleMutation.mutate({ memberId: m.user_id, role: e.target.value })}
+                        disabled={roleMutation.isPending}
+                        title="Changer le rôle du membre"
+                        className="text-xs px-2 py-1 rounded-lg outline-none"
+                        style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}
+                      >
+                        <option value="MANAGER">Manager</option>
+                        <option value="EQUIPE_VEILLE">Équipe de veille</option>
+                        <option value="LECTEUR">Lecteur</option>
+                      </select>
+                    )}
                     {isOwner && m.role !== 'PROPRIETAIRE' && (
                       <button onClick={() => revokeMutation.mutate(m.user_id)}
                         className="text-xs px-2.5 py-1 rounded-lg font-medium transition"

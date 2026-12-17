@@ -108,6 +108,7 @@ model User {
   alerts              Alert[]
   folders             Folder[]
   stakeholders        ProjectStakeholder[]
+  qualification_reviews DocumentQualificationReview[]
 }
 
 model Organisation {
@@ -544,6 +545,7 @@ model ProcessedItem {
   @@index([language])
   @@index([processed_at])
   qualifications DocumentQualification[]
+  qualification_reviews DocumentQualificationReview[]
 }
 
 model ProcessingJob {
@@ -647,6 +649,14 @@ enum QualificationTrigger {
   RECONFIGURATION
 }
 
+/// Décision humaine sur un document qualifié REVIEW.
+/// Distincte de `QualificationDecision` (calcul automatique)
+/// et append-only : une nouvelle décision est ajoutée, jamais modifiée.
+enum HumanReviewDecision {
+  APPROVED
+  REJECTED
+}
+
 enum SourceCategory {
   MEDIA
   OFFICIAL
@@ -676,6 +686,28 @@ enum TagSource {
   LLM
   ANALYST
   RULE
+}
+
+/// Décision humaine de validation d'un document qualifié REVIEW.
+/// La décision automatique dans `DocumentQualification` n'est jamais modifiée :
+/// cette table conserve l'historique humain (qui, quand, pourquoi).
+model DocumentQualificationReview {
+  id                String               @id @default(uuid())
+  project_id        String
+  processed_item_id String
+  qualification_id  String
+  decision          HumanReviewDecision
+  reviewer_user_id  String
+  comment           String?              @db.Text
+  created_at        DateTime             @default(now())
+
+  processed_item ProcessedItem           @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Restrict)
+  qualification  DocumentQualification   @relation(fields: [qualification_id], references: [id], onDelete: Restrict)
+  reviewer       User                   @relation(fields: [reviewer_user_id], references: [id], onDelete: Restrict)
+
+  @@index([project_id, processed_item_id, created_at])
+  @@index([project_id, qualification_id, created_at])
+  @@index([qualification_id])
 }
 
 /// Cible d'un rattachement (dimension ATTACHMENT uniquement).
@@ -1124,4 +1156,5 @@ model DocumentQualification {
   @@index([project_id, decision, evaluated_at])
   @@index([project_id, geo_decision, evaluated_at])
   @@index([supersedes_id])
+  reviews DocumentQualificationReview[]
 }

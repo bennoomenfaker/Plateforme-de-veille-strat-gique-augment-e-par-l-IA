@@ -180,6 +180,17 @@ export class EvidenceService {
       reliability_evaluated_at: row.reliability_evaluated_at ?? null,
       source_url: row.source_url ?? null,
       independence_key: row.independence_key ?? null,
+      // Localisation de la preuve (aucune dénormalisation : lue sur Evidence).
+      paragraph_index: row.paragraph_index ?? null,
+      char_start: row.char_start ?? null,
+      char_end: row.char_end ?? null,
+      page_number: row.page_number ?? null,
+      location: {
+        paragraph_index: row.paragraph_index ?? null,
+        char_start: row.char_start ?? null,
+        char_end: row.char_end ?? null,
+        page_number: row.page_number ?? null,
+      },
       exploitable:
         Boolean(row.verified) && relevance >= minRelevance && weight > 0,
       created_at: row.created_at,

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -41,6 +42,7 @@ import {
   locateQuoteInParagraphs,
   ParagraphQuoteLocation,
 } from '../common/paragraph-index';
+import { isEnrichmentEligible } from '../qualification/qualification-review.policy';
 
 const TWO_STAGE_PROMPT_VERSION = `${FACTUAL_PROMPT_VERSION}+${STRATEGIC_PROMPT_VERSION}`;
 
@@ -118,6 +120,31 @@ export class AiEnrichmentService implements OnModuleInit {
       },
       include: { raw_item: { select: { collection_plan_id: true } } },
     });
+    // P0.1 + validation humaine — seuls les documents KEEP ou REVIEW approuvés
+    // par un analyste autorisé entrent dans l'enrichissement. REVIEW non validé,
+    // REVIEW refusé, EXCLUDE et absence de qualification sont bloqués.
+    const qualificationDecisions =
+      await this.getLatestQualificationDecisions(
+        projectId,
+        items.map((i) => i.id),
+      );
+    const eligibleItems = items.filter(
+      (i) => qualificationDecisions.get(i.id)?.eligible === true,
+    );
+    const excludedByQualification = items.length - eligibleItems.length;
+    items = eligibleItems;
+
+    // Protection contre les doubles clics / enrichissements simultanés.
+    const runningJob = await this.prisma.aiEnrichmentJob.findFirst({
+      where: { project_id: projectId, status: 'RUNNING' },
+      select: { id: true },
+    });
+    if (runningJob) {
+      throw new ConflictException(
+        'Un enrichissement est déjà en cours pour ce projet.',
+      );
+    }
+
     if (options.limit && options.limit > 0) {
       items = items.slice(0, options.limit);
     }
@@ -130,11 +157,12 @@ export class AiEnrichmentService implements OnModuleInit {
         trigger_type: options.triggerType || 'MANUAL',
         started_at: new Date(),
         total: items.length,
+        skipped: excludedByQualification,
       },
     });
 
     let processed = 0,
-      skipped = 0,
+      skipped = excludedByQualification,
       failed = 0;
 
     const updateJob = () =>
@@ -300,6 +328,19 @@ export class AiEnrichmentService implements OnModuleInit {
       throw new NotFoundException('Projet du plan introuvable');
     }
 
+    const runningJob = await this.prisma.aiEnrichmentJob.findFirst({
+      where: {
+        status: 'RUNNING',
+        OR: [{ project_id: projectId }, { plan_id: planId }],
+      },
+      select: { id: true },
+    });
+    if (runningJob) {
+      throw new ConflictException(
+        'Un enrichissement est déjà en cours pour ce projet.',
+      );
+    }
+
     const job = await this.prisma.aiEnrichmentJob.create({
       data: { plan_id: planId, status: 'RUNNING', started_at: new Date() },
     });
@@ -313,6 +354,15 @@ export class AiEnrichmentService implements OnModuleInit {
     const context =
       rawItems.length > 0 ? await this.projectContext.build(projectId) : null;
 
+    // P0.1 — même filtre de qualification que enrichProject : KEEP uniquement.
+    const qualificationDecisions =
+      await this.getLatestQualificationDecisions(
+        projectId,
+        rawItems
+          .map((r) => r.processed_item?.id)
+          .filter((id): id is string => !!id),
+      );
+
     let processed = 0,
       skipped = 0,
       failed = 0;
@@ -323,6 +373,10 @@ export class AiEnrichmentService implements OnModuleInit {
         continue;
       }
       const item = raw.processed_item;
+      if (qualificationDecisions.get(item.id)?.eligible !== true) {
+        skipped++;
+        continue;
+      }
 
       try {
         const existing = await this.prisma.enrichedItem.findUnique({
@@ -665,6 +719,101 @@ export class AiEnrichmentService implements OnModuleInit {
   }
 
   /**
+   * Règle centrale d'éligibilité à l'enrichissement, par document :
+   *  - KEEP : éligible ;
+   *  - REVIEW : éligible seulement si la dernière décision humaine portant sur
+   *    la qualification courante est APPROVED ;
+   *  - REVIEW refusé, EXCLUDE, absence de qualification : bloqué.
+   * Un document absent de la map n'a aucune qualification : il est bloqué.
+   */
+  private async getLatestQualificationDecisions(
+    projectId: string,
+    processedItemIds: string[],
+  ): Promise<
+    Map<
+      string,
+      { decision: string; qualificationId: string; eligible: boolean }
+    >
+  > {
+    const decisions = new Map<
+      string,
+      { decision: string; qualificationId: string; eligible: boolean }
+    >();
+    if (processedItemIds.length === 0) return decisions;
+
+    const rows = await this.prisma.documentQualification.findMany({
+      where: {
+        project_id: projectId,
+        processed_item_id: { in: processedItemIds },
+        superseded_by: { none: {} },
+      },
+      select: {
+        id: true,
+        processed_item_id: true,
+        decision: true,
+        evaluated_at: true,
+        created_at: true,
+      },
+      orderBy: [{ evaluated_at: 'desc' }, { created_at: 'desc' }],
+    });
+
+    const latestByItem = new Map<
+      string,
+      { id: string; decision: string }
+    >();
+    for (const row of rows) {
+      if (!latestByItem.has(row.processed_item_id)) {
+        latestByItem.set(row.processed_item_id, {
+          id: row.id,
+          decision: row.decision,
+        });
+      }
+    }
+
+    const currentIds = [...latestByItem.values()].map((row) => row.id);
+    const reviews = currentIds.length
+      ? await this.prisma.documentQualificationReview.findMany({
+          where: {
+            project_id: projectId,
+            qualification_id: { in: currentIds },
+          },
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+          select: {
+            qualification_id: true,
+            decision: true,
+          },
+        })
+      : [];
+    const latestReviewByQualification = new Map<
+      string,
+      { decision: 'APPROVED' | 'REJECTED'; qualification_id: string }
+    >();
+    for (const review of reviews) {
+      if (!latestReviewByQualification.has(review.qualification_id)) {
+        latestReviewByQualification.set(review.qualification_id, {
+          decision: review.decision as 'APPROVED' | 'REJECTED',
+          qualification_id: review.qualification_id,
+        });
+      }
+    }
+
+    for (const [itemId, current] of latestByItem) {
+      const latestReview =
+        latestReviewByQualification.get(current.id) ?? null;
+      decisions.set(itemId, {
+        decision: current.decision,
+        qualificationId: current.id,
+        eligible: isEnrichmentEligible({
+          automaticDecision: current.decision,
+          currentQualificationId: current.id,
+          latestReview,
+        }),
+      });
+    }
+    return decisions;
+  }
+
+  /**
    * T-5.9 — un identifiant d'hypothèse fourni par le client doit appartenir au
    * projet demandé. On ne fait jamais confiance à l'identifiant reçu.
    */
@@ -875,6 +1024,10 @@ export class AiEnrichmentService implements OnModuleInit {
     const existing = await this.prisma.enrichedItem.findUnique({
       where: { processed_item_id: item.id },
     });
+    // E7 — l'ancienne hypothèse est capturée AVANT l'upsert qui écrase
+    // `EnrichedItem.hypothesis_id`. Aucune preuve historique n'est déplacée ni
+    // supprimée : le recalcul se contente de relire les preuves rattachées.
+    const previousHypothesisId = existing?.hypothesis_id ?? null;
     const nextVersion = existing ? existing.analysis_version + 1 : 1;
 
     // Conserver l'ancienne analyse avant écrasement (aucune donnée perdue).
@@ -926,6 +1079,17 @@ export class AiEnrichmentService implements OnModuleInit {
 
     if (hypothesisId) {
       await this.saveEvidence(saved, item, parsed, nextVersion);
+    }
+
+    // E7 — véritable réaffectation : l'élément appartenait à une autre
+    // hypothèse. L'ancienne évaluation est recalculée sans utiliser la nouvelle
+    // version (l'élément n'est plus rattaché à l'ancienne hypothèse), et la
+    // nouvelle l'est par l'appelant après retour (une seule fois par côté).
+    if (
+      previousHypothesisId &&
+      previousHypothesisId !== (hypothesisId ?? null)
+    ) {
+      await this.updateHypothesisEvaluation(previousHypothesisId, projectId);
     }
 
     return saved;
@@ -1021,7 +1185,7 @@ export class AiEnrichmentService implements OnModuleInit {
     projectId: string,
   ) {
     const enriched = await this.prisma.enrichedItem.findMany({
-      where: { hypothesis_id: hypothesisId },
+      where: { hypothesis_id: hypothesisId, project_id: projectId },
     });
 
     // Ne retenir que la version la plus récente de chaque analyse.
@@ -1035,7 +1199,7 @@ export class AiEnrichmentService implements OnModuleInit {
     );
 
     const allEvidence = await this.prisma.evidence.findMany({
-      where: { hypothesis_id: hypothesisId, verified: true },
+      where: { hypothesis_id: hypothesisId, project_id: projectId, verified: true },
     });
     const evidence = allEvidence.filter(
       (ev) =>

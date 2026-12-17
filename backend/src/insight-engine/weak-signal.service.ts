@@ -45,21 +45,41 @@ export class WeakSignalService {
       : [];
     const itemSource = new Map(processedItems.map(p => [p.id, p.source_name]));
 
-    type EntityAccum = { current: number; previous: number; firstSeen: Date; sources: Set<string>; allItemIds: string[] };
+    type EntityAccum = {
+      name: string;
+      type: 'ENTITY' | 'TOPIC';
+      current: number;
+      previous: number;
+      firstSeen: Date;
+      sources: Set<string>;
+      // P0.2 — identifiants réels des ProcessedItem, jamais des timestamps.
+      allItemIds: Set<string>;
+    };
     const entityData = new Map<string, EntityAccum>();
 
     const track = (name: string, type: 'ENTITY' | 'TOPIC', enrichedAt: Date, processedId: string) => {
-      if (!entityData.has(name)) {
-        entityData.set(name, { current: 0, previous: 0, firstSeen: enrichedAt, sources: new Set(), allItemIds: [] });
+      // Le type fait partie de la clé : un même libellé TOPIC et ENTITY ne
+      // fusionne pas et chaque signal garde son vrai type.
+      const key = `${type}:${name}`;
+      if (!entityData.has(key)) {
+        entityData.set(key, {
+          name,
+          type,
+          current: 0,
+          previous: 0,
+          firstSeen: enrichedAt,
+          sources: new Set(),
+          allItemIds: new Set(),
+        });
       }
-      const d = entityData.get(name)!;
+      const d = entityData.get(key)!;
       const ts = enrichedAt.getTime();
       if (ts >= currentStart.getTime() && ts <= now.getTime()) d.current++;
       else if (ts >= previousStart.getTime() && ts <= previousEnd.getTime()) d.previous++;
       if (ts < d.firstSeen.getTime()) d.firstSeen = enrichedAt;
       const src = itemSource.get(processedId);
       if (src) d.sources.add(src);
-      d.allItemIds.push(enrichedAt.toISOString());
+      d.allItemIds.add(processedId);
     };
 
     for (const item of enrichedItems) {
@@ -77,15 +97,17 @@ export class WeakSignalService {
 
     const candidates: WeakSignalCandidate[] = [];
 
-    for (const [name, data] of entityData.entries()) {
+    for (const [, data] of entityData.entries()) {
+      const name = data.name;
       const currentCount = data.current;
       const previousCount = data.previous;
       const growthRate = previousCount > 0 ? (currentCount - previousCount) / previousCount : (currentCount > 0 ? 2 : 0);
       const sourceCount = data.sources.size;
       const firstSeenMs = data.firstSeen.getTime();
       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
-      const mentionCount = data.allItemIds.length;
-      const entityType = entityData.get(name)?.current !== undefined ? (data.allItemIds.length > 0 ? 'TOPIC' as const : 'ENTITY' as const) : 'ENTITY' as const;
+      const mentionCount = data.allItemIds.size;
+      // P0.2 — le type vient de la donnée réelle (topics vs entities).
+      const entityType = data.type;
 
       if (currentCount < 1) continue;
 
@@ -123,15 +145,32 @@ export class WeakSignalService {
     return sorted;
   }
 
+  /**
+   * P0.2 — persistance sans destruction d'historique.
+   * Un signal existant (même projet, même nom, même type) est mis à jour ;
+   * un nouveau est créé. Les signaux absents de la passe restent en base.
+   * Relancer la détection ne crée aucun doublon.
+   */
   private async persistWeakSignals(projectId: string, signals: WeakSignalCandidate[]) {
-    await this.prisma.weakSignal.deleteMany({ where: { project_id: projectId } });
-
     if (!signals.length) return;
 
-    await this.prisma.weakSignal.createMany({
-      data: signals.map(s => ({
-        project_id: projectId,
-        entity_name: s.name,
+    const existing = await this.prisma.weakSignal.findMany({
+      where: { project_id: projectId },
+      orderBy: { created_at: 'desc' },
+    });
+    const existingByKey = new Map<string, any>();
+    for (const row of existing) {
+      const key = `${row.entity_type}:${row.entity_name}`;
+      if (!existingByKey.has(key)) existingByKey.set(key, row);
+    }
+
+    for (const s of signals) {
+      const key = `${s.entityType}:${s.name}`;
+      const current = existingByKey.get(key);
+      const computedFirstSeen = new Date(
+        Date.now() - s.firstSeenDays * 24 * 60 * 60 * 1000,
+      );
+      const data = {
         entity_type: s.entityType,
         score: s.score,
         novelty_score: s.subScores.novelty,
@@ -141,10 +180,36 @@ export class WeakSignalService {
         explanation: this.buildExplanation(s),
         source_count: s.sourceCount,
         mention_count: s.mentionCount,
-        first_seen_at: new Date(Date.now() - s.firstSeenDays * 24 * 60 * 60 * 1000),
         last_seen_at: new Date(),
-      })),
-    });
+      };
+
+      if (current) {
+        await this.prisma.weakSignal.update({
+          where: { id: current.id },
+          data: {
+            ...data,
+            // Conserver la première observation historique si elle est plus
+            // ancienne que le recalcul.
+            first_seen_at:
+              current.first_seen_at &&
+              new Date(current.first_seen_at).getTime() <
+                computedFirstSeen.getTime()
+                ? current.first_seen_at
+                : computedFirstSeen,
+          },
+        });
+      } else {
+        const created = await this.prisma.weakSignal.create({
+          data: {
+            project_id: projectId,
+            entity_name: s.name,
+            ...data,
+            first_seen_at: computedFirstSeen,
+          },
+        });
+        existingByKey.set(key, created);
+      }
+    }
   }
 
   private buildExplanation(s: WeakSignalCandidate): string {

@@ -352,6 +352,18 @@ export class TaggingService {
     });
   }
 
+  /** Retire une étiquette d'une preuve (isolation projet vérifiée). */
+  async deleteTag(projectId: string, tagId: string) {
+    const tag = await this.prisma.informationTag.findFirst({
+      where: { id: tagId, project_id: projectId },
+    });
+    if (!tag) {
+      throw new NotFoundException('Étiquette introuvable pour ce projet.');
+    }
+    await this.prisma.informationTag.delete({ where: { id: tag.id } });
+    return { deleted: true, tag_id: tag.id, evidence_id: tag.evidence_id };
+  }
+
   // ── Localisation vérifiée de la preuve ────────────────────────────────────
 
   /**

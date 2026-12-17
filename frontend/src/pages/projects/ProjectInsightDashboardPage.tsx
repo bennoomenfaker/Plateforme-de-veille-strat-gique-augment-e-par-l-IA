@@ -6,6 +6,7 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
+import EvidenceTagPanel from '../../components/EvidenceTagPanel';
 import api, { aiEnrichmentService, processingService, reportsService, evidenceService } from '../../services/api';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
 import { formatQcv, qcvLabel } from '../../utils/qcv';
@@ -853,6 +854,7 @@ export default function ProjectInsightDashboardPage() {
                 </div>
               ) : (
                 (evidenceList?.data ?? []).map((ev: any, i: number) => {
+                  const sourceUrl = ev.document?.article_url || ev.document?.source_url || ev.source_url || null;
                   const grade = ev.reliability_grade ?? 'UNKNOWN';
                   const gradeColor =
                     grade === 'UNKNOWN' ? '#9ca3af'
@@ -874,6 +876,25 @@ export default function ProjectInsightDashboardPage() {
                           </p>
                           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]"
                             style={{ color: '#6b7280' }}>
+                            <span>{ev.document?.source_name ?? 'Source inconnue'}</span>
+                            <span>Canal : {ev.document?.source_type ?? '—'}</span>
+                            <span>
+                              Publication :{' '}
+                              {ev.document?.published_at
+                                ? new Date(ev.document.published_at).toLocaleDateString('fr-FR')
+                                : '—'}
+                            </span>
+                            <span>
+                              Localisation :{' '}
+                              {ev.page_number != null ? `page ${ev.page_number}` : 'page —'}
+                              {ev.paragraph_index != null ? ` · paragraphe ${ev.paragraph_index}` : ' · paragraphe —'}
+                              {ev.char_start != null && ev.char_end != null
+                                ? ` · offsets ${ev.char_start}–${ev.char_end}`
+                                : ' · offsets —'}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]"
+                            style={{ color: '#6b7280' }}>
                             <span className="font-bold px-2 py-0.5 rounded-full"
                               style={{ background: `${gradeColor}20`, color: gradeColor,
                                        border: `1px solid ${gradeColor}40` }}>
@@ -889,18 +910,21 @@ export default function ProjectInsightDashboardPage() {
                           </div>
                         </div>
                         <div className="shrink-0 text-right">
-                          {ev.document?.article_url && (
-                            <a href={ev.document.article_url} target="_blank" rel="noreferrer"
+                          {sourceUrl && (
+                            <a href={sourceUrl} target="_blank" rel="noreferrer"
                               className="text-[10px] font-semibold"
                               style={{ color: '#60a5fa' }}>
                               Ouvrir la source →
                             </a>
                           )}
-                          <p className="text-[10px] mt-1" style={{ color: '#4b5568' }}>
-                            {ev.document?.source_name ?? '—'}
+                          <p className="text-[10px] mt-1 break-all max-w-[220px]" style={{ color: '#4b5568' }}>
+                            {sourceUrl ?? ev.document?.source_name ?? '—'}
                           </p>
                         </div>
                       </div>
+                      {projectId && (
+                        <EvidenceTagPanel projectId={projectId} evidenceId={ev.id} />
+                      )}
                     </div>
                   );
                 })

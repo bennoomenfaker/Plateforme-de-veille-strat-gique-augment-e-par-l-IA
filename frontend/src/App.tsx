@@ -12,6 +12,7 @@ import ProjectDetailPage from './pages/projects/ProjectDetailPage';
 import ProjectRawItemsPage from './pages/projects/ProjectRawItemsPage';
 import ProjectProcessedItemsPage from './pages/projects/ProjectProcessedItemsPage';
 import ProjectQualificationsPage from './pages/projects/ProjectQualificationsPage';
+import ProjectReviewPage from './pages/projects/ProjectReviewPage';
 import ProjectQualificationConfigPage from './pages/projects/ProjectQualificationConfigPage';
 import ProjectNoisePage from './pages/projects/ProjectNoisePage';
 import ProjectSourceReliabilityPage from './pages/projects/ProjectSourceReliabilityPage';
@@ -85,6 +86,7 @@ export default function App() {
 
         {/* Qualification (T-5.7) */}
         <Route path="/projects/:id/qualifications" element={<PrivateRoute><ProjectQualificationsPage /></PrivateRoute>} />
+        <Route path="/projects/:id/review" element={<PrivateRoute><ProjectReviewPage /></PrivateRoute>} />
         <Route path="/projects/:id/qualification-config" element={<PrivateRoute><ProjectQualificationConfigPage /></PrivateRoute>} />
 
         {/* P7 / P8 — bruit et fiabilité des sources */}

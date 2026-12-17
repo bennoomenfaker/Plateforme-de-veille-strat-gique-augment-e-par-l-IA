@@ -379,6 +379,17 @@ export default function ProjectQualificationsPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
+              to={`/projects/${projectId}/review`}
+              className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
+              style={{
+                background: 'rgba(251,191,36,0.1)',
+                color: '#fbbf24',
+                border: '1px solid rgba(251,191,36,0.25)',
+              }}
+            >
+              Examiner les REVIEW
+            </Link>
+            <Link
               to={`/projects/${projectId}/qualification-config`}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{

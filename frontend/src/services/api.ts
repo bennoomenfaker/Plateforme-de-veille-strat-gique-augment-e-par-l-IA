@@ -15,10 +15,21 @@ export function formatApiError(err: unknown, fallback: string): string {
   const msg = data?.message;
   if (Array.isArray(msg)) return msg.join(', ');
   if (typeof msg === 'string' && msg.trim()) return msg;
+  if (err.response.status === 403) {
+    return "Accès refusé : vous n'avez pas les droits nécessaires sur cette ressource.";
+  }
+  if (err.response.status === 404) {
+    return 'Ressource introuvable.';
+  }
   if (err.response.status >= 500) {
     return 'Erreur serveur. Vérifiez les logs du backend et que la base de données est migrée.';
   }
   return fallback;
+}
+
+/** Statut HTTP d'une erreur axios, quand elle provient d'une réponse serveur. */
+export function getApiErrorStatus(err: unknown): number | undefined {
+  return axios.isAxiosError(err) ? err.response?.status : undefined;
 }
 
 /**
@@ -251,6 +262,29 @@ export const qualificationService = {
     projectId: string,
     options: { limit?: number; onlyStale?: boolean } = {},
   ) => api.post(`/projects/${projectId}/qualifications/run`, options),
+
+  // Validation humaine des documents REVIEW (append-only, distincte du moteur).
+  getReviewQueue: (
+    projectId: string,
+    params: { page?: number; limit?: number; search?: string } = {},
+  ) => api.get(`/projects/${projectId}/qualifications/review`, { params }),
+
+  getReviewDetail: (projectId: string, qualificationId: string) =>
+    api.get(
+      `/projects/${projectId}/qualifications/review/${qualificationId}`,
+    ),
+
+  approveReview: (projectId: string, qualificationId: string, comment?: string) =>
+    api.post(
+      `/projects/${projectId}/qualifications/${qualificationId}/approve`,
+      { comment: comment ?? undefined },
+    ),
+
+  rejectReview: (projectId: string, qualificationId: string, comment: string) =>
+    api.post(
+      `/projects/${projectId}/qualifications/${qualificationId}/reject`,
+      { comment },
+    ),
 };
 
 // --- 8c. BRUIT (T-6.2 / P7) ---
@@ -288,6 +322,14 @@ export interface CompetitorInput {
 export const projectConfigService = {
   getSummary: (projectId: string) =>
     api.get(`/projects/${projectId}/qualification-config`),
+  getSettings: (projectId: string) =>
+    api.get(`/projects/${projectId}/qualification-config/settings`),
+  updateSettings: (projectId: string, data: Record<string, unknown>) =>
+    api.patch(`/projects/${projectId}/qualification-config/settings`, data),
+  getQcvSettings: (projectId: string) =>
+    api.get(`/projects/${projectId}/qcv-config`),
+  updateQcvSettings: (projectId: string, data: Record<string, unknown>) =>
+    api.patch(`/projects/${projectId}/qcv-config`, data),
 
   listKeywords: (
     projectId: string,
@@ -355,6 +397,21 @@ export const taggingService = {
     api.post(`/projects/${projectId}/tag-definitions`, data),
   deleteDefinition: (projectId: string, definitionId: string) =>
     api.delete(`/projects/${projectId}/tag-definitions/${definitionId}`),
+  listTags: (projectId: string, evidenceId: string) =>
+    api.get(`/projects/${projectId}/evidences/${evidenceId}/tags`),
+  proposeTags: (
+    projectId: string,
+    evidenceId: string,
+    data: {
+      tags: Array<Record<string, unknown>>;
+      requireDefinition?: boolean;
+      strict?: boolean;
+    },
+  ) => api.post(`/projects/${projectId}/evidences/${evidenceId}/tags`, data),
+  validateTag: (projectId: string, tagId: string, validated: boolean) =>
+    api.patch(`/projects/${projectId}/tags/${tagId}/validation`, { validated }),
+  deleteTag: (projectId: string, tagId: string) =>
+    api.delete(`/projects/${projectId}/tags/${tagId}`),
 };
 
 // --- 9. UPLOAD ---
@@ -431,6 +488,14 @@ export const aiEnrichmentService = {
 
   enrichProjectForce: (projectId: string) =>
     api.post(`/projects/${projectId}/enrich?force=true`),
+
+  retryFailed: (projectId: string, hypothesisId?: string) =>
+    api.post(`/projects/${projectId}/enrich/retry-failed`, {
+      hypothesis_id: hypothesisId,
+    }),
+
+  getAttempts: (projectId: string) =>
+    api.get(`/projects/${projectId}/enrichment-attempts`),
 
   enrichByPlan: (planId: string) =>
     api.post(`/collection-plans/${planId}/enrich`),
@@ -597,9 +662,15 @@ export const foldersService = {
 
 // --- 17. AI COPILOT ---
 export const aiCopilotService = {
-  suggest: (prompt: string) => api.post('/ai-copilot/suggest', { prompt }),
+  suggest: (prompt: string, projectId?: string) =>
+    api.post('/ai-copilot/suggest', { prompt, ...(projectId ? { projectId } : {}) }),
   refine: (data: { hypotheses: string[]; questions: string[] }) =>
     api.post('/ai-copilot/refine', data),
-  project: (data: { mode: string; description?: string; project?: any; instruction?: string }) =>
-    api.post('/ai-copilot/project', data),
+  project: (data: {
+    mode: string;
+    description?: string;
+    project?: any;
+    projectId?: string;
+    instruction?: string;
+  }) => api.post('/ai-copilot/project', data),
 };

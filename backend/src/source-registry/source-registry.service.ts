@@ -4,6 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  normalizeQcvConfig,
+  type QcvConfig,
+} from '../common/qcv-config';
+
+export type { QcvConfig } from '../common/qcv-config';
 
 /** Barème unique et traçable : aucune note n'est inventée par le LLM. */
 export const GRADE_SCORES: Record<string, number> = {
@@ -27,13 +33,6 @@ export interface SourceResolution {
   is_official: boolean;
   justification: string | null;
   evaluated_at: Date | null;
-}
-
-export interface QcvConfig {
-  minIndependent: number;
-  allowSingleOfficial: boolean;
-  officialMinGrade: string;
-  minRelevance: number;
 }
 
 export interface UpsertSourceInput {
@@ -164,32 +163,17 @@ export class SourceRegistryService {
     };
   }
 
-  /** Configuration QCV du projet, avec repli neutre (jamais de règle codée en dur). */
+  /** Configuration QCV complète du projet, avec repli sur les défauts historiques. */
   async getQcvConfig(projectId?: string | null): Promise<QcvConfig> {
-    let config: any = null;
+    let config: unknown = null;
     if (projectId) {
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
         select: { qcv_config: true },
       });
-      config = project?.qcv_config || null;
+      config = project?.qcv_config ?? null;
     }
-    return {
-      minIndependent:
-        Number(config?.min_independent) > 0
-          ? Number(config.min_independent)
-          : Number(process.env.QCV_MIN_INDEPENDENT || 3),
-      allowSingleOfficial: config?.allow_single_official !== false,
-      officialMinGrade: ['A', 'B'].includes(config?.official_min_grade)
-        ? config.official_min_grade
-        : 'A',
-      minRelevance:
-        Number.isFinite(Number(config?.min_relevance)) &&
-        Number(config.min_relevance) > 0 &&
-        Number(config.min_relevance) <= 1
-          ? Number(config.min_relevance)
-          : Number(process.env.QCV_MIN_RELEVANCE || 0.5),
-    };
+    return normalizeQcvConfig(config);
   }
 
   /** Nombre minimal de sources indépendantes applicable à ce projet. */

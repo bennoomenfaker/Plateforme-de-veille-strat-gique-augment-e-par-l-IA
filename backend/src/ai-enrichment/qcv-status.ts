@@ -10,6 +10,14 @@
  *  - Le motif du statut est toujours explicite : « aucune preuve » n'est pas
  *    « preuves neutres » ni « sources insuffisantes ».
  */
+import {
+  DEFAULT_QCV_CONFIG as SHARED_DEFAULT_QCV_CONFIG,
+  DEFAULT_QCV_THRESHOLDS,
+  type QcvConfig,
+  type QcvThresholds,
+} from '../common/qcv-config';
+
+export type { QcvConfig, QcvThresholds };
 
 export type QcvStatus =
   | 'OPEN'
@@ -21,6 +29,7 @@ export type QcvStatus =
 export type QcvStatusReason =
   | 'NO_EVIDENCE'
   | 'LOW_RELEVANCE_ONLY'
+  | 'INSUFFICIENT_EXPLOITABLE_EVIDENCE'
   | 'NO_EXPLOITABLE_EVIDENCE'
   | 'NEUTRAL_ONLY'
   | 'MIXED'
@@ -39,13 +48,6 @@ export interface QcvEvidenceInput {
   quote_hash?: string | null;
   is_official?: boolean | null;
   reliability_grade?: string | null;
-}
-
-export interface QcvConfig {
-  minIndependent: number;
-  allowSingleOfficial: boolean;
-  officialMinGrade: string;
-  minRelevance: number;
 }
 
 export interface QcvOutcome {
@@ -71,10 +73,8 @@ const GRADE_RANK: Record<string, number> = {
 };
 
 export const DEFAULT_QCV_CONFIG: QcvConfig = {
-  minIndependent: 3,
-  allowSingleOfficial: true,
-  officialMinGrade: 'A',
-  minRelevance: 0.5,
+  ...SHARED_DEFAULT_QCV_CONFIG,
+  thresholds: { ...SHARED_DEFAULT_QCV_CONFIG.thresholds },
 };
 
 /**
@@ -117,10 +117,21 @@ export function evaluateQcv(
   evidence: QcvEvidenceInput[],
   config: Partial<QcvConfig> = {},
 ): QcvOutcome {
-  const cfg: QcvConfig = { ...DEFAULT_QCV_CONFIG, ...config };
+  const cfg: QcvConfig = {
+    ...DEFAULT_QCV_CONFIG,
+    ...config,
+    thresholds: {
+      ...DEFAULT_QCV_THRESHOLDS,
+      ...(config.thresholds ?? {}),
+    },
+  };
   const minRelevance = Number.isFinite(cfg.minRelevance)
     ? cfg.minRelevance
     : DEFAULT_QCV_CONFIG.minRelevance;
+  const minExploitable =
+    Number.isInteger(cfg.minExploitable) && cfg.minExploitable >= 1
+      ? cfg.minExploitable
+      : DEFAULT_QCV_CONFIG.minExploitable;
 
   const supportCount = evidence.filter((e) => e.polarity === 'SUPPORT').length;
   const againstCount = evidence.filter(
@@ -184,15 +195,17 @@ export function evaluateQcv(
     status = 'OPEN';
   } else if (exploitable.length === 0) {
     status = 'NEEDS_MORE_RESEARCH';
+  } else if (exploitable.length < minExploitable) {
+    status = 'NEEDS_MORE_RESEARCH';
   } else if (weightedScore === null) {
     status = 'NEEDS_MORE_RESEARCH';
   } else if (insufficientIndependence) {
     status = 'NEEDS_MORE_RESEARCH';
-  } else if (weightedScore >= 0.4) {
+  } else if (weightedScore >= cfg.thresholds.supported) {
     status = 'SUPPORTED';
-  } else if (weightedScore >= 0.1) {
+  } else if (weightedScore >= cfg.thresholds.partiallySupported) {
     status = 'PARTIALLY_SUPPORTED';
-  } else if (weightedScore <= -0.4) {
+  } else if (weightedScore <= cfg.thresholds.contradicted) {
     status = 'CONTRADICTED';
   } else {
     status = 'NEEDS_MORE_RESEARCH';
@@ -203,6 +216,8 @@ export function evaluateQcv(
     statusReason = 'NO_EVIDENCE';
   } else if (exploitable.length === 0) {
     statusReason = 'LOW_RELEVANCE_ONLY';
+  } else if (exploitable.length < minExploitable) {
+    statusReason = 'INSUFFICIENT_EXPLOITABLE_EVIDENCE';
   } else if (weightedScore === null) {
     statusReason = 'NO_EXPLOITABLE_EVIDENCE';
   } else if (exploitableNeutral === exploitable.length) {

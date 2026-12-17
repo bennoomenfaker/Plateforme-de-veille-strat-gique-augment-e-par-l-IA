@@ -25,6 +25,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
         mode,
         description: mode === 'generate' ? description : undefined,
         project,
+        projectId: project?.id,
         instruction: mode === 'chat' ? instruction : undefined,
       });
       setResult(res.data);

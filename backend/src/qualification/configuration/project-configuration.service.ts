@@ -13,7 +13,13 @@ import {
   ProjectKeyword,
 } from '../../../generated/prisma';
 import { normalizeForMatch } from '../../common/text-normalize';
+import {
+  normalizeQcvConfig,
+  toStoredQcvConfig,
+  validateQcvConfigPatch,
+} from '../../common/qcv-config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MAX_GEO_REFERENCE_TERMS, parseGeoReferenceTerms } from '../geo-reference';
 import { QualificationService } from '../qualification.service';
 import {
   CreateCompetitorDto,
@@ -24,6 +30,8 @@ import {
   KeywordListFilters,
   UpdateProjectKeywordDto,
 } from './dto/keyword.dto';
+import { UpdateQualificationSettingsDto } from './dto/qualification-settings.dto';
+import { UpdateQcvSettingsDto } from './dto/qcv-settings.dto';
 
 export interface ConfigMutationResult<T> {
   item: T;
@@ -419,6 +427,354 @@ export class ProjectConfigurationService {
   }
 
   // ---------------------------------------------------------------------
+  // Paramètres de qualification (hors mots-clés / concurrents)
+  // ---------------------------------------------------------------------
+
+  /** Configuration complète des paramètres du moteur de qualification. */
+  async qualificationSettings(projectId: string) {
+    const bundle = await this.qualification.loadProjectConfig(projectId);
+    return this.serializeQualificationSettings(projectId, bundle);
+  }
+
+  /**
+   * Met à jour les paramètres autorisés et incrémente la version de config.
+   * `keepPolicy` reste verrouillé sur `REQUIRED_GATE`. Aucune re-qualification
+   * implicite n'est déclenchée.
+   */
+  async updateQualificationSettings(
+    projectId: string,
+    dto: UpdateQualificationSettingsDto,
+  ) {
+    const bundle = await this.qualification.loadProjectConfig(projectId);
+    const current = bundle.config;
+    const patch = dto as unknown as Record<string, unknown>;
+
+    if (
+      typeof patch !== 'object' ||
+      patch === null ||
+      Array.isArray(patch) ||
+      Object.keys(patch).length === 0
+    ) {
+      throw new BadRequestException(
+        'Aucun paramètre de qualification à mettre à jour.',
+      );
+    }
+
+    const allowed = new Set([
+      'autoExclude',
+      'gateCollection',
+      'keepPolicy',
+      'strongSignalCompetitor',
+      'allowIndirectGeoKeep',
+      'accentInsensitive',
+      'weights',
+      'thresholds',
+      'geoReferenceTerms',
+    ]);
+    const issues: string[] = [];
+    for (const key of Object.keys(patch)) {
+      if (!allowed.has(key)) {
+        issues.push(`Paramètre de qualification inconnu : « ${key} ».`);
+      }
+    }
+
+    const next = {
+      autoExclude: current.autoExclude,
+      gateCollection: current.gateCollection,
+      keepPolicy: 'REQUIRED_GATE',
+      strongSignalCompetitor: current.strongSignalCompetitor,
+      allowIndirectGeoKeep: current.allowIndirectGeoKeep,
+      accentInsensitive: current.accentInsensitive,
+      weights: { ...current.weights },
+      thresholds: { ...current.thresholds },
+      geoReferenceTerms: [...current.geoReferenceTerms],
+    };
+
+    const booleanFields = [
+      'autoExclude',
+      'gateCollection',
+      'strongSignalCompetitor',
+      'allowIndirectGeoKeep',
+      'accentInsensitive',
+    ] as const;
+    for (const field of booleanFields) {
+      if (field in patch) {
+        const value = patch[field];
+        if (typeof value !== 'boolean') {
+          issues.push(`${field} doit être un booléen (true ou false).`);
+        } else {
+          next[field] = value;
+        }
+      }
+    }
+
+    if ('keepPolicy' in patch) {
+      if (patch.keepPolicy !== 'REQUIRED_GATE') {
+        issues.push(
+          'keepPolicy est verrouillé sur « REQUIRED_GATE » et ne peut pas être modifié.',
+        );
+      }
+    }
+
+    if ('weights' in patch) {
+      const weights = patch.weights;
+      if (!isPlainObject(weights)) {
+        issues.push('weights doit être un objet JSON.');
+      } else {
+        const keys = Object.keys(weights);
+        if (keys.length === 0) {
+          issues.push('weights ne peut pas être vide.');
+        }
+        for (const key of keys) {
+          if (!['keyword', 'geo', 'competitor'].includes(key)) {
+            issues.push(`Poids de qualification inconnu : « ${key} ».`);
+          }
+        }
+        for (const key of ['keyword', 'geo', 'competitor'] as const) {
+          if (!(key in weights)) continue;
+          const value = weights[key];
+          if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < 0 ||
+            value > 1
+          ) {
+            issues.push(
+              `weights.${key} doit être un nombre compris entre 0 et 1.`,
+            );
+          } else {
+            next.weights[key] = value;
+          }
+        }
+        if (
+          next.weights.keyword + next.weights.geo + next.weights.competitor <=
+          0
+        ) {
+          issues.push(
+            'La somme des poids de qualification doit être strictement positive.',
+          );
+        }
+      }
+    }
+
+    if ('thresholds' in patch) {
+      const thresholds = patch.thresholds;
+      if (!isPlainObject(thresholds)) {
+        issues.push('thresholds doit être un objet JSON.');
+      } else {
+        const keys = Object.keys(thresholds);
+        if (keys.length === 0) {
+          issues.push('thresholds ne peut pas être vide.');
+        }
+        for (const key of keys) {
+          if (key !== 'diagnosticRelevance') {
+            issues.push(`Seuil de qualification inconnu : « ${key} ».`);
+          }
+        }
+        if ('diagnosticRelevance' in thresholds) {
+          const value = thresholds.diagnosticRelevance;
+          if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < 0 ||
+            value > 1
+          ) {
+            issues.push(
+              'thresholds.diagnosticRelevance doit être un nombre compris entre 0 et 1.',
+            );
+          } else {
+            next.thresholds.diagnosticRelevance = value;
+          }
+        }
+      }
+    }
+
+    if ('geoReferenceTerms' in patch) {
+      const terms = patch.geoReferenceTerms;
+      if (!Array.isArray(terms) || terms.length === 0) {
+        issues.push(
+          'geoReferenceTerms doit être un tableau non vide de termes géographiques.',
+        );
+      } else if (terms.length > MAX_GEO_REFERENCE_TERMS) {
+        issues.push(
+          `geoReferenceTerms ne peut pas contenir plus de ${MAX_GEO_REFERENCE_TERMS} termes.`,
+        );
+      } else {
+        const cleaned: string[] = [];
+        let invalid = false;
+        for (const entry of terms) {
+          if (typeof entry !== 'string') {
+            issues.push(
+              'Chaque terme de geoReferenceTerms doit être une chaîne de caractères.',
+            );
+            invalid = true;
+            continue;
+          }
+          const trimmed = entry.trim();
+          if (trimmed.length === 0) {
+            issues.push(
+              'geoReferenceTerms ne peut pas contenir de terme vide.',
+            );
+            invalid = true;
+            continue;
+          }
+          if (trimmed.length > 120) {
+            issues.push(
+              `Le terme géographique « ${trimmed.slice(0, 30)}… » dépasse 120 caractères.`,
+            );
+            invalid = true;
+            continue;
+          }
+          cleaned.push(trimmed);
+        }
+        if (!invalid) {
+          next.geoReferenceTerms = parseGeoReferenceTerms(cleaned);
+        }
+      }
+    }
+
+    if (issues.length > 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: issues.join(' '),
+      });
+    }
+
+    const currentRaw = isPlainObject(current.rawConfig)
+      ? { ...current.rawConfig }
+      : {};
+    const nextRaw: Record<string, unknown> = {
+      ...currentRaw,
+      schema_version: current.schemaVersion,
+      auto_exclude: next.autoExclude,
+      gate_collection: next.gateCollection,
+      keep_policy: 'REQUIRED_GATE',
+      strong_signal_competitor: next.strongSignalCompetitor,
+      allow_indirect_geo_keep: next.allowIndirectGeoKeep,
+      accent_insensitive: next.accentInsensitive,
+      weights: {
+        keyword: next.weights.keyword,
+        geo: next.weights.geo,
+        competitor: next.weights.competitor,
+      },
+      thresholds: {
+        diagnostic_relevance: next.thresholds.diagnosticRelevance,
+      },
+      geo_reference_terms: next.geoReferenceTerms,
+    };
+    // Supprimer d'éventuelles clés camelCase héritées pour éviter deux sources.
+    for (const camelKey of [
+      'autoExclude',
+      'gateCollection',
+      'keepPolicy',
+      'strongSignalCompetitor',
+      'allowIndirectGeoKeep',
+      'accentInsensitive',
+      'geoReferenceTerms',
+    ]) {
+      delete nextRaw[camelKey];
+    }
+
+    await this.runMutation(projectId, async (tx) => {
+      await tx.project.update({
+        where: { id: projectId },
+        data: { qualification_config: nextRaw as Prisma.InputJsonValue },
+      });
+      return null;
+    });
+    const updatedBundle = await this.qualification.loadProjectConfig(projectId);
+    return this.serializeQualificationSettings(projectId, updatedBundle);
+  }
+
+  private serializeQualificationSettings(projectId: string, bundle: any) {
+    const config = bundle.config;
+    return {
+      project_id: projectId,
+      config_version: config.configVersion,
+      config_hash: bundle.configHash,
+      engine_version: config.engineVersion,
+      schema_version: config.schemaVersion,
+      autoExclude: config.autoExclude,
+      gateCollection: config.gateCollection,
+      keepPolicy: config.keepPolicy,
+      strongSignalCompetitor: config.strongSignalCompetitor,
+      allowIndirectGeoKeep: config.allowIndirectGeoKeep,
+      accentInsensitive: config.accentInsensitive,
+      weights: {
+        keyword: config.weights.keyword,
+        geo: config.weights.geo,
+        competitor: config.weights.competitor,
+      },
+      thresholds: {
+        diagnosticRelevance: config.thresholds.diagnosticRelevance,
+      },
+      geoReferenceTerms: config.geoReferenceTerms,
+    };
+  }
+
+  // ---------------------------------------------------------------------
+  // Configuration QCV
+  // ---------------------------------------------------------------------
+
+  async qcvSettings(projectId: string) {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { qcv_config: true },
+    });
+    if (!project) {
+      throw new NotFoundException(`Projet ${projectId} introuvable`);
+    }
+    return {
+      project_id: projectId,
+      ...normalizeQcvConfig(project.qcv_config),
+    };
+  }
+
+  async updateQcvSettings(projectId: string, dto: UpdateQcvSettingsDto) {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { qcv_config: true },
+    });
+    if (!project) {
+      throw new NotFoundException(`Projet ${projectId} introuvable`);
+    }
+
+    const current = normalizeQcvConfig(project.qcv_config);
+    const result = validateQcvConfigPatch(current, dto);
+    if (!result.valid) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: result.issues.join(' '),
+      });
+    }
+
+    const stored = toStoredQcvConfig(result.config);
+    const existingRaw = isPlainObject(project.qcv_config)
+      ? project.qcv_config
+      : {};
+    // Conserver d'éventuelles métadonnées inconnues sans écraser la config.
+    const nextRaw: Record<string, unknown> = { ...existingRaw, ...stored };
+    for (const camelKey of [
+      'minIndependent',
+      'allowSingleOfficial',
+      'officialMinGrade',
+      'minRelevance',
+      'minExploitable',
+    ]) {
+      delete nextRaw[camelKey];
+    }
+
+    await this.prisma.project.update({
+      where: { id: projectId },
+      data: { qcv_config: nextRaw as Prisma.InputJsonValue },
+    });
+
+    return { project_id: projectId, ...result.config };
+  }
+
+  // ---------------------------------------------------------------------
   // Internes
   // ---------------------------------------------------------------------
 
@@ -496,4 +852,8 @@ export class ProjectConfigurationService {
       (error as { code?: string }).code === 'P2025'
     );
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

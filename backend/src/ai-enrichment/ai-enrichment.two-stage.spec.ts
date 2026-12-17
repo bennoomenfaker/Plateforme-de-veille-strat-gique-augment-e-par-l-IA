@@ -166,6 +166,24 @@ function buildHarness(options: { generate: jest.Mock; context?: ProjectContext }
 
   const prisma: any = {
     projectHypothesis: { findFirst: jest.fn().mockResolvedValue({ id: 'h-1' }) },
+    // P0.1 — tous les documents du harness sont qualifiés KEEP par défaut.
+    documentQualification: {
+      findMany: jest.fn().mockImplementation(({ where }: any) => {
+        const ids: string[] = where?.processed_item_id?.in ?? [];
+        return Promise.resolve(
+          ids.map((id) => ({
+            id: `qual-${id}`,
+            processed_item_id: id,
+            decision: 'KEEP',
+            evaluated_at: new Date('2026-12-01'),
+            created_at: new Date('2026-12-01'),
+          })),
+        );
+      }),
+    },
+    documentQualificationReview: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     collectionPlan: { findMany: jest.fn().mockResolvedValue([{ id: 'plan-1' }]) },
     processedItem: {
       findMany: jest.fn().mockResolvedValue([
@@ -186,6 +204,7 @@ function buildHarness(options: { generate: jest.Mock; context?: ProjectContext }
       ]),
     },
     aiEnrichmentJob: {
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'job-1' }),
       update: jest.fn().mockResolvedValue({}),
     },

@@ -355,4 +355,30 @@ describeDatabase('T-5.10 — étiquetage + offsets (intégration)', () => {
       }),
     ).rejects.toBeTruthy();
   });
+
+  it('retire une étiquette manuellement, avec isolation par projet', async () => {
+    const evidence = await seedEvidence(projectA, 'del1');
+    const proposed = await tagging.proposeTags(projectA, evidence.id, [
+      {
+        dimension: TagDimension.NATURE,
+        tagValue: 'INFORMATION',
+        source: TagSource.ANALYST,
+      },
+    ]);
+    const tagId = proposed.applied[0].id;
+    expect(await tagging.listTags(projectA, evidence.id)).toHaveLength(1);
+
+    await expect(tagging.deleteTag(projectB, tagId)).rejects.toBeTruthy();
+    expect(await tagging.listTags(projectA, evidence.id)).toHaveLength(1);
+
+    const deleted = await tagging.deleteTag(projectA, tagId);
+    expect(deleted).toMatchObject({
+      deleted: true,
+      tag_id: tagId,
+      evidence_id: evidence.id,
+    });
+    expect(await tagging.listTags(projectA, evidence.id)).toHaveLength(0);
+
+    await expect(tagging.deleteTag(projectA, tagId)).rejects.toBeTruthy();
+  });
 });

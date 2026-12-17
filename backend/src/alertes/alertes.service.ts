@@ -3,6 +3,30 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../auth-mail/mail.service';
 
+/**
+ * P0.5 — seuils et indicateurs actuels des alertes, documentés explicitement.
+ *
+ * Important : ces règles n'utilisent PAS le QCV (`HypothesisEvaluation`).
+ * - `relevance_score` : score de pertinence documentaire produit par
+ *   l'enrichissement (un seul score par document, copié sur les preuves).
+ * - `hypothesis_impact` : jugement LLM par document (SUPPORTED/CONTRADICTED/…),
+ *   ce n'est pas une conclusion QCV agrégée sur les preuves vérifiées.
+ *
+ * Ces deux indicateurs seront remplacés par les indicateurs validés de la
+ * future architecture analytique (pertinence par cible, CRAAP, signaux,
+ * criticité P×I). En attendant, les seuils restent en dur et inchangés.
+ */
+export const ALERT_THRESHOLDS = {
+  HIGH_SCORE: 0.8,
+  RELEVANT_SUPPORTED: 0.6,
+} as const;
+
+export const ALERT_INDICATORS = {
+  HIGH_SCORE: 'relevance_score (pertinence documentaire, non QCV)',
+  CONTRADICTED: 'hypothesis_impact (jugement LLM par document, non QCV)',
+  RELEVANT_SUPPORTED: 'relevance_score + hypothesis_impact (non QCV)',
+} as const;
+
 @Injectable()
 export class AlertesService {
   private readonly logger = new Logger(AlertesService.name);
@@ -66,8 +90,8 @@ export class AlertesService {
     let created = 0;
 
     for (const item of recentItems) {
-      // Alerte score élevé (>= 0.8)
-      if ((item.relevance_score ?? 0) >= 0.8) {
+      // Alerte score documentaire élevé (>= 0.8) — indicateur non QCV.
+      if ((item.relevance_score ?? 0) >= ALERT_THRESHOLDS.HIGH_SCORE) {
         const key = `high_score:${item.id}`;
         const exists = await this.prisma.alert.findFirst({
           where: { projectId: project.id, message: { contains: key } },
@@ -75,7 +99,7 @@ export class AlertesService {
         if (!exists) {
           await this.prisma.alert.create({
             data: {
-              message: `Score élevé (${Math.round((item.relevance_score ?? 0) * 100)}%) détecté [${key}]`,
+              message: `Score de pertinence documentaire élevé (${Math.round((item.relevance_score ?? 0) * 100)}%) détecté — indicateur : ${ALERT_INDICATORS.HIGH_SCORE} [${key}]`,
               projectId: project.id,
               userId,
             },
@@ -104,7 +128,8 @@ export class AlertesService {
         }
       }
 
-      // Alerte hypothèse contredite
+      // Alerte impact d'hypothèse contredit — jugement LLM par document,
+      // explicitement présenté comme non QCV.
       if (item.hypothesis_impact === 'CONTRADICTED') {
         const key = `contradicted:${item.id}`;
         const exists = await this.prisma.alert.findFirst({
@@ -113,7 +138,7 @@ export class AlertesService {
         if (!exists) {
           await this.prisma.alert.create({
             data: {
-              message: `Hypothèse contredite détectée dans un article récent [${key}]`,
+              message: `Impact d'hypothèse contredit dans un article récent — indicateur : ${ALERT_INDICATORS.CONTRADICTED} [${key}]`,
               projectId: project.id,
               userId,
             },
@@ -122,9 +147,9 @@ export class AlertesService {
         }
       }
 
-      // Alerte nouveau contenu pertinent (>= 0.6)
+      // Alerte nouveau contenu pertinent (>= 0.6) + impact SUPPORTED.
       if (
-        (item.relevance_score ?? 0) >= 0.6 &&
+        (item.relevance_score ?? 0) >= ALERT_THRESHOLDS.RELEVANT_SUPPORTED &&
         item.hypothesis_impact === 'SUPPORTED'
       ) {
         const key = `relevant:${item.id}`;
@@ -134,7 +159,7 @@ export class AlertesService {
         if (!exists) {
           await this.prisma.alert.create({
             data: {
-              message: `Nouveau contenu pertinent supportant une hypothèse [${key}]`,
+              message: `Nouveau contenu pertinent supportant une hypothèse — indicateur : ${ALERT_INDICATORS.RELEVANT_SUPPORTED} [${key}]`,
               projectId: project.id,
               userId,
             },

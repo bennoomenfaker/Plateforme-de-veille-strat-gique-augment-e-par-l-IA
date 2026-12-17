@@ -154,4 +154,79 @@ describe('evaluateQcv — garde-fous complémentaires', () => {
       'INSUFFICIENT_INDEPENDENT_SOURCES',
     );
   });
+
+  it('respecte les seuils configurables supported / partiallySupported', () => {
+    const mixed = [
+      ev({
+        polarity: 'SUPPORT',
+        independence_key: 'a.tn',
+        quote_hash: 'qa',
+        weight: 0.75 * 0.9,
+      }),
+      ev({
+        polarity: 'CONTRADICT',
+        independence_key: 'b.tn',
+        quote_hash: 'qb',
+        weight: 0.25 * 0.9,
+      }),
+    ];
+    // Score pondéré = 0.5 : SUPPORTED avec les seuils par défaut.
+    const defaultOut = evaluateQcv(mixed, {
+      ...config,
+      minIndependent: 2,
+    });
+    expect(defaultOut.weightedScore).toBeCloseTo(0.5);
+    expect(defaultOut.status).toBe('SUPPORTED');
+
+    const customOut = evaluateQcv(mixed, {
+      ...config,
+      minIndependent: 2,
+      thresholds: { supported: 0.6, partiallySupported: 0.3, contradicted: -0.4 },
+    });
+    expect(customOut.status).toBe('PARTIALLY_SUPPORTED');
+  });
+
+  it('respecte le seuil contradicted configurable', () => {
+    const mixed = [
+      ev({
+        polarity: 'SUPPORT',
+        independence_key: 'a.tn',
+        quote_hash: 'qa',
+        weight: 0.2 * 0.9,
+      }),
+      ev({
+        polarity: 'CONTRADICT',
+        independence_key: 'b.tn',
+        quote_hash: 'qb',
+        weight: 0.8 * 0.9,
+      }),
+    ];
+    const defaultOut = evaluateQcv(mixed, { ...config, minIndependent: 2 });
+    expect(defaultOut.weightedScore).toBeCloseTo(-0.6);
+    expect(defaultOut.status).toBe('CONTRADICTED');
+
+    const strictOut = evaluateQcv(mixed, {
+      ...config,
+      minIndependent: 2,
+      thresholds: { supported: 0.4, partiallySupported: 0.1, contradicted: -0.8 },
+    });
+    expect(strictOut.status).toBe('NEEDS_MORE_RESEARCH');
+  });
+
+  it('exige minExploitable preuves exploitables', () => {
+    const one = [
+      ev({
+        polarity: 'SUPPORT',
+        independence_key: 'legislation.tn',
+        quote_hash: 'texte',
+        reliability_grade: 'A',
+        is_official: true,
+        weight: 0.9 * 0.9,
+      }),
+    ];
+    const out = evaluateQcv(one, { ...config, minExploitable: 2 });
+    expect(out.exploitableCount).toBe(1);
+    expect(out.status).toBe('NEEDS_MORE_RESEARCH');
+    expect(out.statusReason).toBe('INSUFFICIENT_EXPLOITABLE_EVIDENCE');
+  });
 });

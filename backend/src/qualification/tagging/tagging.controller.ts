@@ -132,6 +132,17 @@ export class TaggingController {
     );
   }
 
+  /** Retire une étiquette d'une preuve (action analyste). */
+  @Delete('tags/:tagId')
+  async deleteTag(
+    @Param('projectId') projectId: string,
+    @Param('tagId') tagId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.tagging.deleteTag(projectId, tagId);
+  }
+
   // ── Localisation vérifiée ─────────────────────────────────────────────────
 
   @Put('evidences/:evidenceId/location')

@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import axios from 'axios';
 import * as os from 'os';
 import * as path from 'path';
 import { CollectionManager } from '../collection.manager';
@@ -25,6 +26,8 @@ describeIfBuilt('CollectionManager — PDF collecté puis extrait', () => {
   let prisma: any;
   let manager: CollectionManager;
   let nextFixture: string;
+  let pdfScraper: any;
+  let polite: { run: jest.Mock; httpAgent: jest.Mock; httpsAgent: jest.Mock };
 
   const plan = {
     id: 'plan-1',
@@ -85,7 +88,7 @@ describeIfBuilt('CollectionManager — PDF collecté puis extrait', () => {
       rawItem: { create: jest.fn().mockResolvedValue({ id: 'raw-1' }) },
     };
 
-    const pdfScraper = {
+    pdfScraper = {
       fetchPdfLinks: jest.fn().mockResolvedValue([
         {
           title: 'Rapport PDF',
@@ -123,11 +126,11 @@ describeIfBuilt('CollectionManager — PDF collecté puis extrait', () => {
       documents,
       storage,
       // Le téléchargement PDF est simulé : aucun appel réseau ne passe ici.
-      {
+      (polite = {
         run: jest.fn(async (_url: string, fn: () => unknown) => fn()),
         httpAgent: jest.fn(),
         httpsAgent: jest.fn(),
-      } as any,
+      } as any),
     );
   });
 
@@ -165,5 +168,62 @@ describeIfBuilt('CollectionManager — PDF collecté puis extrait', () => {
     expect(created.metadata.pdf.status).toBe('FAILED');
     expect(created.metadata.pdf.reason).toBe('corrupt');
     expect(await storage.exists(created.metadata.pdf.filePath)).toBe(true);
+  });
+
+  it('une source API passe par PoliteHttp, borne la réponse et revalide les redirections', async () => {
+    const apiPlan = {
+      ...plan,
+      sources: [
+        {
+          source_label: 'API',
+          source_type: 'API',
+          source_url: 'https://api.exemple.test/items',
+          metadata: {},
+        },
+      ],
+    };
+    prisma.collectionPlan.findUnique.mockResolvedValueOnce(apiPlan);
+    polite.run.mockClear();
+    const requestSpy = jest.spyOn(axios, 'request').mockResolvedValue({
+      data: [
+        {
+          title: 'Item API',
+          content: 'Contenu API',
+          url: 'https://exemple.test/api-item',
+        },
+      ],
+    } as any);
+    try {
+      const result = await manager.runCollectionPlan('plan-1', 'user-A');
+
+      expect(polite.run).toHaveBeenCalledWith(
+        'https://api.exemple.test/items',
+        expect.any(Function),
+      );
+      const cfg = requestSpy.mock.calls[0][0] as any;
+      expect(cfg.maxContentLength).toBe(2 * 1024 * 1024);
+      expect(cfg.maxRedirects).toBe(5);
+      expect(typeof cfg.beforeRedirect).toBe('function');
+      await expect(
+        cfg.beforeRedirect({ hostname: '127.0.0.1', protocol: 'http:' }),
+      ).rejects.toThrow();
+      expect(result.collected).toBe(1);
+    } finally {
+      requestSpy.mockRestore();
+    }
+  });
+
+  it('un lien PDF refusé n’est pas compté comme collecté et ne crée aucun RawItem', async () => {
+    const original = pdfScraper.downloadPdf.getMockImplementation();
+    pdfScraper.downloadPdf.mockResolvedValueOnce(null);
+    try {
+      const result = await manager.runCollectionPlan('plan-1', 'user-A');
+      expect(result.collected).toBe(0);
+      expect(result.failed).toBe(1);
+      expect(prisma.rawItem.create).not.toHaveBeenCalled();
+    } finally {
+      if (original) pdfScraper.downloadPdf.mockImplementation(original);
+      else pdfScraper.downloadPdf.mockReset();
+    }
   });
 });

@@ -119,6 +119,57 @@ describe('SourceRegistryService', () => {
       allowSingleOfficial: false,
       officialMinGrade: 'B',
       minRelevance: 0.7,
+      minExploitable: 1,
+      thresholds: {
+        supported: 0.4,
+        partiallySupported: 0.1,
+        contradicted: -0.4,
+      },
+    });
+  });
+
+  it('lit les seuils QCV complets et retombe sur les défauts historiques', async () => {
+    const prisma = buildPrisma({
+      project: {
+        findUnique: jest.fn().mockResolvedValue({
+          qcv_config: {
+            min_independent: 4,
+            allow_single_official: true,
+            official_min_grade: 'A',
+            min_relevance: 0.6,
+            min_exploitable: 2,
+            thresholds: {
+              supported: 0.5,
+              partially_supported: 0.2,
+              contradicted: -0.5,
+            },
+          },
+        }),
+      },
+    });
+    const cfg = await new SourceRegistryService(prisma).getQcvConfig('p1');
+    expect(cfg).toMatchObject({
+      minIndependent: 4,
+      minExploitable: 2,
+      minRelevance: 0.6,
+      thresholds: { supported: 0.5, partiallySupported: 0.2, contradicted: -0.5 },
+    });
+
+    const empty = buildPrisma({
+      project: { findUnique: jest.fn().mockResolvedValue({ qcv_config: null }) },
+    });
+    const defaults = await new SourceRegistryService(empty).getQcvConfig('p1');
+    expect(defaults).toEqual({
+      minIndependent: 3,
+      allowSingleOfficial: true,
+      officialMinGrade: 'A',
+      minRelevance: 0.5,
+      minExploitable: 1,
+      thresholds: {
+        supported: 0.4,
+        partiallySupported: 0.1,
+        contradicted: -0.4,
+      },
     });
   });
 

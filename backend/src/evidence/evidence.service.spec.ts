@@ -74,6 +74,64 @@ describe('EvidenceService — visibilité des preuves (E2 / E6)', () => {
     expect(result.min_relevance).toBe(0.5);
   });
 
+  it('expose la localisation et la provenance sans migration', async () => {
+    const { service, prisma } = buildService();
+    prisma.evidence.findMany.mockResolvedValue([
+      row({
+        id: 'ev-loc',
+        paragraph_index: 2,
+        char_start: 120,
+        char_end: 180,
+        page_number: 4,
+      }),
+    ]);
+    prisma.evidence.count.mockResolvedValue(1);
+    prisma.enrichedItem.findMany.mockResolvedValue([
+      {
+        id: 'item-1',
+        processed_item_id: 'proc-1',
+        hypothesis_id: 'h-1',
+        analysis_version: 2,
+        enriched_at: new Date('2026-12-01'),
+      },
+    ]);
+    prisma.processedItem.findMany.mockResolvedValue([
+      {
+        id: 'proc-1',
+        title: 'Rapport officiel',
+        source_name: 'Portail officiel',
+        source_type: 'WEB',
+        source_url: 'https://exemple.tn/source',
+        article_url: 'https://exemple.tn/article',
+        published_at: new Date('2026-11-01'),
+      },
+    ]);
+
+    const result = await service.list('p-1', {});
+    expect(result.data[0]).toMatchObject({
+      paragraph_index: 2,
+      char_start: 120,
+      char_end: 180,
+      page_number: 4,
+      location: {
+        paragraph_index: 2,
+        char_start: 120,
+        char_end: 180,
+        page_number: 4,
+      },
+      document: {
+        title: 'Rapport officiel',
+        source_name: 'Portail officiel',
+        source_type: 'WEB',
+        source_url: 'https://exemple.tn/source',
+        article_url: 'https://exemple.tn/article',
+      },
+    });
+    expect(result.data[0].document.published_at).toEqual(
+      new Date('2026-11-01'),
+    );
+  });
+
   it('sépare preuves vérifiées, exploitables et exclues pour pertinence', async () => {
     const { service, prisma } = buildService();
     prisma.evidence.findMany.mockResolvedValue([

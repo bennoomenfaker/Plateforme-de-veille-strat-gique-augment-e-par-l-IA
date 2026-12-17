@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProjectConfigurationController } from './configuration/project-configuration.controller';
 import { ProjectConfigurationService } from './configuration/project-configuration.service';
 import { QualificationController } from './qualification.controller';
+import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
 import { TaggingController } from './tagging/tagging.controller';
 import { TaggingService } from './tagging/tagging.service';
@@ -32,10 +33,16 @@ import { TaggingService } from './tagging/tagging.service';
   ],
   providers: [
     QualificationService,
+    QualificationReviewService,
     TaggingService,
     ProjectConfigurationService,
     PrismaService,
   ],
-  exports: [QualificationService, TaggingService, ProjectConfigurationService],
+  exports: [
+    QualificationService,
+    QualificationReviewService,
+    TaggingService,
+    ProjectConfigurationService,
+  ],
 })
 export class QualificationModule {}

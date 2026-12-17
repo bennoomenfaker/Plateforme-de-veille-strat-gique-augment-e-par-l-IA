@@ -62,6 +62,7 @@ describeDatabase('12. HTTP — routes et JWT de qualification', () => {
     jwt = require('jsonwebtoken');
     const { QualificationController } = require('../qualification.controller');
     const { QualificationService } = require('../qualification.service');
+    const { QualificationReviewService } = require('../qualification-review.service');
     const { JwtStrategy } = require('../../auth/jwt.strategy');
     const { OrgAccessService } = require('../../common/org-access.service');
 
@@ -175,6 +176,7 @@ describeDatabase('12. HTTP — routes et JWT de qualification', () => {
       controllers: [QualificationController],
       providers: [
         QualificationService,
+        QualificationReviewService,
         OrgAccessService,
         JwtStrategy,
         { provide: PrismaService, useValue: prismaService },

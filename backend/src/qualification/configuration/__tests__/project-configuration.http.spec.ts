@@ -373,4 +373,185 @@ describeDatabase('T-5.13 — HTTP configuration de qualification', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(404);
   });
+
+  it('expose GET qualification-config/settings sans casser le summary', async () => {
+    const summary = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qualification-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(summary.body).not.toHaveProperty('weights');
+    expect(summary.body).toMatchObject({
+      project_id: projectA,
+      auto_exclude: false,
+      gate_collection: false,
+    });
+
+    const settings = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(settings.body).toMatchObject({
+      project_id: projectA,
+      autoExclude: false,
+      gateCollection: false,
+      keepPolicy: 'REQUIRED_GATE',
+      strongSignalCompetitor: false,
+      allowIndirectGeoKeep: false,
+      accentInsensitive: true,
+      weights: { keyword: 0.5, geo: 0.2, competitor: 0.3 },
+      thresholds: { diagnosticRelevance: 0.35 },
+    });
+    expect(Array.isArray(settings.body.geoReferenceTerms)).toBe(true);
+  });
+
+  it('met à jour les paramètres de qualification et refuse keepPolicy libre', async () => {
+    const before = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qualification-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    const refused = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ keepPolicy: 'FREE' })
+      .expect(400);
+    expect(refused.body.message).toContain('REQUIRED_GATE');
+
+    const updated = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        autoExclude: true,
+        gateCollection: true,
+        keepPolicy: 'REQUIRED_GATE',
+        strongSignalCompetitor: true,
+        allowIndirectGeoKeep: true,
+        accentInsensitive: false,
+        weights: { keyword: 0.6, geo: 0.2, competitor: 0.2 },
+        thresholds: { diagnosticRelevance: 0.4 },
+        geoReferenceTerms: ['tunisie', 'france', 'Tunisie'],
+      })
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      project_id: projectA,
+      autoExclude: true,
+      gateCollection: true,
+      keepPolicy: 'REQUIRED_GATE',
+      strongSignalCompetitor: true,
+      allowIndirectGeoKeep: true,
+      accentInsensitive: false,
+      weights: { keyword: 0.6, geo: 0.2, competitor: 0.2 },
+      thresholds: { diagnosticRelevance: 0.4 },
+      geoReferenceTerms: ['france', 'tunisie'],
+    });
+    expect(updated.body.config_version).toBeGreaterThan(before.body.config_version);
+    expect(updated.body.config_hash).not.toBe(before.body.config_hash);
+
+    const reloaded = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${readerToken}`)
+      .expect(200);
+    expect(reloaded.body).toMatchObject({
+      autoExclude: true,
+      weights: { keyword: 0.6, geo: 0.2, competitor: 0.2 },
+    });
+  });
+
+  it('refuse les paramètres de qualification invalides ou inconnus (400)', async () => {
+    const badWeight = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ weights: { keyword: 2 } })
+      .expect(400);
+    expect(badWeight.body.message).toContain('weights.keyword');
+
+    const unknown = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ notAllowed: true })
+      .expect(400);
+    expect(unknown.body.statusCode).toBe(400);
+
+    await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${readerToken}`)
+      .send({ autoExclude: false })
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qualification-config/settings`)
+      .set('Authorization', `Bearer ${strangerToken}`)
+      .expect(403);
+  });
+
+  it('lit et modifie la configuration QCV avec défauts et validation', async () => {
+    const initial = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(initial.body).toMatchObject({
+      project_id: projectA,
+      minIndependent: 3,
+      allowSingleOfficial: true,
+      officialMinGrade: 'A',
+      minRelevance: 0.5,
+      minExploitable: 1,
+      thresholds: {
+        supported: 0.4,
+        partiallySupported: 0.1,
+        contradicted: -0.4,
+      },
+    });
+
+    const invalid = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ thresholds: { supported: 0.3, partiallySupported: 0.4 } })
+      .expect(400);
+    expect(invalid.body.message).toContain('ordonnés');
+
+    const outOfRange = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ minRelevance: 0 })
+      .expect(400);
+    expect(outOfRange.body.message).toContain('minRelevance');
+
+    const updated = await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        minIndependent: 2,
+        allowSingleOfficial: false,
+        officialMinGrade: 'B',
+        minRelevance: 0.6,
+        minExploitable: 2,
+        thresholds: { supported: 0.5, partiallySupported: 0.2, contradicted: -0.5 },
+      })
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      project_id: projectA,
+      minIndependent: 2,
+      allowSingleOfficial: false,
+      officialMinGrade: 'B',
+      minRelevance: 0.6,
+      minExploitable: 2,
+      thresholds: { supported: 0.5, partiallySupported: 0.2, contradicted: -0.5 },
+    });
+
+    const reloaded = await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${readerToken}`)
+      .expect(200);
+    expect(reloaded.body).toMatchObject(updated.body);
+
+    await request(app.getHttpServer())
+      .patch(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${readerToken}`)
+      .send({ minIndependent: 2 })
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`/projects/${projectA}/qcv-config`)
+      .set('Authorization', `Bearer ${strangerToken}`)
+      .expect(403);
+  });
 });

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "../../components/layout/Layout";
 import {
   formatApiError,
+  getApiErrorStatus,
   projectConfigService,
   qualificationService,
 } from "../../services/api";
@@ -62,6 +63,35 @@ interface RunResult {
   failed: number;
 }
 
+interface QualificationSettings {
+  project_id: string;
+  config_version: number;
+  config_hash: string;
+  autoExclude: boolean;
+  gateCollection: boolean;
+  keepPolicy: string;
+  strongSignalCompetitor: boolean;
+  allowIndirectGeoKeep: boolean;
+  accentInsensitive: boolean;
+  weights: { keyword: number; geo: number; competitor: number };
+  thresholds: { diagnosticRelevance: number };
+  geoReferenceTerms: string[];
+}
+
+interface QcvSettings {
+  project_id: string;
+  minIndependent: number;
+  allowSingleOfficial: boolean;
+  officialMinGrade: "A" | "B";
+  minRelevance: number;
+  minExploitable: number;
+  thresholds: {
+    supported: number;
+    partiallySupported: number;
+    contradicted: number;
+  };
+}
+
 const GROUPS: Array<{
   value: KeywordGroup;
   label: string;
@@ -106,6 +136,16 @@ const fieldStyle: CSSProperties = {
   border: "1px solid #1e2535",
 };
 
+/**
+ * Les erreurs 4xx (403 en particulier) ne disparaissent pas avec un nouveau
+ * essai : les relancer uniquement allonge l'état de chargement de la page.
+ */
+function shouldRetryLoad(failureCount: number, error: unknown): boolean {
+  const status = getApiErrorStatus(error);
+  if (status !== undefined && status >= 400 && status < 500) return false;
+  return failureCount < 3;
+}
+
 function splitAliases(value: string): string[] {
   return value
     .split(",")
@@ -143,6 +183,29 @@ export default function ProjectQualificationConfigPage() {
     null,
   );
 
+  const [qualForm, setQualForm] = useState({
+    autoExclude: false,
+    gateCollection: false,
+    strongSignalCompetitor: false,
+    allowIndirectGeoKeep: false,
+    accentInsensitive: true,
+    weightKeyword: "0.5",
+    weightGeo: "0.2",
+    weightCompetitor: "0.3",
+    diagnosticRelevance: "0.35",
+    geoReferenceTerms: "",
+  });
+  const [qcvForm, setQcvForm] = useState({
+    minIndependent: "3",
+    allowSingleOfficial: true,
+    officialMinGrade: "A" as "A" | "B",
+    minRelevance: "0.5",
+    minExploitable: "1",
+    supported: "0.4",
+    partiallySupported: "0.1",
+    contradicted: "-0.4",
+  });
+
   const notify = (type: "success" | "error", msg: string) => {
     setNotification({ type, msg });
     window.setTimeout(() => setNotification(null), 7000);
@@ -153,6 +216,7 @@ export default function ProjectQualificationConfigPage() {
     queryFn: () =>
       projectConfigService.getSummary(projectId!).then((r) => r.data),
     enabled: !!projectId,
+    retry: shouldRetryLoad,
   });
 
   const keywordsQuery = useQuery<KeywordRow[]>({
@@ -160,6 +224,7 @@ export default function ProjectQualificationConfigPage() {
     queryFn: () =>
       projectConfigService.listKeywords(projectId!).then((r) => r.data),
     enabled: !!projectId,
+    retry: shouldRetryLoad,
   });
 
   const competitorsQuery = useQuery<CompetitorRow[]>({
@@ -167,7 +232,54 @@ export default function ProjectQualificationConfigPage() {
     queryFn: () =>
       projectConfigService.listCompetitors(projectId!).then((r) => r.data),
     enabled: !!projectId,
+    retry: shouldRetryLoad,
   });
+
+  const qualSettingsQuery = useQuery<QualificationSettings>({
+    queryKey: ["project-config", projectId, "settings"],
+    queryFn: () => projectConfigService.getSettings(projectId!).then((r) => r.data),
+    enabled: !!projectId,
+    retry: shouldRetryLoad,
+  });
+
+  const qcvSettingsQuery = useQuery<QcvSettings>({
+    queryKey: ["project-config", projectId, "qcv"],
+    queryFn: () => projectConfigService.getQcvSettings(projectId!).then((r) => r.data),
+    enabled: !!projectId,
+    retry: shouldRetryLoad,
+  });
+
+  useEffect(() => {
+    const s = qualSettingsQuery.data;
+    if (!s) return;
+    setQualForm({
+      autoExclude: s.autoExclude,
+      gateCollection: s.gateCollection,
+      strongSignalCompetitor: s.strongSignalCompetitor,
+      allowIndirectGeoKeep: s.allowIndirectGeoKeep,
+      accentInsensitive: s.accentInsensitive,
+      weightKeyword: String(s.weights.keyword),
+      weightGeo: String(s.weights.geo),
+      weightCompetitor: String(s.weights.competitor),
+      diagnosticRelevance: String(s.thresholds.diagnosticRelevance),
+      geoReferenceTerms: s.geoReferenceTerms.join(", "),
+    });
+  }, [qualSettingsQuery.data]);
+
+  useEffect(() => {
+    const q = qcvSettingsQuery.data;
+    if (!q) return;
+    setQcvForm({
+      minIndependent: String(q.minIndependent),
+      allowSingleOfficial: q.allowSingleOfficial,
+      officialMinGrade: q.officialMinGrade,
+      minRelevance: String(q.minRelevance),
+      minExploitable: String(q.minExploitable),
+      supported: String(q.thresholds.supported),
+      partiallySupported: String(q.thresholds.partiallySupported),
+      contradicted: String(q.thresholds.contradicted),
+    });
+  }, [qcvSettingsQuery.data]);
 
   const keywords = useMemo(() => keywordsQuery.data ?? [], [keywordsQuery.data]);
   const competitors = useMemo(
@@ -329,6 +441,73 @@ export default function ProjectQualificationConfigPage() {
       ),
   });
 
+  const qualSettingsSave = useMutation({
+    mutationFn: () =>
+      projectConfigService.updateSettings(projectId!, {
+        autoExclude: qualForm.autoExclude,
+        gateCollection: qualForm.gateCollection,
+        keepPolicy: "REQUIRED_GATE",
+        strongSignalCompetitor: qualForm.strongSignalCompetitor,
+        allowIndirectGeoKeep: qualForm.allowIndirectGeoKeep,
+        accentInsensitive: qualForm.accentInsensitive,
+        weights: {
+          keyword: Number(qualForm.weightKeyword),
+          geo: Number(qualForm.weightGeo),
+          competitor: Number(qualForm.weightCompetitor),
+        },
+        thresholds: {
+          diagnosticRelevance: Number(qualForm.diagnosticRelevance),
+        },
+        geoReferenceTerms: qualForm.geoReferenceTerms
+          .split(/[\n,]+/)
+          .map((entry) => entry.trim())
+          .filter(Boolean),
+      }),
+    onSuccess: (response) => {
+      invalidate();
+      notify(
+        "success",
+        `Paramètres de qualification enregistrés — configuration v${response.data.config_version}.`,
+      );
+    },
+    onError: (error) =>
+      notify(
+        "error",
+        formatApiError(
+          error,
+          "Impossible d'enregistrer les paramètres de qualification.",
+        ),
+      ),
+  });
+
+  const qcvSettingsSave = useMutation({
+    mutationFn: () =>
+      projectConfigService.updateQcvSettings(projectId!, {
+        minIndependent: Number(qcvForm.minIndependent),
+        allowSingleOfficial: qcvForm.allowSingleOfficial,
+        officialMinGrade: qcvForm.officialMinGrade,
+        minRelevance: Number(qcvForm.minRelevance),
+        minExploitable: Number(qcvForm.minExploitable),
+        thresholds: {
+          supported: Number(qcvForm.supported),
+          partiallySupported: Number(qcvForm.partiallySupported),
+          contradicted: Number(qcvForm.contradicted),
+        },
+      }),
+    onSuccess: () => {
+      invalidate();
+      notify(
+        "success",
+        "Paramètres QCV enregistrés. Ils s'appliquent aux prochaines évaluations.",
+      );
+    },
+    onError: (error) =>
+      notify(
+        "error",
+        formatApiError(error, "Impossible d'enregistrer la configuration QCV."),
+      ),
+  });
+
   const runMutation = useMutation({
     mutationFn: () =>
       qualificationService.run(projectId!, { onlyStale: true, limit: 100 }),
@@ -412,9 +591,36 @@ export default function ProjectQualificationConfigPage() {
 
   const summary = summaryQuery.data;
   const loading =
-    summaryQuery.isLoading || keywordsQuery.isLoading || competitorsQuery.isLoading;
+    summaryQuery.isLoading ||
+    keywordsQuery.isLoading ||
+    competitorsQuery.isLoading ||
+    qualSettingsQuery.isLoading ||
+    qcvSettingsQuery.isLoading;
+
+  // Les cinq lectures doivent remonter leurs erreurs : un 403 sur les seuls
+  // paramètres ne doit pas laisser la page en chargement apparent infini.
   const loadError =
-    summaryQuery.error ?? keywordsQuery.error ?? competitorsQuery.error;
+    qualSettingsQuery.error ??
+    qcvSettingsQuery.error ??
+    summaryQuery.error ??
+    keywordsQuery.error ??
+    competitorsQuery.error;
+  const loadErrorStatus = getApiErrorStatus(loadError);
+  const loadErrorMessage = loadError
+    ? loadErrorStatus === 403
+      ? "Accès refusé : vous n'avez pas accès à ce projet."
+      : loadErrorStatus === 404
+        ? "Projet introuvable ou supprimé."
+        : formatApiError(loadError, "Impossible de charger la configuration.")
+    : null;
+
+  const refetchAll = () => {
+    void summaryQuery.refetch();
+    void keywordsQuery.refetch();
+    void competitorsQuery.refetch();
+    void qualSettingsQuery.refetch();
+    void qcvSettingsQuery.refetch();
+  };
 
   const actionButton: CSSProperties = {
     background: "#0f1117",
@@ -537,26 +743,22 @@ export default function ProjectQualificationConfigPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="py-20 text-center text-sm" style={{ color: "#6b7280" }}>
-            Chargement de la configuration…
-          </div>
-        ) : loadError ? (
-          <div className="py-20 text-center">
+        {loadError ? (
+          <div role="alert" className="py-20 text-center">
             <p className="text-sm font-medium" style={{ color: "#f87171" }}>
-              {formatApiError(loadError, "Impossible de charger la configuration.")}
+              {loadErrorMessage}
             </p>
             <button
-              onClick={() => {
-                summaryQuery.refetch();
-                keywordsQuery.refetch();
-                competitorsQuery.refetch();
-              }}
+              onClick={refetchAll}
               className="mt-3 text-xs font-semibold px-4 py-2 rounded-xl"
               style={actionButton}
             >
               Réessayer
             </button>
+          </div>
+        ) : loading ? (
+          <div className="py-20 text-center text-sm" style={{ color: "#6b7280" }}>
+            Chargement de la configuration…
           </div>
         ) : (
           <>
@@ -624,6 +826,388 @@ export default function ProjectQualificationConfigPage() {
                   Auto-exclusion {summary?.auto_exclude ? "activée" : "désactivée"}
                 </p>
               </div>
+            </div>
+
+            {/* Paramètres de qualification */}
+            <div className="mb-6" style={cardStyle}>
+              <div
+                className="px-5 py-4"
+                style={{ borderBottom: "1px solid #1e2535" }}
+              >
+                <h2 className="text-sm font-bold text-white">
+                  Paramètres du moteur de qualification
+                </h2>
+                <p className="text-xs mt-0.5" style={{ color: "#6b7280" }}>
+                  Règles déterministes appliquées aux décisions KEEP / REVIEW /
+                  EXCLUDE. `keepPolicy` reste verrouillé sur REQUIRED_GATE. Une
+                  modification n'entraîne pas de re-qualification automatique.
+                </p>
+              </div>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  qualSettingsSave.mutate();
+                }}
+                className="px-5 py-4 space-y-4"
+              >
+                <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs">
+                  {([
+                    ["autoExclude", "Auto-exclusion"],
+                    ["gateCollection", "Gate de collecte"],
+                    ["strongSignalCompetitor", "Concurrent signal fort"],
+                    ["allowIndirectGeoKeep", "Conserver le hors-périmètre indirect"],
+                    ["accentInsensitive", "Insensible aux accents"],
+                  ] as const).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center gap-2 cursor-pointer"
+                      style={{ color: "#d1d5db" }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={qualForm[key]}
+                        onChange={(event) =>
+                          setQualForm((prev) => ({
+                            ...prev,
+                            [key]: event.target.checked,
+                          }))
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                  <label className="flex items-center gap-2" style={{ color: "#6b7280" }}>
+                    keepPolicy
+                    <input
+                      value="REQUIRED_GATE"
+                      readOnly
+                      className="text-xs px-2 py-1 rounded-lg font-mono"
+                      style={{
+                        ...fieldStyle,
+                        color: "#9ca3af",
+                        cursor: "not-allowed",
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Poids mot-clé (0–1)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qualForm.weightKeyword}
+                      onChange={(event) =>
+                        setQualForm((prev) => ({
+                          ...prev,
+                          weightKeyword: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Poids géographie (0–1)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qualForm.weightGeo}
+                      onChange={(event) =>
+                        setQualForm((prev) => ({
+                          ...prev,
+                          weightGeo: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Poids concurrent (0–1)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qualForm.weightCompetitor}
+                      onChange={(event) =>
+                        setQualForm((prev) => ({
+                          ...prev,
+                          weightCompetitor: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Seuil pertinence diagnostic (0–1)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qualForm.diagnosticRelevance}
+                      onChange={(event) =>
+                        setQualForm((prev) => ({
+                          ...prev,
+                          diagnosticRelevance: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                </div>
+
+                <label className="block text-xs" style={{ color: "#6b7280" }}>
+                  <span className="block mb-1">
+                    Termes géographiques de référence (virgules ou sauts de ligne)
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={qualForm.geoReferenceTerms}
+                    onChange={(event) =>
+                      setQualForm((prev) => ({
+                        ...prev,
+                        geoReferenceTerms: event.target.value,
+                      }))
+                    }
+                    className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                    style={fieldStyle}
+                  />
+                </label>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={qualSettingsSave.isPending}
+                    className="text-xs font-semibold px-4 py-2 rounded-xl"
+                    style={{
+                      background: qualSettingsSave.isPending
+                        ? "#1e2535"
+                        : "linear-gradient(135deg,#3b82f6,#6366f1)",
+                      color: qualSettingsSave.isPending ? "#6b7280" : "white",
+                    }}
+                  >
+                    {qualSettingsSave.isPending
+                      ? "Enregistrement…"
+                      : "Enregistrer les paramètres"}
+                  </button>
+                  {qualSettingsQuery.isError && (
+                    <span className="text-xs" style={{ color: "#f87171" }}>
+                      {formatApiError(
+                        qualSettingsQuery.error,
+                        "Impossible de charger les paramètres du moteur.",
+                      )}
+                    </span>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            {/* Configuration QCV */}
+            <div className="mb-6" style={cardStyle}>
+              <div
+                className="px-5 py-4"
+                style={{ borderBottom: "1px solid #1e2535" }}
+              >
+                <h2 className="text-sm font-bold text-white">Configuration QCV</h2>
+                <p className="text-xs mt-0.5" style={{ color: "#6b7280" }}>
+                  Niveau de soutien documentaire des hypothèses (Qualité /
+                  Confiance / Valeur). Les valeurs par défaut conservent le
+                  comportement historique. La QCV n'est pas la confiance LLM.
+                </p>
+              </div>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  qcvSettingsSave.mutate();
+                }}
+                className="px-5 py-4 space-y-4"
+              >
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Sources indépendantes min.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      step={1}
+                      value={qcvForm.minIndependent}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          minIndependent: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Preuves exploitables min.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      step={1}
+                      value={qcvForm.minExploitable}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          minExploitable: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Pertinence minimale (0–1]</span>
+                    {/* Les bornes et la cohérence sont validées côté backend ;
+                        un step fixe rejetait la valeur métier par défaut 0.5. */}
+                    <input
+                      type="number"
+                      min={0.01}
+                      max={1}
+                      step="any"
+                      value={qcvForm.minRelevance}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          minRelevance: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Note minimale source officielle</span>
+                    <select
+                      value={qcvForm.officialMinGrade}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          officialMinGrade: event.target.value as "A" | "B",
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    >
+                      <option value="A">A</option>
+                      <option value="B">B</option>
+                    </select>
+                  </label>
+                  <label className="text-xs flex items-center gap-2 pt-5" style={{ color: "#d1d5db" }}>
+                    <input
+                      type="checkbox"
+                      checked={qcvForm.allowSingleOfficial}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          allowSingleOfficial: event.target.checked,
+                        }))
+                      }
+                    />
+                    Autoriser une source officielle unique
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Seuil supporté</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qcvForm.supported}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          supported: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Seuil partiellement supporté</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={qcvForm.partiallySupported}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          partiallySupported: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                  <label className="text-xs" style={{ color: "#6b7280" }}>
+                    <span className="block mb-1">Seuil contredit</span>
+                    <input
+                      type="number"
+                      min={-1}
+                      max={0}
+                      step={0.05}
+                      value={qcvForm.contradicted}
+                      onChange={(event) =>
+                        setQcvForm((prev) => ({
+                          ...prev,
+                          contradicted: event.target.value,
+                        }))
+                      }
+                      className="w-full text-xs px-3 py-2 rounded-xl outline-none"
+                      style={fieldStyle}
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px]" style={{ color: "#4b5568" }}>
+                  Ordre requis : contradicted &lt; partiallySupported &lt;
+                  supported.
+                </p>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={qcvSettingsSave.isPending}
+                    className="text-xs font-semibold px-4 py-2 rounded-xl"
+                    style={{
+                      background: qcvSettingsSave.isPending
+                        ? "#1e2535"
+                        : "linear-gradient(135deg,#0f766e,#14b8a6)",
+                      color: qcvSettingsSave.isPending ? "#6b7280" : "white",
+                    }}
+                  >
+                    {qcvSettingsSave.isPending
+                      ? "Enregistrement…"
+                      : "Enregistrer la configuration QCV"}
+                  </button>
+                  {qcvSettingsQuery.isError && (
+                    <span className="text-xs" style={{ color: "#f87171" }}>
+                      {formatApiError(
+                        qcvSettingsQuery.error,
+                        "Impossible de charger la configuration QCV.",
+                      )}
+                    </span>
+                  )}
+                </div>
+              </form>
             </div>
 
             {/* Mots-clés */}

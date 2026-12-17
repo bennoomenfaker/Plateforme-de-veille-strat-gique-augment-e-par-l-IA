@@ -117,9 +117,41 @@ export class InsightGeneratorService {
     return insights.length;
   }
 
+  /**
+   * P0.3 — clé métier d'un insight : (projet, type, titre, description).
+   * Les insights existants (y compris lus ou masqués) sont conservés et
+   * bloquent la recréation d'un doublon. Une contrainte unique Prisma sur
+   * cette clé est reportée (aucune migration dans le Lot P0).
+   */
+  private insightBusinessKey(i: {
+    type: string;
+    title: string;
+    description: string;
+  }): string {
+    return `${i.type}\u0000${i.title}\u0000${i.description}`;
+  }
+
   private async persistInsights(projectId: string, insights: GeneratedInsight[]) {
+    if (!insights.length) return;
+
+    const existing = await this.prisma.insight.findMany({
+      where: { project_id: projectId },
+      select: { type: true, title: true, description: true },
+    });
+    const seen = new Set(existing.map((i) => this.insightBusinessKey(i)));
+
+    const toCreate: GeneratedInsight[] = [];
+    for (const insight of insights) {
+      const key = this.insightBusinessKey(insight);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      toCreate.push(insight);
+    }
+
+    if (toCreate.length === 0) return;
+
     await this.prisma.insight.createMany({
-      data: insights.map(i => ({
+      data: toCreate.map(i => ({
         project_id: projectId,
         type: i.type,
         title: i.title,

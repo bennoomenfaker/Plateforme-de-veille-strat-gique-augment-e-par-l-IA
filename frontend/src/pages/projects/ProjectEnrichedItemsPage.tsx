@@ -121,7 +121,7 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
               <ScoreBar value={item.relevance_score ?? 0} color="#34d399" label="Pertinence" />
             </div>
             <div style={{ background: '#0f1117', borderRadius: '0.75rem', padding: '1rem' }}>
-              <ScoreBar value={item.confidence_score ?? 0} color="#60a5fa" label="Confiance" />
+              <ScoreBar value={item.confidence_score ?? 0} color="#60a5fa" label="Confiance LLM" />
             </div>
           </div>
 
@@ -242,6 +242,29 @@ export default function ProjectEnrichedItemsPage() {
   });
 
   // ── Mutation asynchrone → polling ──────────────────────────────────────────
+
+  const retryMut = useMutation({
+    mutationFn: () => aiEnrichmentService.retryFailed(projectId!),
+    onSuccess: async (res) => {
+      const d = res.data;
+      await queryClient.invalidateQueries({ queryKey: ['enriched-items', projectId] });
+      await queryClient.invalidateQueries({ queryKey: ['ai-stats', projectId] });
+      setNotification({
+        type: d.failed > 0 ? 'error' : 'success',
+        msg: d.message
+          ? d.message
+          : `Relance des échecs : ${d.processed ?? 0} traité(s) · ${d.skipped ?? 0} ignoré(s) · ${d.failed ?? 0} erreur(s)`,
+      });
+      setTimeout(() => setNotification(null), 8000);
+    },
+    onError: (err: any) => {
+      setNotification({
+        type: 'error',
+        msg: err?.response?.data?.message || 'Impossible de relancer les échecs temporaires.',
+      });
+      setTimeout(() => setNotification(null), 6000);
+    },
+  });
 
   const enrichMut = useMutation({
     mutationFn: () => aiEnrichmentService.enrichProject(projectId!),
@@ -381,6 +404,11 @@ export default function ProjectEnrichedItemsPage() {
             <p className="text-sm" style={{ color: '#6b7280' }}>
               Résumé automatique · Scoring de pertinence · Évaluation des hypothèses
             </p>
+            <p className="text-xs mt-1 max-w-2xl" style={{ color: '#4b5568' }}>
+              « Confiance LLM » est la confiance de génération du modèle, pas un
+              score QCV ni une preuve de validité. Le soutien documentaire d'une
+              hypothèse est indiqué par la QCV.
+            </p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -397,13 +425,26 @@ export default function ProjectEnrichedItemsPage() {
               Analyse Sprint 7
             </Link>
             <button
+              onClick={() => retryMut.mutate()}
+              disabled={isRunning || retryMut.isPending}
+              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              title="Relance uniquement les échecs temporaires, dans la limite des décisions de qualification"
+              style={{
+                background: isRunning || retryMut.isPending ? '#1e2535' : 'rgba(251,191,36,0.1)',
+                color:  isRunning || retryMut.isPending ? '#6b7280' : '#fbbf24',
+                border: '1px solid rgba(251,191,36,0.25)',
+                cursor: isRunning || retryMut.isPending ? 'not-allowed' : 'pointer',
+              }}>
+              {retryMut.isPending ? 'Relance...' : '↻ Relancer les échecs'}
+            </button>
+            <button
               onClick={() => enrichMut.mutate()}
-              disabled={isRunning}
+              disabled={isRunning || retryMut.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
               style={{
-                background: isRunning ? '#1e2535' : 'linear-gradient(135deg,#7c3aed,#a78bfa)',
-                color:  isRunning ? '#6b7280' : 'white',
-                cursor: isRunning ? 'not-allowed' : 'pointer',
+                background: isRunning || retryMut.isPending ? '#1e2535' : 'linear-gradient(135deg,#7c3aed,#a78bfa)',
+                color:  isRunning || retryMut.isPending ? '#6b7280' : 'white',
+                cursor: isRunning || retryMut.isPending ? 'not-allowed' : 'pointer',
               }}>
               {isRunning ? 'En cours...' : '🧠 Lancer l\'enrichissement IA'}
             </button>
@@ -462,9 +503,9 @@ export default function ProjectEnrichedItemsPage() {
             { label: 'Score moyen',
               value: `${Math.round((stats?.avg_relevance ?? 0) * 100)}%`,
               sub: 'pertinence', color: '#34d399' },
-            { label: 'Confiance moy.',
+            { label: 'Confiance LLM moy.',
               value: `${Math.round((stats?.avg_confidence ?? 0) * 100)}%`,
-              sub: 'fiabilité IA', color: '#60a5fa' },
+              sub: 'génération LLM (≠ QCV)', color: '#60a5fa' },
             { label: 'Modèle IA', value: stats?.model_used ?? 'Mistral',
               sub: 'LLM local', color: '#fbbf24' },
           ].map((s, i) => (
@@ -528,7 +569,7 @@ export default function ProjectEnrichedItemsPage() {
             <span>Titre / Résumé</span>
             <span>Impact hypothèse</span>
             <span>Pertinence</span>
-            <span>Confiance</span>
+            <span>Confiance LLM</span>
             <span>Sent.</span>
           </div>
 

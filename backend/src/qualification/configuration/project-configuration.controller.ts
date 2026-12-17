@@ -25,6 +25,8 @@ import {
   UpdateProjectKeywordDto,
 } from './dto/keyword.dto';
 import { ProjectConfigurationService } from './project-configuration.service';
+import { UpdateQualificationSettingsDto } from './dto/qualification-settings.dto';
+import { UpdateQcvSettingsDto } from './dto/qcv-settings.dto';
 
 /**
  * Configuration de qualification éditable, scopée projet.
@@ -50,6 +52,49 @@ export class ProjectConfigurationController {
   ) {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.config.summary(projectId);
+  }
+
+  // ---------------------------------------------------------------------
+  // Paramètres de qualification et QCV
+  // ---------------------------------------------------------------------
+
+  /** Configuration complète des paramètres de qualification. */
+  @Get('qualification-config/settings')
+  async qualificationSettings(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.config.qualificationSettings(projectId);
+  }
+
+  @Patch('qualification-config/settings')
+  async updateQualificationSettings(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Body() body: UpdateQualificationSettingsDto,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.config.updateQualificationSettings(projectId, body);
+  }
+
+  @Get('qcv-config')
+  async qcvSettings(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.config.qcvSettings(projectId);
+  }
+
+  @Patch('qcv-config')
+  async updateQcvSettings(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Body() body: UpdateQcvSettingsDto,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.config.updateQcvSettings(projectId, body);
   }
 
   // ---------------------------------------------------------------------

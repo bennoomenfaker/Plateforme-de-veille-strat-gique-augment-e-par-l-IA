@@ -174,7 +174,7 @@ Réponds en français, format concis, avec ces sections :
 2. **Pourquoi le score est élevé/faible** (interpréter N,C,S,F)
 3. **Limites** (rappeler que c'est un indicateur heuristique basé sur les données enrichies, pas une vérité métier)
 4. **Action recommandée** (1-2 actions concrètes de veille)`;
-      const res = await aiCopilotService.suggest(prompt);
+      const res = await aiCopilotService.suggest(prompt, effectiveProjectId);
       const sugg = res.data?.suggestions;
       const text = typeof sugg === 'string' ? sugg : sugg?.options?.[0] || sugg?.text || JSON.stringify(sugg, null, 2);
       setSignalExplanation(text);

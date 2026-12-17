@@ -11,6 +11,11 @@ import {
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
 import { parseListQuery, parseRunOptions } from './qualification.dto';
+import {
+  parseReviewDecisionBody,
+  parseReviewQueueQuery,
+} from './qualification-review.dto';
+import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
 
 /**
@@ -24,6 +29,7 @@ import { QualificationService } from './qualification.service';
 export class QualificationController {
   constructor(
     private readonly qualification: QualificationService,
+    private readonly review: QualificationReviewService,
     private readonly orgAccess: OrgAccessService,
   ) {}
 
@@ -54,6 +60,58 @@ export class QualificationController {
   ) {
     await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
     return this.qualification.runProject(projectId, parseRunOptions(body));
+  }
+
+  /** File de validation humaine : décisions automatiques REVIEW courantes. */
+  @Get('qualifications/review')
+  async reviewQueue(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query() query: Record<string, unknown>,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.review.listReviewQueue(projectId, parseReviewQueueQuery(query));
+  }
+
+  /** Détail d'un document à examiner (texte, motifs, périmètre, historique). */
+  @Get('qualifications/review/:qualificationId')
+  async reviewDetail(
+    @Param('projectId') projectId: string,
+    @Param('qualificationId') qualificationId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.review.getReviewDetail(projectId, qualificationId);
+  }
+
+  /** Décision humaine : approuver un document REVIEW pour l'analyse. */
+  @Post('qualifications/:qualificationId/approve')
+  async approveReview(
+    @Param('projectId') projectId: string,
+    @Param('qualificationId') qualificationId: string,
+    @Request() req: any,
+    @Body() body: Record<string, unknown>,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.review.decide(projectId, qualificationId, req.user.userId, {
+      decision: 'APPROVED',
+      ...parseReviewDecisionBody(body),
+    });
+  }
+
+  /** Décision humaine : refuser un document REVIEW (motif obligatoire). */
+  @Post('qualifications/:qualificationId/reject')
+  async rejectReview(
+    @Param('projectId') projectId: string,
+    @Param('qualificationId') qualificationId: string,
+    @Request() req: any,
+    @Body() body: Record<string, unknown>,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.review.decide(projectId, qualificationId, req.user.userId, {
+      decision: 'REJECTED',
+      ...parseReviewDecisionBody(body),
+    });
   }
 
   /** Détail d'une décision + historique du document. */

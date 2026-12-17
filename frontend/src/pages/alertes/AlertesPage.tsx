@@ -94,6 +94,11 @@ export default function AlertesPage() {
                         style={{ background: type.bg, color: type.color, border: `1px solid ${type.border}` }}>
                         {type.label}
                       </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full"
+                        style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}
+                        title="Ces alertes reposent sur des indicateurs documentaires, pas sur les évaluations QCV validées.">
+                        Indicateur non QCV
+                      </span>
                       {alert.project?.nom && (
                         <Link to={`/projects/${alert.projectId}`}
                           className="text-[10px] font-medium hover:underline"

@@ -1,6 +1,16 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Controller,
+  HttpException,
+  Post,
+  Body,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
+import { OrgAccessService } from '../common/org-access.service';
 import { AiCopilotService } from './ai-copilot.service';
 
 @Controller('ai-copilot')
@@ -8,23 +18,80 @@ export class AiCopilotController {
   constructor(
     private readonly service: AiCopilotService,
     private readonly llm: LlmProviderService,
+    private readonly orgAccess: OrgAccessService,
   ) {}
+
+  /**
+   * P0.4 — si la requête cible un projet, vérifier l'accès de l'utilisateur
+   * (propriétaire ou membre actif de l'organisation). Aucun identifiant de
+   * projet fourni par le client n'est accepté sans contrôle.
+   */
+  private async assertProjectAccess(
+    projectId: string | undefined,
+    req: any,
+  ): Promise<void> {
+    if (!projectId) return;
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+  }
+
+  /** Valide que la sortie LLM est un objet JSON exploitable. */
+  private validateLlmObject(raw: string): Record<string, any> {
+    const parsed = this.llm.parseJsonResponse(raw);
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed)
+    ) {
+      throw new BadGatewayException('Réponse invalide du LLM');
+    }
+    return parsed as Record<string, any>;
+  }
 
   @Post('suggest')
   @UseGuards(JwtAuthGuard)
-  async suggest(@Body() body: { prompt: string }) {
+  async suggest(
+    @Body() body: { prompt: string; projectId?: string },
+    @Request() req: any,
+  ) {
+    await this.assertProjectAccess(body?.projectId, req);
+    if (!body?.prompt || typeof body.prompt !== 'string') {
+      throw new BadRequestException('Le champ prompt est requis');
+    }
     try {
       const raw = await this.service.generate(body.prompt);
-      const parsed = this.llm.parseJsonResponse(raw);
-      return { suggestions: parsed || { options: [raw] } };
+      const parsed = this.validateLlmObject(raw);
+      if (parsed.options !== undefined) {
+        if (
+          !Array.isArray(parsed.options) ||
+          parsed.options.some((o: unknown) => typeof o !== 'string')
+        ) {
+          throw new BadGatewayException('Réponse invalide du LLM');
+        }
+        return { suggestions: { options: parsed.options } };
+      }
+      if (typeof parsed.raw === 'string') {
+        return { suggestions: { raw: parsed.raw } };
+      }
+      throw new BadGatewayException('Réponse invalide du LLM');
     } catch (e) {
-      return { error: 'Service IA momentanément indisponible', suggestions: { options: [] } };
+      if (e instanceof HttpException) throw e;
+      throw new BadGatewayException('Service IA momentanément indisponible');
     }
   }
 
   @Post('refine')
   @UseGuards(JwtAuthGuard)
-  async refine(@Body() body: { hypotheses: string[]; questions: string[] }) {
+  async refine(
+    @Body() body: { hypotheses: string[]; questions: string[]; projectId?: string },
+    @Request() req: any,
+  ) {
+    await this.assertProjectAccess(body?.projectId, req);
+    if (
+      !Array.isArray(body?.hypotheses) ||
+      !Array.isArray(body?.questions)
+    ) {
+      throw new BadRequestException('hypotheses et questions doivent être des tableaux');
+    }
     const systemPrompt = `Tu es un expert en intelligence économique et en veille stratégique.
 
 Ta mission est de CORRIGER et AMÉLIORER les hypothèses et questions de recherche générées ou saisies par l'utilisateur.
@@ -79,18 +146,56 @@ Retourne uniquement le JSON demandé sans texte supplémentaire.`;
     try {
       raw = await this.service.generate(`${systemPrompt}\n\n${userPrompt}`);
     } catch {
-      return { hypotheses_corrigees: [], questions_corrigees: [] };
+      throw new BadGatewayException('Service IA momentanément indisponible');
     }
-    const parsed = this.llm.parseJsonResponse(raw);
+    const parsed = this.validateLlmObject(raw);
+    const readStringList = (value: unknown, field: string): string[] => {
+      if (value === undefined) return [];
+      if (
+        !Array.isArray(value) ||
+        value.some((v) => typeof v !== 'string')
+      ) {
+        throw new BadGatewayException(
+          `Réponse invalide du LLM (${field})`,
+        );
+      }
+      return value as string[];
+    };
     return {
-      hypotheses_corrigees: parsed?.hypotheses_corrigees || [],
-      questions_corrigees: parsed?.questions_corrigees || [],
+      hypotheses_corrigees: readStringList(
+        parsed.hypotheses_corrigees,
+        'hypotheses_corrigees',
+      ),
+      questions_corrigees: readStringList(
+        parsed.questions_corrigees,
+        'questions_corrigees',
+      ),
     };
   }
 
   @Post('project')
   @UseGuards(JwtAuthGuard)
-  async project(@Body() body: { mode: string; description?: string; project?: any; instruction?: string }) {
+  async project(
+    @Body()
+    body: {
+      mode: string;
+      description?: string;
+      project?: any;
+      projectId?: string;
+      instruction?: string;
+    },
+    @Request() req: any,
+  ) {
+    if (!['generate', 'correct', 'chat'].includes(body?.mode)) {
+      throw new BadRequestException('Mode de copilote invalide');
+    }
+    const projectId =
+      body?.projectId ||
+      (body?.project && typeof body.project.id === 'string'
+        ? body.project.id
+        : undefined);
+    await this.assertProjectAccess(projectId, req);
+
     let systemPrompt = '';
 
     if (body.mode === 'generate') {
@@ -231,19 +336,18 @@ Questions: ${(body.project.plans || []).map((p: any) => p.question).join(', ')}`
 
     try {
       const raw = await this.service.generate(`${systemPrompt}\n\n${userPrompt}`);
-      const parsed = this.llm.parseJsonResponse(raw);
-      if (parsed) return parsed;
-      return {
-        error: 'Réponse invalide du LLM',
-        raw: raw.substring(0, 2000),
-      };
+      const parsed = this.validateLlmObject(raw);
+      if (body.mode === 'generate') {
+        if (typeof parsed.project_name !== 'string' || !parsed.project_name.trim()) {
+          throw new BadGatewayException(
+            'Réponse invalide du LLM (projet incomplet)',
+          );
+        }
+      }
+      return parsed;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return {
-        error: `Service IA momentanément indisponible. Veuillez réessayer dans quelques instants.`,
-        details: msg,
-        raw: '',
-      };
+      if (e instanceof HttpException) throw e;
+      throw new BadGatewayException('Service IA momentanément indisponible');
     }
   }
 }

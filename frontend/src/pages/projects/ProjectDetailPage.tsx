@@ -424,6 +424,13 @@ export default function ProjectDetailPage() {
                   Qualification
                 </Link>
                 <Link
+                  to={`/projects/${id}/review`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('rgba(251,191,36,0.1)', '#fbbf24', 'rgba(251,191,36,0.25)')}
+                >
+                  Documents à examiner
+                </Link>
+                <Link
                   to={`/projects/${id}/qualification-config`}
                   className={headerBtnClass}
                   style={headerBtnStyle('#161b27', '#9ca3af')}
