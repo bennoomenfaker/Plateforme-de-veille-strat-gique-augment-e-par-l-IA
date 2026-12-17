@@ -45,6 +45,9 @@ jobs:
       - name: TypeScript build
         run: npm run build
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
       - name: Unit tests
         # Note : un échec préexistant connu (scheduler.service.spec.ts, DI PrismaService)
         # peut faire échouer cette étape. À traiter séparément, pas en masquant le test.
