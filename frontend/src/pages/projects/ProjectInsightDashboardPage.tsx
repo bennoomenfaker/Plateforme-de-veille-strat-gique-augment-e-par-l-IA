@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
 import EvidenceTagPanel from '../../components/EvidenceTagPanel';
+import StrategicInsightsPanel from '../../components/StrategicInsightsPanel';
 import api, { aiEnrichmentService, processingService, reportsService, evidenceService } from '../../services/api';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
 import { formatQcv, qcvLabel } from '../../utils/qcv';
@@ -27,7 +28,7 @@ const TOOLTIP_STYLE = {
 
 export default function ProjectInsightDashboardPage() {
   const { id: projectId } = useParams<{ id: string }>();
-  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'synthese'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'strategic' | 'synthese'>('overview');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [minScore, setMinScore] = useState(0);
   const [exporting, setExporting] = useState<'view' | 'download' | null>(null);
@@ -308,6 +309,7 @@ export default function ProjectInsightDashboardPage() {
             { key: 'hypotheses', label: 'Hypothèses'       },
             { key: 'feed',       label: "Flux d'insights"  },
             { key: 'evidence',   label: 'Preuves'          },
+            { key: 'strategic',  label: 'Synthèse stratégique' },
             { key: 'synthese',   label: 'Synthèse & jobs'  },
           ].map(tab => (
             <button key={tab.key}
@@ -320,6 +322,11 @@ export default function ProjectInsightDashboardPage() {
             </button>
           ))}
         </div>
+
+        {/* ════ TAB: SYNTHÈSE STRATÉGIQUE ════ */}
+        {activeTab === 'strategic' && projectId && (
+          <StrategicInsightsPanel key={projectId} projectId={projectId} />
+        )}
 
         {/* ════ TAB: VUE GÉNÉRALE ════ */}
         {activeTab === 'overview' && (

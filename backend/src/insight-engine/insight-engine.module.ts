@@ -7,6 +7,7 @@ import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
 import { HypothesisInsightService } from './hypothesis-insight.service';
+import { StrategicInsightService } from './strategic-insight.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
@@ -24,7 +25,13 @@ import { PrismaService } from '../prisma/prisma.service';
     WeakSignalService,
     AnomalyDetectionService,
     HypothesisInsightService,
+    StrategicInsightService,
   ],
-  exports: [InsightGeneratorService, TrendDetectionService, WeakSignalService],
+  exports: [
+    InsightGeneratorService,
+    TrendDetectionService,
+    WeakSignalService,
+    StrategicInsightService,
+  ],
 })
 export class InsightEngineModule {}

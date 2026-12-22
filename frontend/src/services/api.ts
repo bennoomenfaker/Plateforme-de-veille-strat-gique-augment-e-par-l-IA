@@ -651,6 +651,15 @@ export const insightService = {
   detectWeakSignals: (projectId: string) => api.post(`/insight-engine/weak-signals/detect/${projectId}`),
   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
   detectAnomalies: (projectId: string) => api.post(`/insight-engine/anomalies/detect/${projectId}`),
+  // Persistance stratégique (Insight → Evidence → HypothesisEvaluation)
+  generateStrategic: (projectId: string) =>
+    api.post(`/insight-engine/strategic/generate/${projectId}`),
+  getStrategicInsights: (
+    projectId: string,
+    params: { category?: string; status?: string; page?: number; limit?: number } = {},
+  ) => api.get(`/insight-engine/strategic/${projectId}`, { params }),
+  getStrategicInsight: (projectId: string, insightId: string) =>
+    api.get(`/insight-engine/strategic/${projectId}/${insightId}`),
 };
 
 // --- 16. FOLDERS ---

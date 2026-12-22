@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { InsightGeneratorService } from './insight-generator.service';
+import { StrategicInsightService } from './strategic-insight.service';
 import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
@@ -20,6 +21,7 @@ import { OrgAccessService } from '../common/org-access.service';
 export class InsightEngineController {
   constructor(
     private readonly insightGenerator: InsightGeneratorService,
+    private readonly strategicInsight: StrategicInsightService,
     private readonly trendDetection: TrendDetectionService,
     private readonly weakSignal: WeakSignalService,
     private readonly anomalyDetection: AnomalyDetectionService,
@@ -68,6 +70,47 @@ export class InsightEngineController {
     const projectId = await this.insightGenerator.getInsightProjectId(id);
     await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
     return this.insightGenerator.dismissInsight(id);
+  }
+
+  /** Persiste les insights stratégiques (4 catégories) depuis les enrichissements validés. */
+  @Post('strategic/generate/:projectId')
+  async generateStrategic(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.generateForProject(projectId, req.user.userId);
+  }
+
+  /** Liste paginée des insights stratégiques persistés, filtrable par catégorie/statut. */
+  @Get('strategic/:projectId')
+  async getStrategicInsights(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('category') category?: string,
+    @Query('status') status?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    return this.strategicInsight.listStrategic(projectId, req.user.userId, {
+      category,
+      status,
+      page: parseInt(page, 10),
+      limit: parseInt(limit, 10),
+    });
+  }
+
+  /** Détail d'un insight stratégique avec ses preuves et évaluations d'hypothèses. */
+  @Get('strategic/:projectId/:insightId')
+  async getStrategicInsight(
+    @Param('projectId') projectId: string,
+    @Param('insightId') insightId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.getStrategicDetail(
+      projectId,
+      insightId,
+      req.user.userId,
+    );
   }
 
   @Post('trends/detect/:projectId')

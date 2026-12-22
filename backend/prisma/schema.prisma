@@ -210,6 +210,7 @@ model Project {
   informationTags InformationTag[]
   craapEvaluations CraapEvaluation[]
   craapEvaluationReviews CraapEvaluationReview[]
+  insights      Insight[]
 }
 
 model ProjectObjective {
@@ -767,6 +768,7 @@ model Evidence {
   page_number     Int?
 
   information_tags InformationTag[]
+  insightEvidenceLinks InsightEvidence[]
 
   @@unique([enriched_item_id, analysis_version, quote_hash])
   // FK composite cible : garantit en base que l'étiquette et la preuve
@@ -1033,6 +1035,19 @@ model TrendPoint {
   @@index([project_id, date])
 }
 
+enum StrategicCategory {
+  OPPORTUNITY
+  THREAT
+  RISK
+  ADVANTAGE
+}
+
+enum InsightStatus {
+  PROPOSED
+  VALIDATED
+  REJECTED
+}
+
 model Insight {
   id             String   @id @default(uuid())
   project_id     String
@@ -1047,8 +1062,53 @@ model Insight {
   created_at     DateTime @default(now())
   updated_at     DateTime @updatedAt
 
+  // Persistance stratégique (additif, nullable pour les insights génériques).
+  category                StrategicCategory?
+  status                  InsightStatus?
+  origin                  String?
+  source_enriched_item_id String?
+  analysis_version        Int?
+  dedup_key               String?
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  evidenceLinks             InsightEvidence[]
+  hypothesisEvaluationLinks InsightHypothesisEvaluation[]
+
+  @@unique([project_id, id])
+  @@unique([project_id, dedup_key])
   @@index([project_id, type])
+  @@index([project_id, category, status])
   @@index([project_id, created_at])
+}
+
+/// Lien N-N entre un insight stratégique et ses preuves (même projet garanti
+/// par les clés étrangères composites).
+model InsightEvidence {
+  insight_id  String
+  evidence_id String
+  project_id  String
+  created_at  DateTime @default(now())
+
+  insight  Insight  @relation(fields: [project_id, insight_id], references: [project_id, id], onDelete: Cascade)
+  evidence Evidence @relation(fields: [project_id, evidence_id], references: [project_id, id], onDelete: Restrict)
+
+  @@id([insight_id, evidence_id])
+  @@index([project_id, evidence_id])
+}
+
+/// Lien N-N entre un insight stratégique et les évaluations d'hypothèses QCV
+/// du même projet (aucune fusion de scores).
+model InsightHypothesisEvaluation {
+  insight_id               String
+  hypothesis_evaluation_id String
+  project_id               String
+  created_at               DateTime @default(now())
+
+  insight    Insight              @relation(fields: [project_id, insight_id], references: [project_id, id], onDelete: Cascade)
+  evaluation HypothesisEvaluation @relation(fields: [project_id, hypothesis_evaluation_id], references: [project_id, id], onDelete: Restrict)
+
+  @@id([insight_id, hypothesis_evaluation_id])
+  @@index([project_id, hypothesis_evaluation_id])
 }
 
 model HypothesisEvaluation {
@@ -1086,7 +1146,10 @@ model HypothesisEvaluation {
   created_at     DateTime         @default(now())
   updated_at     DateTime         @updatedAt
 
+  insightLinks InsightHypothesisEvaluation[]
+
   @@unique([hypothesis_id])
+  @@unique([project_id, id])
   @@index([project_id])
 }
 

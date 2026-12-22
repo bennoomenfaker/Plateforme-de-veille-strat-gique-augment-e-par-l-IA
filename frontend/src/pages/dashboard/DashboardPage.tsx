@@ -1051,6 +1051,7 @@ function InsightsFeedWidget({ insights, anomalies }: { insights: any[]; anomalie
     COMPETITOR: { label: 'Concurrentiel', color: '#f59e0b' },
     HYPOTHESIS: { label: 'Hypothèse', color: '#a78bfa' },
     WEAK_SIGNAL: { label: 'Signal faible', color: '#22d3ee' },
+    STRATEGIC: { label: 'Stratégique', color: '#f59e0b' },
   };
 
   const allItems = [
