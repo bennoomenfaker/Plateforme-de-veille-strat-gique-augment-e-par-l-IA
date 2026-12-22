@@ -4,6 +4,9 @@ import { getJwtSecret } from '../auth/jwt-secret';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectConfigurationController } from './configuration/project-configuration.controller';
 import { ProjectConfigurationService } from './configuration/project-configuration.service';
+import { CraapController } from './craap/craap.controller';
+import { CraapService } from './craap/craap.service';
+import { CraapSignalsService } from './craap/craap.signals.service';
 import { QualificationController } from './qualification.controller';
 import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
@@ -30,12 +33,15 @@ import { TaggingService } from './tagging/tagging.service';
     QualificationController,
     TaggingController,
     ProjectConfigurationController,
+    CraapController,
   ],
   providers: [
     QualificationService,
     QualificationReviewService,
     TaggingService,
     ProjectConfigurationService,
+    CraapService,
+    CraapSignalsService,
     PrismaService,
   ],
   exports: [
@@ -43,6 +49,8 @@ import { TaggingService } from './tagging/tagging.service';
     QualificationReviewService,
     TaggingService,
     ProjectConfigurationService,
+    CraapService,
+    CraapSignalsService,
   ],
 })
 export class QualificationModule {}

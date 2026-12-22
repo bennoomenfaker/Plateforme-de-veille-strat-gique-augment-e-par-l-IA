@@ -14,6 +14,8 @@ import ProjectProcessedItemsPage from './pages/projects/ProjectProcessedItemsPag
 import ProjectQualificationsPage from './pages/projects/ProjectQualificationsPage';
 import ProjectReviewPage from './pages/projects/ProjectReviewPage';
 import ProjectQualificationConfigPage from './pages/projects/ProjectQualificationConfigPage';
+import ProjectCraapPage from './pages/projects/ProjectCraapPage';
+import ProjectCraapDetailPage from './pages/projects/ProjectCraapDetailPage';
 import ProjectNoisePage from './pages/projects/ProjectNoisePage';
 import ProjectSourceReliabilityPage from './pages/projects/ProjectSourceReliabilityPage';
 import ProjectTagDefinitionsPage from './pages/projects/ProjectTagDefinitionsPage';
@@ -88,6 +90,10 @@ export default function App() {
         <Route path="/projects/:id/qualifications" element={<PrivateRoute><ProjectQualificationsPage /></PrivateRoute>} />
         <Route path="/projects/:id/review" element={<PrivateRoute><ProjectReviewPage /></PrivateRoute>} />
         <Route path="/projects/:id/qualification-config" element={<PrivateRoute><ProjectQualificationConfigPage /></PrivateRoute>} />
+
+        {/* CRAAP V1 — frontend branché sur l'API réelle (Lot F) */}
+        <Route path="/projects/:id/craap" element={<PrivateRoute><ProjectCraapPage /></PrivateRoute>} />
+        <Route path="/projects/:id/craap/evaluations/:evaluationId" element={<PrivateRoute><ProjectCraapDetailPage /></PrivateRoute>} />
 
         {/* P7 / P8 — bruit et fiabilité des sources */}
         <Route path="/projects/:id/noise" element={<PrivateRoute><ProjectNoisePage /></PrivateRoute>} />

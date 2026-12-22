@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
+import CraapDocumentPanel from '../../components/craap/CraapDocumentPanel';
 import { processingService } from '../../services/api';
+import { craapService, describeCraapError } from '../../services/craapService';
 
 const LANG_FLAGS: Record<string, string> = {
   fr: '🇫🇷', en: '🇬🇧', ar: '🇹🇳',
@@ -43,6 +45,19 @@ export default function ProjectProcessedItemsPage() {
         .getByProject(projectId!, page, limit, langFilter || undefined, typeFilter || undefined)
         .then(r => r.data),
     enabled: !!projectId,
+  });
+
+  // Premier consommateur CRAAP : évaluations du document ouvert (lecture seule).
+  const {
+    data: craapEvaluations,
+    isLoading: craapLoading,
+    error: craapError,
+    refetch: refetchCraap,
+  } = useQuery({
+    queryKey: ['craap-document', projectId, selectedItem?.id],
+    queryFn: () =>
+      craapService.listDocumentEvaluations(projectId!, selectedItem!.id),
+    enabled: !!projectId && !!selectedItem?.id,
   });
 
   // Mutation : lancer le processing
@@ -340,6 +355,18 @@ export default function ProjectProcessedItemsPage() {
                 {selectedItem.content_clean || selectedItem.content_excerpt || 'Aucun contenu'}
               </p>
             </div>
+
+            {projectId && (
+              <CraapDocumentPanel
+                evaluations={craapEvaluations ?? []}
+                isLoading={craapLoading}
+                errorMessage={
+                  craapError ? describeCraapError(craapError).message : null
+                }
+                onRetry={() => refetchCraap()}
+                projectId={projectId}
+              />
+            )}
 
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs" style={{ color: '#6b7280' }}>
               <div>Source : {selectedItem.source_name || '—'}</div>

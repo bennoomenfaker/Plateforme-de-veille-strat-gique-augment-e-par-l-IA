@@ -452,6 +452,13 @@ export default function ProjectDetailPage() {
                   Fiabilité des sources
                 </Link>
                 <Link
+                  to={`/projects/${id}/craap`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  CRAAP
+                </Link>
+                <Link
                   to={`/projects/${id}/enriched`}
                   className={headerBtnClass}
                   style={headerBtnStyle('#161b27', '#9ca3af')}

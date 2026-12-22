@@ -109,6 +109,8 @@ model User {
   folders             Folder[]
   stakeholders        ProjectStakeholder[]
   qualification_reviews DocumentQualificationReview[]
+  craap_evaluations_created CraapEvaluation[] @relation("CraapEvaluationCreatedBy")
+  craap_evaluation_reviews  CraapEvaluationReview[] @relation("CraapEvaluationReviewer")
 }
 
 model Organisation {
@@ -206,6 +208,8 @@ model Project {
   processedItems ProcessedItem[]
   tagDefinitions ProjectTagDefinition[]
   informationTags InformationTag[]
+  craapEvaluations CraapEvaluation[]
+  craapEvaluationReviews CraapEvaluationReview[]
 }
 
 model ProjectObjective {
@@ -546,6 +550,8 @@ model ProcessedItem {
   @@index([processed_at])
   qualifications DocumentQualification[]
   qualification_reviews DocumentQualificationReview[]
+  craap_evaluations CraapEvaluation[]
+  craap_evaluation_reviews CraapEvaluationReview[]
 }
 
 model ProcessingJob {
@@ -1152,9 +1158,151 @@ model DocumentQualification {
   evaluated_at      DateTime              @default(now())
   created_at        DateTime              @default(now())
 
+  // Cible FK composite CRAAP : garantit qu'une évaluation CRAAP référence une
+  // qualification du même projet et du même document.
+  @@unique([project_id, processed_item_id, id])
   @@index([project_id, processed_item_id, evaluated_at])
   @@index([project_id, decision, evaluated_at])
   @@index([project_id, geo_decision, evaluated_at])
   @@index([supersedes_id])
   reviews DocumentQualificationReview[]
+  craap_evaluations CraapEvaluation[]
+}
+
+// ---------------------------------------------------------------------------
+// CRAAP V1 (Lot 4a-2) — évaluation de crédibilité du contenu documentaire.
+// Additif uniquement. Append-only : aucune mise à jour destructive prévue.
+// Aucune incidence sur QCV, SourceRegistry, ni sur la qualification existante.
+// ---------------------------------------------------------------------------
+
+enum CraapStatus {
+  KNOWN
+  UNKNOWN
+  NOT_APPLICABLE
+}
+
+enum CraapDimensionOrigin {
+  RULE
+  LLM
+  HUMAN
+  MIXED
+}
+
+enum CraapEvaluationOrigin {
+  PROPOSED_RULE
+  PROPOSED_LLM
+  PROPOSED_MIXED
+  HUMAN_CORRECTION
+}
+
+enum CraapReviewAction {
+  VALIDATED
+  REJECTED
+  CORRECTED
+}
+
+/// Évaluation CRAAP d'un document traité (ProcessedItem). Append-only.
+/// Relevance V1 réutilise la qualification documentaire existante (snapshot/référence).
+/// Aucune moyenne/score global.
+model CraapEvaluation {
+  id                   String                @id @default(uuid())
+  project_id           String
+  processed_item_id    String
+  qualification_id     String?
+
+  // Currency
+  currency_status      CraapStatus
+  currency_score       Int?
+  currency_rationale   String                @db.Text
+  currency_origin      CraapDimensionOrigin
+  currency_anchors     Json?
+
+  // Relevance (source: DocumentQualification quand disponible)
+  relevance_status     CraapStatus
+  relevance_score      Int?
+  relevance_rationale  String                @db.Text
+  relevance_origin     CraapDimensionOrigin
+  relevance_anchors    Json?
+
+  // Authority
+  authority_status     CraapStatus
+  authority_score      Int?
+  authority_rationale  String                @db.Text
+  authority_origin     CraapDimensionOrigin
+  authority_anchors    Json?
+
+  // Accuracy
+  accuracy_status      CraapStatus
+  accuracy_score       Int?
+  accuracy_rationale   String                @db.Text
+  accuracy_origin      CraapDimensionOrigin
+  accuracy_anchors     Json?
+
+  // Purpose
+  purpose_status       CraapStatus
+  purpose_score        Int?
+  purpose_rationale    String                @db.Text
+  purpose_origin       CraapDimensionOrigin
+  purpose_anchors      Json?
+
+  unknowns             String[]              @default([])
+  limitations          String[]              @default([])
+
+  origin               CraapEvaluationOrigin
+  input_fingerprint    String
+  ruleset_version      String
+  prompt_version       String?
+  model_used           String?
+  llm_raw_response     Json?
+  /// Snapshot historique fourni par le client — lecture seule depuis C3/N17.
+  config_snapshot      Json?
+  /// Snapshot d'auditabilité versionné construit par le serveur (D19b).
+  config_snapshot_v2   Json?
+  created_by_user_id   String?
+  created_at           DateTime              @default(now())
+
+  project              Project               @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  processed_item       ProcessedItem         @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Restrict)
+  // FK composite : la qualification doit appartenir au même projet/document.
+  qualification        DocumentQualification? @relation(fields: [project_id, processed_item_id, qualification_id], references: [project_id, processed_item_id, id], onDelete: Restrict, map: "CraapEvaluation_project_item_qualification_fkey")
+  created_by_user      User?                 @relation("CraapEvaluationCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  reviews              CraapEvaluationReview[] @relation("CraapEvaluationReviewed")
+  corrected_from_reviews CraapEvaluationReview[] @relation("CraapEvaluationCorrected")
+
+  // Cible FK composite reviews : garantit qu'une review référence une évaluation du même projet/document.
+  @@unique([project_id, processed_item_id, id])
+  @@index([project_id, processed_item_id, created_at])
+  @@index([project_id, created_at])
+  @@index([qualification_id])
+  @@index([created_by_user_id])
+  @@unique([project_id, processed_item_id, input_fingerprint], map: "CraapEvaluation_project_item_fingerprint_key")
+}
+
+/// Action humaine sur une évaluation CRAAP. Append-only.
+/// CORRECTED référence l'évaluation source et la nouvelle évaluation corrigée.
+model CraapEvaluationReview {
+  id                      String            @id @default(uuid())
+  project_id              String
+  processed_item_id       String
+  craap_evaluation_id     String
+  action                  CraapReviewAction
+  reviewer_user_id        String
+  comment                 String?           @db.Text
+  idempotency_key         String
+  corrected_evaluation_id String?
+  created_at              DateTime          @default(now())
+
+  project                 Project           @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  processed_item          ProcessedItem     @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Restrict)
+  // FK composite : l'évaluation reviewée doit appartenir au même projet/document.
+  evaluation              CraapEvaluation   @relation("CraapEvaluationReviewed", fields: [project_id, processed_item_id, craap_evaluation_id], references: [project_id, processed_item_id, id], onDelete: Restrict, map: "CraapEvaluationReview_project_item_evaluation_fkey")
+  // FK composite : l'évaluation corrigée doit appartenir au même projet/document.
+  corrected_evaluation    CraapEvaluation?  @relation("CraapEvaluationCorrected", fields: [project_id, processed_item_id, corrected_evaluation_id], references: [project_id, processed_item_id, id], onDelete: Restrict, map: "CraapEvaluationReview_project_item_corrected_eval_fkey")
+  reviewer                User              @relation("CraapEvaluationReviewer", fields: [reviewer_user_id], references: [id], onDelete: Restrict)
+
+  @@index([project_id, processed_item_id, created_at])
+  @@index([project_id, craap_evaluation_id, created_at], map: "CraapEvaluationReview_project_evaluation_created_at_idx")
+  @@index([reviewer_user_id])
+  @@index([corrected_evaluation_id])
+  @@unique([craap_evaluation_id, reviewer_user_id, action, idempotency_key], map: "CraapEvaluationReview_eval_reviewer_action_idempotency_key")
 }

@@ -1,0 +1,299 @@
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import Layout from '../../components/layout/Layout';
+import CraapStateBadge from '../../components/craap/CraapStateBadge';
+import {
+  CraapEmptyState,
+  CraapErrorState,
+  CraapLoadingState,
+} from '../../components/craap/CraapStates';
+import { craapService, describeCraapError } from '../../services/craapService';
+import type {
+  CraapEffectiveStateValue,
+  CraapListFilters,
+  CraapMonitoringTypeValue,
+} from '../../types/craap';
+import {
+  CRAAP_EFFECTIVE_STATES,
+  CRAAP_MONITORING_TYPES,
+  CRAAP_MONITORING_TYPE_LABEL,
+  CRAAP_STATE_LABEL,
+  formatCraapDate,
+} from '../../utils/craap';
+
+const cardStyle: React.CSSProperties = {
+  background: '#161b27',
+  border: '1px solid #1e2535',
+  borderRadius: '1rem',
+  padding: '1.25rem',
+};
+
+const SELECT_STYLE: React.CSSProperties = {
+  background: '#0f1117',
+  color: '#9ca3af',
+  border: '1px solid #1e2535',
+};
+
+const PAGE_LIMIT = 20;
+
+export default function ProjectCraapPage() {
+  const { id: projectId } = useParams<{ id: string }>();
+  const [stateFilter, setStateFilter] = useState<CraapEffectiveStateValue | ''>('');
+  const [monitoringFilter, setMonitoringFilter] = useState<CraapMonitoringTypeValue | ''>('');
+  const [page, setPage] = useState(1);
+
+  const filters: CraapListFilters = useMemo(
+    () => ({
+      state: stateFilter || undefined,
+      monitoringType: monitoringFilter || undefined,
+    }),
+    [stateFilter, monitoringFilter],
+  );
+
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ['craap-evaluations', projectId, filters, page],
+    queryFn: () =>
+      craapService.listEvaluations(projectId ?? '', filters, page, PAGE_LIMIT),
+    enabled: !!projectId,
+  });
+
+  const rows = useMemo(() => data?.data ?? [], [data]);
+  const hasFilters = !!stateFilter || !!monitoringFilter;
+  const errorInfo = isError ? describeCraapError(error) : null;
+
+  // Compteurs serveur : calculés sur tous les documents évalués du projet,
+  // jamais sur la seule page courante.
+  const stateCounts: Record<CraapEffectiveStateValue, number> = data?.counts ?? {
+    NO_REVIEWS: 0,
+    VALIDATED: 0,
+    REJECTED: 0,
+    CORRECTED: 0,
+  };
+  const total = data?.total ?? 0;
+  const totalPages = data?.totalPages ?? 0;
+
+  return (
+    <Layout>
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
+        <div
+          className="flex items-center gap-2 mb-6 text-xs"
+          style={{ color: '#6b7280' }}
+        >
+          <Link to="/projects" className="hover:text-white transition">
+            Projets
+          </Link>
+          <span>/</span>
+          <Link to={`/projects/${projectId}`} className="hover:text-white transition">
+            Projet
+          </Link>
+          <span>/</span>
+          <span style={{ color: '#e5e7eb' }}>CRAAP</span>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-white">Évaluations CRAAP</h1>
+            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+              Cinq dimensions (Currency, Relevance, Authority, Accuracy, Purpose).
+              Aucun score CRAAP global n’est calculé.
+            </p>
+          </div>
+        </div>
+
+        {/* Compteurs par état effectif */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          {CRAAP_EFFECTIVE_STATES.map((state) => (
+            <div key={state} style={cardStyle}>
+              <p className="text-xs mb-2" style={{ color: '#6b7280' }}>
+                {CRAAP_STATE_LABEL[state]}
+              </p>
+              <CraapStateBadge state={state} />
+              <p className="text-2xl font-bold text-white mt-2">
+                {stateCounts[state]}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Filtres */}
+        <div style={{ ...cardStyle, marginBottom: '1.5rem' }}>
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="text-[11px]" style={{ color: '#9ca3af' }}>
+              État effectif
+              <select
+                value={stateFilter}
+                onChange={(event) => {
+                  setStateFilter(event.target.value as CraapEffectiveStateValue | '');
+                  setPage(1);
+                }}
+                className="block mt-1 text-xs px-3 py-1.5 rounded-xl"
+                style={SELECT_STYLE}
+                data-testid="craap-filter-state"
+              >
+                <option value="">Tous les états</option>
+                {CRAAP_EFFECTIVE_STATES.map((state) => (
+                  <option key={state} value={state}>
+                    {CRAAP_STATE_LABEL[state]} ({state})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-[11px]" style={{ color: '#9ca3af' }}>
+              Type de veille
+              <select
+                value={monitoringFilter}
+                onChange={(event) => {
+                  setMonitoringFilter(event.target.value as CraapMonitoringTypeValue | '');
+                  setPage(1);
+                }}
+                className="block mt-1 text-xs px-3 py-1.5 rounded-xl"
+                style={SELECT_STYLE}
+                data-testid="craap-filter-monitoring"
+              >
+                <option value="">Tous les types</option>
+                {CRAAP_MONITORING_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {CRAAP_MONITORING_TYPE_LABEL[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStateFilter('');
+                  setMonitoringFilter('');
+                  setPage(1);
+                }}
+                className="text-xs px-2 py-1.5"
+                style={{ color: '#6b7280' }}
+              >
+                Réinitialiser
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] mt-3" style={{ color: '#4b5568' }}>
+            Seuls les documents ayant une évaluation CRAAP apparaissent. Les
+            compteurs portent sur tous les documents évalués du projet.
+          </p>
+        </div>
+
+        {isLoading ? (
+          <CraapLoadingState />
+        ) : isError ? (
+          <CraapErrorState
+            message={errorInfo?.message ?? 'Impossible de charger les évaluations CRAAP.'}
+            onRetry={() => refetch()}
+          />
+        ) : rows.length === 0 ? (
+          <CraapEmptyState
+            title={
+              hasFilters
+                ? 'Aucun document ne correspond aux filtres'
+                : 'Aucune évaluation CRAAP'
+            }
+            description={
+              hasFilters
+                ? 'Modifiez ou réinitialisez les filtres.'
+                : 'Aucun document évalué pour le moment.'
+            }
+          />
+        ) : (
+          <div
+            className="rounded-2xl overflow-hidden"
+            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+            data-testid="craap-list"
+          >
+            <div
+              className="hidden md:grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
+              style={{
+                gridTemplateColumns: '2fr 1fr 1fr 120px 130px',
+                color: '#4b5568',
+                borderBottom: '1px solid #1e2535',
+                background: '#0f1117',
+              }}
+            >
+              <span>Document</span>
+              <span>Type de veille</span>
+              <span>Publié le</span>
+              <span>État effectif</span>
+              <span>Dernière évaluation</span>
+            </div>
+
+            {rows.map((row) => (
+              <Link
+                key={row.id}
+                to={`/projects/${projectId}/craap/evaluations/${row.evaluationId}`}
+                className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_120px_130px] gap-2 px-5 py-4 items-center hover:bg-white/5 transition"
+                style={{ borderBottom: '1px solid #1e2535' }}
+                data-testid={`craap-row-${row.id}`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white leading-snug mb-0.5">
+                    {row.title}
+                  </p>
+                  <p className="text-xs" style={{ color: '#6b7280' }}>
+                    {row.sourceName}
+                  </p>
+                </div>
+                <div className="text-xs" style={{ color: '#9ca3af' }}>
+                  {CRAAP_MONITORING_TYPE_LABEL[row.monitoringType] ??
+                    row.monitoringType}
+                </div>
+                <div className="text-xs" style={{ color: '#9ca3af' }}>
+                  {formatCraapDate(row.publishedAt)}
+                </div>
+                <div>
+                  <CraapStateBadge state={row.effectiveState} />
+                </div>
+                <div className="text-xs" style={{ color: '#6b7280' }}>
+                  {formatCraapDate(row.evaluatedAt)}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {/* Pagination serveur : une requête par page, filtres appliqués côté API. */}
+        {!isLoading && !isError && rows.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 mt-4"
+            data-testid="craap-pagination"
+          >
+            <p className="text-xs" style={{ color: '#6b7280' }}>
+              {total} document{total > 1 ? 's' : ''} évalué{total > 1 ? 's' : ''}
+              {hasFilters ? ' (filtres appliqués)' : ''} — page {page} /{' '}
+              {Math.max(totalPages, 1)}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(current - 1, 1))}
+                disabled={page <= 1 || isFetching}
+                className="text-xs px-3 py-1.5 rounded-xl disabled:opacity-40"
+                style={SELECT_STYLE}
+                data-testid="craap-page-prev"
+              >
+                Précédent
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((current) => current + 1)}
+                disabled={page >= totalPages || isFetching}
+                className="text-xs px-3 py-1.5 rounded-xl disabled:opacity-40"
+                style={SELECT_STYLE}
+                data-testid="craap-page-next"
+              >
+                Suivant
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Layout>
+  );
+}
