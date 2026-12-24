@@ -565,4 +565,77 @@ export class StrategicInsightService {
       hypothesis_evaluations: hypothesisEvaluations,
     };
   }
+
+  /**
+   * Validation humaine d'un insight stratégique (PROPOSED / VALIDATED / REJECTED).
+   * Conserve l'historique des décisions dans `metadata.review_history` (aucune
+   * suppression ni écrasement silencieux de la trace d'audit).
+   */
+  async updateStatus(
+    projectId: string,
+    insightId: string,
+    actorUserId: string,
+    status: string,
+    note?: string | null,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, actorUserId);
+
+    if (!INSIGHT_STATUSES.includes(status as InsightStatus)) {
+      throw new BadRequestException(
+        'status doit être PROPOSED, VALIDATED ou REJECTED',
+      );
+    }
+
+    const cleanNote =
+      typeof note === 'string' && note.trim() ? note.trim().slice(0, 1000) : null;
+
+    if (status === 'REJECTED' && !cleanNote) {
+      throw new BadRequestException(
+        'Une justification est requise pour rejeter un insight stratégique',
+      );
+    }
+
+    const insight = await this.prisma.insight.findFirst({
+      where: { id: insightId, project_id: projectId, type: 'STRATEGIC' },
+      select: { id: true, status: true, metadata: true },
+    });
+    if (!insight) {
+      throw new NotFoundException('Insight stratégique introuvable pour ce projet');
+    }
+
+    const existingMeta = asRecord(insight.metadata) ?? {};
+    const existingHistory = Array.isArray(existingMeta.review_history)
+      ? existingMeta.review_history
+      : [];
+    const nowIso = new Date().toISOString();
+    const reviewEntry = {
+      from: insight.status ?? 'PROPOSED',
+      to: status,
+      by: actorUserId,
+      at: nowIso,
+      note: cleanNote,
+    };
+
+    const updated = await this.prisma.insight.update({
+      where: { id: insight.id },
+      data: {
+        status: status as InsightStatus,
+        metadata: {
+          ...existingMeta,
+          last_review: reviewEntry,
+          review_history: [...existingHistory, reviewEntry],
+        } as Prisma.InputJsonValue,
+      },
+      select: {
+        id: true,
+        project_id: true,
+        category: true,
+        status: true,
+        metadata: true,
+        updated_at: true,
+      },
+    });
+
+    return updated;
+  }
 }

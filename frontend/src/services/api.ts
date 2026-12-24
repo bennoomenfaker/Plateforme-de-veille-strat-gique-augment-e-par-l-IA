@@ -660,6 +660,11 @@ export const insightService = {
   ) => api.get(`/insight-engine/strategic/${projectId}`, { params }),
   getStrategicInsight: (projectId: string, insightId: string) =>
     api.get(`/insight-engine/strategic/${projectId}/${insightId}`),
+  updateStrategicStatus: (
+    projectId: string,
+    insightId: string,
+    data: { status: 'PROPOSED' | 'VALIDATED' | 'REJECTED'; note?: string },
+  ) => api.patch(`/insight-engine/strategic/${projectId}/${insightId}/status`, data),
 };
 
 // --- 16. FOLDERS ---

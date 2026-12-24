@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Post,
@@ -110,6 +111,23 @@ export class InsightEngineController {
       projectId,
       insightId,
       req.user.userId,
+    );
+  }
+
+  /** Validation humaine d'un insight stratégique (PROPOSED / VALIDATED / REJECTED). */
+  @Patch('strategic/:projectId/:insightId/status')
+  async updateStrategicStatus(
+    @Param('projectId') projectId: string,
+    @Param('insightId') insightId: string,
+    @Body() body: { status?: string; note?: string },
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.updateStatus(
+      projectId,
+      insightId,
+      req.user.userId,
+      body?.status ?? '',
+      body?.note,
     );
   }
 

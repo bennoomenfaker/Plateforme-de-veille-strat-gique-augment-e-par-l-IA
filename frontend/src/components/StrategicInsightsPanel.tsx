@@ -62,17 +62,44 @@ function CategoryBadge({ category }: { category: string }) {
   );
 }
 
-export function StrategicInsightDetailCard({ detail }: { detail: any }) {
+export function StrategicInsightDetailCard({
+  detail,
+  onStatusChange,
+  isUpdating,
+  reviewError,
+}: {
+  detail: any;
+  onStatusChange?: (status: 'PROPOSED' | 'VALIDATED' | 'REJECTED', note?: string) => void;
+  isUpdating?: boolean;
+  reviewError?: string | null;
+}) {
+  const [note, setNote] = useState('');
   if (!detail?.insight) return null;
   const { insight, evidence, hypothesis_evaluations } = detail;
+  const reviewHistory: any[] = Array.isArray(insight.metadata?.review_history)
+    ? insight.metadata.review_history
+    : [];
+  const lastReview = insight.metadata?.last_review;
+
   return (
     <div className="space-y-4" data-testid="strategic-detail">
       <div className="rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <CategoryBadge category={insight.category} />
           {insight.status && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full"
-              style={{ background: '#1e2535', color: '#9ca3af' }}>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{
+                background: insight.status === 'VALIDATED'
+                  ? 'rgba(16,185,129,0.14)'
+                  : insight.status === 'REJECTED'
+                    ? 'rgba(239,68,68,0.14)'
+                    : '#1e2535',
+                color: insight.status === 'VALIDATED'
+                  ? '#34d399'
+                  : insight.status === 'REJECTED'
+                    ? '#f87171'
+                    : '#9ca3af',
+              }}>
               {STATUS_LABEL[insight.status] ?? insight.status}
             </span>
           )}
@@ -87,6 +114,66 @@ export function StrategicInsightDetailCard({ detail }: { detail: any }) {
         <p className="text-[10px] mt-3" style={{ color: '#4b5568' }}>
           Indicateur qualitatif distinct de la Qualification, du QCV et de CRAAP. Aucun score global.
         </p>
+
+        {onStatusChange && (
+          <div className="mt-4 pt-3 border-t space-y-2" style={{ borderColor: '#1e2535' }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#6b7280' }}>
+              Validation humaine
+            </p>
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              placeholder="Justification (obligatoire pour rejeter, recommandée pour valider)…"
+              className="w-full rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+              style={{ background: '#0f1117', border: '1px solid #1e2535' }}
+              data-testid="strategic-review-note"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={isUpdating || insight.status === 'VALIDATED'}
+                onClick={() => { onStatusChange('VALIDATED', note.trim() || undefined); setNote(''); }}
+                className="text-xs font-semibold px-3 py-1.5 rounded-xl transition disabled:opacity-40"
+                style={{ background: 'rgba(16,185,129,0.16)', color: '#34d399', border: '1px solid rgba(16,185,129,0.35)' }}
+                data-testid="strategic-validate-btn">
+                Valider
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating || insight.status === 'REJECTED'}
+                onClick={() => { onStatusChange('REJECTED', note.trim() || undefined); }}
+                className="text-xs font-semibold px-3 py-1.5 rounded-xl transition disabled:opacity-40"
+                style={{ background: 'rgba(239,68,68,0.16)', color: '#f87171', border: '1px solid rgba(239,68,68,0.35)' }}
+                data-testid="strategic-reject-btn">
+                Rejeter
+              </button>
+              {insight.status !== 'PROPOSED' && (
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={() => { onStatusChange('PROPOSED', note.trim() || undefined); setNote(''); }}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-xl transition disabled:opacity-40"
+                  style={{ background: '#1e2535', color: '#d1d5db' }}
+                  data-testid="strategic-reopen-btn">
+                  Remettre en proposition
+                </button>
+              )}
+            </div>
+            {reviewError && (
+              <p className="text-xs" style={{ color: '#f87171' }} data-testid="strategic-review-error">
+                {reviewError}
+              </p>
+            )}
+            {lastReview && (
+              <p className="text-[10px]" style={{ color: '#6b7280' }}>
+                Dernière décision : {STATUS_LABEL[lastReview.to] ?? lastReview.to} le {formatDate(lastReview.at)}
+                {lastReview.note ? ` — « ${lastReview.note} »` : ''}
+                {reviewHistory.length > 1 ? ` (${reviewHistory.length} transitions enregistrées)` : ''}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}
@@ -163,6 +250,7 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const { data: list, isLoading, isError, refetch } = useQuery({
     queryKey: ['strategic-insights', projectId, category, status, page],
@@ -196,6 +284,21 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
       queryClient.invalidateQueries({ queryKey: ['strategic-insights', projectId] });
     },
     onError: () => setNotice('Échec de la génération des insights stratégiques.'),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (vars: { id: string; status: 'PROPOSED' | 'VALIDATED' | 'REJECTED'; note?: string }) =>
+      insightService.updateStrategicStatus(projectId, vars.id, { status: vars.status, note: vars.note }),
+    onSuccess: (_res, vars) => {
+      setReviewError(null);
+      setNotice(`Statut mis à jour : ${STATUS_LABEL[vars.status] ?? vars.status}.`);
+      queryClient.invalidateQueries({ queryKey: ['strategic-insights', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['strategic-insight-detail', projectId, vars.id] });
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.message;
+      setReviewError(Array.isArray(msg) ? msg.join(', ') : (msg || 'Impossible de mettre à jour le statut.'));
+    },
   });
 
   const rows = list?.data ?? [];
@@ -262,7 +365,7 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
             {rows.map((row: any) => (
-              <button key={row.id} onClick={() => setSelectedId(row.id)}
+              <button key={row.id} onClick={() => { setSelectedId(row.id); setReviewError(null); }}
                 className="w-full text-left rounded-2xl p-4"
                 style={{
                   background: '#161b27',
@@ -312,7 +415,15 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
             ) : detailError ? (
               <p className="text-xs py-6 text-center" style={{ color: '#f87171' }}>Impossible de charger le détail de l’insight.</p>
             ) : (
-              <StrategicInsightDetailCard detail={detail} />
+              <StrategicInsightDetailCard
+                detail={detail}
+                isUpdating={statusMutation.isPending}
+                reviewError={reviewError}
+                onStatusChange={(nextStatus, reviewNote) => {
+                  if (!selectedId) return;
+                  statusMutation.mutate({ id: selectedId, status: nextStatus, note: reviewNote });
+                }}
+              />
             )}
           </div>
         </div>
