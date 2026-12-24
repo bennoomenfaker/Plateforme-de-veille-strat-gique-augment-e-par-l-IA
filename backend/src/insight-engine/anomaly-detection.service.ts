@@ -38,20 +38,21 @@ export class AnomalyDetectionService {
     const baselineStart = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
     const baselineEnd = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    const [currentCount, baselineCount, totalDays] = await Promise.all([
+    const [currentCount, baselineCount, baselineDays] = await Promise.all([
       this.prisma.enrichedItem.count({
         where: { project_id: projectId, enriched_at: { gte: currentStart, lte: now } },
       }),
       this.prisma.enrichedItem.count({
-        where: { project_id: projectId, enriched_at: { gte: baselineStart, lte: baselineEnd } },
+        where: { project_id: projectId, enriched_at: { gte: baselineStart, lt: baselineEnd } },
       }),
       this.prisma.enrichedItem.findMany({
-        where: { project_id: projectId, enriched_at: { gte: baselineStart, lte: now } },
+        where: { project_id: projectId, enriched_at: { gte: baselineStart, lt: baselineEnd } },
         select: { enriched_at: true },
       }),
     ]);
 
-    const uniqueDays = new Set(totalDays.map(d => d.enriched_at.toISOString().slice(0, 10))).size || 1;
+    const uniqueDays = new Set(baselineDays.map(d => d.enriched_at.toISOString().slice(0, 10))).size;
+    if (uniqueDays === 0 || baselineCount === 0) return null;
     const dailyAvg = baselineCount / uniqueDays;
     const currentDaily = currentCount / 7;
 
@@ -83,28 +84,29 @@ export class AnomalyDetectionService {
         select: { sentiment: true },
       }),
       this.prisma.enrichedItem.findMany({
-        where: { project_id: projectId, enriched_at: { gte: previousStart, lte: previousEnd } },
+        where: { project_id: projectId, enriched_at: { gte: previousStart, lt: previousEnd } },
         select: { sentiment: true },
       }),
     ]);
 
+    if (currentItems.length === 0 || previousItems.length === 0) return null;
+
     const calcRatio = (items: { sentiment: string | null }[]) => {
-      const total = items.length || 1;
       const neg = items.filter(i => i.sentiment === 'NEGATIF').length;
-      return neg / total;
+      return neg / items.length;
     };
 
     const currentRatio = calcRatio(currentItems);
     const previousRatio = calcRatio(previousItems);
 
-    if (previousRatio > 0 && Math.abs(currentRatio - previousRatio) > 0.2) {
+    if (Math.abs(currentRatio - previousRatio) > 0.2) {
       const shift = Math.round((currentRatio - previousRatio) * 100);
       return {
         type: 'SENTIMENT_SHIFT',
         title: shift > 0 ? 'Dégradation du sentiment' : 'Amélioration du sentiment',
         description: shift > 0
-          ? `Proportion de contenu négatif en hausse de ${shift} points`
-          : `Proportion de contenu négatif en baisse de ${Math.abs(shift)} points`,
+          ? `Proportion de contenu négatif en hausse de ${shift} points (${Math.round(previousRatio * 100)}% → ${Math.round(currentRatio * 100)}%)`
+          : `Proportion de contenu négatif en baisse de ${Math.abs(shift)} points (${Math.round(previousRatio * 100)}% → ${Math.round(currentRatio * 100)}%)`,
         severity: Math.abs(shift) > 30 ? 'HIGH' : 'MEDIUM',
         metricValue: Math.round(currentRatio * 100),
         baselineValue: Math.round(previousRatio * 100),

@@ -27,80 +27,142 @@ export class TrendDetectionService {
       where: { project_id: projectId, enriched_at: { gte: previousStart, lte: now } },
     });
 
-    const topics: Record<string, { name: string; type: 'TOPIC' | 'ENTITY'; dates: Date[]; sources: Set<string>; items: string[] }> = {};
+    const topics = new Map<
+      string,
+      {
+        name: string;
+        type: 'TOPIC' | 'ENTITY';
+        currentItemIds: Set<string>;
+        currentProcessedIds: Set<string>;
+        previousItemIds: Set<string>;
+      }
+    >();
+
+    const track = (
+      name: string,
+      type: 'TOPIC' | 'ENTITY',
+      isCurrent: boolean,
+      itemId: string,
+      processedId: string,
+    ) => {
+      const normalized = typeof name === 'string' ? name.trim() : '';
+      if (!normalized) return;
+      const key = `${type}:${normalized}`;
+      let entry = topics.get(key);
+      if (!entry) {
+        entry = {
+          name: normalized,
+          type,
+          currentItemIds: new Set(),
+          currentProcessedIds: new Set(),
+          previousItemIds: new Set(),
+        };
+        topics.set(key, entry);
+      }
+      if (isCurrent) {
+        entry.currentItemIds.add(itemId);
+        if (processedId) entry.currentProcessedIds.add(processedId);
+      } else {
+        entry.previousItemIds.add(itemId);
+      }
+    };
 
     for (const item of enrichedItems) {
-      const ts = new Date(item.enriched_at).getTime();
-      const isCurrent = ts >= currentStart.getTime() && ts <= now.getTime();
+      const isCurrent = tsInRange(item.enriched_at, currentStart, now);
+      const isPrevious = tsInRange(item.enriched_at, previousStart, previousEnd);
+      if (!isCurrent && !isPrevious) continue;
 
       if (Array.isArray(item.topics)) {
         for (const t of item.topics as string[]) {
-          if (!topics[t]) topics[t] = { name: t, type: 'TOPIC', dates: [], sources: new Set(), items: [] };
-          if (isCurrent) { topics[t].dates.push(item.enriched_at); topics[t].items.push(item.id); }
+          track(t, 'TOPIC', isCurrent, item.id, item.processed_item_id);
         }
       }
       if (Array.isArray(item.entities)) {
         for (const e of item.entities as string[]) {
-          if (!topics[e]) topics[e] = { name: e, type: 'ENTITY', dates: [], sources: new Set(), items: [] };
-          if (isCurrent) { topics[e].dates.push(item.enriched_at); topics[e].items.push(item.id); }
+          track(e, 'ENTITY', isCurrent, item.id, item.processed_item_id);
         }
       }
     }
 
-    const fetchSources = async (itemIds: string[]) => {
-      if (!itemIds.length) return 0;
-      const procs = await this.prisma.processedItem.findMany({
-        where: { id: { in: itemIds } },
-        select: { id: true, source_name: true },
-      });
-      return new Set(procs.map(p => p.source_name).filter(Boolean)).size;
-    };
+    // Requête unique pour récupérer les sources de tous les items de la période (fin du N+1)
+    const allProcessedIds = [
+      ...new Set(enrichedItems.map((i) => i.processed_item_id).filter(Boolean)),
+    ];
+    const processedSources = allProcessedIds.length
+      ? await this.prisma.processedItem.findMany({
+          where: { id: { in: allProcessedIds } },
+          select: { id: true, source_name: true },
+        })
+      : [];
+    const sourceByProcessedId = new Map(
+      processedSources.map((p) => [p.id, p.source_name]),
+    );
 
     const results: TopicFreq[] = [];
-    for (const [name, data] of Object.entries(topics)) {
-      const currentItems = enrichedItems.filter(
-        i => tsInRange(i.enriched_at, currentStart, now) && (
-          (Array.isArray(i.topics) && (i.topics as string[]).includes(name)) ||
-          (Array.isArray(i.entities) && (i.entities as string[]).includes(name))
-        ),
-      );
-      const previousItems = enrichedItems.filter(
-        i => tsInRange(i.enriched_at, previousStart, previousEnd) && (
-          (Array.isArray(i.topics) && (i.topics as string[]).includes(name)) ||
-          (Array.isArray(i.entities) && (i.entities as string[]).includes(name))
-        ),
-      );
-      const currentFreq = currentItems.length;
-      const previousFreq = previousItems.length;
+    for (const data of topics.values()) {
+      const currentFreq = data.currentItemIds.size;
+      const previousFreq = data.previousItemIds.size;
+      if (currentFreq === 0 && previousFreq === 0) continue;
+
       const variation = currentFreq - previousFreq;
-      const variationPercent = previousFreq > 0
-        ? Math.round((variation / previousFreq) * 10000) / 100
-        : currentFreq > 0 ? 100 : 0;
-      const sourceCount = await fetchSources(currentItems.map(i => i.processed_item_id));
+      const variationPercent =
+        previousFreq > 0
+          ? Math.round((variation / previousFreq) * 10000) / 100
+          : currentFreq > 0
+            ? 100
+            : 0;
+      const sourceNames = new Set<string>();
+      for (const pid of data.currentProcessedIds) {
+        const s = sourceByProcessedId.get(pid);
+        if (s) sourceNames.add(s);
+      }
+      const sourceCount = sourceNames.size;
       const isEmerging = previousFreq === 0 && currentFreq > 0;
 
-      if (currentFreq > 0) {
-        results.push({ name, type: data.type, currentFreq, previousFreq, variation, variationPercent, sourceCount, isEmerging });
-      }
+      results.push({
+        name: data.name,
+        type: data.type,
+        currentFreq,
+        previousFreq,
+        variation,
+        variationPercent,
+        sourceCount,
+        isEmerging,
+      });
     }
 
-    const sorted = results.sort((a, b) => b.variationPercent - a.variationPercent);
+    const sorted = results.sort(
+      (a, b) => b.variationPercent - a.variationPercent,
+    );
 
     await this.saveTrendPoints(projectId, results);
 
     return {
-      trendingUp: sorted.filter(t => t.variationPercent > 20).slice(0, 10),
-      trendingDown: sorted.filter(t => t.variationPercent < -20).slice(0, 10),
-      emerging: sorted.filter(t => t.isEmerging).slice(0, 10),
-      topGrowing: sorted.filter(t => t.currentFreq >= 2).slice(0, 5),
+      trendingUp: sorted.filter((t) => t.variationPercent > 20).slice(0, 10),
+      trendingDown: sorted
+        .filter((t) => t.variationPercent < -20)
+        .sort((a, b) => a.variationPercent - b.variationPercent)
+        .slice(0, 10),
+      emerging: sorted.filter((t) => t.isEmerging).slice(0, 10),
+      topGrowing: sorted.filter((t) => t.currentFreq >= 2).slice(0, 5),
     };
   }
 
   private async saveTrendPoints(projectId: string, topics: TopicFreq[]) {
+    if (topics.length === 0) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const upserts = topics.map(t =>
+    // Dédoublonnage sur entity_name car la contrainte unique DB est (project_id, entity_name, date)
+    const byName = new Map<string, TopicFreq>();
+    for (const t of topics) {
+      const prev = byName.get(t.name);
+      if (!prev || t.currentFreq >= prev.currentFreq) {
+        byName.set(t.name, t);
+      }
+    }
+
+    const upserts = [...byName.values()].map((t) =>
       this.prisma.trendPoint.upsert({
         where: {
           project_id_entity_name_date: {

@@ -64,7 +64,7 @@ export class AnalyseService {
       if (item.hypothesis_impact)
         impacts[item.hypothesis_impact] =
           (impacts[item.hypothesis_impact] || 0) + 1;
-      if (item.relevance_score) {
+      if (item.relevance_score !== null && item.relevance_score !== undefined) {
         totalRelevance += item.relevance_score;
         relevanceCount++;
       }
@@ -156,13 +156,22 @@ export class AnalyseService {
         topics: i.topics,
       }));
 
-    // Données graphiques timeline (par semaine)
+    // Données graphiques timeline agrégées par jour calendaire (UTC)
     const rawItemsByDate = await this.prisma.rawItem.groupBy({
       by: ['fetched_at'],
       where: { project_id: projectId },
       _count: { id: true },
       orderBy: { fetched_at: 'asc' },
     });
+    const dailyCounts = new Map<string, number>();
+    for (const d of rawItemsByDate) {
+      const dayKey = new Date(d.fetched_at).toISOString().slice(0, 10);
+      dailyCounts.set(dayKey, (dailyCounts.get(dayKey) ?? 0) + d._count.id);
+    }
+    const timeline = [...dailyCounts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-30)
+      .map(([date, count]) => ({ date, count }));
 
     return {
       overview: {
@@ -172,7 +181,7 @@ export class AnalyseService {
         avg_relevance:
           relevanceCount > 0
             ? Math.round((totalRelevance / relevanceCount) * 100) / 100
-            : 0,
+            : null,
         hypotheses_count: hypothesesWithEval.length,
         supported_hypotheses: hypothesesWithEval.filter(
           (h) => h.status === 'SUPPORTED',
@@ -188,10 +197,7 @@ export class AnalyseService {
       top_sources: topSources,
       hypotheses: hypothesesWithEval,
       insights: insightsWithAnswers,
-      timeline: rawItemsByDate.slice(-30).map((d) => ({
-        date: d.fetched_at,
-        count: d._count.id,
-      })),
+      timeline,
     };
   }
 
@@ -258,12 +264,16 @@ export class AnalyseService {
     const sentiments = { POSITIF: 0, NEGATIF: 0, NEUTRE: 0 };
     const impacts: Record<string, number> = {};
     let totalRel = 0;
+    let relCount = 0;
     for (const i of items) {
       if (i.sentiment && sentiments[i.sentiment] !== undefined)
         sentiments[i.sentiment]++;
       if (i.hypothesis_impact)
         impacts[i.hypothesis_impact] = (impacts[i.hypothesis_impact] || 0) + 1;
-      if (i.relevance_score) totalRel += i.relevance_score;
+      if (i.relevance_score !== null && i.relevance_score !== undefined) {
+        totalRel += i.relevance_score;
+        relCount++;
+      }
     }
     return {
       total,
@@ -273,12 +283,14 @@ export class AnalyseService {
       NEUTRE: sentiments.NEUTRE,
       sentiments,
       by_impact: impacts,
-      avg_relevance: total > 0 ? Math.round((totalRel / total) * 100) / 100 : 0,
+      avg_relevance:
+        relCount > 0 ? Math.round((totalRel / relCount) * 100) / 100 : null,
     };
   }
 
   async analyseProject(projectId: string) {
     const enrichedIds = await this.prisma.enrichedItem.findMany({
+      where: { project_id: projectId },
       select: { processed_item_id: true },
     });
     const ids = enrichedIds.map((e) => e.processed_item_id);
@@ -354,7 +366,7 @@ export class AnalyseService {
         select: { id: true },
       });
     }
-    return [...individual, ...org].map((p) => p.id);
+    return [...new Set([...individual, ...org].map((p) => p.id))];
   }
 
   private async computeDashboardData(projectIds: string[], start: Date, end: Date) {
