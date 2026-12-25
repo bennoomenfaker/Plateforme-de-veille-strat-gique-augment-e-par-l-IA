@@ -364,6 +364,7 @@ export interface ParsedAdvancedQuery {
   excludedSites: string[];
   inlineExclusions: string[];
   positiveTerms: string[];
+  syntaxErrors: string[];
   raw: string;
 }
 
@@ -466,12 +467,73 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
   const excludedSites: string[] = [];
   const inlineExclusions: string[] = [];
   const positiveTerms: string[] = [];
+  const syntaxErrors: string[] = [];
 
   if (!raw) {
-    return { ast: null, includedSites, excludedSites, inlineExclusions, positiveTerms, raw };
+    return {
+      ast: null,
+      includedSites,
+      excludedSites,
+      inlineExclusions,
+      positiveTerms,
+      syntaxErrors,
+      raw,
+    };
   }
 
   const rawTokens = tokenizeQuery(raw);
+  if ((raw.match(/"/g) || []).length % 2 !== 0) {
+    syntaxErrors.push('Une expression exacte contient un guillemet non fermé.');
+  }
+  let depth = 0;
+  let expectsOperand = true;
+  let previousWasOpeningGroup = false;
+  for (const token of rawTokens) {
+    if (token.type === 'LPAREN') {
+      if (previousWasOpeningGroup) {
+        syntaxErrors.push('Un groupe de requête ne peut pas être vide.');
+      }
+      depth += 1;
+      expectsOperand = true;
+      previousWasOpeningGroup = true;
+      continue;
+    }
+    if (token.type === 'RPAREN') {
+      if (depth === 0) {
+        syntaxErrors.push('Parenthèse fermante sans parenthèse ouvrante.');
+      } else {
+        depth -= 1;
+      }
+      if (expectsOperand) {
+        syntaxErrors.push('Un terme est requis avant la parenthèse fermante.');
+      }
+      expectsOperand = false;
+      previousWasOpeningGroup = false;
+      continue;
+    }
+    if (token.type === 'AND' || token.type === 'OR') {
+      if (expectsOperand) {
+        syntaxErrors.push(`L’opérateur ${token.type} n’a pas de terme à gauche.`);
+      }
+      expectsOperand = true;
+      previousWasOpeningGroup = false;
+      continue;
+    }
+    if (token.type === 'NOT') {
+      if (!expectsOperand) expectsOperand = true;
+      previousWasOpeningGroup = false;
+      continue;
+    }
+    expectsOperand = false;
+    previousWasOpeningGroup = false;
+  }
+  if (depth > 0) {
+    syntaxErrors.push('Une parenthèse ouvrante n’est pas refermée.');
+  }
+  if (rawTokens.length > 0 && expectsOperand) {
+    syntaxErrors.push('La requête se termine par un opérateur sans terme.');
+  }
+  const uniqueSyntaxErrors = [...new Set(syntaxErrors)];
   const exprTokens: Token[] = [];
 
   for (const tok of rawTokens) {
@@ -555,6 +617,7 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
     excludedSites: [...new Set(excludedSites)],
     inlineExclusions: [...new Set(inlineExclusions)],
     positiveTerms: [...new Set(positiveTerms)],
+    syntaxErrors: uniqueSyntaxErrors,
     raw,
   };
 }
@@ -641,6 +704,12 @@ export function adaptQueryForConnector(
   const isGroupEnabled = (key: FilterGroupKey) => rules.enabledGroups?.[key] !== false;
 
   if (parsed.ast) localFilters.push('query_ast');
+  if (parsed.syntaxErrors.length > 0) {
+    localFilters.push('query_syntax_review');
+    warnings.push(
+      `Requête avancée mal formée : ${parsed.syntaxErrors.join(' ')}`,
+    );
+  }
   if (parsed.includedSites.length || rules.allowedDomains?.length) {
     localFilters.push('domain_whitelist');
   }
@@ -700,22 +769,17 @@ export function adaptQueryForConnector(
     };
   }
 
-  // API REST : peut transmettre une requête texte simplifiée si souhaité.
-  const simplifiedApiTerms = parsed.positiveTerms
-    .map((t) => t.replace(/\*/g, '').trim())
-    .filter(Boolean);
-  const simplifiedApiQuery =
-    simplifiedApiTerms.length > 0 ? simplifiedApiTerms.join(' ') : null;
-  if (parsed.ast) {
+  // Une API REST générique n'a pas de syntaxe de recherche garantie.
+  if (parsed.raw) {
     warnings.push(
-      'Requête API simplifiée en termes positifs ; les opérateurs booléens, jokers, proximité, synonymes et exclusions sont garantis par le post-filtrage VeilleAI.',
+      'Capacités de recherche API non déclarées : la requête est appliquée localement, sans syntaxe native supposée.',
     );
   }
   return {
     connector: type,
-    nativeQuerySupported: Boolean(simplifiedApiQuery),
+    nativeQuerySupported: false,
     postFilterRequired: localFilters.length > 0,
-    appliedNativeQuery: simplifiedApiQuery,
+    appliedNativeQuery: null,
     localFilters,
     warnings,
   };
@@ -889,7 +953,13 @@ export function evaluateCollectionRules(
   }
 
   // 5. Requête avancée (AST AND / OR / NOT / "..." / "..."~N / jokers *)
-  if (parsed.ast) {
+  if (parsed.syntaxErrors.length > 0) {
+    rulesTriggered.push('ADVANCED_QUERY_INVALID');
+    reasons.push(
+      `Syntaxe de requête invalide : ${parsed.syntaxErrors.join(' ')} Requête envoyée en revue sans interprétation partielle.`,
+    );
+    promote('REVIEW');
+  } else if (parsed.ast) {
     const astOk = evaluateAst(
       parsed.ast,
       fieldsMap,

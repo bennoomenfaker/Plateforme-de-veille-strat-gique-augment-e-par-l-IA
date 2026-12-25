@@ -17,6 +17,7 @@ describe('Advanced Google-Alerts-style query engine', () => {
       '("énergie solaire" OR solar) AND Tunisie -emploi -"appel d\'offres" site:reuters.com -site:spam.example',
     );
     expect(parsed.ast).not.toBeNull();
+    expect(parsed.syntaxErrors).toEqual([]);
     expect(parsed.includedSites).toEqual(['reuters.com']);
     expect(parsed.excludedSites).toEqual(['spam.example']);
     expect(parsed.inlineExclusions).toContain('emploi');
@@ -195,8 +196,25 @@ describe('Advanced Google-Alerts-style query engine', () => {
     expect(rss.warnings.length).toBeGreaterThan(0);
 
     const api = adaptQueryForConnector({ query: 'IA AND Europe -emploi' }, 'API');
-    expect(api.nativeQuerySupported).toBe(true);
-    expect(api.appliedNativeQuery).toBe('IA Europe');
+    expect(api.nativeQuerySupported).toBe(false);
+    expect(api.appliedNativeQuery).toBeNull();
+    expect(api.postFilterRequired).toBe(true);
+    expect(api.warnings.join(' ')).toContain('non déclarées');
+  });
+
+  it('n’interprète pas partiellement une requête mal formée et l’envoie en revue', () => {
+    const trace = evaluateCollectionRules(
+      { title: 'IA et énergie', content: 'Analyse du marché énergétique.' },
+      { query: 'IA AND (' },
+    );
+    expect(trace.decision).toBe('REVIEW');
+    expect(trace.rulesTriggered).toContain('ADVANCED_QUERY_INVALID');
+    expect(trace.reasons.join(' ')).toContain('n’est pas refermée');
+
+    const parsedQuote = parseAdvancedQuery('"énergie solaire');
+    expect(parsedQuote.syntaxErrors).toContain(
+      'Une expression exacte contient un guillemet non fermé.',
+    );
   });
 
   it('canonicalise les URLs en retirant tracking & fragments et en triant les params', () => {
