@@ -107,8 +107,13 @@ export class RssService {
       this.logger.log(`[RSS] ${results.length} articles depuis ${url}`);
       return results;
     } catch (error) {
-      this.logger.error(`[RSS] Erreur sur ${url}: ${error.message}`);
-      return [];
+      const cause = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`[RSS] Erreur sur ${url}: ${cause.message}`);
+      // Une liste vide signifie un flux valide sans nouvel article. Une panne
+      // doit remonter pour déclencher la reprise et rester visible dans le job.
+      throw new Error(`Échec de collecte RSS (${url}): ${cause.message}`, {
+        cause,
+      });
     }
   }
 
