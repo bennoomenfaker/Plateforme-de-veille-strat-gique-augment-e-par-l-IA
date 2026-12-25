@@ -111,6 +111,14 @@ describe('Advanced Google-Alerts-style query engine', () => {
     expect(h1).toBe(h2);
   });
 
+  it('préserve la portée logique des termes négatifs dans AND et OR', () => {
+    const item = { title: 'IA et emploi', content: 'Analyse stratégique' };
+
+    expect(evaluateCollectionRules(item, { query: 'IA OR -emploi' }).decision).toBe('KEEP');
+    expect(evaluateCollectionRules(item, { query: 'IA AND -emploi' }).decision).toBe('REJECT');
+    expect(evaluateCollectionRules(item, { query: 'NOT (IA OR emploi)' }).decision).toBe('REJECT');
+  });
+
   it('gère les exclusions contextuelles intelligentes (contextTerms / unlessContext)', () => {
     const rules = {
       exclusions: [
@@ -152,6 +160,18 @@ describe('Advanced Google-Alerts-style query engine', () => {
       { required: ['indispensable'], enabledGroups: { required: false } },
     );
     expect(disabled.decision).toBe('KEEP');
+
+    const disabledContext = evaluateCollectionRules(
+      { title: 'Sujet sans contexte', content: 'Texte quelconque' },
+      { context: ['Tunisie'], contextLogic: 'AND', enabledGroups: { context: false } },
+    );
+    expect(disabledContext.decision).toBe('KEEP');
+
+    const disabledExactPhrase = evaluateCollectionRules(
+      { title: 'Sujet sans expression exacte', content: 'Texte quelconque' },
+      { exactPhrases: ['veille stratégique'], enabledGroups: { exactPhrases: false } },
+    );
+    expect(disabledExactPhrase.decision).toBe('KEEP');
 
     const exactFail = evaluateCollectionRules(
       { title: 'Transition énergétique', content: 'En Tunisie' },

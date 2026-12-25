@@ -325,7 +325,12 @@ export class CollectionManager {
               planRules.context?.length ||
               planRules.priority?.length ||
               planRules.exactPhrases?.length ||
+              planRules.synonyms?.length ||
               planRules.exclusions?.length ||
+              planRules.fields?.length ||
+              Object.values(planRules.enabledGroups ?? {}).some(
+                (enabled) => typeof enabled === 'boolean',
+              ) ||
               planRules.languages?.length ||
               planRules.dateFrom ||
               planRules.dateTo ||

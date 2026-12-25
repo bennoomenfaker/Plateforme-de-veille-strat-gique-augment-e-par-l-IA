@@ -540,10 +540,11 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
     if (tok.type === 'SITE') {
       if (tok.negated) excludedSites.push(tok.value);
       else includedSites.push(tok.value);
-    } else if (tok.type === 'TERM' && tok.negated) {
-      inlineExclusions.push(tok.value);
     } else {
-      if (tok.type === 'TERM') positiveTerms.push(tok.value);
+      if (tok.type === 'TERM') {
+        if (tok.negated) inlineExclusions.push(tok.value);
+        else positiveTerms.push(tok.value);
+      }
       exprTokens.push(tok);
     }
   }
@@ -563,12 +564,13 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
     }
     if (tok.type === 'TERM') {
       consume();
-      return {
+      const term: AstNode = {
         type: 'TERM',
         value: tok.value,
         exact: tok.exact,
         ...(tok.proximity !== undefined ? { proximity: tok.proximity } : {}),
       };
+      return tok.negated ? { type: 'NOT', operand: term } : term;
     }
     return null;
   };
@@ -1087,10 +1089,11 @@ export function evaluateCollectionRules(
   }
 
   // 7. Exclusions typées : STRICT (REJECT), SOFT (REVIEW), CONTEXTUAL (contextTerms / unlessContext)
-  const allExclusions: ExclusionTerm[] = [
-    ...parsed.inlineExclusions.map((term) => ({ term, severity: 'STRICT' as const })),
-    ...(isGroupEnabled('exclusions') ? (rules.exclusions || []) : []),
-  ];
+  // Les exclusions « -terme » sont déjà évaluées dans l'AST. Les appliquer
+  // aussi comme filtre global casserait leur portée dans les expressions OR.
+  const allExclusions: ExclusionTerm[] = isGroupEnabled('exclusions')
+    ? (rules.exclusions || [])
+    : [];
 
   for (const ex of allExclusions) {
     if (!ex?.term?.trim()) continue;
