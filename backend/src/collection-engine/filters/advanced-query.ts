@@ -25,11 +25,26 @@ import {
 export type SearchField = 'title' | 'summary' | 'content';
 export type ExclusionSeverity = 'STRICT' | 'SOFT' | 'CONTEXTUAL';
 export type FilterDecision = 'KEEP' | 'REVIEW' | 'REJECT';
+export type GroupLogic = 'NONE' | 'OR' | 'AND';
+export type FilterGroupKey =
+  | 'required'
+  | 'alternatives'
+  | 'context'
+  | 'priority'
+  | 'exactPhrases'
+  | 'exclusions'
+  | 'synonyms';
 
 export interface ExclusionTerm {
   term: string;
   severity: ExclusionSeverity;
   note?: string;
+  /** Pour CONTEXTUAL : ne déclenche l'exclusion que si l'un de ces termes co-apparaît. */
+  contextTerms?: string[];
+  /** Pour CONTEXTUAL : annule l'exclusion si l'un de ces termes protecteurs apparaît. */
+  unlessContext?: string[];
+  /** Pour CONTEXTUAL : si vrai et contexte confirmé, rejette (REJECT) au lieu de REVIEW. */
+  strictWhenContextMatched?: boolean;
 }
 
 export interface SynonymGroup {
@@ -38,7 +53,11 @@ export interface SynonymGroup {
 }
 
 export interface CollectionFilterRules {
-  /** Expression de requête avancée (ex: `("énergie solaire" OR solar) AND Tunisie -emploi site:reuters.com`). */
+  /** Version incrémentale de la configuration (traçabilité). */
+  version?: number;
+  /** Nom optionnel (utile pour les modèles réutilisables). */
+  name?: string;
+  /** Expression de requête avancée (ex: `("énergie solaire" OR solar*) AND Tunisie -emploi site:reuters.com`). */
   query?: string;
   /** Champs analysés (par défaut : title, summary, content). */
   fields?: SearchField[];
@@ -46,8 +65,14 @@ export interface CollectionFilterRules {
   required?: string[];
   alternatives?: string[];
   context?: string[];
+  /** Logique appliquée au groupe contexte : NONE (informatif, défaut), OR ou AND. */
+  contextLogic?: GroupLogic;
   priority?: string[];
+  exactPhrases?: string[];
+  exactPhrasesLogic?: 'AND' | 'OR';
   synonyms?: SynonymGroup[];
+  /** Activation/désactivation par groupe sans perdre les termes saisis. */
+  enabledGroups?: Partial<Record<FilterGroupKey, boolean>>;
   /** Exclusions typées (STRICT / SOFT / CONTEXTUAL). */
   exclusions?: ExclusionTerm[];
   /** Filtres complémentaires. */
@@ -57,6 +82,9 @@ export interface CollectionFilterRules {
   documentTypes?: string[];
   allowedDomains?: string[];
   blockedDomains?: string[];
+  authors?: string[];
+  publishers?: string[];
+  geographies?: string[];
 }
 
 export interface FilterCandidateItem {
@@ -73,6 +101,9 @@ export interface FilterCandidateItem {
   source_type?: string | null;
   language?: string | null;
   document_type?: string | null;
+  author?: string | null;
+  publisher?: string | null;
+  geography?: string | null;
   publishedAt?: Date | string | null;
   published_at?: Date | string | null;
 }
@@ -82,12 +113,24 @@ export interface FilterEvaluationTrace {
   matchedTerms: string[];
   priorityTerms: string[];
   contextTerms: string[];
-  excludedTerms: Array<{ term: string; severity: ExclusionSeverity; field: string }>;
+  matchedGroups: FilterGroupKey[];
+  excludedTerms: Array<{
+    term: string;
+    severity: ExclusionSeverity;
+    field: string;
+    note?: string;
+    matchedContext?: string[];
+    suppressedBy?: string[];
+  }>;
+  suppressedExclusions: Array<{ term: string; suppressedBy: string[] }>;
   matchedFields: SearchField[];
   rulesTriggered: string[];
   reasons: string[];
   domain: string | null;
   canonicalUrl: string | null;
+  rulesVersion: number | null;
+  rulesHash: string;
+  priorityBoost: boolean;
 }
 
 export interface ConnectorQueryAdaptation {
@@ -188,9 +231,33 @@ function domainMatches(host: string | null, ruleDomain: string): boolean {
   return cleanHost === cleanRule || cleanHost.endsWith(`.${cleanRule}`);
 }
 
+/** Normalise un terme tout en conservant les jokers `*` pour la troncature. */
+function normalizeTermPattern(rawTerm: string): string {
+  const parts = String(rawTerm || '').split('*');
+  return parts.map((p) => normalizeMultilingual(p)).join('*').trim();
+}
+
 function termInText(haystack: string, rawTerm: string): boolean {
+  if (!haystack || !rawTerm) return false;
+  if (rawTerm.includes('*')) {
+    const normalizedPattern = normalizeTermPattern(rawTerm);
+    if (!normalizedPattern || normalizedPattern === '*') return false;
+    const regexBody = normalizedPattern
+      .split('*')
+      .map((segment) =>
+        segment
+          .split(' ')
+          .filter(Boolean)
+          .map(escapeRegExp)
+          .join('\\s+'),
+      )
+      .join('[\\p{L}\\p{N}]{0,30}');
+    if (!regexBody) return false;
+    const regex = new RegExp(`(?<![\\p{L}\\p{N}])${regexBody}(?![\\p{L}\\p{N}])`, 'gu');
+    return regex.test(haystack);
+  }
   const needle = normalizeMultilingual(rawTerm);
-  if (!haystack || !needle) return false;
+  if (!needle) return false;
   const pattern = needle
     .split(' ')
     .filter(Boolean)
@@ -201,17 +268,95 @@ function termInText(haystack: string, rawTerm: string): boolean {
   return regex.test(haystack);
 }
 
+/** Vérifie la proximité entre deux termes ou plus (ex: "intelligence artificielle"~3). */
+function proximityInText(haystack: string, phrase: string, maxDistance: number): boolean {
+  const needleTerms = normalizeMultilingual(phrase)
+    .split(' ')
+    .filter(Boolean);
+  if (!haystack || needleTerms.length < 2) {
+    return termInText(haystack, phrase);
+  }
+  const tokens = haystack.match(/[\p{L}\p{N}]+/gu) || [];
+  if (tokens.length === 0) return false;
+  const distance = Math.max(0, Math.min(20, Math.trunc(maxDistance)));
+
+  const positionsByTerm: number[][] = needleTerms.map((term) => {
+    const positions: number[] = [];
+    for (let idx = 0; idx < tokens.length; idx++) {
+      if (tokens[idx] === term) positions.push(idx);
+    }
+    return positions;
+  });
+  if (positionsByTerm.some((arr) => arr.length === 0)) return false;
+
+  // Vérifie qu'il existe au moins une fenêtre où tous les termes sont proches.
+  const firstPositions = positionsByTerm[0];
+  for (const anchor of firstPositions) {
+    let ok = true;
+    for (let t = 1; t < positionsByTerm.length; t++) {
+      const hasNearby = positionsByTerm[t].some((p) => Math.abs(p - anchor) <= distance + needleTerms.length - 1);
+      if (!hasNearby) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+/** Empreinte déterministe SHA-256 d'une configuration de règles de filtrage. */
+export function computeRulesHash(rules: CollectionFilterRules = {}): string {
+  const canonical = {
+    query: (rules.query || '').trim(),
+    fields: [...(rules.fields || ['title', 'summary', 'content'])].sort(),
+    required: [...(rules.required || [])].map((s) => normalizeMultilingual(s)).sort(),
+    alternatives: [...(rules.alternatives || [])].map((s) => normalizeMultilingual(s)).sort(),
+    context: [...(rules.context || [])].map((s) => normalizeMultilingual(s)).sort(),
+    contextLogic: rules.contextLogic || 'NONE',
+    priority: [...(rules.priority || [])].map((s) => normalizeMultilingual(s)).sort(),
+    exactPhrases: [...(rules.exactPhrases || [])].map((s) => normalizeMultilingual(s)).sort(),
+    exactPhrasesLogic: rules.exactPhrasesLogic || 'OR',
+    enabledGroups: rules.enabledGroups || {},
+    synonyms: (rules.synonyms || [])
+      .map((g) => ({
+        c: normalizeMultilingual(g.canonical),
+        a: [...(g.aliases || [])].map((x) => normalizeMultilingual(x)).sort(),
+      }))
+      .sort((a, b) => a.c.localeCompare(b.c)),
+    exclusions: (rules.exclusions || [])
+      .map((e) => ({
+        t: normalizeMultilingual(e.term),
+        s: e.severity,
+        ct: [...(e.contextTerms || [])].map((x) => normalizeMultilingual(x)).sort(),
+        uc: [...(e.unlessContext || [])].map((x) => normalizeMultilingual(x)).sort(),
+        sc: Boolean(e.strictWhenContextMatched),
+      }))
+      .sort((a, b) => `${a.s}:${a.t}`.localeCompare(`${b.s}:${b.t}`)),
+    languages: [...(rules.languages || [])].map((l) => l.toLowerCase()).sort(),
+    dateFrom: rules.dateFrom || null,
+    dateTo: rules.dateTo || null,
+    documentTypes: [...(rules.documentTypes || [])].map((t) => t.toUpperCase()).sort(),
+    allowedDomains: [...(rules.allowedDomains || [])].map((d) => d.toLowerCase()).sort(),
+    blockedDomains: [...(rules.blockedDomains || [])].map((d) => d.toLowerCase()).sort(),
+    authors: [...(rules.authors || [])].map((a) => normalizeMultilingual(a)).sort(),
+    publishers: [...(rules.publishers || [])].map((p) => normalizeMultilingual(p)).sort(),
+    geographies: [...(rules.geographies || [])].map((g) => normalizeMultilingual(g)).sort(),
+  };
+  return crypto.createHash('sha256').update(JSON.stringify(canonical)).digest('hex').slice(0, 16);
+}
+
 // ─── Parser de requêtes style Google Alerts ───────────────────────────────────
 
 type Token =
   | { type: 'AND' | 'OR' | 'NOT' | 'LPAREN' | 'RPAREN' }
-  | { type: 'TERM'; value: string; exact: boolean; negated: boolean }
+  | { type: 'TERM'; value: string; exact: boolean; negated: boolean; proximity?: number }
   | { type: 'SITE'; value: string; negated: boolean };
 
 type AstNode =
   | { type: 'AND' | 'OR'; left: AstNode; right: AstNode }
   | { type: 'NOT'; operand: AstNode }
-  | { type: 'TERM'; value: string; exact: boolean };
+  | { type: 'TERM'; value: string; exact: boolean; proximity?: number };
 
 export interface ParsedAdvancedQuery {
   ast: AstNode | null;
@@ -256,8 +401,26 @@ function tokenizeQuery(raw: string): Token[] {
         phrase += input[i++];
       }
       if (input[i] === '"') i++;
+      let proximity: number | undefined;
+      if (input[i] === '~') {
+        let num = '';
+        let j = i + 1;
+        while (j < input.length && /\d/.test(input[j])) {
+          num += input[j++];
+        }
+        if (num) {
+          proximity = Math.max(0, Math.min(20, parseInt(num, 10)));
+          i = j;
+        }
+      }
       if (phrase.trim()) {
-        tokens.push({ type: 'TERM', value: phrase.trim(), exact: true, negated });
+        tokens.push({
+          type: 'TERM',
+          value: phrase.trim(),
+          exact: true,
+          negated,
+          ...(proximity !== undefined ? { proximity } : {}),
+        });
       }
       continue;
     }
@@ -338,7 +501,12 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
     }
     if (tok.type === 'TERM') {
       consume();
-      return { type: 'TERM', value: tok.value, exact: tok.exact };
+      return {
+        type: 'TERM',
+        value: tok.value,
+        exact: tok.exact,
+        ...(tok.proximity !== undefined ? { proximity: tok.proximity } : {}),
+      };
     }
     return null;
   };
@@ -430,6 +598,18 @@ function evaluateAst(
   if (node.type !== 'TERM') return false;
 
   // TERM
+  if (node.proximity !== undefined) {
+    let proxHit = false;
+    for (const f of fieldsMap) {
+      if (proximityInText(f.text, node.value, node.proximity)) {
+        matchedTerms.add(`"${node.value}"~${node.proximity}`);
+        matchedFields.add(f.field);
+        proxHit = true;
+      }
+    }
+    return proxHit;
+  }
+
   const variants = node.exact
     ? [node.value]
     : expandWithSynonyms(node.value, synonyms);
@@ -458,6 +638,7 @@ export function adaptQueryForConnector(
   const parsed = parseAdvancedQuery(rules.query);
   const localFilters: string[] = [];
   const warnings: string[] = [];
+  const isGroupEnabled = (key: FilterGroupKey) => rules.enabledGroups?.[key] !== false;
 
   if (parsed.ast) localFilters.push('query_ast');
   if (parsed.includedSites.length || rules.allowedDomains?.length) {
@@ -466,16 +647,26 @@ export function adaptQueryForConnector(
   if (parsed.excludedSites.length || rules.blockedDomains?.length) {
     localFilters.push('domain_blacklist');
   }
-  if (rules.required?.length) localFilters.push('required_keywords');
-  if (rules.alternatives?.length) localFilters.push('alternative_keywords');
-  if (rules.context?.length) localFilters.push('context_keywords');
-  if (rules.priority?.length) localFilters.push('priority_keywords');
-  if (parsed.inlineExclusions.length || rules.exclusions?.length) {
+  if (isGroupEnabled('required') && rules.required?.length) localFilters.push('required_keywords');
+  if (isGroupEnabled('alternatives') && rules.alternatives?.length) localFilters.push('alternative_keywords');
+  if (isGroupEnabled('context') && rules.context?.length) localFilters.push('context_keywords');
+  if (isGroupEnabled('priority') && rules.priority?.length) localFilters.push('priority_keywords');
+  if (isGroupEnabled('exactPhrases') && rules.exactPhrases?.length) localFilters.push('exact_phrases');
+  if (parsed.inlineExclusions.length || (isGroupEnabled('exclusions') && rules.exclusions?.length)) {
     localFilters.push('exclusions');
   }
   if (rules.languages?.length) localFilters.push('language');
   if (rules.dateFrom || rules.dateTo) localFilters.push('date_range_utc');
   if (rules.documentTypes?.length) localFilters.push('document_type');
+  if (rules.authors?.length) localFilters.push('author');
+  if (rules.publishers?.length) localFilters.push('publisher');
+  if (rules.geographies?.length) localFilters.push('geography');
+
+  if (parsed.raw.includes('*') || /"[^"]+"~\d+/.test(parsed.raw)) {
+    warnings.push(
+      'Les jokers (*) et opérateurs de proximité ("..."~N) sont exécutés localement par le moteur VeilleAI.',
+    );
+  }
 
   if (type === 'RSS') {
     if (parsed.raw) {
@@ -510,11 +701,14 @@ export function adaptQueryForConnector(
   }
 
   // API REST : peut transmettre une requête texte simplifiée si souhaité.
+  const simplifiedApiTerms = parsed.positiveTerms
+    .map((t) => t.replace(/\*/g, '').trim())
+    .filter(Boolean);
   const simplifiedApiQuery =
-    parsed.positiveTerms.length > 0 ? parsed.positiveTerms.join(' ') : null;
+    simplifiedApiTerms.length > 0 ? simplifiedApiTerms.join(' ') : null;
   if (parsed.ast) {
     warnings.push(
-      'Requête API simplifiée en termes positifs ; les opérateurs booléens, synonymes et exclusions sont garantis par le post-filtrage VeilleAI.',
+      'Requête API simplifiée en termes positifs ; les opérateurs booléens, jokers, proximité, synonymes et exclusions sont garantis par le post-filtrage VeilleAI.',
     );
   }
   return {
@@ -535,6 +729,7 @@ export function evaluateCollectionRules(
   item: FilterCandidateItem,
   rules: CollectionFilterRules = {},
 ): FilterEvaluationTrace {
+  const isGroupEnabled = (key: FilterGroupKey) => rules.enabledGroups?.[key] !== false;
   const activeFields: SearchField[] =
     rules.fields && rules.fields.length > 0
       ? rules.fields
@@ -549,8 +744,9 @@ export function evaluateCollectionRules(
       return { field, text: normalizeMultilingual(raw) };
     },
   );
+  const combinedText = fieldsMap.map((f) => f.text).filter(Boolean).join(' ');
 
-  const synonyms = rules.synonyms || [];
+  const synonyms = isGroupEnabled('synonyms') ? (rules.synonyms || []) : [];
   const rawUrl = item.article_url || item.url || item.source_url || null;
   const canonicalUrl = canonicalizeCollectionUrl(rawUrl);
   const domain = extractDomain(rawUrl);
@@ -558,12 +754,10 @@ export function evaluateCollectionRules(
   const matchedTerms = new Set<string>();
   const priorityTerms = new Set<string>();
   const contextTerms = new Set<string>();
+  const matchedGroups = new Set<FilterGroupKey>();
   const matchedFields = new Set<SearchField>();
-  const excludedTerms: Array<{
-    term: string;
-    severity: ExclusionSeverity;
-    field: string;
-  }> = [];
+  const excludedTerms: FilterEvaluationTrace['excludedTerms'] = [];
+  const suppressedExclusions: Array<{ term: string; suppressedBy: string[] }> = [];
   const rulesTriggered: string[] = [];
   const reasons: string[] = [];
 
@@ -574,6 +768,7 @@ export function evaluateCollectionRules(
   };
 
   const parsed = parseAdvancedQuery(rules.query);
+  const rulesHash = computeRulesHash(rules);
 
   // 1. Listes blanches et noires de domaines (+ site: / -site:)
   const whitelist = [
@@ -602,11 +797,11 @@ export function evaluateCollectionRules(
   if (rules.languages && rules.languages.length > 0) {
     const allowedLangs = rules.languages.map((l) => l.trim().toLowerCase()).filter(Boolean);
     const docLang = (item.language || '').trim().toLowerCase();
-    if (docLang && !allowedLangs.includes(docLang)) {
+    if (docLang && docLang !== 'und' && !allowedLangs.includes(docLang)) {
       rulesTriggered.push('LANGUAGE_FILTER');
       reasons.push(`Langue "${docLang}" hors des langues cibles (${allowedLangs.join(', ')}).`);
       promote('REJECT');
-    } else if (!docLang) {
+    } else if (!docLang || docLang === 'und') {
       rulesTriggered.push('LANGUAGE_UNKNOWN');
       reasons.push('Langue du document inconnue : conservation pour revue.');
       promote('REVIEW');
@@ -653,7 +848,47 @@ export function evaluateCollectionRules(
     }
   }
 
-  // 5. Requête avancée (AST AND / OR / NOT / "...")
+  // 4b. Filtres auteur / éditeur / zone géographique (jamais de rejet silencieux si absent)
+  if (rules.authors && rules.authors.length > 0) {
+    const authorNorm = normalizeMultilingual(item.author);
+    if (!authorNorm) {
+      rulesTriggered.push('AUTHOR_UNKNOWN');
+      reasons.push('Auteur absent : envoyé en revue.');
+      promote('REVIEW');
+    } else if (!rules.authors.some((a) => authorNorm.includes(normalizeMultilingual(a)))) {
+      rulesTriggered.push('AUTHOR_FILTER');
+      reasons.push(`Auteur "${item.author}" hors de la liste ciblée (${rules.authors.join(', ')}).`);
+      promote('REJECT');
+    }
+  }
+
+  if (rules.publishers && rules.publishers.length > 0) {
+    const pubNorm = normalizeMultilingual(item.publisher || item.source_name);
+    if (!pubNorm) {
+      rulesTriggered.push('PUBLISHER_UNKNOWN');
+      reasons.push('Éditeur absent : envoyé en revue.');
+      promote('REVIEW');
+    } else if (!rules.publishers.some((p) => pubNorm.includes(normalizeMultilingual(p)))) {
+      rulesTriggered.push('PUBLISHER_FILTER');
+      reasons.push(`Éditeur "${item.publisher || item.source_name}" hors de la liste ciblée (${rules.publishers.join(', ')}).`);
+      promote('REJECT');
+    }
+  }
+
+  if (rules.geographies && rules.geographies.length > 0) {
+    const geoNorm = normalizeMultilingual(item.geography);
+    const matchedGeo = rules.geographies.some((g) => {
+      const target = normalizeMultilingual(g);
+      return Boolean(target && ((geoNorm && geoNorm.includes(target)) || termInText(combinedText, g)));
+    });
+    if (!matchedGeo) {
+      rulesTriggered.push('GEOGRAPHY_NOT_MATCHED');
+      reasons.push(`Zone géographique ciblée non détectée (${rules.geographies.join(', ')}) : revue conseillée.`);
+      promote('REVIEW');
+    }
+  }
+
+  // 5. Requête avancée (AST AND / OR / NOT / "..." / "..."~N / jokers *)
   if (parsed.ast) {
     const astOk = evaluateAst(
       parsed.ast,
@@ -672,11 +907,11 @@ export function evaluateCollectionRules(
     }
   }
 
-  // 6. Groupes de mots-clés : required, alternatives, context, priority
-  const matchGroup = (terms: string[] | undefined): string[] => {
+  // 6. Groupes de mots-clés : required, alternatives, exactPhrases, context, priority
+  const matchGroup = (terms: string[] | undefined, exactOnly = false): string[] => {
     const hits: string[] = [];
     for (const term of terms || []) {
-      const variants = expandWithSynonyms(term, synonyms);
+      const variants = exactOnly ? [term] : expandWithSynonyms(term, synonyms);
       let found = false;
       for (const variant of variants) {
         for (const f of fieldsMap) {
@@ -692,12 +927,14 @@ export function evaluateCollectionRules(
     return hits;
   };
 
-  if (rules.required && rules.required.length > 0) {
+  if (isGroupEnabled('required') && rules.required && rules.required.length > 0) {
     const hits = matchGroup(rules.required);
     if (hits.length === rules.required.length) {
+      matchedGroups.add('required');
       rulesTriggered.push('REQUIRED_ALL_MATCH');
       reasons.push(`Tous les mots-clés obligatoires trouvés (${hits.join(', ')}).`);
     } else if (hits.length > 0) {
+      matchedGroups.add('required');
       const missing = rules.required.filter((t) => !hits.includes(t));
       rulesTriggered.push('REQUIRED_PARTIAL');
       reasons.push(`Obligatoires manquants : ${missing.join(', ')} — envoyé en revue.`);
@@ -709,9 +946,10 @@ export function evaluateCollectionRules(
     }
   }
 
-  if (rules.alternatives && rules.alternatives.length > 0) {
+  if (isGroupEnabled('alternatives') && rules.alternatives && rules.alternatives.length > 0) {
     const hits = matchGroup(rules.alternatives);
     if (hits.length > 0) {
+      matchedGroups.add('alternatives');
       rulesTriggered.push('ALTERNATIVES_MATCH');
       reasons.push(`Terme(s) alternatif(s) détecté(s) : ${hits.join(', ')}.`);
     } else {
@@ -721,51 +959,137 @@ export function evaluateCollectionRules(
     }
   }
 
-  if (rules.priority && rules.priority.length > 0) {
+  if (isGroupEnabled('exactPhrases') && rules.exactPhrases && rules.exactPhrases.length > 0) {
+    const hits = matchGroup(rules.exactPhrases, true);
+    const logic = rules.exactPhrasesLogic || 'OR';
+    if (logic === 'AND') {
+      if (hits.length === rules.exactPhrases.length) {
+        matchedGroups.add('exactPhrases');
+        rulesTriggered.push('EXACT_PHRASES_ALL_MATCH');
+        reasons.push(`Toutes les expressions exactes trouvées (${hits.join(', ')}).`);
+      } else {
+        const missing = rules.exactPhrases.filter((t) => !hits.includes(t));
+        rulesTriggered.push('EXACT_PHRASES_MISSING');
+        reasons.push(`Expression(s) exacte(s) manquante(s) : ${missing.join(', ')}.`);
+        promote(hits.length > 0 ? 'REVIEW' : 'REJECT');
+      }
+    } else if (hits.length > 0) {
+      matchedGroups.add('exactPhrases');
+      rulesTriggered.push('EXACT_PHRASES_MATCH');
+      reasons.push(`Expression(s) exacte(s) trouvée(s) : ${hits.join(', ')}.`);
+    } else {
+      rulesTriggered.push('EXACT_PHRASES_MISSING');
+      reasons.push(`Aucune expression exacte trouvée (${rules.exactPhrases.join(' | ')}).`);
+      promote('REJECT');
+    }
+  }
+
+  if (isGroupEnabled('priority') && rules.priority && rules.priority.length > 0) {
     const hits = matchGroup(rules.priority);
     if (hits.length > 0) {
+      matchedGroups.add('priority');
       hits.forEach((h) => priorityTerms.add(h));
       rulesTriggered.push('PRIORITY_MATCH');
-      reasons.push(`Terme(s) prioritaire(s) détecté(s) : ${hits.join(', ')}.`);
+      reasons.push(`Terme(s) prioritaire(s) détecté(s) : ${hits.join(', ')} (priorité rehaussée).`);
     }
   }
 
-  if (rules.context && rules.context.length > 0) {
+  if (isGroupEnabled('context') && rules.context && rules.context.length > 0) {
     const hits = matchGroup(rules.context);
+    const contextLogic: GroupLogic = rules.contextLogic || 'NONE';
     if (hits.length > 0) {
+      matchedGroups.add('context');
       hits.forEach((h) => contextTerms.add(h));
-      rulesTriggered.push('CONTEXT_MATCH');
-      reasons.push(`Terme(s) de contexte présent(s) : ${hits.join(', ')}.`);
+      if (contextLogic === 'AND' && hits.length < rules.context.length) {
+        const missing = rules.context.filter((t) => !hits.includes(t));
+        rulesTriggered.push('CONTEXT_PARTIAL');
+        reasons.push(`Contexte incomplet (${missing.join(', ')} manquant(s)) : envoyé en revue.`);
+        promote('REVIEW');
+      } else {
+        rulesTriggered.push('CONTEXT_MATCH');
+        reasons.push(`Terme(s) de contexte présent(s) : ${hits.join(', ')}.`);
+      }
+    } else if (contextLogic === 'OR' || contextLogic === 'AND') {
+      rulesTriggered.push('CONTEXT_MISSING');
+      reasons.push(`Aucun terme de contexte requis trouvé (${rules.context.join(', ')}) : envoyé en revue.`);
+      promote('REVIEW');
     }
   }
 
-  // 7. Exclusions typées : STRICT (REJECT), SOFT (REVIEW), CONTEXTUAL (REVIEW)
+  // 7. Exclusions typées : STRICT (REJECT), SOFT (REVIEW), CONTEXTUAL (contextTerms / unlessContext)
   const allExclusions: ExclusionTerm[] = [
     ...parsed.inlineExclusions.map((term) => ({ term, severity: 'STRICT' as const })),
-    ...(rules.exclusions || []),
+    ...(isGroupEnabled('exclusions') ? (rules.exclusions || []) : []),
   ];
 
   for (const ex of allExclusions) {
     if (!ex?.term?.trim()) continue;
     for (const f of fieldsMap) {
       if (termInText(f.text, ex.term)) {
-        excludedTerms.push({ term: ex.term, severity: ex.severity, field: f.field });
         if (ex.severity === 'STRICT') {
+          matchedGroups.add('exclusions');
+          excludedTerms.push({ term: ex.term, severity: ex.severity, field: f.field, note: ex.note });
           rulesTriggered.push('EXCLUSION_STRICT');
-          reasons.push(`Exclusion stricte déclenchée : "${ex.term}" (champ ${f.field}).`);
+          reasons.push(`Exclusion stricte déclenchée : "${ex.term}" (champ ${f.field})${ex.note ? ` — ${ex.note}` : ''}.`);
           promote('REJECT');
         } else if (ex.severity === 'SOFT') {
+          matchedGroups.add('exclusions');
+          excludedTerms.push({ term: ex.term, severity: ex.severity, field: f.field, note: ex.note });
           rulesTriggered.push('EXCLUSION_SOFT');
           reasons.push(`Exclusion souple "${ex.term}" (champ ${f.field}) : vérification requise.`);
           promote('REVIEW');
         } else {
-          rulesTriggered.push('EXCLUSION_CONTEXTUAL');
-          reasons.push(
-            `Exclusion contextuelle "${ex.term}" (champ ${f.field})${
-              priorityTerms.size > 0 ? ' malgré un terme prioritaire' : ''
-            } : revue humaine conseillée.`,
+          // Exclusion contextuelle intelligente : vérifie les exceptions protectrices puis les termes déclencheurs.
+          const protectiveHits = (ex.unlessContext || []).filter(
+            (u) => u && termInText(combinedText, u),
           );
-          promote('REVIEW');
+          if (protectiveHits.length > 0) {
+            suppressedExclusions.push({ term: ex.term, suppressedBy: protectiveHits });
+            rulesTriggered.push('EXCLUSION_CONTEXTUAL_SUPPRESSED');
+            reasons.push(
+              `Exclusion contextuelle "${ex.term}" levée grâce au contexte stratégique (${protectiveHits.join(', ')}).`,
+            );
+            break;
+          }
+          const requiredContext = (ex.contextTerms || []).filter(Boolean);
+          if (requiredContext.length > 0) {
+            const matchedCtx = requiredContext.filter((c) => termInText(combinedText, c));
+            if (matchedCtx.length === 0) {
+              suppressedExclusions.push({ term: ex.term, suppressedBy: ['aucun_contexte_excluant'] });
+              rulesTriggered.push('EXCLUSION_CONTEXTUAL_IGNORED');
+              reasons.push(
+                `Terme "${ex.term}" présent sans contexte d'exclusion (${requiredContext.join(', ')}) : document conservé.`,
+              );
+              break;
+            }
+            matchedGroups.add('exclusions');
+            excludedTerms.push({
+              term: ex.term,
+              severity: ex.severity,
+              field: f.field,
+              note: ex.note,
+              matchedContext: matchedCtx,
+            });
+            rulesTriggered.push(
+              ex.strictWhenContextMatched ? 'EXCLUSION_CONTEXTUAL_STRICT' : 'EXCLUSION_CONTEXTUAL',
+            );
+            reasons.push(
+              `Exclusion contextuelle "${ex.term}" confirmée avec (${matchedCtx.join(', ')}) : ${
+                ex.strictWhenContextMatched ? 'rejeté.' : 'revue humaine conseillée.'
+              }`,
+            );
+            promote(ex.strictWhenContextMatched ? 'REJECT' : 'REVIEW');
+          } else {
+            matchedGroups.add('exclusions');
+            excludedTerms.push({ term: ex.term, severity: ex.severity, field: f.field, note: ex.note });
+            rulesTriggered.push('EXCLUSION_CONTEXTUAL');
+            reasons.push(
+              `Exclusion contextuelle "${ex.term}" (champ ${f.field})${
+                priorityTerms.size > 0 ? ' malgré un terme prioritaire' : ''
+              } : revue humaine conseillée.`,
+            );
+            promote('REVIEW');
+          }
         }
         break;
       }
@@ -781,11 +1105,16 @@ export function evaluateCollectionRules(
     matchedTerms: Array.from(matchedTerms),
     priorityTerms: Array.from(priorityTerms),
     contextTerms: Array.from(contextTerms),
+    matchedGroups: Array.from(matchedGroups),
     excludedTerms,
+    suppressedExclusions,
     matchedFields: Array.from(matchedFields),
     rulesTriggered: [...new Set(rulesTriggered)],
     reasons,
     domain,
     canonicalUrl,
+    rulesVersion: rules.version ?? null,
+    rulesHash,
+    priorityBoost: priorityTerms.size > 0,
   };
 }

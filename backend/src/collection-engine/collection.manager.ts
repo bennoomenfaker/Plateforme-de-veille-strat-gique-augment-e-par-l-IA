@@ -302,6 +302,8 @@ export class CollectionManager {
               rawItems = await this.pdfScraperService.fetchPdfLinks(
                 source.source_url,
               );
+            } else if (sourceType === 'API') {
+              rawItems = await this.fetchApiSource(source);
             }
           } catch (retryErr) {
             this.logger.error(
@@ -320,18 +322,25 @@ export class CollectionManager {
             (planRules.query?.trim() ||
               planRules.required?.length ||
               planRules.alternatives?.length ||
+              planRules.context?.length ||
+              planRules.priority?.length ||
+              planRules.exactPhrases?.length ||
               planRules.exclusions?.length ||
               planRules.languages?.length ||
               planRules.dateFrom ||
               planRules.dateTo ||
               planRules.documentTypes?.length ||
               planRules.allowedDomains?.length ||
-              planRules.blockedDomains?.length),
+              planRules.blockedDomains?.length ||
+              planRules.authors?.length ||
+              planRules.publishers?.length ||
+              planRules.geographies?.length),
         );
 
         const traceByItem = new WeakMap<object, FilterEvaluationTrace>();
         const filterSummary = {
           mode: hasAdvancedRules ? 'advanced' : 'legacy',
+          rules_version: hasAdvancedRules && planRules ? (planRules.version ?? 1) : null,
           total_fetched: rawItems.length,
           keep: 0,
           review: 0,
@@ -358,6 +367,9 @@ export class CollectionManager {
                 source_type: sourceType,
                 language: candidate.language ?? null,
                 document_type: candidate.documentType ?? null,
+                author: candidate.author ?? null,
+                publisher: candidate.publisher ?? null,
+                geography: candidate.geography ?? null,
                 publishedAt: candidate.publishedAt ?? null,
               },
               planRules,

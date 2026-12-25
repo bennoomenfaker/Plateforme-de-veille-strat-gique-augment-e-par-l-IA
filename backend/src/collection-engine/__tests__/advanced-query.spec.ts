@@ -1,6 +1,7 @@
 import {
   adaptQueryForConnector,
   canonicalizeCollectionUrl,
+  computeRulesHash,
   evaluateCollectionRules,
   normalizeMultilingual,
   parseAdvancedQuery,
@@ -80,6 +81,101 @@ describe('Advanced Google-Alerts-style query engine', () => {
     expect(strictTrace.decision).toBe('REJECT');
     expect(strictTrace.rulesTriggered).toContain('EXCLUSION_STRICT');
     expect(strictTrace.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('supporte les jokers (*), la recherche de proximité ("..."~N) et le hash déterministe', () => {
+    const wildcardTrace = evaluateCollectionRules(
+      { title: 'Plan d’investissement industriel', content: 'Nouvelle réglementation européenne.' },
+      { query: 'invest* AND réglement*' },
+    );
+    expect(wildcardTrace.decision).toBe('KEEP');
+
+    const proxOk = evaluateCollectionRules(
+      { title: 'IA', content: 'Les outils de veille très avancée et stratégique dominent le marché.' },
+      { query: '"veille stratégique"~3' },
+    );
+    expect(proxOk.decision).toBe('KEEP');
+
+    const proxFar = evaluateCollectionRules(
+      { title: 'IA', content: 'La veille est un processus long qui devient un enjeu vraiment très stratégique.' },
+      { query: '"veille stratégique"~2' },
+    );
+    expect(proxFar.decision).toBe('REJECT');
+
+    const rssWarn = adaptQueryForConnector({ query: 'invest* AND "veille stratégique"~3' }, 'RSS');
+    expect(rssWarn.warnings.some((w) => w.includes('jokers'))).toBe(true);
+
+    const h1 = computeRulesHash({ query: 'IA AND Europe', required: ['ia', 'tunisie'] });
+    const h2 = computeRulesHash({ query: 'IA AND Europe', required: ['Tunisie', 'IA'] });
+    expect(h1).toBe(h2);
+  });
+
+  it('gère les exclusions contextuelles intelligentes (contextTerms / unlessContext)', () => {
+    const rules = {
+      exclusions: [
+        {
+          term: 'emploi',
+          severity: 'CONTEXTUAL' as const,
+          contextTerms: ['cdi', 'recrutement', 'candidature'],
+          unlessContext: ['rapport stratégique', 'analyse sectorielle'],
+        },
+      ],
+    };
+
+    const strategic = evaluateCollectionRules(
+      { title: 'Emploi dans la tech', content: 'Rapport stratégique sur l’emploi et le recrutement.' },
+      rules,
+    );
+    expect(strategic.decision).toBe('KEEP');
+    expect(strategic.rulesTriggered).toContain('EXCLUSION_CONTEXTUAL_SUPPRESSED');
+    expect(strategic.suppressedExclusions[0]?.term).toBe('emploi');
+
+    const neutral = evaluateCollectionRules(
+      { title: 'Dynamique emploi', content: 'Création nette d’emploi dans le solaire.' },
+      rules,
+    );
+    expect(neutral.decision).toBe('KEEP');
+    expect(neutral.rulesTriggered).toContain('EXCLUSION_CONTEXTUAL_IGNORED');
+
+    const jobAd = evaluateCollectionRules(
+      { title: 'Offre emploi CDI', content: 'Envoyez votre candidature.' },
+      rules,
+    );
+    expect(jobAd.decision).toBe('REVIEW');
+    expect(jobAd.rulesTriggered).toContain('EXCLUSION_CONTEXTUAL');
+  });
+
+  it('supporte exactPhrases, contextLogic, enabledGroups et filtres auteur/éditeur/géo', () => {
+    const disabled = evaluateCollectionRules(
+      { title: 'Sans mot obligatoire', content: 'Autre sujet' },
+      { required: ['indispensable'], enabledGroups: { required: false } },
+    );
+    expect(disabled.decision).toBe('KEEP');
+
+    const exactFail = evaluateCollectionRules(
+      { title: 'Transition énergétique', content: 'En Tunisie' },
+      { exactPhrases: ['énergie renouvelable'], exactPhrasesLogic: 'OR' },
+    );
+    expect(exactFail.decision).toBe('REJECT');
+
+    const ctxAndPartial = evaluateCollectionRules(
+      { title: 'Marché solaire', content: 'Analyse en Tunisie' },
+      { context: ['Tunisie', 'Europe'], contextLogic: 'AND' },
+    );
+    expect(ctxAndPartial.decision).toBe('REVIEW');
+    expect(ctxAndPartial.rulesTriggered).toContain('CONTEXT_PARTIAL');
+
+    const metaTrace = evaluateCollectionRules(
+      {
+        title: 'Rapport annuel',
+        content: 'Croissance au Maghreb',
+        author: 'Alice Martin',
+        publisher: 'Reuters',
+        geography: 'Tunisie',
+      },
+      { authors: ['alice'], publishers: ['reuters'], geographies: ['tunisie'] },
+    );
+    expect(metaTrace.decision).toBe('KEEP');
   });
 
   it('gère les valeurs manquantes (date / langue) en REVIEW plutôt qu’en rejet silencieux', () => {
