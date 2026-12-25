@@ -827,3 +827,36 @@ export const aiCopilotService = {
     instruction?: string;
   }) => api.post('/ai-copilot/project', data),
 };
+
+// --- 18. FILTRAGE AVANCÉ & SIMULATION DE COLLECTE (PHASE 1) ---
+export const collectionFilterService = {
+  getRules: (planId: string) => api.get(`/collection-plans/${planId}/filter-rules`),
+  saveRules: (planId: string, rules: Record<string, any>) =>
+    api.patch(`/collection-plans/${planId}/filter-rules`, { rules }),
+  simulate: (planId: string, rules?: Record<string, any>, limit = 200) =>
+    api.post(`/collection-plans/${planId}/filter-rules/simulate`, { rules, limit }),
+  getHistory: (planId: string) => api.get(`/collection-plans/${planId}/filter-history`),
+  getExternalSourcesCatalog: () => api.get('/collection-engine/external-sources/catalog'),
+};
+
+// --- 19. CLASSIFICATION STRATÉGIQUE, DÉDUPLICATION & CORPUS (PHASE 2) ---
+export const classificationService = {
+  classifyProject: (projectId: string) => api.post(`/projects/${projectId}/classify`),
+  getItemClassification: (projectId: string, itemId: string) =>
+    api.get(`/projects/${projectId}/processed-items/${itemId}/classification`),
+  updateItemClassification: (projectId: string, itemId: string, body: Record<string, any>) =>
+    api.patch(`/projects/${projectId}/processed-items/${itemId}/classification`, body),
+  getDeduplicationReport: (projectId: string) =>
+    api.get(`/projects/${projectId}/deduplication-report`),
+  getQualifiedCorpus: (
+    projectId: string,
+    params: {
+      decision?: string;
+      nature?: string;
+      classification_status?: string;
+      language?: string;
+      search?: string;
+      limit?: number;
+    } = {},
+  ) => api.get(`/projects/${projectId}/corpus`, { params }),
+};

@@ -71,11 +71,32 @@ export class RssService {
           .update(`${title}${link}`.trim())
           .digest('hex');
         const published = normalizePublishedDate(item.pubDate ?? item.isoDate);
+        const author =
+          (item as any).creator ||
+          (item as any).author ||
+          (item as any)['dc:creator'] ||
+          null;
+        const summary = item.contentSnippet
+          ? item.contentSnippet.replace(/\s+/g, ' ').trim().slice(0, 600)
+          : null;
+        const language =
+          typeof (feed as any).language === 'string' && (feed as any).language.trim()
+            ? (feed as any).language.trim().slice(0, 2).toLowerCase()
+            : null;
+        const categories = Array.isArray(item.categories)
+          ? item.categories.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+          : [];
 
         results.push({
           title,
           url: link,
           content: finalContent,
+          summary,
+          author: author ? String(author).trim() : null,
+          publisher: feed.title || null,
+          language,
+          categories,
+          guid: item.guid || null,
           feedTitle: feed.title || null,
           publishedAt: published.value,
           publishedAtRaw: published.raw,

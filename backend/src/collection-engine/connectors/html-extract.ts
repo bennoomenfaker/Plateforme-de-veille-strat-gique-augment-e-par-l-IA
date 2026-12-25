@@ -210,3 +210,96 @@ export function extractPublishedDate(html: string): NormalizedPublishedDate {
 export function extractPublishedAt(html: string): Date | null {
   return extractPublishedDate(html).value;
 }
+
+export interface ExtractedHtmlMetadata {
+  description: string | null;
+  author: string | null;
+  publisher: string | null;
+  language: string | null;
+  canonicalUrl: string | null;
+  nextPageUrl: string | null;
+  documentType: string | null;
+}
+
+/**
+ * Extrait les métadonnées éditoriales principales d'une page HTML.
+ * Toute valeur absente reste `null` (jamais inventée).
+ */
+export function extractRichMetadata(
+  html: string,
+  pageUrl: string,
+): ExtractedHtmlMetadata {
+  const $ = cheerio.load(html || '');
+
+  const clean = (value: string | undefined): string | null => {
+    const trimmed = (value || '').replace(/\s+/g, ' ').trim();
+    return trimmed ? trimmed.slice(0, 500) : null;
+  };
+
+  const description =
+    clean($('meta[property="og:description"]').first().attr('content')) ||
+    clean($('meta[name="description"]').first().attr('content')) ||
+    clean($('meta[name="twitter:description"]').first().attr('content'));
+
+  const author =
+    clean($('meta[name="author"]').first().attr('content')) ||
+    clean($('meta[property="article:author"]').first().attr('content')) ||
+    clean($('[rel="author"]').first().text()) ||
+    clean($('[itemprop="author"]').first().text());
+
+  const publisher =
+    clean($('meta[property="og:site_name"]').first().attr('content')) ||
+    clean($('meta[name="publisher"]').first().attr('content')) ||
+    clean($('meta[name="application-name"]').first().attr('content'));
+
+  const rawLang =
+    $('html').attr('lang') ||
+    $('meta[http-equiv="content-language"]').first().attr('content') ||
+    $('meta[property="og:locale"]').first().attr('content') ||
+    '';
+  const language = rawLang.trim()
+    ? rawLang.trim().slice(0, 2).toLowerCase()
+    : null;
+
+  const rawCanonical =
+    $('link[rel="canonical"]').first().attr('href') ||
+    $('meta[property="og:url"]').first().attr('content') ||
+    '';
+  const canonicalUrl = rawCanonical ? absoluteUrl(rawCanonical, pageUrl) : null;
+
+  const rawNext =
+    $('link[rel="next"]').first().attr('href') ||
+    $('a[rel="next"]').first().attr('href') ||
+    '';
+  const nextPageUrl = rawNext ? absoluteUrl(rawNext, pageUrl) : null;
+
+  const ogType = clean($('meta[property="og:type"]').first().attr('content'));
+  const documentType = ogType ? ogType.toUpperCase() : null;
+
+  return {
+    description,
+    author,
+    publisher,
+    language,
+    canonicalUrl,
+    nextPageUrl,
+    documentType,
+  };
+}
+
+/** Extrait les URLs d'un sitemap XML (`<loc>...</loc>`) de façon bornée. */
+export function extractSitemapUrls(xml: string, limit = 50): string[] {
+  if (!xml) return [];
+  try {
+    const $ = cheerio.load(xml, { xmlMode: true });
+    const urls = new Set<string>();
+    $('loc').each((_, el) => {
+      if (urls.size >= limit) return;
+      const loc = $(el).text().trim();
+      if (/^https?:\/\//i.test(loc)) urls.add(loc);
+    });
+    return Array.from(urls);
+  } catch {
+    return [];
+  }
+}

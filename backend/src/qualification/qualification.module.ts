@@ -12,6 +12,8 @@ import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
 import { TaggingController } from './tagging/tagging.controller';
 import { TaggingService } from './tagging/tagging.service';
+import { ClassificationController } from './classification/classification.controller';
+import { ClassificationService } from './classification/classification.service';
 
 /**
  * Module de qualification.
@@ -34,6 +36,7 @@ import { TaggingService } from './tagging/tagging.service';
     TaggingController,
     ProjectConfigurationController,
     CraapController,
+    ClassificationController,
   ],
   providers: [
     QualificationService,
@@ -42,6 +45,7 @@ import { TaggingService } from './tagging/tagging.service';
     ProjectConfigurationService,
     CraapService,
     CraapSignalsService,
+    ClassificationService,
     PrismaService,
   ],
   exports: [
@@ -51,6 +55,7 @@ import { TaggingService } from './tagging/tagging.service';
     ProjectConfigurationService,
     CraapService,
     CraapSignalsService,
+    ClassificationService,
   ],
 })
 export class QualificationModule {}

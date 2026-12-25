@@ -18,6 +18,13 @@ import {
   KeywordFilter,
 } from './filters/keyword.filter';
 import {
+  CollectionFilterRules,
+  FilterEvaluationTrace,
+  canonicalizeCollectionUrl,
+  evaluateCollectionRules,
+  sha256Hex,
+} from './filters/advanced-query';
+import {
   normalizeItemPublishedDate,
   publishedDateMetadata,
 } from './published-date';
@@ -306,16 +313,91 @@ export class CollectionManager {
           }
         }
 
-        let filtered =
-          includeKeywordTerms.length > 0
-            ? this.keywordFilter.filterInclude(rawItems, includeKeywordTerms)
-            : rawItems;
+        const rawConfig = (project.qualification_config as Record<string, any> | null) ?? {};
+        const planRules = (rawConfig.collection_plan_rules?.[planId] ?? null) as CollectionFilterRules | null;
+        const hasAdvancedRules = Boolean(
+          planRules &&
+            (planRules.query?.trim() ||
+              planRules.required?.length ||
+              planRules.alternatives?.length ||
+              planRules.exclusions?.length ||
+              planRules.languages?.length ||
+              planRules.dateFrom ||
+              planRules.dateTo ||
+              planRules.documentTypes?.length ||
+              planRules.allowedDomains?.length ||
+              planRules.blockedDomains?.length),
+        );
 
-        if (excludeKeywordTerms.length > 0) {
-          filtered = this.keywordFilter.filterExclude(
-            filtered,
-            excludeKeywordTerms,
-          );
+        const traceByItem = new WeakMap<object, FilterEvaluationTrace>();
+        const filterSummary = {
+          mode: hasAdvancedRules ? 'advanced' : 'legacy',
+          total_fetched: rawItems.length,
+          keep: 0,
+          review: 0,
+          reject: 0,
+          rejected_sample: [] as Array<{
+            title: string | null;
+            url: string | null;
+            reasons: string[];
+            rules: string[];
+          }>,
+        };
+
+        let filtered: any[];
+        if (hasAdvancedRules && planRules) {
+          filtered = [];
+          for (const candidate of rawItems) {
+            const trace = evaluateCollectionRules(
+              {
+                title: candidate.title,
+                summary: candidate.summary ?? candidate.description ?? null,
+                content: candidate.content,
+                url: candidate.url,
+                source_name: source.source_label,
+                source_type: sourceType,
+                language: candidate.language ?? null,
+                document_type: candidate.documentType ?? null,
+                publishedAt: candidate.publishedAt ?? null,
+              },
+              planRules,
+            );
+            traceByItem.set(candidate, trace);
+            if (trace.decision === 'KEEP') {
+              filterSummary.keep++;
+              filtered.push(candidate);
+            } else if (trace.decision === 'REVIEW') {
+              // Ne jamais perdre silencieusement un item REVIEW.
+              filterSummary.review++;
+              filtered.push(candidate);
+            } else {
+              filterSummary.reject++;
+              if (filterSummary.rejected_sample.length < 30) {
+                filterSummary.rejected_sample.push({
+                  title: candidate.title || null,
+                  url: candidate.url || null,
+                  reasons: trace.reasons,
+                  rules: trace.rulesTriggered,
+                });
+              }
+            }
+          }
+          sourceLog.filtering = filterSummary;
+        } else {
+          filtered =
+            includeKeywordTerms.length > 0
+              ? this.keywordFilter.filterInclude(rawItems, includeKeywordTerms)
+              : rawItems;
+
+          if (excludeKeywordTerms.length > 0) {
+            filtered = this.keywordFilter.filterExclude(
+              filtered,
+              excludeKeywordTerms,
+            );
+          }
+          filterSummary.keep = filtered.length;
+          filterSummary.reject = Math.max(0, rawItems.length - filtered.length);
+          sourceLog.filtering = filterSummary;
         }
 
         // Stocker les items
@@ -353,6 +435,14 @@ export class CollectionManager {
               : null;
 
             const published = normalizeItemPublishedDate(item);
+            const rawContentText =
+              (extraction?.status === 'DONE' ? extraction.text : null) ||
+              item.content ||
+              null;
+            const filterTrace = traceByItem.get(item) ?? null;
+            const canonicalUrl = canonicalizeCollectionUrl(item.url || source.source_url);
+            const contentSha256 = rawContentText ? sha256Hex(rawContentText) : null;
+
             await this.prisma.rawItem.create({
               data: {
                 project_id: project.id,
@@ -363,16 +453,24 @@ export class CollectionManager {
                 article_url: item.url || null,
                 file_path: filePath,
                 title: item.title || null,
-                content_raw:
-                  (extraction?.status === 'DONE' ? extraction.text : null) ||
-                  item.content ||
-                  null,
+                content_raw: rawContentText,
                 published_at: published.value,
                 hash: item.contentHash,
                 metadata: {
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
                   published_date: publishedDateMetadata(published),
+                  canonical_url: canonicalUrl,
+                  content_sha256: contentSha256,
+                  ...(item.author ? { author: item.author } : {}),
+                  ...(item.publisher ? { publisher: item.publisher } : {}),
+                  ...(item.summary ? { summary: item.summary } : {}),
+                  ...(item.language ? { language: item.language } : {}),
+                  ...(item.guid ? { guid: item.guid } : {}),
+                  ...(Array.isArray(item.categories) && item.categories.length
+                    ? { categories: item.categories }
+                    : {}),
+                  ...(filterTrace ? { filter_trace: filterTrace } : {}),
                   // Traçabilité page HTML d'origine → PDF découvert, sans
                   // changer le schéma : `source_url` reste la page source et
                   // `article_url` l'URL du PDF, ces champs explicites évitent
