@@ -27,6 +27,7 @@ const planFixture = (overrides: any = {}) => ({
   frequency: 'DAILY',
   sources: [
     {
+      id: 'source-1',
       source_label: 'RSS test',
       source_type: 'RSS',
       source_url: 'https://example.test/feed',
@@ -172,6 +173,49 @@ describe('CollectionManager — déduplication et erreurs', () => {
       ([arg]: any) => arg.data.status === 'DONE',
     )[0].data.logs;
     expect(doneLogs).toMatchObject({ collected: 0, duplicates: 1, failed: 0 });
+  });
+
+  it('plan : conserve le même document provenant de deux sources distinctes', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(
+      planFixture({
+        sources: [
+          {
+            id: 'source-a',
+            source_label: 'Flux A',
+            source_type: 'RSS',
+            source_url: 'https://a.example/feed',
+          },
+          {
+            id: 'source-b',
+            source_label: 'Flux B',
+            source_type: 'RSS',
+            source_url: 'https://b.example/feed',
+          },
+        ],
+      }),
+    );
+    rss.fetch.mockResolvedValue([
+      {
+        contentHash: 'same-document-hash',
+        title: 'Rapport commun',
+        content: 'Contenu identique du rapport.',
+        url: 'https://publisher.example/report',
+      },
+    ]);
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+
+    expect(result).toMatchObject({ collected: 2, duplicates: 0, failed: 0 });
+    const writes = prisma.rawItem.create.mock.calls.map(([args]: any) => args.data);
+    expect(writes.map((write: any) => write.hash)).toEqual([
+      sha256('source-a:same-document-hash'),
+      sha256('source-b:same-document-hash'),
+    ]);
+    expect(writes.map((write: any) => write.metadata.source_item_hash)).toEqual([
+      'same-document-hash',
+      'same-document-hash',
+    ]);
   });
 
   it('plan : P2002 sur une autre contrainte n’est pas un doublon documentaire', async () => {

@@ -467,10 +467,11 @@ export class CollectionManager {
                 title: item.title || null,
                 content_raw: rawContentText,
                 published_at: published.value,
-                hash: item.contentHash,
+                hash: this.sourceScopedCollectionHash(source.id, item.contentHash),
                 metadata: {
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
+                  source_item_hash: item.contentHash,
                   published_date: publishedDateMetadata(published),
                   canonical_url: canonicalUrl,
                   content_sha256: contentSha256,
@@ -505,8 +506,8 @@ export class CollectionManager {
             collected++;
             sourceLog.items++;
           } catch (err) {
-            // Seul P2002 sur (project_id, hash) est un vrai doublon. Toute
-            // autre erreur (panne DB, FK, disque…) doit rester visible.
+            // Le hash est scopé à la source : seul P2002 sur (project_id, hash)
+            // est un doublon de cette occurrence. Toute autre erreur reste visible.
             if (this.isProjectHashUniqueError(err)) {
               duplicates++;
             } else {
@@ -679,6 +680,17 @@ export class CollectionManager {
    */
   private isProjectHashUniqueError(err: unknown): boolean {
     return this.isUniqueViolationOf(err, ['project_id', 'hash']);
+  }
+
+  /**
+   * Rend idempotente une occurrence dans sa source sans supprimer la même
+   * publication récupérée par une autre source du projet.
+   */
+  private sourceScopedCollectionHash(sourceId: string, itemHash: string): string {
+    return crypto
+      .createHash('sha256')
+      .update(`${sourceId}:${itemHash}`)
+      .digest('hex');
   }
 
   /**

@@ -21,6 +21,15 @@ import {
   formatStableCode,
 } from './strategic-classifier';
 
+function getOccurrenceHash(rawItem: { hash: string; metadata?: unknown } | null | undefined): string | null {
+  const metadata = rawItem?.metadata;
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    const contentHash = (metadata as Record<string, unknown>).content_sha256;
+    if (typeof contentHash === 'string' && contentHash) return contentHash;
+  }
+  return rawItem?.hash ?? null;
+}
+
 export interface ClassificationOverrideInput {
   objective_ids?: string[];
   axis_ids?: string[];
@@ -128,7 +137,7 @@ export class ClassificationService {
       where: { project_id: projectId, processing_status: 'DONE' },
       orderBy: { processed_at: 'asc' },
       include: {
-        raw_item: { select: { hash: true } },
+        raw_item: { select: { hash: true, metadata: true } },
         qualifications: {
           orderBy: [{ evaluated_at: 'desc' }, { created_at: 'desc' }],
           take: 1,
@@ -163,7 +172,7 @@ export class ClassificationService {
       const occ = classifyOccurrenceRelation(
         {
           id: item.id,
-          rawHash: item.raw_item?.hash ?? null,
+          rawHash: getOccurrenceHash(item.raw_item),
           title: item.title,
           contentClean: item.content_clean,
           contentExcerpt: item.content_excerpt,
@@ -177,7 +186,7 @@ export class ClassificationService {
       byRelation[occ.kind] = (byRelation[occ.kind] ?? 0) + 1;
       seenOccurrences.push({
         id: item.id,
-        rawHash: item.raw_item?.hash ?? null,
+        rawHash: getOccurrenceHash(item.raw_item),
         title: item.title,
         contentClean: item.content_clean,
         contentExcerpt: item.content_excerpt,
@@ -357,7 +366,7 @@ export class ClassificationService {
     const items = await this.prisma.processedItem.findMany({
       where: { project_id: projectId },
       orderBy: { processed_at: 'asc' },
-      include: { raw_item: { select: { hash: true } } },
+      include: { raw_item: { select: { hash: true, metadata: true } } },
     });
 
     const counts: Record<string, number> = {
@@ -385,7 +394,7 @@ export class ClassificationService {
       const relation = classifyOccurrenceRelation(
         {
           id: item.id,
-          rawHash: item.raw_item?.hash ?? null,
+          rawHash: getOccurrenceHash(item.raw_item),
           title: item.title,
           contentClean: item.content_clean,
           contentExcerpt: item.content_excerpt,
@@ -399,7 +408,7 @@ export class ClassificationService {
       counts[relation.kind] = (counts[relation.kind] ?? 0) + 1;
       seen.push({
         id: item.id,
-        rawHash: item.raw_item?.hash ?? null,
+        rawHash: getOccurrenceHash(item.raw_item),
         title: item.title,
         contentClean: item.content_clean,
         contentExcerpt: item.content_excerpt,
