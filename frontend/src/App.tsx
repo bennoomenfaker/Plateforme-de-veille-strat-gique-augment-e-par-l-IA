@@ -22,6 +22,7 @@ import ProjectTagDefinitionsPage from './pages/projects/ProjectTagDefinitionsPag
 import CollectionPlanDetailPage from './pages/projects/CollectionPlanDetailPage';
 import ProjectEnrichedItemsPage from './pages/projects/ProjectEnrichedItemsPage';
 import ProjectInsightDashboardPage from './pages/projects/ProjectInsightDashboardPage';
+import ProjectDecisionReportPage from './pages/projects/ProjectDecisionReportPage';
 import OrganisationPage from './pages/organisation/OrganisationPage';
 import AnalysePage from './pages/analyse/AnalysePage';
 import AdminPage from './pages/admin/AdminPage';
@@ -103,6 +104,7 @@ export default function App() {
         {/* Sprint 5 & 6 */}
         <Route path="/projects/:id/enriched" element={<PrivateRoute><ProjectEnrichedItemsPage /></PrivateRoute>} />
         <Route path="/projects/:id/insights" element={<PrivateRoute><ProjectInsightDashboardPage /></PrivateRoute>} />
+        <Route path="/projects/:id/report" element={<PrivateRoute><ProjectDecisionReportPage /></PrivateRoute>} />
 
         {/* Autres */}
         <Route path="/graph" element={<PrivateRoute><GraphPage /></PrivateRoute>} />

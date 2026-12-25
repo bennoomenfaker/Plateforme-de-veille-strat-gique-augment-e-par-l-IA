@@ -36,6 +36,17 @@ export default function OrganisationPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
   });
 
+  const statusMutation = useMutation({
+    mutationFn: ({ memberId, statut }: { memberId: string; statut: string }) =>
+      orgService.updateMemberStatus(org?.id, memberId, statut),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+
+  const regenerateCodesMutation = useMutation({
+    mutationFn: () => orgService.regenerateJoinCodes(org?.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+
   const { data: invitations } = useQuery({
     queryKey: ['invitations', org?.id],
     queryFn: () => api.get(`/organisations/${org?.id}/invitations`).then(r => r.data),
@@ -174,24 +185,38 @@ export default function OrganisationPage() {
         )}
 
         {isOwner && org.join_codes && (
-          <div className="mb-6 p-4 rounded-2xl" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <p className="text-sm font-bold text-white mb-2">Codes confidentiels (adhésion)</p>
-            <p className="text-xs mb-3" style={{color:'#6b7280'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
-              <span style={{color:'#9ca3af'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+          <div className="mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4" style={{background:'var(--va-surface)', border:'1px solid var(--va-border)'}}>
+            <div>
+              <p className="text-sm font-bold text-white mb-1">Codes confidentiels (adhésion)</p>
+              <p className="text-xs mb-3" style={{color:'#94a3b8'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
+              <div className="flex flex-wrap gap-4 text-sm">
+                <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
+                <span style={{color:'#94a3b8'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+              </div>
             </div>
+            <button
+              type="button"
+              disabled={regenerateCodesMutation.isPending}
+              onClick={() => {
+                if (window.confirm('Régénérer les codes confidentiels ? Les anciens codes ne fonctionneront plus.')) {
+                  regenerateCodesMutation.mutate();
+                }
+              }}
+              className="text-xs font-semibold px-3.5 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
+              style={{background:'rgba(245,158,11,0.1)', color:'#fbbf24', borderColor:'rgba(245,158,11,0.3)'}}>
+              {regenerateCodesMutation.isPending ? 'Régénération…' : 'Régénérer les codes'}
+            </button>
           </div>
         )}
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 p-1 rounded-xl w-fit" style={{background:'#161b27', border:'1px solid #1e2535'}}>
+        <div className="flex gap-1 mb-6 p-1 rounded-xl w-fit" style={{background:'var(--va-surface)', border:'1px solid var(--va-border)'}}>
           {[['members','Membres'],['invitations','Invitations']].map(([tab, label]) => (
             <button key={tab} onClick={() => setActiveTab(tab as any)}
-              className="px-4 py-2 rounded-lg text-sm font-semibold transition"
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
               style={activeTab === tab
-                ? {background:'linear-gradient(135deg,#3b82f6,#6366f1)', color:'white'}
-                : {color:'#6b7280'}
+                ? {background:'#2563eb', color:'white'}
+                : {color:'#94a3b8'}
               }>
               {label}
             </button>
@@ -199,48 +224,68 @@ export default function OrganisationPage() {
         </div>
 
         {activeTab === 'members' && (
-          <div className="rounded-2xl overflow-hidden" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <div className="px-6 py-4" style={{borderBottom:'1px solid #1e2535'}}>
+          <div className="rounded-2xl overflow-hidden" style={{background:'var(--va-surface)', border:'1px solid var(--va-border)'}}>
+            <div className="px-6 py-4" style={{borderBottom:'1px solid var(--va-border)'}}>
               <h2 className="text-sm font-bold text-white">Membres de l'organisation</h2>
             </div>
             <div>
               {org.members?.map((m: any, i: number) => (
-                <div key={m.id} className="flex items-center justify-between px-6 py-4"
-                  style={{borderBottom: i < org.members.length-1 ? '1px solid #1e2535' : 'none'}}>
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
+                  style={{borderBottom: i < org.members.length-1 ? '1px solid var(--va-border)' : 'none'}}>
                   <div className="flex items-center gap-4">
                     <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
-                      style={{background:'linear-gradient(135deg,#3b82f6,#6366f1)'}}>
+                      style={{background:'#1e293b', border:'1px solid #334155'}}>
                       {m.user?.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{m.user?.nom}</p>
-                      <p className="text-xs" style={{color:'#6b7280'}}>{m.user?.email}</p>
+                      <p className="text-xs" style={{color:'#94a3b8'}}>{m.user?.email}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold" style={roleStyle(m.role)}>
                       {roleLabel(m.role)}
                     </span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full font-medium"
+                      style={m.statut === 'ACTIF'
+                        ? {background:'rgba(16,185,129,0.1)', color:'#34d399'}
+                        : m.statut === 'EN_ATTENTE'
+                          ? {background:'rgba(245,158,11,0.1)', color:'#fbbf24'}
+                          : {background:'rgba(239,68,68,0.1)', color:'#f87171'}}>
+                      {m.statut === 'ACTIF' ? 'Actif' : m.statut === 'EN_ATTENTE' ? 'En attente' : 'Désactivé'}
+                    </span>
                     {isOwner && m.role !== 'PROPRIETAIRE' && (
-                      <select
-                        value={m.role}
-                        onChange={(e) => roleMutation.mutate({ memberId: m.user_id, role: e.target.value })}
-                        disabled={roleMutation.isPending}
-                        title="Changer le rôle du membre"
-                        className="text-xs px-2 py-1 rounded-lg outline-none"
-                        style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}
-                      >
-                        <option value="MANAGER">Manager</option>
-                        <option value="EQUIPE_VEILLE">Équipe de veille</option>
-                        <option value="LECTEUR">Lecteur</option>
-                      </select>
-                    )}
-                    {isOwner && m.role !== 'PROPRIETAIRE' && (
-                      <button onClick={() => revokeMutation.mutate(m.user_id)}
-                        className="text-xs px-2.5 py-1 rounded-lg font-medium transition"
-                        style={{background:'rgba(239,68,68,0.1)', color:'#f87171', border:'1px solid rgba(239,68,68,0.2)'}}>
-                        Révoquer
-                      </button>
+                      <>
+                        <select
+                          value={m.role}
+                          onChange={(e) => roleMutation.mutate({ memberId: m.user_id, role: e.target.value })}
+                          disabled={roleMutation.isPending}
+                          title="Changer le rôle du membre"
+                          className="text-xs px-2 py-1 rounded-lg outline-none"
+                          style={{ background: 'var(--va-canvas)', color: '#cbd5e1', border: '1px solid var(--va-border)' }}
+                        >
+                          <option value="MANAGER">Manager</option>
+                          <option value="EQUIPE_VEILLE">Équipe de veille</option>
+                          <option value="LECTEUR">Lecteur</option>
+                        </select>
+                        <select
+                          value={m.statut}
+                          onChange={(e) => statusMutation.mutate({ memberId: m.user_id, statut: e.target.value })}
+                          disabled={statusMutation.isPending}
+                          title="Changer le statut du membre"
+                          className="text-xs px-2 py-1 rounded-lg outline-none"
+                          style={{ background: 'var(--va-canvas)', color: '#cbd5e1', border: '1px solid var(--va-border)' }}
+                        >
+                          <option value="ACTIF">Actif</option>
+                          <option value="EN_ATTENTE">En attente</option>
+                          <option value="DESACTIVE">Désactivé</option>
+                        </select>
+                        <button onClick={() => revokeMutation.mutate(m.user_id)}
+                          className="text-xs px-2.5 py-1 rounded-lg font-medium transition cursor-pointer"
+                          style={{background:'rgba(239,68,68,0.1)', color:'#f87171', border:'1px solid rgba(239,68,68,0.2)'}}>
+                          Révoquer
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>

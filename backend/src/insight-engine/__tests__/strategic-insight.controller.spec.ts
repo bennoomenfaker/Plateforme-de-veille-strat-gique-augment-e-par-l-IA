@@ -13,7 +13,9 @@ describe('InsightEngineController — routes stratégiques', () => {
     strategic = {
       generateForProject: jest.fn().mockResolvedValue({ created: 1 }),
       listStrategic: jest.fn().mockResolvedValue({ data: [], total: 0 }),
+      getStrategicSummary: jest.fn().mockResolvedValue({ total: 4, by_category: {}, by_status: {} }),
       getStrategicDetail: jest.fn().mockResolvedValue({ insight: {}, evidence: [] }),
+      updateStrategicStatus: jest.fn().mockResolvedValue({ id: INSIGHT_ID, status: 'VALIDATED' }),
     };
     controller = new InsightEngineController(
       {} as any,
@@ -37,8 +39,18 @@ describe('InsightEngineController — routes stratégiques', () => {
     });
   });
 
+  it('getStrategicSummary transmet le projet et l’acteur JWT', async () => {
+    await controller.getStrategicSummary(PROJECT_ID, req);
+    expect(strategic.getStrategicSummary).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+  });
+
   it('getStrategicInsight transmet le projet, l’identifiant et l’acteur', async () => {
     await controller.getStrategicInsight(PROJECT_ID, INSIGHT_ID, req);
     expect(strategic.getStrategicDetail).toHaveBeenCalledWith(PROJECT_ID, INSIGHT_ID, USER_ID);
+  });
+
+  it('updateStrategicStatus transmet le projet, l’identifiant, le statut et l’acteur', async () => {
+    await controller.updateStrategicStatus(PROJECT_ID, INSIGHT_ID, { status: 'VALIDATED' }, req);
+    expect(strategic.updateStrategicStatus).toHaveBeenCalledWith(PROJECT_ID, INSIGHT_ID, 'VALIDATED', USER_ID);
   });
 });

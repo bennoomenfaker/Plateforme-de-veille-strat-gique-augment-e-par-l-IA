@@ -1,14 +1,14 @@
 /**
- * Onglet « Synthèse stratégique » : consultation des insights stratégiques
- * persistés (OPPORTUNITY, THREAT, RISK, ADVANTAGE) avec leurs preuves et
- * évaluations d'hypothèses QCV.
+ * Onglet « Synthèse stratégique » : consultation et arbitrage humain des
+ * insights stratégiques persistés (OPPORTUNITY, THREAT, RISK, ADVANTAGE) avec
+ * leurs preuves vérifiées et évaluations d'hypothèses QCV.
  *
  * Les indicateurs restent séparés : aucune fusion CRAAP / QCV / Qualification,
  * aucun score global.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { insightService } from '../services/api';
+import { formatApiError, insightService } from '../services/api';
 
 export const STRATEGIC_CATEGORY_LABEL: Record<string, string> = {
   OPPORTUNITY: 'Opportunité',
@@ -17,17 +17,37 @@ export const STRATEGIC_CATEGORY_LABEL: Record<string, string> = {
   ADVANTAGE: 'Avantage',
 };
 
-export const STRATEGIC_CATEGORY_STYLE: Record<string, { color: string; bg: string }> = {
-  OPPORTUNITY: { color: '#34d399', bg: 'rgba(16,185,129,0.12)' },
-  THREAT: { color: '#f87171', bg: 'rgba(239,68,68,0.12)' },
-  RISK: { color: '#fbbf24', bg: 'rgba(251,191,36,0.12)' },
-  ADVANTAGE: { color: '#60a5fa', bg: 'rgba(59,130,246,0.12)' },
+const STRATEGIC_CATEGORY_PLURAL: Record<string, string> = {
+  OPPORTUNITY: 'Opportunités',
+  THREAT: 'Menaces',
+  RISK: 'Risques',
+  ADVANTAGE: 'Avantages',
+};
+
+const STRATEGIC_CATEGORY_DESC: Record<string, string> = {
+  OPPORTUNITY: 'Leviers de croissance et ouvertures marché détectés',
+  THREAT: 'Facteurs externes pouvant pénaliser le projet',
+  RISK: 'Incertitudes et points de vulnérabilité identifiés',
+  ADVANTAGE: 'Atouts compétitifs et positions favorables',
+};
+
+export const STRATEGIC_CATEGORY_STYLE: Record<string, { color: string; bg: string; border: string }> = {
+  OPPORTUNITY: { color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.28)' },
+  THREAT: { color: '#f87171', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.28)' },
+  RISK: { color: '#fbbf24', bg: 'rgba(245,158,11,0.1)', border: 'rgba(245,158,11,0.28)' },
+  ADVANTAGE: { color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.28)' },
 };
 
 const STATUS_LABEL: Record<string, string> = {
   PROPOSED: 'Proposé',
   VALIDATED: 'Validé',
   REJECTED: 'Rejeté',
+};
+
+const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
+  PROPOSED: { color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+  VALIDATED: { color: '#34d399', bg: 'rgba(16,185,129,0.14)' },
+  REJECTED: { color: '#f87171', bg: 'rgba(239,68,68,0.14)' },
 };
 
 const QCV_STATUS_LABEL: Record<string, string> = {
@@ -39,7 +59,6 @@ const QCV_STATUS_LABEL: Record<string, string> = {
 };
 
 const CATEGORIES = ['OPPORTUNITY', 'THREAT', 'RISK', 'ADVANTAGE'] as const;
-
 const STATUSES = ['PROPOSED', 'VALIDATED', 'REJECTED'] as const;
 const PAGE_SIZE = 20;
 
@@ -53,58 +72,104 @@ function formatDate(value?: string | null) {
 }
 
 function CategoryBadge({ category }: { category: string }) {
-  const style = STRATEGIC_CATEGORY_STYLE[category] ?? { color: '#9ca3af', bg: 'rgba(156,163,175,0.12)' };
+  const style = STRATEGIC_CATEGORY_STYLE[category] ?? { color: '#9ca3af', bg: 'rgba(156,163,175,0.12)', border: '#334155' };
   return (
-    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-      style={{ color: style.color, background: style.bg }}>
+    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+      style={{ color: style.color, background: style.bg, border: `1px solid ${style.border}` }}>
       {STRATEGIC_CATEGORY_LABEL[category] ?? category}
     </span>
   );
 }
 
-export function StrategicInsightDetailCard({ detail }: { detail: any }) {
+export function StrategicInsightDetailCard({
+  detail,
+  onStatusChange,
+  updatingStatus,
+}: {
+  detail: any;
+  onStatusChange?: (status: 'PROPOSED' | 'VALIDATED' | 'REJECTED') => void;
+  updatingStatus?: boolean;
+}) {
   if (!detail?.insight) return null;
   const { insight, evidence, hypothesis_evaluations } = detail;
+  const statusStyle = STATUS_STYLE[insight.status] ?? STATUS_STYLE.PROPOSED;
   return (
     <div className="space-y-4" data-testid="strategic-detail">
-      <div className="rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-        <div className="flex flex-wrap items-center gap-2 mb-2">
+      <div className="rounded-xl p-5" style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           <CategoryBadge category={insight.category} />
           {insight.status && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full"
-              style={{ background: '#1e2535', color: '#9ca3af' }}>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{ background: statusStyle.bg, color: statusStyle.color }}>
               {STATUS_LABEL[insight.status] ?? insight.status}
             </span>
           )}
-          <span className="text-[10px]" style={{ color: '#4b5568' }}>
+          <span className="text-[11px] ml-auto" style={{ color: '#64748b' }}>
             Persisté le {formatDate(insight.created_at)}
           </span>
         </div>
-        <h3 className="text-base font-bold text-white leading-snug">{insight.title}</h3>
-        <p className="text-sm mt-2 leading-relaxed" style={{ color: '#d1d5db' }}>
+        <h3 className="text-base font-semibold text-white leading-snug">{insight.title}</h3>
+        <p className="text-sm mt-2 leading-relaxed" style={{ color: '#cbd5e1' }}>
           {insight.description}
         </p>
-        <p className="text-[10px] mt-3" style={{ color: '#4b5568' }}>
+
+        {onStatusChange && (
+          <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t" style={{ borderColor: 'var(--va-border)' }}>
+            <span className="text-[10px] uppercase tracking-wider font-semibold mr-1" style={{ color: '#64748b' }}>
+              Arbitrage analyste
+            </span>
+            <button
+              type="button"
+              disabled={updatingStatus || insight.status === 'VALIDATED'}
+              onClick={() => onStatusChange('VALIDATED')}
+              data-testid="strategic-validate-button"
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              style={{ background: 'rgba(16,185,129,0.12)', color: '#34d399', borderColor: 'rgba(16,185,129,0.3)' }}>
+              Valider
+            </button>
+            <button
+              type="button"
+              disabled={updatingStatus || insight.status === 'REJECTED'}
+              onClick={() => onStatusChange('REJECTED')}
+              data-testid="strategic-reject-button"
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', borderColor: 'rgba(239,68,68,0.28)' }}>
+              Rejeter
+            </button>
+            {insight.status !== 'PROPOSED' && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => onStatusChange('PROPOSED')}
+                className="text-xs font-medium px-3 py-1.5 rounded-lg border disabled:opacity-40 cursor-pointer"
+                style={{ background: 'transparent', color: '#94a3b8', borderColor: 'var(--va-border)' }}>
+                Repasser en proposé
+              </button>
+            )}
+          </div>
+        )}
+
+        <p className="text-[11px] mt-3" style={{ color: '#64748b' }}>
           Indicateur qualitatif distinct de la Qualification, du QCV et de CRAAP. Aucun score global.
         </p>
       </div>
 
-      <div className="rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      <div className="rounded-xl p-5" style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
         data-testid="strategic-evidence-section">
-        <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>
+        <p className="text-[11px] font-semibold uppercase tracking-widest mb-3" style={{ color: '#64748b' }}>
           Preuves justificatives ({evidence?.length ?? 0})
         </p>
         {!evidence || evidence.length === 0 ? (
-          <p className="text-xs" style={{ color: '#6b7280' }} data-testid="strategic-no-evidence">
+          <p className="text-xs" style={{ color: '#64748b' }} data-testid="strategic-no-evidence">
             Aucune preuve liée — aucune conclusion ne devrait exister sans justificatif.
           </p>
         ) : (
           <ul className="space-y-3">
             {evidence.map((item: any) => (
-              <li key={item.id} className="rounded-xl p-3" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-                <p className="text-xs font-semibold text-white">{item.claim}</p>
-                <p className="text-xs mt-1 italic" style={{ color: '#d1d5db' }}>« {item.quote} »</p>
-                <div className="flex flex-wrap gap-3 mt-2 text-[10px]" style={{ color: '#6b7280' }}>
+              <li key={item.id} className="rounded-lg p-3" style={{ background: 'var(--va-canvas)', border: '1px solid var(--va-border)' }}>
+                <p className="text-xs font-semibold text-slate-100">{item.claim}</p>
+                <p className="text-xs mt-1.5 italic leading-relaxed" style={{ color: '#cbd5e1' }}>« {item.quote} »</p>
+                <div className="flex flex-wrap gap-3 mt-2 text-[11px]" style={{ color: '#64748b' }}>
                   {item.document?.title && <span>Document : {item.document.title}</span>}
                   {item.document?.source_name && <span>Source : {item.document.source_name}</span>}
                   {item.polarity && <span>Polarité : {item.polarity}</span>}
@@ -122,28 +187,28 @@ export function StrategicInsightDetailCard({ detail }: { detail: any }) {
         )}
       </div>
 
-      <div className="rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      <div className="rounded-xl p-5" style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
         data-testid="strategic-hypotheses-section">
-        <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>
+        <p className="text-[11px] font-semibold uppercase tracking-widest mb-3" style={{ color: '#64748b' }}>
           Hypothèses évaluées liées ({hypothesis_evaluations?.length ?? 0})
         </p>
         {!hypothesis_evaluations || hypothesis_evaluations.length === 0 ? (
-          <p className="text-xs" style={{ color: '#6b7280' }}>Aucune évaluation d’hypothèse liée.</p>
+          <p className="text-xs" style={{ color: '#64748b' }}>Aucune évaluation d’hypothèse liée.</p>
         ) : (
           <ul className="space-y-2">
             {hypothesis_evaluations.map((evaluation: any) => (
-              <li key={evaluation.id} className="rounded-xl p-3 flex flex-wrap items-center gap-3"
-                style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <li key={evaluation.id} className="rounded-lg p-3 flex flex-wrap items-center gap-3"
+                style={{ background: 'var(--va-canvas)', border: '1px solid var(--va-border)' }}>
                 <span className="text-xs font-semibold text-white">
                   {QCV_STATUS_LABEL[evaluation.status] ?? evaluation.status}
                 </span>
-                <span className="text-[10px]" style={{ color: '#9ca3af' }}>
+                <span className="text-[11px]" style={{ color: '#94a3b8' }}>
                   QCV {evaluation.weighted_score != null ? Number(evaluation.weighted_score).toFixed(2) : '—'}
                   {' · '}{evaluation.exploitable_evidence_count ?? 0} preuve(s) exploitable(s)
                   {' · '}{evaluation.independent_evidence_count ?? 0} source(s) indép.
                 </span>
                 {evaluation.status_reason && (
-                  <span className="text-[10px]" style={{ color: '#4b5568' }}>
+                  <span className="text-[11px]" style={{ color: '#64748b' }}>
                     Motif : {evaluation.status_reason}
                   </span>
                 )}
@@ -162,7 +227,13 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const { data: summary } = useQuery({
+    queryKey: ['strategic-summary', projectId],
+    queryFn: () => insightService.getStrategicSummary(projectId).then((r) => r.data),
+    enabled: !!projectId,
+  });
 
   const { data: list, isLoading, isError, refetch } = useQuery({
     queryKey: ['strategic-insights', projectId, category, status, page],
@@ -188,115 +259,177 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
     mutationFn: () => insightService.generateStrategic(projectId),
     onSuccess: (res) => {
       const r = res.data ?? {};
-      setNotice(
-        `Génération terminée : ${r.created ?? 0} créé(s), ${r.skipped_existing ?? 0} déjà présent(s), ` +
-        `${r.rejected_no_evidence ?? 0} rejeté(s) sans preuve, ${r.rejected_invalid_relation ?? 0} rejeté(s) relation invalide.`,
-      );
+      setNotice({
+        type: 'ok',
+        text:
+          `Génération terminée : ${r.created ?? 0} créé(s), ${r.skipped_existing ?? 0} déjà présent(s), ` +
+          `${r.rejected_no_evidence ?? 0} rejeté(s) sans preuve, ${r.rejected_invalid_relation ?? 0} rejeté(s) relation invalide.`,
+      });
       setPage(1);
       queryClient.invalidateQueries({ queryKey: ['strategic-insights', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['strategic-summary', projectId] });
     },
-    onError: () => setNotice('Échec de la génération des insights stratégiques.'),
+    onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la génération des insights stratégiques.') }),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (nextStatus: 'PROPOSED' | 'VALIDATED' | 'REJECTED') =>
+      insightService.updateStrategicStatus(projectId, selectedId!, nextStatus),
+    onSuccess: (res) => {
+      const updated = res.data;
+      setNotice({
+        type: 'ok',
+        text: `Statut mis à jour : ${STATUS_LABEL[updated.status] ?? updated.status}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['strategic-insight-detail', projectId, selectedId] });
+      queryClient.invalidateQueries({ queryKey: ['strategic-insights', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['strategic-summary', projectId] });
+    },
+    onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Impossible de modifier le statut (droits insuffisants ?).') }),
   });
 
   const rows = list?.data ?? [];
   const totalPages = list?.totalPages ?? 0;
 
   return (
-    <div className="space-y-4" data-testid="strategic-panel">
+    <div className="space-y-5" data-testid="strategic-panel">
+      {/* Cartes de synthèse SWOT 2x2 / 4 colonnes */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {CATEGORIES.map((cat) => {
+          const st = STRATEGIC_CATEGORY_STYLE[cat];
+          const count = summary?.by_category?.[cat] ?? 0;
+          const active = category === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => { setCategory(active ? '' : cat); setPage(1); setSelectedId(null); }}
+              className="text-left rounded-xl p-4 border transition cursor-pointer"
+              style={{
+                background: active ? st.bg : 'var(--va-surface)',
+                borderColor: active ? st.border : 'var(--va-border)',
+              }}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: st.color }}>
+                  {STRATEGIC_CATEGORY_PLURAL[cat]}
+                </span>
+                <span className="text-xl font-bold text-white">{count}</span>
+              </div>
+              <p className="text-[11px] leading-snug" style={{ color: '#64748b' }}>
+                {STRATEGIC_CATEGORY_DESC[cat]}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Barre de filtres + action */}
       <div className="flex flex-wrap items-center gap-2">
         {['', ...CATEGORIES].map((value) => (
           <button key={value || 'ALL'}
             onClick={() => { setCategory(value); setPage(1); setSelectedId(null); }}
-            className="text-xs px-3 py-1.5 rounded-xl font-semibold"
+            className="text-xs px-3 py-1.5 rounded-lg font-semibold border cursor-pointer"
             style={category === value
-              ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-              : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
-            {value ? STRATEGIC_CATEGORY_LABEL[value] : 'Toutes'}
+              ? { background: '#2563eb', color: 'white', borderColor: '#3b82f6' }
+              : { background: 'var(--va-surface)', color: '#94a3b8', borderColor: 'var(--va-border)' }}>
+            {value ? STRATEGIC_CATEGORY_LABEL[value] : `Toutes (${summary?.total ?? list?.total ?? 0})`}
           </button>
         ))}
         <button
           onClick={() => generateMutation.mutate()}
           disabled={generateMutation.isPending}
-          className="text-xs px-3 py-1.5 rounded-xl font-semibold ml-auto"
-          style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white', opacity: generateMutation.isPending ? 0.6 : 1 }}
+          className="text-xs px-3.5 py-1.5 rounded-lg font-semibold ml-auto cursor-pointer disabled:opacity-60"
+          style={{ background: '#2563eb', color: 'white' }}
           data-testid="strategic-generate-button">
-          {generateMutation.isPending ? 'Génération...' : 'Générer les insights stratégiques'}
+          {generateMutation.isPending ? 'Génération…' : 'Générer depuis les enrichissements'}
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" data-testid="strategic-status-filters">
-        <span className="text-[10px] uppercase tracking-widest" style={{ color: '#4b5568' }}>Statut</span>
-        {['', ...STATUSES].map((value) => (
-          <button key={value || 'ANY'}
-            onClick={() => { setStatus(value); setPage(1); setSelectedId(null); }}
-            className="text-xs px-3 py-1 rounded-xl font-semibold"
-            style={status === value
-              ? { background: '#1e2535', color: '#e5e7eb', border: '1px solid #6366f1' }
-              : { background: 'transparent', color: '#6b7280', border: '1px solid #1e2535' }}>
-            {value ? STATUS_LABEL[value] : 'Tous statuts'}
-          </button>
-        ))}
+        <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: '#64748b' }}>Statut</span>
+        {['', ...STATUSES].map((value) => {
+          const cnt = value ? summary?.by_status?.[value] : undefined;
+          return (
+            <button key={value || 'ANY'}
+              onClick={() => { setStatus(value); setPage(1); setSelectedId(null); }}
+              className="text-xs px-2.5 py-1 rounded-lg font-medium border cursor-pointer"
+              style={status === value
+                ? { background: 'var(--va-surface-elevated)', color: '#f1f5f9', borderColor: '#3b82f6' }
+                : { background: 'transparent', color: '#94a3b8', borderColor: 'var(--va-border)' }}>
+              {value ? `${STATUS_LABEL[value]}${cnt != null ? ` (${cnt})` : ''}` : 'Tous statuts'}
+            </button>
+          );
+        })}
       </div>
 
       {notice && (
-        <p className="text-xs px-3 py-2 rounded-xl" style={{ background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}>
-          {notice}
+        <p className="text-xs px-3.5 py-2.5 rounded-lg border"
+          style={{
+            background: notice.type === 'err' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.08)',
+            color: notice.type === 'err' ? '#fca5a5' : '#6ee7b7',
+            borderColor: notice.type === 'err' ? 'rgba(239,68,68,0.28)' : 'rgba(16,185,129,0.25)',
+          }}>
+          {notice.text}
         </p>
       )}
 
       {isLoading ? (
-        <p className="text-xs py-8 text-center" style={{ color: '#6b7280' }} data-testid="strategic-loading">
+        <p className="text-xs py-10 text-center" style={{ color: '#64748b' }} data-testid="strategic-loading">
           Chargement des insights stratégiques…
         </p>
       ) : isError ? (
-        <div className="text-center py-8" data-testid="strategic-error">
+        <div className="text-center py-10" data-testid="strategic-error">
           <p className="text-xs mb-2" style={{ color: '#f87171' }}>Impossible de charger les insights stratégiques.</p>
-          <button onClick={() => refetch()} className="text-xs px-3 py-1 rounded-lg"
-            style={{ background: '#161b27', color: '#60a5fa', border: '1px solid #1e2535' }}>Réessayer</button>
+          <button onClick={() => refetch()} className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
+            style={{ background: 'var(--va-surface)', color: '#60a5fa', borderColor: 'var(--va-border)' }}>Réessayer</button>
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-xs py-8 text-center" style={{ color: '#6b7280' }} data-testid="strategic-empty">
-          Aucun insight stratégique persisté{category ? ' pour cette catégorie' : ''}.
+        <p className="text-xs py-10 text-center rounded-xl border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)', color: '#64748b' }} data-testid="strategic-empty">
+          Aucun insight stratégique persisté{category ? ' pour cette catégorie' : ''}. Lancez la génération pour extraire les opportunités, menaces, risques et avantages vérifiés.
         </p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2">
-            {rows.map((row: any) => (
-              <button key={row.id} onClick={() => setSelectedId(row.id)}
-                className="w-full text-left rounded-2xl p-4"
-                style={{
-                  background: '#161b27',
-                  border: selectedId === row.id ? '1px solid #6366f1' : '1px solid #1e2535',
-                }}
-                data-testid="strategic-insight-row">
-                <div className="flex items-center gap-2 mb-1">
-                  <CategoryBadge category={row.category} />
-                  {row.status && (
-                    <span className="text-[10px]" style={{ color: '#6b7280' }}>
-                      {STATUS_LABEL[row.status] ?? row.status}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm font-semibold text-white leading-snug">{row.title}</p>
-                <p className="text-xs mt-1 line-clamp-2" style={{ color: '#9ca3af' }}>{row.description}</p>
-                <p className="text-[10px] mt-2" style={{ color: '#4b5568' }}>
-                  {row.evidence_links_count ?? 0} preuve(s) · {row.hypothesis_links_count ?? 0} hypothèse(s) évaluée(s) · {formatDate(row.created_at)}
-                </p>
-              </button>
-            ))}
+            {rows.map((row: any) => {
+              const sStyle = STATUS_STYLE[row.status] ?? STATUS_STYLE.PROPOSED;
+              return (
+                <button key={row.id} onClick={() => setSelectedId(row.id)}
+                  className="w-full text-left rounded-xl p-4 border cursor-pointer transition hover:border-slate-600"
+                  style={{
+                    background: 'var(--va-surface)',
+                    borderColor: selectedId === row.id ? '#3b82f6' : 'var(--va-border)',
+                  }}
+                  data-testid="strategic-insight-row">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <CategoryBadge category={row.category} />
+                    {row.status && (
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                        style={{ color: sStyle.color, background: sStyle.bg }}>
+                        {STATUS_LABEL[row.status] ?? row.status}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-semibold text-white leading-snug">{row.title}</p>
+                  <p className="text-xs mt-1 line-clamp-2" style={{ color: '#94a3b8' }}>{row.description}</p>
+                  <p className="text-[11px] mt-2" style={{ color: '#64748b' }}>
+                    {row.evidence_links_count ?? 0} preuve(s) · {row.hypothesis_links_count ?? 0} hypothèse(s) évaluée(s) · {formatDate(row.created_at)}
+                  </p>
+                </button>
+              );
+            })}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-1" data-testid="strategic-pagination">
+              <div className="flex items-center justify-between pt-2" data-testid="strategic-pagination">
                 <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="text-xs px-3 py-1 rounded-lg"
-                  style={{ background: '#161b27', color: page <= 1 ? '#374151' : '#60a5fa', border: '1px solid #1e2535' }}>
+                  className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer disabled:opacity-40"
+                  style={{ background: 'var(--va-surface)', color: '#60a5fa', borderColor: 'var(--va-border)' }}>
                   Précédent
                 </button>
-                <span className="text-[10px]" style={{ color: '#6b7280' }}>
+                <span className="text-[11px]" style={{ color: '#64748b' }}>
                   Page {list?.page ?? page} / {totalPages}
                 </span>
                 <button disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="text-xs px-3 py-1 rounded-lg"
-                  style={{ background: '#161b27', color: page >= totalPages ? '#374151' : '#60a5fa', border: '1px solid #1e2535' }}>
+                  className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer disabled:opacity-40"
+                  style={{ background: 'var(--va-surface)', color: '#60a5fa', borderColor: 'var(--va-border)' }}>
                   Suivant
                 </button>
               </div>
@@ -304,15 +437,20 @@ export default function StrategicInsightsPanel({ projectId }: { projectId: strin
           </div>
           <div>
             {!selectedId ? (
-              <p className="text-xs rounded-2xl p-6 text-center" style={{ background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
-                Sélectionnez un insight pour consulter ses preuves et ses hypothèses évaluées.
+              <p className="text-xs rounded-xl p-8 text-center border"
+                style={{ background: 'var(--va-surface)', color: '#64748b', borderColor: 'var(--va-border)' }}>
+                Sélectionnez un insight pour consulter ses preuves vérifiées, ses hypothèses liées et l’arbitrer (Valider / Rejeter).
               </p>
             ) : detailLoading ? (
-              <p className="text-xs py-6 text-center" style={{ color: '#6b7280' }}>Chargement du détail…</p>
+              <p className="text-xs py-8 text-center" style={{ color: '#64748b' }}>Chargement du détail…</p>
             ) : detailError ? (
-              <p className="text-xs py-6 text-center" style={{ color: '#f87171' }}>Impossible de charger le détail de l’insight.</p>
+              <p className="text-xs py-8 text-center" style={{ color: '#f87171' }}>Impossible de charger le détail de l’insight.</p>
             ) : (
-              <StrategicInsightDetailCard detail={detail} />
+              <StrategicInsightDetailCard
+                detail={detail}
+                onStatusChange={(nextStatus) => statusMutation.mutate(nextStatus)}
+                updatingStatus={statusMutation.isPending}
+              />
             )}
           </div>
         </div>

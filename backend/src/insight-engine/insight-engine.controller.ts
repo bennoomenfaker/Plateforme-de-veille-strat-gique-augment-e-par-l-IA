@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Post,
@@ -99,6 +100,15 @@ export class InsightEngineController {
     });
   }
 
+  /** Synthèse chiffrée des insights stratégiques par catégorie et statut. */
+  @Get('strategic/:projectId/summary')
+  async getStrategicSummary(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.getStrategicSummary(projectId, req.user.userId);
+  }
+
   /** Détail d'un insight stratégique avec ses preuves et évaluations d'hypothèses. */
   @Get('strategic/:projectId/:insightId')
   async getStrategicInsight(
@@ -109,6 +119,22 @@ export class InsightEngineController {
     return this.strategicInsight.getStrategicDetail(
       projectId,
       insightId,
+      req.user.userId,
+    );
+  }
+
+  /** Valide ou rejette un insight stratégique (PROPOSED / VALIDATED / REJECTED). */
+  @Patch('strategic/:projectId/:insightId/status')
+  async updateStrategicStatus(
+    @Param('projectId') projectId: string,
+    @Param('insightId') insightId: string,
+    @Body() body: { status: string },
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.updateStrategicStatus(
+      projectId,
+      insightId,
+      body?.status,
       req.user.userId,
     );
   }

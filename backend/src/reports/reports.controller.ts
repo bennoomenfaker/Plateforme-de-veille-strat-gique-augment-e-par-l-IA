@@ -31,6 +31,15 @@ export class ReportsController {
     res.send(html);
   }
 
+  @Get('project/:projectId/decision-brief')
+  async getDecisionBrief(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.reportsService.buildDecisionBrief(projectId);
+  }
+
   @Get('project/:projectId/download')
   async downloadReport(
     @Param('projectId') projectId: string,

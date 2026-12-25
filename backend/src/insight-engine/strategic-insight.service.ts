@@ -565,4 +565,85 @@ export class StrategicInsightService {
       hypothesis_evaluations: hypothesisEvaluations,
     };
   }
+
+  async getStrategicSummary(projectId: string, actorUserId: string) {
+    await this.orgAccess.assertProjectRead(projectId, actorUserId);
+
+    const grouped = await this.prisma.insight.groupBy({
+      by: ['category', 'status'],
+      where: { project_id: projectId, type: 'STRATEGIC' },
+      _count: { id: true },
+    });
+
+    const byCategory: Record<StrategicCategory, number> = {
+      OPPORTUNITY: 0,
+      THREAT: 0,
+      RISK: 0,
+      ADVANTAGE: 0,
+    };
+    const byStatus: Record<InsightStatus, number> = {
+      PROPOSED: 0,
+      VALIDATED: 0,
+      REJECTED: 0,
+    };
+    let total = 0;
+
+    for (const row of grouped) {
+      const count = row._count.id;
+      total += count;
+      if (row.category && row.category in byCategory) {
+        byCategory[row.category] += count;
+      }
+      if (row.status && row.status in byStatus) {
+        byStatus[row.status] += count;
+      }
+    }
+
+    return {
+      total,
+      by_category: byCategory,
+      by_status: byStatus,
+    };
+  }
+
+  async updateStrategicStatus(
+    projectId: string,
+    insightId: string,
+    status: string,
+    actorUserId: string,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, actorUserId);
+
+    if (!INSIGHT_STATUSES.includes(status as InsightStatus)) {
+      throw new BadRequestException(
+        'status doit être PROPOSED, VALIDATED ou REJECTED',
+      );
+    }
+
+    const existing = await this.prisma.insight.findFirst({
+      where: { id: insightId, project_id: projectId, type: 'STRATEGIC' },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(
+        'Insight stratégique introuvable pour ce projet',
+      );
+    }
+
+    const updated = await this.prisma.insight.update({
+      where: { id: existing.id },
+      data: { status: status as InsightStatus },
+      select: {
+        id: true,
+        project_id: true,
+        type: true,
+        category: true,
+        status: true,
+        title: true,
+        updated_at: true,
+      },
+    });
+
+    return updated;
+  }
 }

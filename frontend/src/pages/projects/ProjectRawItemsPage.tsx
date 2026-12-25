@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import { rawItemsService } from '../../services/api';
+import { formatApiError, rawItemsService, uploadService } from '../../services/api';
 import type { RawItem } from '../../types';
 
 const SOURCE_TYPE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
@@ -17,6 +17,8 @@ export default function ProjectRawItemsPage() {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState('');
   const limit = 20;
 
   const { data, isLoading, refetch } = useQuery({
@@ -24,6 +26,18 @@ export default function ProjectRawItemsPage() {
     queryFn: () => rawItemsService.getByProject(projectId!, page, limit).then(r => r.data),
     enabled: !!projectId,
   });
+
+  const handleOpenDocument = async (rawItemId: string) => {
+    setPreviewError('');
+    setOpeningId(rawItemId);
+    try {
+      await uploadService.openDocument(rawItemId);
+    } catch (err) {
+      setPreviewError(formatApiError(err, "Impossible d'ouvrir le document."));
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   const items: RawItem[] = data?.data || [];
   const filtered = items.filter(item => {
@@ -43,11 +57,11 @@ export default function ProjectRawItemsPage() {
   };
 
   const inputStyle: React.CSSProperties = {
-    background: '#0f1117',
-    border: '1px solid #1e2535',
+    background: 'var(--va-canvas)',
+    border: '1px solid var(--va-border)',
     color: 'white',
-    borderRadius: '0.75rem',
-    padding: '0.5rem 1rem',
+    borderRadius: '0.625rem',
+    padding: '0.5rem 0.875rem',
     fontSize: '0.8125rem',
     outline: 'none',
   };
@@ -57,33 +71,40 @@ export default function ProjectRawItemsPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#6b7280' }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#94a3b8' }}>
           <Link to="/projects" className="hover:text-white transition">Projets</Link>
           <span>/</span>
           <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#e5e7eb' }}>Donnees brutes</span>
+          <span className="text-slate-200">Données brutes</span>
         </div>
 
-        <div className="flex items-end justify-between mb-8">
+        <div className="flex items-end justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-white">Donnees brutes collectees</h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <h1 className="text-2xl font-bold text-white">Données brutes collectées</h1>
+            <p className="text-sm mt-1" style={{ color: '#94a3b8' }}>
               {data?.total || 0} item(s) au total
             </p>
           </div>
           <button onClick={() => refetch()}
-            className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-            style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>
+            className="text-sm font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
+            style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.25)' }}>
             Actualiser
           </button>
         </div>
+
+        {previewError && (
+          <div className="mb-4 px-4 py-2.5 rounded-lg text-xs border"
+            style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.28)' }}>
+            {previewError}
+          </div>
+        )}
 
         {/* Filtres */}
         <div className="flex flex-wrap items-center gap-3 mb-6">
           <input
             style={{ ...inputStyle, minWidth: '220px' }}
-            placeholder="Rechercher..."
+            placeholder="Rechercher par titre ou source…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -92,10 +113,10 @@ export default function ProjectRawItemsPage() {
               <button
                 key={type}
                 onClick={() => setFilter(type)}
-                className="text-xs font-semibold px-3 py-1.5 rounded-xl transition"
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
                 style={filter === type
-                  ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                  : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
+                  ? { background: '#2563eb', color: 'white' }
+                  : { background: 'var(--va-surface)', color: '#94a3b8', border: '1px solid var(--va-border)' }
                 }>
                 {type === 'ALL' ? 'Tous' : type}
               </button>
@@ -104,47 +125,48 @@ export default function ProjectRawItemsPage() {
         </div>
 
         {/* Table */}
-        <div style={{ background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem' }}
-          className="overflow-hidden">
+        <div style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', borderRadius: '0.875rem' }}
+          className="overflow-x-auto">
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>
-              Chargement...
+            <div className="py-16 text-center text-sm" style={{ color: '#64748b' }}>
+              Chargement…
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>
-                {search || filter !== 'ALL' ? 'Aucun resultat pour ce filtre' : 'Aucune donnee collectee'}
+              <p className="text-sm font-medium" style={{ color: '#94a3b8' }}>
+                {search || filter !== 'ALL' ? 'Aucun résultat pour ce filtre' : 'Aucune donnée collectée'}
               </p>
-              <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
-                {!search && filter === 'ALL' && 'Lancez une collecte depuis un plan pour voir les donnees ici'}
+              <p className="text-xs mt-1" style={{ color: '#64748b' }}>
+                {!search && filter === 'ALL' && 'Lancez une collecte depuis un plan pour voir les données ici.'}
               </p>
             </div>
           ) : (
             <>
               {/* Header tableau */}
-              <div className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
+              <div className="grid min-w-[680px] px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
-                  gridTemplateColumns: '80px 1fr 140px 140px 100px',
-                  color: '#4b5568',
-                  borderBottom: '1px solid #1e2535',
-                  background: '#0f1117'
+                  gridTemplateColumns: '80px 1fr 140px 140px 110px',
+                  color: '#64748b',
+                  borderBottom: '1px solid var(--va-border)',
+                  background: 'var(--va-canvas)',
                 }}>
                 <span>Type</span>
-                <span>Titre / URL</span>
+                <span>Titre / Fichier</span>
                 <span>Source</span>
-                <span>Collecte le</span>
-                <span>Publie le</span>
+                <span>Collecté le</span>
+                <span>Publié le</span>
               </div>
 
               {filtered.map((item) => {
                 const style = SOURCE_TYPE_COLORS[item.source_type?.toUpperCase()] || SOURCE_TYPE_COLORS.RSS;
+                const hasStoredFile = Boolean(item.file_path || item.file_name);
                 return (
                   <div key={item.id}
-                    className="grid px-5 py-4 items-start hover:bg-white/5 transition"
+                    className="grid min-w-[680px] px-5 py-4 items-start hover:bg-white/[0.03] transition"
                     style={{
-                      gridTemplateColumns: '80px 1fr 140px 140px 100px',
-                      borderBottom: '1px solid #1e2535'
+                      gridTemplateColumns: '80px 1fr 140px 140px 110px',
+                      borderBottom: '1px solid var(--va-border)',
                     }}>
                     <div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md"
@@ -163,19 +185,29 @@ export default function ProjectRawItemsPage() {
                           {item.article_url}
                         </a>
                       )}
-                      {(item.file_name || item.file_path) && (
-                        <p className="text-xs truncate" style={{ color: '#6b7280' }}>
-                          {item.file_name || item.file_path?.split('/').pop()}
-                        </p>
+                      {hasStoredFile && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-xs truncate" style={{ color: '#94a3b8' }}>
+                            {item.file_name || item.file_path?.split('/').pop()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDocument(item.id)}
+                            disabled={openingId === item.id}
+                            className="text-[11px] font-semibold px-2 py-0.5 rounded border shrink-0 cursor-pointer disabled:opacity-50"
+                            style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', borderColor: 'rgba(59,130,246,0.28)' }}>
+                            {openingId === item.id ? 'Ouverture…' : 'Ouvrir'}
+                          </button>
+                        </div>
                       )}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: '#94a3b8' }}>
                       {item.source_name || '—'}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: '#94a3b8' }}>
                       {formatDate(item.fetched_at)}
                     </div>
-                    <div className="text-xs" style={{ color: '#6b7280' }}>
+                    <div className="text-xs" style={{ color: '#94a3b8' }}>
                       {formatDate(item.published_at)}
                     </div>
                   </div>
@@ -185,29 +217,29 @@ export default function ProjectRawItemsPage() {
               {/* Pagination */}
               {data && data.totalPages > 1 && (
                 <div className="px-5 py-4 flex items-center justify-between"
-                  style={{ borderTop: '1px solid #1e2535' }}>
+                  style={{ borderTop: '1px solid var(--va-border)' }}>
                   <button
                     onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="text-xs px-3 py-1.5 rounded-lg transition"
+                    className="text-xs px-3 py-1.5 rounded-lg transition cursor-pointer disabled:opacity-40"
                     style={{
-                      background: page === 1 ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                      color: page === 1 ? '#4b5568' : '#60a5fa',
-                      border: '1px solid #1e2535',
+                      background: 'rgba(59,130,246,0.1)',
+                      color: '#60a5fa',
+                      border: '1px solid var(--va-border)',
                     }}>
-                    Precedent
+                    Précédent
                   </button>
-                  <span className="text-xs" style={{ color: '#6b7280' }}>
+                  <span className="text-xs" style={{ color: '#94a3b8' }}>
                     Page {data.page} / {data.totalPages} · {data.total} items
                   </span>
                   <button
                     onClick={() => setPage(p => Math.min(data.totalPages, p + 1))}
                     disabled={page === data.totalPages}
-                    className="text-xs px-3 py-1.5 rounded-lg transition"
+                    className="text-xs px-3 py-1.5 rounded-lg transition cursor-pointer disabled:opacity-40"
                     style={{
-                      background: page === data.totalPages ? '#1e2535' : 'rgba(59,130,246,0.1)',
-                      color: page === data.totalPages ? '#4b5568' : '#60a5fa',
-                      border: '1px solid #1e2535',
+                      background: 'rgba(59,130,246,0.1)',
+                      color: '#60a5fa',
+                      border: '1px solid var(--va-border)',
                     }}>
                     Suivant
                   </button>

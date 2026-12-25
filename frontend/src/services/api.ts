@@ -137,6 +137,8 @@ export const orgService = {
     api.delete(`/organisations/${orgId}/membres/${memberId}`),
   updateMemberRole: (orgId: string, memberId: string, role: string) =>
     api.patch(`/organisations/${orgId}/membres/${memberId}/role`, { role }),
+  updateMemberStatus: (orgId: string, memberId: string, statut: string) =>
+    api.patch(`/organisations/${orgId}/membres/${memberId}/status`, { statut }),
   regenerateJoinCodes: (orgId: string) =>
     api.post(`/organisations/${orgId}/regenerate-codes`),
 };
@@ -170,6 +172,8 @@ export const collectionPlanService = {
     api.get(`/collection-plans/${planId}/raw-items`, { params: { page, limit } }),
   addSource: (planId: string, data: any) =>
     api.post(`/collection-plans/${planId}/sources`, data),
+  updateSource: (planId: string, sourceId: string, data: any) =>
+    api.patch(`/collection-plans/${planId}/sources/${sourceId}`, data),
   removeSource: (sourceId: string) =>
     api.delete(`/collection-plans/sources/${sourceId}`),
   addKeyword: (planId: string, data: any) =>
@@ -418,6 +422,16 @@ export const taggingService = {
 export const uploadService = {
   getByPlan: (planId: string) => api.get(`/uploads/plan/${planId}`),
   deletePdf: (rawItemId: string) => api.delete(`/uploads/raw-item/${rawItemId}`),
+  openDocument: async (rawItemId: string) => {
+    const res = await api.get(`/uploads/raw-item/${rawItemId}/file`, {
+      responseType: 'blob',
+    });
+    const contentType = res.headers['content-type'] || 'application/pdf';
+    const blob = new Blob([res.data], { type: contentType });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  },
   uploadPdf: (...args: [projectId: string, planId: string, file: File] | [planId: string, file: File]) => {
     const hasProjectId = args.length === 3;
     const projectId = hasProjectId ? args[0] : undefined;
@@ -611,6 +625,8 @@ export const adminService = {
 
 // --- 14. REPORTS ---
 export const reportsService = {
+  getDecisionBrief: (projectId: string) =>
+    api.get(`/reports/project/${projectId}/decision-brief`),
   openReportHtml: async (projectId: string) => {
     const res = await api.get(`/reports/project/${projectId}/html`, {
       responseType: 'blob',
@@ -636,6 +652,15 @@ export const reportsService = {
   },
 };
 
+// --- 14b. STAKEHOLDERS (PARTIES PRENANTES) ---
+export const stakeholdersService = {
+  list: (projectId: string) => api.get(`/projects/${projectId}/stakeholders`),
+  add: (projectId: string, data: { user_id: string; role: string }) =>
+    api.post(`/projects/${projectId}/stakeholders`, data),
+  remove: (projectId: string, stakeholderId: string) =>
+    api.delete(`/projects/${projectId}/stakeholders/${stakeholderId}`),
+};
+
 // --- 15b. INSIGHT ENGINE ---
 export const insightService = {
   generate: (projectId: string) => api.post(`/insight-engine/generate/${projectId}`),
@@ -654,12 +679,19 @@ export const insightService = {
   // Persistance stratégique (Insight → Evidence → HypothesisEvaluation)
   generateStrategic: (projectId: string) =>
     api.post(`/insight-engine/strategic/generate/${projectId}`),
+  getStrategicSummary: (projectId: string) =>
+    api.get(`/insight-engine/strategic/${projectId}/summary`),
   getStrategicInsights: (
     projectId: string,
     params: { category?: string; status?: string; page?: number; limit?: number } = {},
   ) => api.get(`/insight-engine/strategic/${projectId}`, { params }),
   getStrategicInsight: (projectId: string, insightId: string) =>
     api.get(`/insight-engine/strategic/${projectId}/${insightId}`),
+  updateStrategicStatus: (
+    projectId: string,
+    insightId: string,
+    status: 'PROPOSED' | 'VALIDATED' | 'REJECTED',
+  ) => api.patch(`/insight-engine/strategic/${projectId}/${insightId}/status`, { status }),
 };
 
 // --- 16. FOLDERS ---

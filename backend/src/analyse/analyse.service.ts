@@ -279,6 +279,7 @@ export class AnalyseService {
 
   async analyseProject(projectId: string) {
     const enrichedIds = await this.prisma.enrichedItem.findMany({
+      where: { project_id: projectId },
       select: { processed_item_id: true },
     });
     const ids = enrichedIds.map((e) => e.processed_item_id);
@@ -354,7 +355,7 @@ export class AnalyseService {
         select: { id: true },
       });
     }
-    return [...individual, ...org].map((p) => p.id);
+    return [...new Set([...individual, ...org].map((p) => p.id))];
   }
 
   private async computeDashboardData(projectIds: string[], start: Date, end: Date) {

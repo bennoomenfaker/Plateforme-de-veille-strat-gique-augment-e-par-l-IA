@@ -14,15 +14,18 @@ const navItems = [
 
 function Logo() {
   return (
-    <div className="flex items-center gap-2.5">
-      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
-        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <Link to="/dashboard" className="flex items-center gap-2.5 group">
+      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border"
+        style={{ background: '#182235', borderColor: '#2a3954' }}>
+        <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
       </div>
-      <span className="font-bold text-white text-base tracking-tight">VeilleAI</span>
-    </div>
+      <div className="leading-tight">
+        <span className="font-bold text-slate-100 text-sm tracking-tight block group-hover:text-white">VeilleAI</span>
+        <span className="text-[10px] font-medium block" style={{ color: '#64748b' }}>Veille stratégique IA</span>
+      </div>
+    </Link>
   );
 }
 
@@ -60,14 +63,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const sidebarContent = (
     <>
       {/* Logo */}
-      <div className="px-5 py-5 border-b flex items-center justify-between gap-2" style={{ borderColor: '#1e2535' }}>
+      <div className="px-4 py-4 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--va-border)' }}>
         <Logo />
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Fermer le menu"
           className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition"
-          style={{ color: '#6b7280' }}>
+          style={{ color: '#94a3b8' }}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -75,27 +78,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Nav principal */}
-      <nav className="px-3 py-3 space-y-0.5 overflow-y-auto">
-        <p className="text-xs font-semibold px-3 mb-2 mt-1" style={{ color: '#4b5568' }}>NAVIGATION</p>
-        {navItems.map(item => (
-          <Link key={item.path} to={item.path}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all"
-            style={isActive(item.path)
-              ? { background: 'linear-gradient(135deg,rgba(59,130,246,0.2),rgba(99,102,241,0.2))', color: '#60a5fa', borderLeft: '2px solid #3b82f6' }
-              : { color: '#6b7280' }
-            }>
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
-            </svg>
-            <span className="flex-1">{item.label}</span>
-            {item.path === '/alertes' && unreadCount > 0 && (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-4 text-center"
-                style={{ background: '#ef4444', color: 'white' }}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </Link>
-        ))}
+      <nav className="px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Navigation principale">
+        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#64748b' }}>Espace de travail</p>
+        {navItems.map(item => {
+          const active = isActive(item.path);
+          return (
+            <Link key={item.path} to={item.path}
+              aria-current={active ? 'page' : undefined}
+              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition ${
+                active ? 'text-white' : 'hover:bg-white/5 hover:text-slate-200'
+              }`}
+              style={active
+                ? { background: 'var(--va-accent-soft)', color: '#60a5fa', boxShadow: 'inset 2px 0 0 #3b82f6' }
+                : { color: '#94a3b8' }
+              }>
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={item.icon} />
+              </svg>
+              <span className="flex-1">{item.label}</span>
+              {item.path === '/alertes' && unreadCount > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-4 text-center"
+                  style={{ background: '#ef4444', color: 'white' }}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </nav>
 
       {/* Spacer */}
@@ -130,9 +139,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-dvh" style={{ background: '#0f1117' }}>
+    <div className="flex h-dvh" style={{ background: 'var(--va-canvas)' }}>
       {/* Sidebar desktop */}
-      <aside className="hidden lg:flex w-56 flex-col border-r shrink-0" style={{ background: '#161b27', borderColor: '#1e2535' }}>
+      <aside className="hidden lg:flex w-60 flex-col border-r shrink-0" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
         {sidebarContent}
       </aside>
 
@@ -144,7 +153,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       />
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] flex flex-col border-r transition-transform duration-200 ease-out lg:hidden ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
-        style={{ background: '#161b27', borderColor: '#1e2535' }}
+        style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}
         aria-hidden={!mobileOpen}>
         {sidebarContent}
       </aside>
@@ -153,14 +162,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Barre mobile */}
         <header className="lg:hidden flex items-center gap-3 px-4 h-14 border-b shrink-0"
-          style={{ background: '#161b27', borderColor: '#1e2535' }}>
+          style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Ouvrir le menu"
             aria-expanded={mobileOpen}
             className="p-2 -ml-1 rounded-lg hover:bg-white/10 transition"
-            style={{ color: '#9ca3af' }}>
+            style={{ color: '#94a3b8' }}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -175,7 +184,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: '#0f1117' }}>
+        <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: 'var(--va-canvas)' }}>
           {children}
         </main>
       </div>

@@ -6,6 +6,7 @@ import Layout from '../../components/layout/Layout';
 import api, { objectiveService, axisService, hypothesisService, projectsService } from '../../services/api';
 import SuggestionPanel from '../../components/ai/SuggestionPanel';
 import ProjectCopilot from '../../components/ai/ProjectCopilot';
+import StakeholdersPanel from '../../components/StakeholdersPanel';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgRole } from '../../hooks/useOrgRole';
 // Motifs de statut QCV : le nombre de preuves seul ne dit pas pourquoi la
@@ -466,6 +467,13 @@ export default function ProjectDetailPage() {
                   Enrichissement IA
                 </Link>
                 <Link
+                  to={`/projects/${id}/tags`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('#161b27', '#9ca3af')}
+                >
+                  Étiquettes
+                </Link>
+                <Link
                   to={`/projects/${id}/insights`}
                   className={headerBtnClass}
                   style={headerBtnStyle('#161b27', '#9ca3af')}
@@ -478,6 +486,13 @@ export default function ProjectDetailPage() {
                   style={headerBtnStyle('#161b27', '#9ca3af')}
                 >
                   Analyse stratégique
+                </Link>
+                <Link
+                  to={`/projects/${id}/report`}
+                  className={headerBtnClass}
+                  style={headerBtnStyle('rgba(59,130,246,0.14)', '#60a5fa', 'rgba(59,130,246,0.35)')}
+                >
+                  Rapport décisionnel
                 </Link>
               </div>
             </div>
@@ -1394,6 +1409,35 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                     + Ajouter un objectif
                   </button>
                 )}
+              </div>
+            )}
+
+            {/* ── Parties prenantes (Stakeholders) & Concurrents ── */}
+            {id && (
+              <div className="space-y-4">
+                <StakeholdersPanel
+                  projectId={id}
+                  organisationId={project?.organisation_id}
+                  canManage={canCreateOrModify && (project?.owner_user_id === user?.id || role === 'PROPRIETAIRE')}
+                />
+                <div
+                  className="rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                  style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-white">Concurrents, mots-clés et seuils QCV</p>
+                    <p className="text-xs mt-0.5" style={{ color: '#64748b' }}>
+                      Configurez les concurrents suivis, les groupes de mots-clés et les règles de qualification/QCV
+                    </p>
+                  </div>
+                  <Link
+                    to={`/projects/${id}/qualification-config`}
+                    className="text-xs font-semibold px-4 py-2 rounded-lg border"
+                    style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', borderColor: 'rgba(59,130,246,0.3)' }}
+                  >
+                    Gérer les concurrents →
+                  </Link>
+                </div>
               </div>
             )}
           </div>
