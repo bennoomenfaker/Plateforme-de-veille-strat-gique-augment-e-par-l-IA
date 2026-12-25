@@ -161,6 +161,46 @@ export class CollectionPlansService {
       );
     }
 
+    const sourcePayloads = data.sources ?? [];
+    const keywordPayloads = data.keywords ?? [];
+    if (!Array.isArray(sourcePayloads) || !Array.isArray(keywordPayloads)) {
+      throw new BadRequestException(
+        'Les sources et mots-clés doivent être transmis sous forme de listes.',
+      );
+    }
+
+    // Valider tout le contenu avant une écriture unique : un plan ne doit pas
+    // rester partiellement créé si une source ou un mot-clé est invalide.
+    const nestedSources = sourcePayloads.map((source: any) => {
+      if (!source || typeof source !== 'object' || Array.isArray(source)) {
+        throw new BadRequestException('Format de source invalide');
+      }
+      const validated = validateSourcePayload(source);
+      return {
+        source_type: validated.type,
+        source_label:
+          source.source_label?.trim() || validated.url || 'Document',
+        source_url: validated.url,
+        frequency: source.frequency || 'DAILY',
+        metadata: validated.metadata,
+      };
+    });
+    const nestedKeywords = keywordPayloads.map((keyword: any) => {
+      if (
+        !keyword ||
+        typeof keyword !== 'object' ||
+        Array.isArray(keyword) ||
+        typeof keyword.keyword !== 'string' ||
+        keyword.keyword.trim() === ''
+      ) {
+        throw new BadRequestException('Le mot-clé est obligatoire');
+      }
+      return {
+        keyword: keyword.keyword.trim(),
+        keyword_type: keyword.keyword_type || 'PRINCIPAL',
+      };
+    });
+
     const plan = await this.prisma.collectionPlan.create({
       data: {
         question: data.question,
@@ -169,7 +209,10 @@ export class CollectionPlansService {
         collection_end_date: endDate,
         hypothesis_id: hypothesisId,
         next_run_at: new Date(),
+        sources: { create: nestedSources },
+        keywords: { create: nestedKeywords },
       },
+      include: { sources: true, keywords: true },
     });
 
     await this.logActivity(
@@ -178,7 +221,7 @@ export class CollectionPlansService {
       'collection_plan',
       plan.id,
     );
-    return plan;
+    return redactSecretsDeep(plan);
   }
 
   async getCollectionPlans(hypothesisId: string, userId: string) {

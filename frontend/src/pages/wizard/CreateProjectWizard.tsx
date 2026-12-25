@@ -232,15 +232,10 @@ export default function CreateProjectWizard() {
         question: planForm.question, frequency: planForm.frequency,
         collection_start_date: planForm.collection_start_date || null,
         collection_end_date: planForm.collection_end_date || null,
+        sources: planForm.sources,
+        keywords: planForm.keywords,
       });
-      const planId = res.data.id;
-      for (const src of planForm.sources) {
-        await api.post(`/collection-plans/${planId}/sources`, src);
-      }
-      for (const kw of planForm.keywords) {
-        await api.post(`/collection-plans/${planId}/keywords`, kw);
-      }
-      setPlans([...plans, { ...res.data, sources: planForm.sources, keywords: planForm.keywords }]);
+      setPlans([...plans, res.data]);
       setPlanForm({ question: '', frequency: 'DAILY', collection_start_date: '', collection_end_date: '', hypothesis_id: '', sources: [], keywords: [] });
     } catch (e: any) { setError(e.response?.data?.message || 'Erreur plan de collecte'); }
     finally { setLoading(false); }
