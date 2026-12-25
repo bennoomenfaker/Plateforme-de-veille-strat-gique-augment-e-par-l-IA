@@ -15,6 +15,8 @@ import { StrategicInsightService } from './strategic-insight.service';
 import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
+import { CrossDocumentService } from './cross-document.service';
+import { WatchQuestionService } from './watch-question.service';
 import { OrgAccessService } from '../common/org-access.service';
 
 @Controller('insight-engine')
@@ -26,6 +28,8 @@ export class InsightEngineController {
     private readonly trendDetection: TrendDetectionService,
     private readonly weakSignal: WeakSignalService,
     private readonly anomalyDetection: AnomalyDetectionService,
+    private readonly crossDocument: CrossDocumentService,
+    private readonly watchQuestion: WatchQuestionService,
     private readonly orgAccess: OrgAccessService,
   ) {}
 
@@ -82,6 +86,15 @@ export class InsightEngineController {
     return this.strategicInsight.generateForProject(projectId, req.user.userId);
   }
 
+  /** Compteurs réels des insights stratégiques par catégorie et statut. */
+  @Get('strategic/:projectId/stats')
+  async getStrategicStats(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.getStrategicStats(projectId, req.user.userId);
+  }
+
   /** Liste paginée des insights stratégiques persistés, filtrable par catégorie/statut. */
   @Get('strategic/:projectId')
   async getStrategicInsights(
@@ -131,6 +144,47 @@ export class InsightEngineController {
     );
   }
 
+  /** Analyse stratégique multidocumentaire : convergences, contradictions, signaux, lacunes. */
+  @Get('cross-document/:projectId')
+  async getCrossDocumentAnalysis(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.crossDocument.analyzeProject(projectId);
+  }
+
+  /** Réponse sourcée et déterministe à une question de veille stratégique. */
+  @Post('questions/:projectId/answer')
+  async answerWatchQuestion(
+    @Param('projectId') projectId: string,
+    @Body()
+    body: {
+      question: string;
+      hypothesis_id?: string;
+      collection_plan_id?: string;
+      use_llm?: boolean;
+    },
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.watchQuestion.answerQuestion(
+      projectId,
+      req.user.userId,
+      body ?? { question: '' },
+    );
+  }
+
+  /** Historique des réponses aux questions de veille du projet. */
+  @Get('questions/:projectId')
+  async listWatchQuestions(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('limit') limit = '30',
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.watchQuestion.listAnswers(projectId, parseInt(limit, 10) || 30);
+  }
   @Post('trends/detect/:projectId')
   async detectTrends(
     @Param('projectId') projectId: string,

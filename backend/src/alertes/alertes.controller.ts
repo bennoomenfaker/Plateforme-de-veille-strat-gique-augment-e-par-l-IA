@@ -88,4 +88,33 @@ export class AlertesController {
   async delete(@Param('id') id: string, @Request() req: any) {
     return this.alertesService.deleteAlert(id, req.user.userId);
   }
+
+  // POST /alertes/project/:projectId/evaluate-strategic → alertes déterministes
+  @Post('project/:projectId/evaluate-strategic')
+  async evaluateStrategic(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.alertesService.evaluateStrategicAlerts(
+      projectId,
+      req.user.userId,
+    );
+  }
+
+  // PATCH /alertes/project/:projectId/:id/validate → circuit de validation avant diffusion
+  @Patch('project/:projectId/:id/validate')
+  async validateAlert(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Body() body: { validated: boolean },
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.alertesService.validateAlert(
+      id,
+      projectId,
+      Boolean(body?.validated),
+    );
+  }
 }

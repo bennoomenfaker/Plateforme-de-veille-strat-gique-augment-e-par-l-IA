@@ -33,6 +33,7 @@ import { SourceRegistryModule } from './source-registry/source-registry.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { QualificationModule } from './qualification/qualification.module';
 import { NoiseModule } from './noise/noise.module';
+import { DecisionModule } from './decision/decision.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { NoiseModule } from './noise/noise.module';
     EvidenceModule,
     QualificationModule,
     NoiseModule,
+    DecisionModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -638,4 +638,40 @@ export class StrategicInsightService {
 
     return updated;
   }
+
+  /** Compteurs agrégés réels par catégorie et statut. */
+  async getStrategicStats(projectId: string, actorUserId: string) {
+    await this.orgAccess.assertProjectRead(projectId, actorUserId);
+
+    const rows = await this.prisma.insight.groupBy({
+      by: ['category', 'status'],
+      where: { project_id: projectId, type: 'STRATEGIC' },
+      _count: { id: true },
+    });
+
+    const by_category: Record<string, number> = {
+      OPPORTUNITY: 0,
+      THREAT: 0,
+      RISK: 0,
+      ADVANTAGE: 0,
+    };
+    const by_status: Record<string, number> = {
+      PROPOSED: 0,
+      VALIDATED: 0,
+      REJECTED: 0,
+    };
+    let total = 0;
+
+    for (const row of rows) {
+      total += row._count.id;
+      if (row.category && row.category in by_category) {
+        by_category[row.category] += row._count.id;
+      }
+      if (row.status && row.status in by_status) {
+        by_status[row.status] += row._count.id;
+      }
+    }
+
+    return { total, by_category, by_status };
+  }
 }

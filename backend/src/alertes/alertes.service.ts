@@ -228,4 +228,173 @@ export class AlertesService {
     });
     return { unread: count };
   }
+
+  /**
+   * Évaluation déterministe des alertes stratégiques d'un projet.
+   *
+   * Ne déclenche JAMAIS une alerte directement depuis une sortie LLM brute :
+   * - Risques critiques (criticality >= 15) calculés côté backend ;
+   * - Hypothèses QCV contredites (preuves vérifiées + sources indépendantes) ;
+   * - Insights stratégiques validés humainement (OPPORTUNITY / THREAT) ;
+   * - Signaux faibles multi-sources (source_count >= 2 && score >= 0.5).
+   */
+  async evaluateStrategicAlerts(
+    projectId: string,
+    targetUserId: string,
+  ): Promise<{ created: number; alerts: any[] }> {
+    const [criticalRisks, contradictedHyps, validatedInsights, weakSignals] =
+      await Promise.all([
+        this.prisma.risk.findMany({
+          where: {
+            project_id: projectId,
+            criticality: { gte: 15 },
+            validation_status: { not: 'REJECTED' },
+          },
+        }),
+        this.prisma.hypothesisEvaluation.findMany({
+          where: { project_id: projectId, status: 'CONTRADICTED' },
+        }),
+        this.prisma.insight.findMany({
+          where: {
+            project_id: projectId,
+            type: 'STRATEGIC',
+            status: 'VALIDATED',
+            category: { in: ['OPPORTUNITY', 'THREAT'] },
+          },
+        }),
+        this.prisma.weakSignal.findMany({
+          where: {
+            project_id: projectId,
+            source_count: { gte: 2 },
+            score: { gte: 0.5 },
+          },
+        }),
+      ]);
+
+    const candidates: Array<{
+      dedup_key: string;
+      severity: string;
+      alert_type: string;
+      source_entity_type: string;
+      source_entity_id: string;
+      message: string;
+      explanation: Record<string, unknown>;
+    }> = [];
+
+    for (const r of criticalRisks) {
+      candidates.push({
+        dedup_key: `risk_critical:${r.id}:c${r.criticality}`,
+        severity: 'CRITICAL',
+        alert_type: 'RISK_CRITICAL',
+        source_entity_type: 'RISK',
+        source_entity_id: r.id,
+        message: `Risque critique (${r.criticality}/25 = P${r.probability}×I${r.impact}) : ${r.title}`,
+        explanation: {
+          why: `Criticité backend ${r.criticality}/25 (seuil critique >= 15).`,
+          evolution: `Statut de validation : ${r.validation_status}.`,
+          evidence_count: r.evidence_ids.length,
+          hypothesis_ids: r.hypothesis_ids,
+          priority: 'CRITICAL',
+          suggested_action:
+            r.preventive_measures ||
+            'Valider le risque et associer une recommandation et un plan d’action.',
+        },
+      });
+    }
+
+    for (const h of contradictedHyps) {
+      candidates.push({
+        dedup_key: `qcv_contradicted:${h.hypothesis_id}:v${h.analysis_version}`,
+        severity: 'HIGH',
+        alert_type: 'HYPOTHESIS_CONTRADICTED',
+        source_entity_type: 'HYPOTHESIS_EVALUATION',
+        source_entity_id: h.hypothesis_id,
+        message: `Hypothèse contredite (QCV ${h.weighted_score !== null ? Number(h.weighted_score).toFixed(2) : '—'}) sur ${h.independent_evidence_count} source(s) indépendante(s)`,
+        explanation: {
+          why: `Conclusion QCV déterministe : CONTRADICTED (${h.status_reason ?? 'preuves majoritairement défavorables'}).`,
+          evolution: `${h.against_count} preuve(s) contre vs ${h.support_count} pour.`,
+          evidence_count: h.exploitable_evidence_count,
+          hypothesis_id: h.hypothesis_id,
+          priority: 'HIGH',
+          suggested_action:
+            'Réexaminer l’hypothèse et évaluer si un risque ou un pivot stratégique est nécessaire.',
+        },
+      });
+    }
+
+    for (const ins of validatedInsights) {
+      const label = ins.category === 'THREAT' ? 'Menace validée' : 'Opportunité validée';
+      candidates.push({
+        dedup_key: `strategic_validated:${ins.id}`,
+        severity: ins.category === 'THREAT' ? 'HIGH' : 'WARNING',
+        alert_type: 'STRATEGIC_INSIGHT',
+        source_entity_type: 'INSIGHT',
+        source_entity_id: ins.id,
+        message: `${label} : ${ins.title}`,
+        explanation: {
+          why: `Insight stratégique validé humainement avec ${ins.evidence_count} preuve(s) vérifiée(s).`,
+          evolution: ins.description,
+          evidence_count: ins.evidence_count,
+          priority: ins.category === 'THREAT' ? 'HIGH' : 'MEDIUM',
+          suggested_action:
+            ins.category === 'THREAT'
+              ? 'Évaluer l’impact dans la matrice de criticité 5×5 et préparer une action préventive.'
+              : 'Créer une recommandation pour capitaliser sur cette opportunité.',
+        },
+      });
+    }
+
+    for (const w of weakSignals) {
+      candidates.push({
+        dedup_key: `weak_signal:${w.id}`,
+        severity: 'WARNING',
+        alert_type: 'WEAK_SIGNAL',
+        source_entity_type: 'WEAK_SIGNAL',
+        source_entity_id: w.id,
+        message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${w.source_count} sources)`,
+        explanation: {
+          why: w.explanation ?? `Émergence détectée sur ${w.source_count} sources.`,
+          evolution: `${w.mention_count} mentions observées depuis le ${w.first_seen_at.toISOString().slice(0, 10)}.`,
+          evidence_count: w.mention_count,
+          priority: 'MEDIUM',
+          suggested_action:
+            'Approfondir la collecte sur cette entité/thématique pour confirmer ou infirmer son importance.',
+        },
+      });
+    }
+
+    const createdAlerts: any[] = [];
+    for (const c of candidates) {
+      const existing = await this.prisma.alert.findFirst({
+        where: { projectId, dedup_key: c.dedup_key },
+        select: { id: true },
+      });
+      if (existing) continue;
+
+      const created = await this.prisma.alert.create({
+        data: {
+          projectId,
+          userId: targetUserId,
+          message: c.message,
+          severity: c.severity,
+          alert_type: c.alert_type,
+          source_entity_type: c.source_entity_type,
+          source_entity_id: c.source_entity_id,
+          explanation: c.explanation as any,
+          dedup_key: c.dedup_key,
+          is_validated: c.alert_type === 'STRATEGIC_INSIGHT',
+        },
+      });
+      createdAlerts.push(created);
+    }
+
+    return { created: createdAlerts.length, alerts: createdAlerts };
+  }
+
+  async validateAlert(alertId: string, projectId: string, validated: boolean) {
+    return this.prisma.alert.updateMany({
+      where: { id: alertId, projectId },
+      data: { is_validated: validated },
+    });
+  }
 }

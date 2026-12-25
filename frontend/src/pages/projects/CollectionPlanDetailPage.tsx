@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import { collectionPlanService, uploadService } from '../../services/api';
+import { aiEnrichmentService, collectionPlanService, uploadService } from '../../services/api';
 
 import type { CollectionJob, RawItem } from '../../types';
 
@@ -455,6 +455,27 @@ export default function CollectionPlanDetailPage() {
                   Lancer la collecte
                 </>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!planId) return;
+                try {
+                  setRunMsg('Enrichissement IA lancé pour ce plan…');
+                  await aiEnrichmentService.enrichByPlan(planId);
+                  setRunMsg('Enrichissement IA démarré pour ce plan.');
+                } catch {
+                  setRunMsg('Impossible de lancer l’enrichissement pour ce plan.');
+                }
+              }}
+              className="text-xs font-semibold px-4 py-1.5 rounded-xl transition hover:bg-purple-500/20"
+              style={{
+                background: 'rgba(139,92,246,0.12)',
+                color: '#a78bfa',
+                border: '1px solid rgba(139,92,246,0.3)',
+              }}
+            >
+              Enrichir ce plan (IA)
             </button>
             {runMsg && (
               <p className="text-xs text-right max-w-xs"

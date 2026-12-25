@@ -210,7 +210,15 @@ model Project {
   informationTags InformationTag[]
   craapEvaluations CraapEvaluation[]
   craapEvaluationReviews CraapEvaluationReview[]
+  /// Seuils configurables de criticité P×I : { lowMax: 4, moderateMax: 9, highMax: 14, criticalMax: 25 }.
+  risk_thresholds Json?
+
   insights      Insight[]
+  risks         Risk[]
+  recommendations Recommendation[]
+  actionPlans   ActionPlan[]
+  strategicReports StrategicReport[]
+  questionAnswers WatchQuestionAnswer[]
 }
 
 model ProjectObjective {
@@ -447,6 +455,17 @@ model Alert {
   projectId String
   project   Project  @relation(fields: [projectId], references: [id])
   createdAt DateTime @default(now())
+
+  // Métadonnées additives pour alertes stratégiques explicables et dédupliquées.
+  severity           String?
+  alert_type         String?
+  source_entity_type String?
+  source_entity_id   String?
+  explanation        Json?
+  dedup_key          String?
+  is_validated       Boolean  @default(false)
+
+  @@index([projectId, dedup_key])
 }
 
 model Report {
@@ -1369,3 +1388,265 @@ model CraapEvaluationReview {
   @@index([corrected_evaluation_id])
   @@unique([craap_evaluation_id, reviewer_user_id, action, idempotency_key], map: "CraapEvaluationReview_eval_reviewer_action_idempotency_key")
 }
+
+// ---------------------------------------------------------------------------
+// Cycle décisionnel complet : Risques (matrice 5×5), Recommandations,
+// Plans d'action, Réponses sourcées aux questions de veille et Rapports versionnés.
+// Additif uniquement. Isolation stricte par project_id.
+// ---------------------------------------------------------------------------
+
+enum RiskValidationStatus {
+  PROPOSED
+  VALIDATED
+  REJECTED
+}
+
+enum RiskLevel {
+  LOW
+  MODERATE
+  HIGH
+  CRITICAL
+}
+
+enum RecommendationStatus {
+  PROPOSED
+  VALIDATED
+  REJECTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ActionItemStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  CANCELLED
+}
+
+enum DecisionPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum StrategicReportStatus {
+  DRAFT
+  VALIDATED
+  ARCHIVED
+}
+
+/// Risque stratégique évalué selon une matrice 5×5 (Probabilité × Impact).
+/// La criticité et le niveau sont TOUJOURS calculés par le backend, jamais par le LLM.
+/// Les opportunités restent séparées dans Insight(category=OPPORTUNITY).
+model Risk {
+  id                        String               @id @default(uuid())
+  project_id                String
+  title                     String
+  description               String               @db.Text
+  origin                    String               @default("ANALYST") // ANALYST | INSIGHT | EVIDENCE | LLM_PROPOSED
+
+  probability               Int
+  probability_justification String               @db.Text
+  impact                    Int
+  impact_justification      String               @db.Text
+  criticality               Int
+  level                     RiskLevel
+
+  time_horizon              String?
+  consequences              String?              @db.Text
+  preventive_measures       String?              @db.Text
+  corrective_measures       String?              @db.Text
+  proposed_owner            String?
+
+  validation_status         RiskValidationStatus @default(PROPOSED)
+  validated_by_user_id      String?
+  validated_at              DateTime?
+  validation_comment        String?              @db.Text
+
+  source_insight_id         String?
+  evidence_ids              String[]             @default([])
+  hypothesis_ids            String[]             @default([])
+  created_by_user_id        String?
+
+  created_at                DateTime             @default(now())
+  updated_at                DateTime             @updatedAt
+
+  project                   Project              @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  history                   RiskHistory[]
+  recommendations           Recommendation[]
+
+  @@index([project_id, level])
+  @@index([project_id, validation_status])
+  @@index([project_id, criticality])
+}
+
+/// Historique append-only des évolutions d'un risque (P, I, criticité, validation).
+model RiskHistory {
+  id                 String               @id @default(uuid())
+  risk_id            String
+  project_id         String
+  probability        Int
+  impact             Int
+  criticality        Int
+  level              RiskLevel
+  validation_status  RiskValidationStatus
+  change_reason      String?              @db.Text
+  changed_by_user_id String?
+  created_at         DateTime             @default(now())
+
+  risk Risk @relation(fields: [risk_id], references: [id], onDelete: Cascade)
+
+  @@index([risk_id, created_at])
+  @@index([project_id])
+}
+
+/// Recommandation stratégique reliée aux constats, preuves, risques ou insights.
+model Recommendation {
+  id                   String               @id @default(uuid())
+  project_id           String
+  title                String
+  strategic_finding    String               @db.Text
+  interpretation       String?              @db.Text
+  objective            String?              @db.Text
+  proposed_action      String               @db.Text
+  priority             DecisionPriority     @default(MEDIUM)
+  time_horizon         String?
+  proposed_owner       String?
+  resources_needed     String?              @db.Text
+  kpi                  String?
+  expected_outcome     String?              @db.Text
+  inaction_risk        String?              @db.Text
+
+  status               RecommendationStatus @default(PROPOSED)
+  origin               String               @default("ANALYST") // ANALYST | LLM_PROPOSED | RULE
+  source_risk_id       String?
+  source_insight_id    String?
+  evidence_ids         String[]             @default([])
+  hypothesis_ids       String[]             @default([])
+
+  validated_by_user_id String?
+  validated_at         DateTime?
+  validation_comment   String?              @db.Text
+  created_by_user_id   String?
+
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @updatedAt
+
+  project     Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  source_risk Risk?        @relation(fields: [source_risk_id], references: [id], onDelete: SetNull)
+  actionItems ActionItem[]
+
+  @@index([project_id, status])
+  @@index([project_id, priority])
+  @@index([source_risk_id])
+}
+
+/// Plan d'action regroupant plusieurs actions opérationnelles suivables.
+model ActionPlan {
+  id                 String       @id @default(uuid())
+  project_id         String
+  title              String
+  description        String?      @db.Text
+  status             String       @default("ACTIVE") // ACTIVE | COMPLETED | ARCHIVED
+  created_by_user_id String?
+  created_at         DateTime     @default(now())
+  updated_at         DateTime     @updatedAt
+
+  project Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  items   ActionItem[]
+
+  @@index([project_id])
+}
+
+/// Action individuelle dans un plan d'action.
+model ActionItem {
+  id                String           @id @default(uuid())
+  action_plan_id    String
+  project_id        String
+  recommendation_id String?
+  title             String
+  description       String?          @db.Text
+  owner_name        String?
+  due_date          DateTime?
+  priority          DecisionPriority @default(MEDIUM)
+  status            ActionItemStatus @default(TODO)
+  kpi               String?
+  expected_outcome  String?          @db.Text
+  completion_note   String?          @db.Text
+  completed_at      DateTime?
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  action_plan    ActionPlan      @relation(fields: [action_plan_id], references: [id], onDelete: Cascade)
+  recommendation Recommendation? @relation(fields: [recommendation_id], references: [id], onDelete: SetNull)
+
+  @@index([action_plan_id])
+  @@index([project_id, status])
+  @@index([recommendation_id])
+}
+
+/// Réponse sourcée et traçable à une question de veille stratégique.
+/// Distingue explicitement le verdict déterministe de l'interprétation LLM.
+model WatchQuestionAnswer {
+  id                     String   @id @default(uuid())
+  project_id             String
+  question               String   @db.Text
+  collection_plan_id     String?
+  hypothesis_id          String?
+
+  is_sufficient          Boolean
+  deterministic_verdict  String
+  synthetic_answer       String   @db.Text
+  llm_interpretation     String?  @db.Text
+  llm_model              String?
+  llm_used               Boolean  @default(false)
+
+  supporting_evidence    Json
+  contradicting_evidence Json
+  neutral_evidence       Json
+  independent_sources    Int      @default(0)
+  limitations            Json
+  missing_information    Json
+  implications           Json
+  recommended_actions    Json
+
+  prompt_version         String?
+  analysis_version       Int      @default(1)
+  created_by_user_id     String?
+  created_at             DateTime @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id, created_at])
+  @@index([collection_plan_id])
+  @@index([hypothesis_id])
+}
+
+/// Snapshot versionné d'un rapport stratégique (HTML + données structurées).
+model StrategicReport {
+  id                String                @id @default(uuid())
+  project_id        String
+  version           Int
+  title             String
+  report_type       String                @default("FULL") // FULL | AXIS | HYPOTHESIS | RISKS | RECOMMENDATIONS
+  axis_id           String?
+  question_id       String?
+  period_start      DateTime?
+  period_end        DateTime?
+  status            StrategicReportStatus @default(DRAFT)
+  author_user_id    String?
+  validator_user_id String?
+  validated_at      DateTime?
+  summary_stats     Json
+  snapshot_json     Json
+  html_content      String                @db.Text
+  created_at        DateTime              @default(now())
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, version])
+  @@index([project_id, created_at])
+}
+

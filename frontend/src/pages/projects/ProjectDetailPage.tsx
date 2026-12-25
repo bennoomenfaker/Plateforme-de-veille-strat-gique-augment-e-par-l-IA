@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
+import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { objectiveService, axisService, hypothesisService, projectsService } from '../../services/api';
 import SuggestionPanel from '../../components/ai/SuggestionPanel';
 import ProjectCopilot from '../../components/ai/ProjectCopilot';
@@ -590,6 +591,8 @@ export default function ProjectDetailPage() {
             </div>
           </div>
         </div>
+
+        {id && <ProjectCycleNav projectId={id} />}
 
         {/* Modal Modifier projet */}
         {showEditModal && (

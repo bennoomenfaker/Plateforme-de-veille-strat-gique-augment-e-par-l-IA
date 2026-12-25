@@ -137,6 +137,8 @@ export const orgService = {
     api.delete(`/organisations/${orgId}/membres/${memberId}`),
   updateMemberRole: (orgId: string, memberId: string, role: string) =>
     api.patch(`/organisations/${orgId}/membres/${memberId}/role`, { role }),
+  updateMemberStatus: (orgId: string, memberId: string, statut: string) =>
+    api.patch(`/organisations/${orgId}/membres/${memberId}/status`, { statut }),
   regenerateJoinCodes: (orgId: string) =>
     api.post(`/organisations/${orgId}/regenerate-codes`),
 };
@@ -545,9 +547,14 @@ export const aiEnrichmentService = {
 // --- 12. ALERTS ---
 export const alertsService = {
   getMyAlerts: () => api.get('/alertes'),
+  getProjectAlerts: (projectId: string) => api.get(`/alertes/project/${projectId}`),
   getUnreadCount: () => api.get('/alertes/unread'),
   markAsRead: (id: string) => api.patch(`/alertes/${id}/read`),
   markAllAsRead: () => api.patch('/alertes/read-all'),
+  evaluateStrategic: (projectId: string) =>
+    api.post(`/alertes/project/${projectId}/evaluate-strategic`),
+  validateAlert: (projectId: string, alertId: string, validated: boolean) =>
+    api.patch(`/alertes/project/${projectId}/${alertId}/validate`, { validated }),
 };
 
 // --- 12b. ANALYSE (Sprint 7) ---
@@ -611,8 +618,9 @@ export const adminService = {
 
 // --- 14. REPORTS ---
 export const reportsService = {
-  openReportHtml: async (projectId: string) => {
+  openReportHtml: async (projectId: string, axisId?: string) => {
     const res = await api.get(`/reports/project/${projectId}/html`, {
+      params: axisId ? { axisId } : undefined,
       responseType: 'blob',
     });
     const blob = new Blob([res.data], { type: 'text/html;charset=utf-8' });
@@ -620,8 +628,9 @@ export const reportsService = {
     window.open(url, '_blank', 'noopener,noreferrer');
     setTimeout(() => URL.revokeObjectURL(url), 120_000);
   },
-  downloadReport: async (projectId: string) => {
+  downloadReport: async (projectId: string, axisId?: string) => {
     const res = await api.get(`/reports/project/${projectId}/download`, {
+      params: axisId ? { axisId } : undefined,
       responseType: 'blob',
     });
     const blob = new Blob([res.data], { type: 'text/html;charset=utf-8' });
@@ -634,6 +643,120 @@ export const reportsService = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+  downloadPdf: async (projectId: string, axisId?: string) => {
+    const res = await api.get(`/reports/project/${projectId}/pdf`, {
+      params: axisId ? { axisId } : undefined,
+      responseType: 'blob',
+    });
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rapport-veille-${projectId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  listSnapshots: (projectId: string) =>
+    api.get(`/reports/project/${projectId}/snapshots`),
+  createSnapshot: (
+    projectId: string,
+    data: { title?: string; report_type?: string; axis_id?: string } = {},
+  ) => api.post(`/reports/project/${projectId}/snapshots`, data),
+  openSnapshotHtml: async (projectId: string, reportId: string) => {
+    const res = await api.get(
+      `/reports/project/${projectId}/snapshots/${reportId}/html`,
+      { responseType: 'blob' },
+    );
+    const blob = new Blob([res.data], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  },
+  validateSnapshot: (projectId: string, reportId: string, status: string) =>
+    api.patch(`/reports/project/${projectId}/snapshots/${reportId}/status`, {
+      status,
+    }),
+};
+
+// --- 15. DECISION (Risques 5×5, Recommandations, Plans d'action) ---
+export const decisionService = {
+  getRiskMatrix: (projectId: string) =>
+    api.get(`/projects/${projectId}/risks/matrix`),
+  updateRiskThresholds: (
+    projectId: string,
+    data: { lowMax: number; moderateMax: number; highMax: number },
+  ) => api.patch(`/projects/${projectId}/risks/thresholds`, data),
+  listRisks: (
+    projectId: string,
+    params: { level?: string; validation_status?: string } = {},
+  ) => api.get(`/projects/${projectId}/risks`, { params }),
+  getRiskDetail: (projectId: string, riskId: string) =>
+    api.get(`/projects/${projectId}/risks/${riskId}`),
+  createRisk: (projectId: string, data: Record<string, unknown>) =>
+    api.post(`/projects/${projectId}/risks`, data),
+  updateRisk: (projectId: string, riskId: string, data: Record<string, unknown>) =>
+    api.patch(`/projects/${projectId}/risks/${riskId}`, data),
+  validateRisk: (
+    projectId: string,
+    riskId: string,
+    status: string,
+    comment?: string,
+  ) =>
+    api.patch(`/projects/${projectId}/risks/${riskId}/validation`, {
+      status,
+      comment,
+    }),
+  deleteRisk: (projectId: string, riskId: string) =>
+    api.delete(`/projects/${projectId}/risks/${riskId}`),
+
+  listRecommendations: (projectId: string, status?: string) =>
+    api.get(`/projects/${projectId}/recommendations`, {
+      params: status ? { status } : undefined,
+    }),
+  createRecommendation: (projectId: string, data: Record<string, unknown>) =>
+    api.post(`/projects/${projectId}/recommendations`, data),
+  updateRecommendationStatus: (
+    projectId: string,
+    recId: string,
+    status: string,
+    comment?: string,
+  ) =>
+    api.patch(`/projects/${projectId}/recommendations/${recId}/status`, {
+      status,
+      comment,
+    }),
+  deleteRecommendation: (projectId: string, recId: string) =>
+    api.delete(`/projects/${projectId}/recommendations/${recId}`),
+
+  listActionPlans: (projectId: string) =>
+    api.get(`/projects/${projectId}/action-plans`),
+  createActionPlan: (
+    projectId: string,
+    data: { title: string; description?: string },
+  ) => api.post(`/projects/${projectId}/action-plans`, data),
+  addActionItem: (
+    projectId: string,
+    planId: string,
+    data: Record<string, unknown>,
+  ) => api.post(`/projects/${projectId}/action-plans/${planId}/items`, data),
+  updateActionItem: (
+    projectId: string,
+    itemId: string,
+    data: Record<string, unknown>,
+  ) => api.patch(`/projects/${projectId}/action-items/${itemId}`, data),
+  deleteActionItem: (projectId: string, itemId: string) =>
+    api.delete(`/projects/${projectId}/action-items/${itemId}`),
+};
+
+// --- 15a. STAKEHOLDERS ---
+export const stakeholdersService = {
+  list: (projectId: string) => api.get(`/projects/${projectId}/stakeholders`),
+  add: (projectId: string, data: { user_id: string; role: string }) =>
+    api.post(`/projects/${projectId}/stakeholders`, data),
+  remove: (projectId: string, stakeholderId: string) =>
+    api.delete(`/projects/${projectId}/stakeholders/${stakeholderId}`),
 };
 
 // --- 15b. INSIGHT ENGINE ---
@@ -654,6 +777,8 @@ export const insightService = {
   // Persistance stratégique (Insight → Evidence → HypothesisEvaluation)
   generateStrategic: (projectId: string) =>
     api.post(`/insight-engine/strategic/generate/${projectId}`),
+  getStrategicStats: (projectId: string) =>
+    api.get(`/insight-engine/strategic/${projectId}/stats`),
   getStrategicInsights: (
     projectId: string,
     params: { category?: string; status?: string; page?: number; limit?: number } = {},
@@ -665,6 +790,20 @@ export const insightService = {
     insightId: string,
     data: { status: 'PROPOSED' | 'VALIDATED' | 'REJECTED'; note?: string },
   ) => api.patch(`/insight-engine/strategic/${projectId}/${insightId}/status`, data),
+  // Analyse multidocumentaire et questions de veille sourcées
+  getCrossDocumentAnalysis: (projectId: string) =>
+    api.get(`/insight-engine/cross-document/${projectId}`),
+  answerWatchQuestion: (
+    projectId: string,
+    data: {
+      question: string;
+      hypothesis_id?: string;
+      collection_plan_id?: string;
+      use_llm?: boolean;
+    },
+  ) => api.post(`/insight-engine/questions/${projectId}/answer`, data),
+  listWatchQuestions: (projectId: string, limit = 30) =>
+    api.get(`/insight-engine/questions/${projectId}`, { params: { limit } }),
 };
 
 // --- 16. FOLDERS ---

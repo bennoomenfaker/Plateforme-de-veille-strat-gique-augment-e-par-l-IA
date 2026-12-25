@@ -173,11 +173,140 @@ export class AnalyseService {
       .slice(-30)
       .map(([date, count]) => ({ date, count }));
 
+    // Indicateurs réels du cycle décisionnel (aucune valeur fictive).
+    const [
+      verifiedEvidenceCount,
+      evidenceIndependenceRows,
+      weakSignalsCount,
+      strategicInsightsByCategory,
+      risksByLevelRows,
+      recommendationsByStatusRows,
+      actionItemsByStatusRows,
+      skippedProcessedCount,
+      latestQualifications,
+    ] = await Promise.all([
+      this.prisma.evidence.count({
+        where: { project_id: projectId, verified: true },
+      }),
+      this.prisma.evidence.findMany({
+        where: { project_id: projectId, verified: true },
+        select: { independence_key: true, source_url: true },
+      }),
+      this.prisma.weakSignal.count({ where: { project_id: projectId } }),
+      this.prisma.insight.groupBy({
+        by: ['category'],
+        where: {
+          project_id: projectId,
+          type: 'STRATEGIC',
+          category: { not: null },
+        },
+        _count: { id: true },
+      }),
+      this.prisma.risk.groupBy({
+        by: ['level'],
+        where: { project_id: projectId },
+        _count: { id: true },
+      }),
+      this.prisma.recommendation.groupBy({
+        by: ['status'],
+        where: { project_id: projectId },
+        _count: { id: true },
+      }),
+      this.prisma.actionItem.groupBy({
+        by: ['status'],
+        where: { project_id: projectId },
+        _count: { id: true },
+      }),
+      this.prisma.processedItem.count({
+        where: { project_id: projectId, processing_status: 'SKIPPED' },
+      }),
+      this.prisma.documentQualification.findMany({
+        where: { project_id: projectId },
+        orderBy: { evaluated_at: 'desc' },
+        distinct: ['processed_item_id'],
+        select: { decision: true },
+      }),
+    ]);
+
+    const independentKeys = new Set(
+      evidenceIndependenceRows
+        .map((e) => e.independence_key || e.source_url)
+        .filter(Boolean),
+    );
+    const qualifiedCount = latestQualifications.length;
+    const excludedCount = latestQualifications.filter(
+      (q) => q.decision === 'EXCLUDE',
+    ).length;
+    const keepCount = latestQualifications.filter(
+      (q) => q.decision === 'KEEP',
+    ).length;
+    const reviewCount = latestQualifications.filter(
+      (q) => q.decision === 'REVIEW',
+    ).length;
+    const noiseRate =
+      rawItemsCount > 0
+        ? Math.round(
+            ((skippedProcessedCount + excludedCount) / rawItemsCount) * 1000,
+          ) / 10
+        : null;
+
+    const contradictionsCount = hypothesesWithEval.filter(
+      (h) => h.support_count > 0 && h.against_count > 0,
+    ).length;
+
+    const strategicCounts = {
+      OPPORTUNITY: 0,
+      THREAT: 0,
+      RISK: 0,
+      ADVANTAGE: 0,
+    };
+    for (const row of strategicInsightsByCategory) {
+      if (row.category && row.category in strategicCounts) {
+        strategicCounts[row.category] = row._count.id;
+      }
+    }
+
+    const risksByLevel = { LOW: 0, MODERATE: 0, HIGH: 0, CRITICAL: 0 };
+    for (const row of risksByLevelRows) {
+      if (row.level in risksByLevel) risksByLevel[row.level] = row._count.id;
+    }
+
+    const recsByStatus: Record<string, number> = {
+      PROPOSED: 0,
+      VALIDATED: 0,
+      REJECTED: 0,
+      IN_PROGRESS: 0,
+      COMPLETED: 0,
+    };
+    for (const row of recommendationsByStatusRows) {
+      recsByStatus[row.status] = row._count.id;
+    }
+
+    const actionsByStatus: Record<string, number> = {
+      TODO: 0,
+      IN_PROGRESS: 0,
+      COMPLETED: 0,
+      BLOCKED: 0,
+      CANCELLED: 0,
+    };
+    for (const row of actionItemsByStatusRows) {
+      actionsByStatus[row.status] = row._count.id;
+    }
+
     return {
       overview: {
         raw_items: rawItemsCount,
         processed_items: processedItemsCount,
+        qualified_items: qualifiedCount,
+        keep_items: keepCount,
+        review_items: reviewCount,
+        excluded_items: excludedCount,
+        noise_rate: noiseRate,
         enriched_items: enrichedItemsCount,
+        verified_evidence: verifiedEvidenceCount,
+        independent_sources: independentKeys.size,
+        weak_signals: weakSignalsCount,
+        contradictions: contradictionsCount,
         avg_relevance:
           relevanceCount > 0
             ? Math.round((totalRelevance / relevanceCount) * 100) / 100
@@ -186,9 +315,25 @@ export class AnalyseService {
         supported_hypotheses: hypothesesWithEval.filter(
           (h) => h.status === 'SUPPORTED',
         ).length,
+        partially_supported_hypotheses: hypothesesWithEval.filter(
+          (h) => h.status === 'PARTIALLY_SUPPORTED',
+        ).length,
         contradicted_hypotheses: hypothesesWithEval.filter(
           (h) => h.status === 'CONTRADICTED',
         ).length,
+        needs_research_hypotheses: hypothesesWithEval.filter(
+          (h) => h.status === 'NEEDS_MORE_RESEARCH' || h.status === 'OPEN',
+        ).length,
+        opportunities: strategicCounts.OPPORTUNITY,
+        threats: strategicCounts.THREAT,
+        risk_insights: strategicCounts.RISK,
+        advantages: strategicCounts.ADVANTAGE,
+        risks_by_level: risksByLevel,
+        risks_total: Object.values(risksByLevel).reduce((a, b) => a + b, 0),
+        recommendations_pending: recsByStatus.PROPOSED,
+        recommendations_by_status: recsByStatus,
+        actions_in_progress: actionsByStatus.IN_PROGRESS,
+        actions_by_status: actionsByStatus,
       },
       sentiments,
       impacts,
@@ -270,7 +415,7 @@ export class AnalyseService {
         sentiments[i.sentiment]++;
       if (i.hypothesis_impact)
         impacts[i.hypothesis_impact] = (impacts[i.hypothesis_impact] || 0) + 1;
-      if (i.relevance_score !== null && i.relevance_score !== undefined) {
+      if (typeof i.relevance_score === 'number' && Number.isFinite(i.relevance_score)) {
         totalRel += i.relevance_score;
         relCount++;
       }
@@ -289,6 +434,7 @@ export class AnalyseService {
   }
 
   async analyseProject(projectId: string) {
+    // Bugfix isolation multi-projets : filtrer strictement par project_id.
     const enrichedIds = await this.prisma.enrichedItem.findMany({
       where: { project_id: projectId },
       select: { processed_item_id: true },

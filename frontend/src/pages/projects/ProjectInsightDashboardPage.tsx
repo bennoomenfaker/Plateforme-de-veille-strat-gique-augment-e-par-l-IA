@@ -6,9 +6,16 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
+import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import EvidenceTagPanel from '../../components/EvidenceTagPanel';
 import StrategicInsightsPanel from '../../components/StrategicInsightsPanel';
-import api, { aiEnrichmentService, processingService, reportsService, evidenceService } from '../../services/api';
+import api, {
+  aiEnrichmentService,
+  analyseService,
+  processingService,
+  reportsService,
+  evidenceService,
+} from '../../services/api';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
 import { formatQcv, qcvLabel } from '../../utils/qcv';
 
@@ -31,14 +38,27 @@ export default function ProjectInsightDashboardPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'strategic' | 'synthese'>('overview');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [minScore, setMinScore] = useState(0);
-  const [exporting, setExporting] = useState<'view' | 'download' | null>(null);
+  const [exporting, setExporting] = useState<'view' | 'download' | 'pdf' | 'snapshot' | null>(null);
   const [exportError, setExportError] = useState('');
+  const [snapshotNotice, setSnapshotNotice] = useState('');
 
   // ── Queries ────────────────────────────────────────────────────────────────
 
   const { data: project } = useQuery({
     queryKey: ['project', projectId],
     queryFn:  () => api.get(`/projects/${projectId}`).then(r => r.data),
+    enabled:  !!projectId,
+  });
+
+  const { data: strategicDash } = useQuery({
+    queryKey: ['analyse-dashboard', projectId],
+    queryFn:  () => analyseService.getDashboard(projectId!).then(r => r.data),
+    enabled:  !!projectId,
+  });
+
+  const { data: snapshots = [], refetch: refetchSnapshots } = useQuery({
+    queryKey: ['report-snapshots', projectId],
+    queryFn:  () => reportsService.listSnapshots(projectId!).then(r => r.data),
     enabled:  !!projectId,
   });
 
@@ -105,6 +125,35 @@ export default function ProjectInsightDashboardPage() {
       await reportsService.downloadReport(projectId);
     } catch {
       setExportError('Impossible de télécharger le rapport.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!projectId) return;
+    setExportError('');
+    setExporting('pdf');
+    try {
+      await reportsService.downloadPdf(projectId);
+    } catch {
+      setExportError('Impossible de générer le PDF.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleCreateSnapshot = async () => {
+    if (!projectId) return;
+    setExportError('');
+    setSnapshotNotice('');
+    setExporting('snapshot');
+    try {
+      const res = await reportsService.createSnapshot(projectId);
+      setSnapshotNotice(`Snapshot v${res.data?.version} enregistré dans l’historique.`);
+      await refetchSnapshots();
+    } catch {
+      setExportError('Impossible d’archiver le snapshot de rapport.');
     } finally {
       setExporting(null);
     }
@@ -212,61 +261,93 @@ export default function ProjectInsightDashboardPage() {
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between mb-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-white">Dashboard Stratégique</h1>
               <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                 style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa',
                          border: '1px solid rgba(59,130,246,0.2)' }}>
-                Sprint 6
+                Cycle complet
               </span>
             </div>
             <p className="text-sm" style={{ color: '#6b7280' }}>
-              {project?.nom} · Vue décisionnelle consolidée
+              {project?.nom} · Vue décisionnelle consolidée (données réelles)
             </p>
           </div>
-          <div className="flex gap-3">
-            <Link to={`/projects/${projectId}/enriched`}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(139,92,246,0.15)', color: '#a78bfa',
-                       border: '1px solid rgba(139,92,246,0.3)' }}>
-              Enrichissement IA
-            </Link>
-            <Link to={`/projects/${projectId}/processed`}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(16,185,129,0.15)', color: '#34d399',
-                       border: '1px solid rgba(16,185,129,0.3)' }}>
-              Données nettoyées
-            </Link>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handleExportView}
               disabled={!!exporting}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl transition"
               style={{
                 background: 'rgba(251,191,36,0.15)', color: '#fbbf24',
                 border: '1px solid rgba(251,191,36,0.3)',
                 opacity: exporting ? 0.6 : 1,
                 cursor: exporting ? 'not-allowed' : 'pointer',
               }}>
-              {exporting === 'view' ? 'Ouverture...' : 'Voir le rapport'}
+              {exporting === 'view' ? 'Ouverture...' : 'Voir HTML'}
             </button>
             <button
               type="button"
               onClick={handleExportDownload}
               disabled={!!exporting}
-              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl transition"
               style={{
                 background: 'rgba(234,88,12,0.15)', color: '#fb923c',
                 border: '1px solid rgba(234,88,12,0.3)',
                 opacity: exporting ? 0.6 : 1,
                 cursor: exporting ? 'not-allowed' : 'pointer',
               }}>
-              {exporting === 'download' ? 'Téléchargement...' : 'Télécharger HTML'}
+              {exporting === 'download' ? 'Téléchargement...' : 'Export HTML'}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={!!exporting}
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl transition"
+              style={{
+                background: 'rgba(239,68,68,0.15)', color: '#f87171',
+                border: '1px solid rgba(239,68,68,0.3)',
+                opacity: exporting ? 0.6 : 1,
+                cursor: exporting ? 'not-allowed' : 'pointer',
+              }}>
+              {exporting === 'pdf' ? 'Génération PDF...' : 'Export PDF'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCreateSnapshot}
+              disabled={!!exporting}
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl transition"
+              style={{
+                background: 'rgba(59,130,246,0.15)', color: '#60a5fa',
+                border: '1px solid rgba(59,130,246,0.3)',
+                opacity: exporting ? 0.6 : 1,
+                cursor: exporting ? 'not-allowed' : 'pointer',
+              }}>
+              {exporting === 'snapshot' ? 'Archivage...' : 'Archiver v' + ((snapshots[0]?.version ?? 0) + 1)}
             </button>
           </div>
         </div>
+
+        {projectId && <ProjectCycleNav projectId={projectId} />}
+
+        {snapshotNotice && (
+          <div className="mb-4 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between gap-3"
+            style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.25)' }}>
+            <span>{snapshotNotice}</span>
+            {snapshots.length > 0 && (
+              <button
+                type="button"
+                onClick={() => reportsService.openSnapshotHtml(projectId!, snapshots[0].id)}
+                className="underline font-bold"
+              >
+                Ouvrir le snapshot
+              </button>
+            )}
+          </div>
+        )}
 
         {exportError && (
           <div className="mb-4 px-4 py-3 rounded-xl text-sm"
@@ -275,23 +356,25 @@ export default function ProjectInsightDashboardPage() {
           </div>
         )}
 
-        {/* KPIs */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        {/* KPIs principaux + Indicateurs décisionnels réels */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           {[
-            { label: 'Items collectés', count: procStats?.total_raw ?? 0,
+            { label: 'Items collectés', count: procStats?.total_raw ?? strategicDash?.overview?.raw_items ?? 0,
               color: '#60a5fa', bg: 'rgba(59,130,246,0.1)' },
-            { label: 'Items nettoyés', count: procStats?.total_processed ?? 0,
-              color: '#34d399', bg: 'rgba(16,185,129,0.1)' },
-            { label: 'Insights IA', count: aiStats?.total_enriched ?? feedItems.length,
-              color: '#a78bfa', bg: 'rgba(139,92,246,0.1)' },
-            { label: 'Score moyen',
-              count: `${Math.round((aiStats?.avg_relevance ?? 0) * 100)}%`,
+            { label: 'Taux de bruit',
+              count: strategicDash?.overview?.noise_rate !== null && strategicDash?.overview?.noise_rate !== undefined
+                ? `${strategicDash.overview.noise_rate}%`
+                : '—',
               color: '#fbbf24', bg: 'rgba(251,191,36,0.1)' },
+            { label: 'Preuves vérifiées', count: evidenceSummary?.verified ?? strategicDash?.overview?.verified_evidence ?? 0,
+              color: '#34d399', bg: 'rgba(16,185,129,0.1)' },
+            { label: 'Sources indép.', count: strategicDash?.overview?.independent_sources ?? evidenceSummary?.independent_sources ?? 0,
+              color: '#a78bfa', bg: 'rgba(139,92,246,0.1)' },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl"
               style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-bold"
+              <div className="flex items-center gap-3">
+                <div className="min-w-12 h-12 px-2 rounded-xl flex items-center justify-center text-lg font-bold"
                   style={{ background: stat.bg, color: stat.color }}>
                   {stat.count}
                 </div>
@@ -301,6 +384,49 @@ export default function ProjectInsightDashboardPage() {
             </div>
           ))}
         </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-8">
+          {[
+            { label: 'Signaux faibles', val: strategicDash?.overview?.weak_signals ?? 0, color: '#fbbf24', to: `/projects/${projectId}/synthesis` },
+            { label: 'Contradictions', val: strategicDash?.overview?.contradictions ?? 0, color: '#f87171', to: `/projects/${projectId}/synthesis` },
+            { label: 'Opportunités', val: strategicDash?.overview?.opportunities ?? 0, color: '#34d399', to: `/projects/${projectId}/risks` },
+            { label: 'Menaces', val: strategicDash?.overview?.threats ?? 0, color: '#fb923c', to: `/projects/${projectId}/insights` },
+            { label: 'Risques (crit.)', val: `${strategicDash?.overview?.risks_total ?? 0} (${strategicDash?.overview?.risks_by_level?.CRITICAL ?? 0})`, color: '#f87171', to: `/projects/${projectId}/risks` },
+            { label: 'Reco. / Actions', val: `${strategicDash?.overview?.recommendations_pending ?? 0} / ${strategicDash?.overview?.actions_in_progress ?? 0}`, color: '#60a5fa', to: `/projects/${projectId}/decisions` },
+          ].map((k) => (
+            <Link key={k.label} to={k.to} className="p-3 rounded-xl transition hover:border-blue-500/40"
+              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+              <p className="text-[10px] font-semibold" style={{ color: '#6b7280' }}>{k.label}</p>
+              <p className="text-lg font-extrabold mt-0.5" style={{ color: k.color }}>{k.val}</p>
+            </Link>
+          ))}
+        </div>
+
+        {/* Historique rapide des rapports archivés */}
+        {snapshots.length > 0 && (
+          <div className="mb-6 p-4 rounded-2xl" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+            <p className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: '#6b7280' }}>
+              Historique des rapports versionnés ({snapshots.length})
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {snapshots.slice(0, 6).map((snap: any) => (
+                <button
+                  key={snap.id}
+                  type="button"
+                  onClick={() => reportsService.openSnapshotHtml(projectId!, snap.id)}
+                  className="text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 transition hover:bg-white/10"
+                  style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#d1d5db' }}
+                >
+                  <strong className="text-white">v{snap.version}</strong>
+                  <span>{snap.status}</span>
+                  <span style={{ color: '#6b7280' }}>
+                    {new Date(snap.created_at).toLocaleDateString('fr-FR')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Onglets */}
         <div className="flex gap-2 mb-6">

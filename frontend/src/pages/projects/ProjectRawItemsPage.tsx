@@ -164,9 +164,20 @@ export default function ProjectRawItemsPage() {
                         </a>
                       )}
                       {(item.file_name || item.file_path) && (
-                        <p className="text-xs truncate" style={{ color: '#6b7280' }}>
-                          {item.file_name || item.file_path?.split('/').pop()}
-                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <p className="text-xs truncate" style={{ color: '#6b7280' }}>
+                            {item.file_name || item.file_path?.split('/').pop()}
+                          </p>
+                          <a
+                            href={`/api/uploads/raw-item/${item.id}/file`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] font-semibold shrink-0 hover:underline"
+                            style={{ color: '#fbbf24' }}
+                          >
+                            Ouvrir
+                          </a>
+                        </div>
                       )}
                     </div>
                     <div className="text-xs" style={{ color: '#6b7280' }}>

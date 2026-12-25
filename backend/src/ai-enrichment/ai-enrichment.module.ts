@@ -23,6 +23,6 @@ import { SourceRegistryModule } from '../source-registry/source-registry.module'
     ProjectContextService,
     PrismaService,
   ],
-  exports: [AiEnrichmentService, ProjectContextService],
+  exports: [AiEnrichmentService, ProjectContextService, LlmProviderService],
 })
 export class AiEnrichmentModule {}

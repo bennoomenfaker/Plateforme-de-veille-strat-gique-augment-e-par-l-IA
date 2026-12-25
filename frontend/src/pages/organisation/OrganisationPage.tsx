@@ -36,6 +36,17 @@ export default function OrganisationPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
   });
 
+  const statusMutation = useMutation({
+    mutationFn: ({ memberId, statut }: { memberId: string; statut: string }) =>
+      orgService.updateMemberStatus(org?.id, memberId, statut),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+
+  const regenerateCodesMutation = useMutation({
+    mutationFn: () => orgService.regenerateJoinCodes(org?.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['organisation'] }),
+  });
+
   const { data: invitations } = useQuery({
     queryKey: ['invitations', org?.id],
     queryFn: () => api.get(`/organisations/${org?.id}/invitations`).then(r => r.data),
@@ -174,13 +185,24 @@ export default function OrganisationPage() {
         )}
 
         {isOwner && org.join_codes && (
-          <div className="mb-6 p-4 rounded-2xl" style={{background:'#161b27', border:'1px solid #1e2535'}}>
-            <p className="text-sm font-bold text-white mb-2">Codes confidentiels (adhésion)</p>
-            <p className="text-xs mb-3" style={{color:'#6b7280'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
-              <span style={{color:'#9ca3af'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+          <div className="mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4" style={{background:'#161b27', border:'1px solid #1e2535'}}>
+            <div>
+              <p className="text-sm font-bold text-white mb-1">Codes confidentiels (adhésion)</p>
+              <p className="text-xs mb-2" style={{color:'#6b7280'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
+              <div className="flex flex-wrap gap-4 text-sm">
+                <span style={{color:'#60a5fa'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
+                <span style={{color:'#9ca3af'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+              </div>
             </div>
+            <button
+              type="button"
+              disabled={regenerateCodesMutation.isPending}
+              onClick={() => regenerateCodesMutation.mutate()}
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl transition hover:bg-white/10"
+              style={{ background: '#0f1117', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.3)' }}
+            >
+              {regenerateCodesMutation.isPending ? 'Régénération…' : 'Régénérer les codes'}
+            </button>
           </div>
         )}
 
@@ -221,6 +243,11 @@ export default function OrganisationPage() {
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold" style={roleStyle(m.role)}>
                       {roleLabel(m.role)}
                     </span>
+                    {m.statut && m.statut !== 'ACTIF' && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold" style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171' }}>
+                        {m.statut}
+                      </span>
+                    )}
                     {isOwner && m.role !== 'PROPRIETAIRE' && (
                       <select
                         value={m.role}
@@ -234,6 +261,17 @@ export default function OrganisationPage() {
                         <option value="EQUIPE_VEILLE">Équipe de veille</option>
                         <option value="LECTEUR">Lecteur</option>
                       </select>
+                    )}
+                    {isOwner && m.role !== 'PROPRIETAIRE' && (
+                      <button
+                        type="button"
+                        disabled={statusMutation.isPending}
+                        onClick={() => statusMutation.mutate({ memberId: m.user_id, statut: m.statut === 'ACTIF' ? 'DESACTIVE' : 'ACTIF' })}
+                        className="text-xs px-2.5 py-1 rounded-lg font-medium transition"
+                        style={{ background: '#0f1117', color: m.statut === 'ACTIF' ? '#fbbf24' : '#34d399', border: '1px solid #1e2535' }}
+                      >
+                        {m.statut === 'ACTIF' ? 'Désactiver' : 'Activer'}
+                      </button>
                     )}
                     {isOwner && m.role !== 'PROPRIETAIRE' && (
                       <button onClick={() => revokeMutation.mutate(m.user_id)}

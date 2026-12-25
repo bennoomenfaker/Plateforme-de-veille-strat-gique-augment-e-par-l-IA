@@ -8,6 +8,9 @@ import { WeakSignalService } from './weak-signal.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
 import { HypothesisInsightService } from './hypothesis-insight.service';
 import { StrategicInsightService } from './strategic-insight.service';
+import { CrossDocumentService } from './cross-document.service';
+import { WatchQuestionService } from './watch-question.service';
+import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
@@ -16,6 +19,7 @@ import { PrismaService } from '../prisma/prisma.service';
       secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },
     }),
+    AiEnrichmentModule,
   ],
   controllers: [InsightEngineController],
   providers: [
@@ -26,12 +30,16 @@ import { PrismaService } from '../prisma/prisma.service';
     AnomalyDetectionService,
     HypothesisInsightService,
     StrategicInsightService,
+    CrossDocumentService,
+    WatchQuestionService,
   ],
   exports: [
     InsightGeneratorService,
     TrendDetectionService,
     WeakSignalService,
     StrategicInsightService,
+    CrossDocumentService,
+    WatchQuestionService,
   ],
 })
 export class InsightEngineModule {}

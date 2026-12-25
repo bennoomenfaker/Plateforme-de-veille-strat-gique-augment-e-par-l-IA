@@ -30,6 +30,35 @@ function makePrisma(overrides: Record<string, any> = {}) {
       findMany: jest.fn().mockResolvedValue([]),
       ...overrides.membreOrganisation,
     },
+    evidence: {
+      count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
+      ...overrides.evidence,
+    },
+    weakSignal: {
+      count: jest.fn().mockResolvedValue(0),
+      ...overrides.weakSignal,
+    },
+    insight: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      ...overrides.insight,
+    },
+    risk: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      ...overrides.risk,
+    },
+    recommendation: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      ...overrides.recommendation,
+    },
+    actionItem: {
+      groupBy: jest.fn().mockResolvedValue([]),
+      ...overrides.actionItem,
+    },
+    documentQualification: {
+      findMany: jest.fn().mockResolvedValue([]),
+      ...overrides.documentQualification,
+    },
   };
 }
 
