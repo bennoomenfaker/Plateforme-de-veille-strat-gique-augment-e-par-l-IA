@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
 import CraapDocumentPanel from '../../components/craap/CraapDocumentPanel';
+import CorpusClassificationPanel from '../../components/processing/CorpusClassificationPanel';
 import { processingService } from '../../services/api';
 import { craapService, describeCraapError } from '../../services/craapService';
 
@@ -28,6 +29,7 @@ export default function ProjectProcessedItemsPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [notification, setNotification] = useState<{type:'success'|'error'; msg:string}|null>(null);
+  const [classificationView, setClassificationView] = useState<'corpus' | 'dedup' | null>(null);
   const limit = 20;
 
   // Stats
@@ -154,6 +156,31 @@ export default function ProjectProcessedItemsPage() {
             ))}
           </div>
         )}
+
+        <section className="mb-8 space-y-4" aria-label="Classification du corpus">
+          <div className="flex flex-wrap gap-2">
+            {([
+              { key: 'corpus', label: 'Corpus qualifié & classification' },
+              { key: 'dedup', label: 'Doublons & syndications' },
+            ] as const).map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={classificationView === key}
+                onClick={() => setClassificationView((current) => current === key ? null : key)}
+                className="text-xs font-semibold px-3 py-2 rounded-lg border transition"
+                style={classificationView === key
+                  ? { background: 'rgba(59,130,246,0.16)', borderColor: '#3b82f6', color: '#bfdbfe' }
+                  : { background: '#161b27', borderColor: '#1e2535', color: '#9ca3af' }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {classificationView && projectId && (
+            <CorpusClassificationPanel projectId={projectId} mode={classificationView} />
+          )}
+        </section>
 
         {/* Langues détectées */}
         {stats?.by_language && stats.by_language.length > 0 && (

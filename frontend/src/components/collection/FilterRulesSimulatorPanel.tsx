@@ -8,10 +8,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { collectionFilterService, formatApiError } from '../../services/api';
 
 type ExclusionSeverity = 'STRICT' | 'SOFT' | 'CONTEXTUAL';
+type FilterGroupName =
+  | 'required'
+  | 'alternatives'
+  | 'context'
+  | 'priority'
+  | 'exactPhrases'
+  | 'exclusions'
+  | 'synonyms';
 
 interface ExclusionEntry {
   term: string;
   severity: ExclusionSeverity;
+  note?: string;
+  contextTerms?: string[];
+  unlessContext?: string[];
+  strictWhenContextMatched?: boolean;
 }
 
 interface SynonymEntry {
@@ -55,8 +67,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   const [required, setRequired] = useState('');
   const [alternatives, setAlternatives] = useState('');
   const [context, setContext] = useState('');
+  const [contextLogic, setContextLogic] = useState<'NONE' | 'OR' | 'AND'>('NONE');
   const [priority, setPriority] = useState('');
+  const [exactPhrases, setExactPhrases] = useState('');
+  const [exactPhrasesLogic, setExactPhrasesLogic] = useState<'AND' | 'OR'>('OR');
   const [languages, setLanguages] = useState('');
+  const [documentTypes, setDocumentTypes] = useState('');
+  const [authors, setAuthors] = useState('');
+  const [publishers, setPublishers] = useState('');
+  const [geographies, setGeographies] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [allowedDomains, setAllowedDomains] = useState('');
@@ -64,21 +83,32 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   const [exclusions, setExclusions] = useState<ExclusionEntry[]>([]);
   const [newExclusionTerm, setNewExclusionTerm] = useState('');
   const [newExclusionSeverity, setNewExclusionSeverity] = useState<ExclusionSeverity>('STRICT');
+  const [newExclusionContext, setNewExclusionContext] = useState('');
+  const [newExclusionUnless, setNewExclusionUnless] = useState('');
+  const [newExclusionStrict, setNewExclusionStrict] = useState(false);
+  const [editingExclusionIndex, setEditingExclusionIndex] = useState<number | null>(null);
   const [synonyms, setSynonyms] = useState<SynonymEntry[]>([]);
   const [newSynCanon, setNewSynCanon] = useState('');
   const [newSynAliases, setNewSynAliases] = useState('');
+  const [editingSynonymIndex, setEditingSynonymIndex] = useState<number | null>(null);
   const [fields, setFields] = useState<string[]>(['title', 'summary', 'content']);
+  const [enabledGroups, setEnabledGroups] = useState<Partial<Record<FilterGroupName, boolean>>>({});
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [simResult, setSimResult] = useState<any | null>(null);
   const [showCatalog, setShowCatalog] = useState(false);
 
-  const { data: rulesData } = useQuery({
+  const {
+    data: rulesData,
+    isLoading: rulesLoading,
+    error: rulesError,
+    refetch: refetchRules,
+  } = useQuery({
     queryKey: ['plan-filter-rules', planId],
     queryFn: () => collectionFilterService.getRules(planId).then((r) => r.data),
     enabled: !!planId,
   });
 
-  const { data: historyData } = useQuery({
+  const { data: historyData, error: historyError } = useQuery({
     queryKey: ['plan-filter-history', planId],
     queryFn: () => collectionFilterService.getHistory(planId).then((r) => r.data),
     enabled: !!planId,
@@ -97,13 +127,21 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
     setRequired((r.required || []).join(', '));
     setAlternatives((r.alternatives || []).join(', '));
     setContext((r.context || []).join(', '));
+    setContextLogic(r.contextLogic || 'NONE');
     setPriority((r.priority || []).join(', '));
+    setExactPhrases((r.exactPhrases || []).join(', '));
+    setExactPhrasesLogic(r.exactPhrasesLogic || 'OR');
     setLanguages((r.languages || []).join(', '));
+    setDocumentTypes((r.documentTypes || []).join(', '));
+    setAuthors((r.authors || []).join(', '));
+    setPublishers((r.publishers || []).join(', '));
+    setGeographies((r.geographies || []).join(', '));
     setDateFrom(r.dateFrom || '');
     setDateTo(r.dateTo || '');
     setAllowedDomains((r.allowedDomains || []).join(', '));
     setBlockedDomains((r.blockedDomains || []).join(', '));
     setExclusions(Array.isArray(r.exclusions) ? r.exclusions : []);
+    setEnabledGroups(r.enabledGroups || {});
     setSynonyms(
       Array.isArray(r.synonyms)
         ? r.synonyms.map((g: any) => ({ canonical: g.canonical, aliases: (g.aliases || []).join(', ') }))
@@ -118,13 +156,21 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
     required: splitCsv(required),
     alternatives: splitCsv(alternatives),
     context: splitCsv(context),
+    contextLogic,
     priority: splitCsv(priority),
+    exactPhrases: splitCsv(exactPhrases),
+    exactPhrasesLogic,
     languages: splitCsv(languages),
+    documentTypes: splitCsv(documentTypes),
+    authors: splitCsv(authors),
+    publishers: splitCsv(publishers),
+    geographies: splitCsv(geographies),
     dateFrom: dateFrom || null,
     dateTo: dateTo || null,
     allowedDomains: splitCsv(allowedDomains),
     blockedDomains: splitCsv(blockedDomains),
     exclusions,
+    enabledGroups,
     synonyms: synonyms
       .filter((s) => s.canonical.trim())
       .map((s) => ({ canonical: s.canonical.trim(), aliases: splitCsv(s.aliases) })),
@@ -155,8 +201,67 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
     );
   };
 
+  const saveExclusion = () => {
+    if (!newExclusionTerm.trim()) return;
+    const exclusion: ExclusionEntry = {
+      term: newExclusionTerm.trim(),
+      severity: newExclusionSeverity,
+      ...(newExclusionSeverity === 'CONTEXTUAL'
+        ? {
+            contextTerms: splitCsv(newExclusionContext),
+            unlessContext: splitCsv(newExclusionUnless),
+            strictWhenContextMatched: newExclusionStrict,
+          }
+        : {}),
+    };
+    setExclusions((current) => {
+      if (editingExclusionIndex === null) return [...current, exclusion];
+      return current.map((entry, index) => index === editingExclusionIndex ? exclusion : entry);
+    });
+    setEditingExclusionIndex(null);
+    setNewExclusionTerm('');
+    setNewExclusionSeverity('STRICT');
+    setNewExclusionContext('');
+    setNewExclusionUnless('');
+    setNewExclusionStrict(false);
+  };
+
+  const editExclusion = (entry: ExclusionEntry, index: number) => {
+    setNewExclusionTerm(entry.term);
+    setNewExclusionSeverity(entry.severity);
+    setNewExclusionContext((entry.contextTerms || []).join(', '));
+    setNewExclusionUnless((entry.unlessContext || []).join(', '));
+    setNewExclusionStrict(entry.strictWhenContextMatched === true);
+    setEditingExclusionIndex(index);
+  };
+
+  const saveSynonym = () => {
+    if (!newSynCanon.trim()) return;
+    const synonym = { canonical: newSynCanon.trim(), aliases: newSynAliases };
+    setSynonyms((current) => {
+      if (editingSynonymIndex === null) return [...current, synonym];
+      return current.map((entry, index) => index === editingSynonymIndex ? synonym : entry);
+    });
+    setEditingSynonymIndex(null);
+    setNewSynCanon('');
+    setNewSynAliases('');
+  };
+
   return (
     <div className="space-y-6">
+      {rulesLoading && (
+        <p className="text-xs py-3 text-center" style={{ color: '#94a3b8' }} role="status">
+          Chargement des règles du plan…
+        </p>
+      )}
+      {rulesError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg text-xs"
+          style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} role="alert">
+          <span>{formatApiError(rulesError, 'Impossible de charger les règles du plan.')}</span>
+          <button type="button" onClick={() => refetchRules()} className="underline">Réessayer</button>
+        </div>
+      )}
+
       {/* Constructeur de requêtes */}
       <div style={cardStyle} className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -201,6 +306,29 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Groupes de mots-clés */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="md:col-span-2 p-3 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+            <p className="text-[11px] font-semibold text-slate-300 mb-2">Activer ou désactiver les groupes</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {([
+                ['required', 'Obligatoires'],
+                ['alternatives', 'Alternatives'],
+                ['context', 'Contexte'],
+                ['priority', 'Prioritaires'],
+                ['exactPhrases', 'Expressions exactes'],
+                ['exclusions', 'Exclusions'],
+                ['synonyms', 'Synonymes'],
+              ] as Array<[FilterGroupName, string]>).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={enabledGroups[key] !== false}
+                    onChange={(e) => setEnabledGroups((current) => ({ ...current, [key]: e.target.checked }))}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
           <div>
             <label className="block text-[11px] font-semibold mb-1 text-slate-300">Obligatoires (virgules)</label>
             <input value={required} onChange={(e) => setRequired(e.target.value)} style={inputStyle} placeholder="solaire, photovoltaïque" />
@@ -212,14 +340,46 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <div>
             <label className="block text-[11px] font-semibold mb-1 text-slate-300">Contexte</label>
             <input value={context} onChange={(e) => setContext(e.target.value)} style={inputStyle} placeholder="transition, décarbonation" />
+            <select value={contextLogic} onChange={(e) => setContextLogic(e.target.value as 'NONE' | 'OR' | 'AND')} style={{ ...inputStyle, marginTop: '0.5rem' }}>
+              <option value="NONE">Informatif (n’impose pas de correspondance)</option>
+              <option value="OR">Au moins un terme de contexte</option>
+              <option value="AND">Tous les termes de contexte</option>
+            </select>
           </div>
           <div>
             <label className="block text-[11px] font-semibold mb-1 text-slate-300">Prioritaires</label>
             <input value={priority} onChange={(e) => setPriority(e.target.value)} style={inputStyle} placeholder="appel d'offres, décret" />
           </div>
           <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Expressions exactes (virgules)</label>
+            <input value={exactPhrases} onChange={(e) => setExactPhrases(e.target.value)} style={inputStyle} placeholder="énergie solaire, appel d'offres" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Logique des expressions exactes</label>
+            <select value={exactPhrasesLogic} onChange={(e) => setExactPhrasesLogic(e.target.value as 'AND' | 'OR')} style={inputStyle}>
+              <option value="OR">Au moins une expression (OR)</option>
+              <option value="AND">Toutes les expressions (AND)</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-[11px] font-semibold mb-1 text-slate-300">Langues (ISO, virgules)</label>
             <input value={languages} onChange={(e) => setLanguages(e.target.value)} style={inputStyle} placeholder="fr, en, ar" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Types documentaires</label>
+            <input value={documentTypes} onChange={(e) => setDocumentTypes(e.target.value)} style={inputStyle} placeholder="ARTICLE, REPORT, REGULATION" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Auteurs ciblés</label>
+            <input value={authors} onChange={(e) => setAuthors(e.target.value)} style={inputStyle} placeholder="Nom d’auteur, autre auteur" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Éditeurs ciblés</label>
+            <input value={publishers} onChange={(e) => setPublishers(e.target.value)} style={inputStyle} placeholder="Reuters, Commission européenne" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Zones géographiques</label>
+            <input value={geographies} onChange={(e) => setGeographies(e.target.value)} style={inputStyle} placeholder="Tunisie, Maghreb" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -260,29 +420,50 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
               <option value="SOFT">Souple (REVIEW)</option>
               <option value="CONTEXTUAL">Contextuelle (REVIEW)</option>
             </select>
+            {newExclusionSeverity === 'CONTEXTUAL' && (
+              <>
+                <input
+                  value={newExclusionContext}
+                  onChange={(e) => setNewExclusionContext(e.target.value)}
+                  placeholder="Contexte déclencheur (virgules)"
+                  style={{ ...inputStyle, minWidth: '180px', flex: 1 }}
+                />
+                <input
+                  value={newExclusionUnless}
+                  onChange={(e) => setNewExclusionUnless(e.target.value)}
+                  placeholder="Contexte protecteur (virgules)"
+                  style={{ ...inputStyle, minWidth: '180px', flex: 1 }}
+                />
+                <label className="flex items-center gap-1.5 text-xs text-slate-200">
+                  <input type="checkbox" checked={newExclusionStrict} onChange={(e) => setNewExclusionStrict(e.target.checked)} />
+                  Rejeter si contexte déclencheur trouvé
+                </label>
+              </>
+            )}
             <button
               type="button"
-              onClick={() => {
-                if (!newExclusionTerm.trim()) return;
-                setExclusions((prev) => [...prev, { term: newExclusionTerm.trim(), severity: newExclusionSeverity }]);
-                setNewExclusionTerm('');
-              }}
+              onClick={saveExclusion}
               className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
               style={{ background: '#2563eb', color: 'white' }}
             >
-              Ajouter
+              {editingExclusionIndex === null ? 'Ajouter' : 'Enregistrer la modification'}
             </button>
           </div>
           {exclusions.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="space-y-1.5 pt-1">
               {exclusions.map((ex, i) => (
-                <span key={`${ex.term}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
-                  style={ex.severity === 'STRICT'
-                    ? { background: 'rgba(239,68,68,0.14)', color: '#fca5a5' }
-                    : { background: 'rgba(245,158,11,0.14)', color: '#fcd34d' }}>
-                  <span>{ex.term} ({ex.severity})</span>
-                  <button type="button" onClick={() => setExclusions((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer">×</button>
-                </span>
+                <div key={`${ex.term}-${i}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-lg"
+                  style={{ background: ex.severity === 'STRICT' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)', color: ex.severity === 'STRICT' ? '#fca5a5' : '#fcd34d' }}>
+                  <span>
+                    {ex.term} ({ex.severity})
+                    {ex.contextTerms?.length ? ` · si ${ex.contextTerms.join(', ')}` : ''}
+                    {ex.unlessContext?.length ? ` · sauf ${ex.unlessContext.join(', ')}` : ''}
+                  </span>
+                  <span className="flex gap-2">
+                    <button type="button" onClick={() => editExclusion(ex, i)} className="underline">Modifier</button>
+                    <button type="button" onClick={() => setExclusions((prev) => prev.filter((_, idx) => idx !== i))} className="underline">Supprimer</button>
+                  </span>
+                </div>
               ))}
             </div>
           )}
@@ -306,16 +487,11 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             />
             <button
               type="button"
-              onClick={() => {
-                if (!newSynCanon.trim()) return;
-                setSynonyms((prev) => [...prev, { canonical: newSynCanon.trim(), aliases: newSynAliases }]);
-                setNewSynCanon('');
-                setNewSynAliases('');
-              }}
+              onClick={saveSynonym}
               className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
               style={{ background: '#2563eb', color: 'white' }}
             >
-              Ajouter
+              {editingSynonymIndex === null ? 'Ajouter' : 'Enregistrer la modification'}
             </button>
           </div>
           {synonyms.length > 0 && (
@@ -324,7 +500,8 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                 <span key={`${s.canonical}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
                   style={{ background: 'rgba(59,130,246,0.14)', color: '#93c5fd' }}>
                   <span>{s.canonical} = {s.aliases || '—'}</span>
-                  <button type="button" onClick={() => setSynonyms((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer">×</button>
+                  <button type="button" onClick={() => { setNewSynCanon(s.canonical); setNewSynAliases(s.aliases); setEditingSynonymIndex(i); }} className="cursor-pointer underline">Modifier</button>
+                  <button type="button" onClick={() => setSynonyms((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer underline">Supprimer</button>
                 </span>
               ))}
             </div>
@@ -347,7 +524,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => saveMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-50"
             style={{ background: '#2563eb', color: 'white' }}
@@ -356,7 +533,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           </button>
           <button
             type="button"
-            disabled={simMutation.isPending}
+            disabled={simMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => simMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
             style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399', borderColor: 'rgba(16,185,129,0.3)' }}
@@ -455,6 +632,11 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
       )}
 
       {/* Historique du filtrage */}
+      {historyError && (
+        <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} role="alert">
+          {formatApiError(historyError, 'Impossible de charger l’historique de filtrage.')}
+        </p>
+      )}
       {Array.isArray(historyData) && historyData.length > 0 && (
         <div style={cardStyle} className="p-5 space-y-2">
           <h3 className="text-sm font-bold text-white mb-2">Historique des exécutions de filtrage</h3>

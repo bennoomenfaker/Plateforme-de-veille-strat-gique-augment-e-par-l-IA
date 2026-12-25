@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
+import FilterRulesSimulatorPanel from '../../components/collection/FilterRulesSimulatorPanel';
 import { aiEnrichmentService, collectionPlanService, formatApiError, uploadService } from '../../services/api';
 
 import type { CollectionJob, RawItem } from '../../types';
@@ -50,7 +51,7 @@ export default function CollectionPlanDetailPage() {
   const { planId, projectId } = useParams<{ planId: string; projectId: string }>();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'jobs' | 'rawdata' | 'upload'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'filters' | 'jobs' | 'rawdata' | 'upload'>('overview');
   const [rawPage, setRawPage] = useState(1);
   const [running, setRunning] = useState(false);
   const [runMsg, setRunMsg] = useState('');
@@ -396,8 +397,9 @@ export default function CollectionPlanDetailPage() {
   const rawItems: RawItem[] = rawData?.data || [];
   const uploads: RawItem[] = Array.isArray(uploadsData) ? uploadsData : Array.isArray(uploadsData?.data) ? uploadsData.data : [];
 
-  const tabs = [
+  const tabs: Array<{ key: typeof activeTab; label: string }> = [
     { key: 'overview', label: 'Vue d\'ensemble'                         },
+    { key: 'filters',  label: 'Règles & simulation'                    },
     { key: 'jobs',     label: `Jobs (${jobs.length})`                   },
     { key: 'rawdata',  label: `Donnees collectees (${rawData?.total || 0})` },
     { key: 'upload',   label: `Upload PDF (${uploads.length})`          },
@@ -651,7 +653,7 @@ export default function CollectionPlanDetailPage() {
           {tabs.map(tab => (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key as any)}
+              onClick={() => setActiveTab(tab.key)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
                 ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
@@ -661,6 +663,10 @@ export default function CollectionPlanDetailPage() {
             </button>
           ))}
         </div>
+
+        {activeTab === 'filters' && planId && (
+          <FilterRulesSimulatorPanel planId={planId} />
+        )}
 
         {/* TAB: VUE D'ENSEMBLE */}
         {activeTab === 'overview' && (
