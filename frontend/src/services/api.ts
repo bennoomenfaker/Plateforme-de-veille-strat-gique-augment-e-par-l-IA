@@ -172,6 +172,8 @@ export const collectionPlanService = {
     api.get(`/collection-plans/${planId}/raw-items`, { params: { page, limit } }),
   addSource: (planId: string, data: any) =>
     api.post(`/collection-plans/${planId}/sources`, data),
+  updateSource: (planId: string, sourceId: string, data: any) =>
+    api.patch(`/collection-plans/${planId}/sources/${sourceId}`, data),
   removeSource: (sourceId: string) =>
     api.delete(`/collection-plans/sources/${sourceId}`),
   addKeyword: (planId: string, data: any) =>
@@ -420,6 +422,16 @@ export const taggingService = {
 export const uploadService = {
   getByPlan: (planId: string) => api.get(`/uploads/plan/${planId}`),
   deletePdf: (rawItemId: string) => api.delete(`/uploads/raw-item/${rawItemId}`),
+  openDocument: async (rawItemId: string) => {
+    const res = await api.get(`/uploads/raw-item/${rawItemId}/file`, {
+      responseType: 'blob',
+    });
+    const contentType = res.headers?.['content-type'] || 'application/octet-stream';
+    const blob = new Blob([res.data], { type: contentType });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 120_000);
+  },
   uploadPdf: (...args: [projectId: string, planId: string, file: File] | [planId: string, file: File]) => {
     const hasProjectId = args.length === 3;
     const projectId = hasProjectId ? args[0] : undefined;
