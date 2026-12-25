@@ -866,6 +866,7 @@ export const collectionFilterService = {
 // --- 19. CLASSIFICATION STRATÉGIQUE, DÉDUPLICATION & CORPUS (PHASE 2) ---
 export const classificationService = {
   classifyProject: (projectId: string) => api.post(`/projects/${projectId}/classify`),
+  getOptions: (projectId: string) => api.get(`/projects/${projectId}/classification-options`),
   getItemClassification: (projectId: string, itemId: string) =>
     api.get(`/projects/${projectId}/processed-items/${itemId}/classification`),
   updateItemClassification: (projectId: string, itemId: string, body: Record<string, any>) =>
@@ -880,6 +881,12 @@ export const classificationService = {
       classification_status?: string;
       language?: string;
       search?: string;
+      axis_id?: string;
+      hypothesis_id?: string;
+      question_id?: string;
+      date_from?: string;
+      date_to?: string;
+      page?: number;
       limit?: number;
     } = {},
   ) => api.get(`/projects/${projectId}/corpus`, { params }),

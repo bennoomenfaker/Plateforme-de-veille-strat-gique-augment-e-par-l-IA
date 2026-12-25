@@ -2,7 +2,7 @@
  * Panneau « Corpus qualifié, Classification stratégique & Déduplication »
  * Intégré à `ProjectProcessedItemsPage` sans modifier CRAAP ni QCV.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { classificationService, formatApiError } from '../../services/api';
 
@@ -43,11 +43,30 @@ export default function CorpusClassificationPanel({
   const [nature, setNature] = useState('');
   const [clsStatus, setClsStatus] = useState('');
   const [search, setSearch] = useState('');
+  const [language, setLanguage] = useState('');
+  const [axisId, setAxisId] = useState('');
+  const [hypothesisId, setHypothesisId] = useState('');
+  const [questionId, setQuestionId] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [draftObjectiveIds, setDraftObjectiveIds] = useState<string[]>([]);
+  const [draftAxisIds, setDraftAxisIds] = useState<string[]>([]);
+  const [draftHypothesisIds, setDraftHypothesisIds] = useState<string[]>([]);
+  const [draftQuestionIds, setDraftQuestionIds] = useState<string[]>([]);
+  const [draftStatus, setDraftStatus] = useState('TO_REVIEW');
+  const [draftNature, setDraftNature] = useState('NEUTRAL');
 
-  const { data: corpusData, isLoading: corpusLoading } = useQuery({
-    queryKey: ['qualified-corpus', projectId, decision, nature, clsStatus, search],
+  const { data: optionsData } = useQuery({
+    queryKey: ['classification-options', projectId],
+    queryFn: () => classificationService.getOptions(projectId).then((r) => r.data),
+    enabled: !!projectId && mode === 'corpus',
+  });
+
+  const { data: corpusData, isLoading: corpusLoading, error: corpusError } = useQuery({
+    queryKey: ['qualified-corpus', projectId, decision, nature, clsStatus, search, language, axisId, hypothesisId, questionId, dateFrom, dateTo, page],
     queryFn: () =>
       classificationService
         .getQualifiedCorpus(projectId, {
@@ -55,7 +74,14 @@ export default function CorpusClassificationPanel({
           ...(nature ? { nature } : {}),
           ...(clsStatus ? { classification_status: clsStatus } : {}),
           ...(search ? { search } : {}),
-          limit: 120,
+          ...(language ? { language } : {}),
+          ...(axisId ? { axis_id: axisId } : {}),
+          ...(hypothesisId ? { hypothesis_id: hypothesisId } : {}),
+          ...(questionId ? { question_id: questionId } : {}),
+          ...(dateFrom ? { date_from: `${dateFrom}T00:00:00.000Z` } : {}),
+          ...(dateTo ? { date_to: `${dateTo}T23:59:59.999Z` } : {}),
+          page,
+          limit: 30,
         })
         .then((r) => r.data),
     enabled: !!projectId && mode === 'corpus',
@@ -67,11 +93,22 @@ export default function CorpusClassificationPanel({
     enabled: !!projectId && mode === 'dedup',
   });
 
-  const { data: detailData } = useQuery({
+  const { data: detailData, isLoading: detailLoading, error: detailError } = useQuery({
     queryKey: ['item-classification', projectId, selectedItemId],
     queryFn: () => classificationService.getItemClassification(projectId, selectedItemId!).then((r) => r.data),
     enabled: !!projectId && !!selectedItemId && mode === 'corpus',
   });
+
+  useEffect(() => {
+    const cls = detailData?.classification;
+    if (!cls) return;
+    setDraftObjectiveIds(cls.objective_ids || []);
+    setDraftAxisIds(cls.axis_ids || []);
+    setDraftHypothesisIds(cls.hypothesis_ids || []);
+    setDraftQuestionIds(cls.question_ids || []);
+    setDraftStatus(cls.status || 'TO_REVIEW');
+    setDraftNature(cls.strategic_nature || 'NEUTRAL');
+  }, [detailData]);
 
   const classifyMut = useMutation({
     mutationFn: () => classificationService.classifyProject(projectId),
@@ -171,6 +208,13 @@ export default function CorpusClassificationPanel({
   }
 
   const rows = corpusData?.data || [];
+  const options = optionsData || detailData?.context_options || {};
+  const multiSelectValues = (event: React.ChangeEvent<HTMLSelectElement>) =>
+    Array.from(event.currentTarget.selectedOptions, (option) => option.value);
+  const resetPage = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setPage(1);
+  };
 
   return (
     <div className="space-y-5">
@@ -206,12 +250,12 @@ export default function CorpusClassificationPanel({
       <div className="flex flex-wrap gap-2">
         <input
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => resetPage(setSearch)(e.target.value)}
           placeholder="Rechercher dans le corpus…"
           className="text-xs px-3 py-2 rounded-lg border outline-none min-w-[200px]"
           style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}
         />
-        <select value={decision} onChange={(e) => setDecision(e.target.value)}
+        <select value={decision} onChange={(e) => resetPage(setDecision)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
           style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
           <option value="">Toutes qualifications</option>
@@ -219,7 +263,7 @@ export default function CorpusClassificationPanel({
           <option value="REVIEW">REVIEW</option>
           <option value="EXCLUDE">EXCLUDE</option>
         </select>
-        <select value={nature} onChange={(e) => setNature(e.target.value)}
+        <select value={nature} onChange={(e) => resetPage(setNature)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
           style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
           <option value="">Toutes natures</option>
@@ -230,7 +274,7 @@ export default function CorpusClassificationPanel({
           <option value="NEUTRAL">Neutre</option>
           <option value="TO_REVIEW">À arbitrer</option>
         </select>
-        <select value={clsStatus} onChange={(e) => setClsStatus(e.target.value)}
+        <select value={clsStatus} onChange={(e) => resetPage(setClsStatus)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
           style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
           <option value="">Tous statuts</option>
@@ -238,11 +282,57 @@ export default function CorpusClassificationPanel({
           <option value="TO_REVIEW">TO_REVIEW</option>
           <option value="UNASSIGNED">UNASSIGNED</option>
         </select>
+        <select value={language} onChange={(e) => resetPage(setLanguage)(e.target.value)}
+          className="text-xs px-3 py-2 rounded-lg border outline-none"
+          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          <option value="">Toutes les langues</option>
+          <option value="fr">Français</option>
+          <option value="en">Anglais</option>
+          <option value="ar">Arabe</option>
+        </select>
+        <select value={axisId} onChange={(e) => resetPage(setAxisId)(e.target.value)}
+          className="text-xs px-3 py-2 rounded-lg border outline-none"
+          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          <option value="">Tous les axes</option>
+          {(options.axes || []).map((axis: any) => <option key={axis.id} value={axis.id}>{axis.code} · {axis.name}</option>)}
+        </select>
+        <select value={hypothesisId} onChange={(e) => resetPage(setHypothesisId)(e.target.value)}
+          className="text-xs px-3 py-2 rounded-lg border outline-none"
+          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          <option value="">Toutes les hypothèses</option>
+          {(options.hypotheses || []).map((hypothesis: any) => <option key={hypothesis.id} value={hypothesis.id}>{hypothesis.code} · {hypothesis.content}</option>)}
+        </select>
+        <select value={questionId} onChange={(e) => resetPage(setQuestionId)(e.target.value)}
+          className="text-xs px-3 py-2 rounded-lg border outline-none"
+          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          <option value="">Toutes les questions</option>
+          {(options.questions || []).map((question: any) => <option key={question.id} value={question.id}>{question.code} · {question.question}</option>)}
+        </select>
+        <label className="text-[11px] text-slate-400">
+          Publié depuis
+          <input type="date" value={dateFrom} onChange={(e) => resetPage(setDateFrom)(e.target.value)}
+            className="block text-xs px-2 py-1.5 rounded-lg border"
+            style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }} />
+        </label>
+        <label className="text-[11px] text-slate-400">
+          Publié jusqu’au
+          <input type="date" value={dateTo} onChange={(e) => resetPage(setDateTo)(e.target.value)}
+            className="block text-xs px-2 py-1.5 rounded-lg border"
+            style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }} />
+        </label>
       </div>
+
+      {corpusError && (
+        <p className="text-xs px-3 py-2 rounded-lg" role="alert"
+          style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }}>
+          {formatApiError(corpusError, 'Impossible de charger le corpus.')}
+        </p>
+      )}
 
       {corpusLoading ? (
         <p className="text-xs py-10 text-center" style={{ color: '#94a3b8' }}>Chargement du corpus…</p>
       ) : (
+        <>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2 max-h-[540px] overflow-y-auto">
             {rows.length === 0 ? (
@@ -289,7 +379,15 @@ export default function CorpusClassificationPanel({
 
           {/* Fiche détail & validation analyste */}
           <div>
-            {!selectedItemId || !detailData ? (
+            {detailLoading ? (
+              <div style={cardStyle} className="p-8 text-center text-xs text-slate-400" role="status">
+                Chargement du document et de sa classification…
+              </div>
+            ) : detailError ? (
+              <div style={cardStyle} className="p-8 text-center text-xs text-red-300" role="alert">
+                {formatApiError(detailError, 'Impossible de charger le détail du document.')}
+              </div>
+            ) : !selectedItemId || !detailData ? (
               <div style={cardStyle} className="p-8 text-center text-xs text-slate-400">
                 Sélectionnez un document pour inspecter les 7 dimensions de pertinence, la pré-extraction structurée et valider sa classification stratégique.
               </div>
@@ -302,6 +400,44 @@ export default function CorpusClassificationPanel({
                   <span className="text-[11px]" style={{ color: '#94a3b8' }}>
                     Origine : {detailData.classification?.origin} · {detailData.classification?.validated ? 'Validé' : 'Proposition'}
                   </span>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">{detailData.document?.title || 'Sans titre'}</h3>
+                  <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>
+                    {detailData.document?.source_name || 'Source inconnue'} · {detailData.document?.language || 'Langue inconnue'} ·
+                    {' '}{detailData.document?.published_at ? new Date(detailData.document.published_at).toLocaleDateString() : 'Date inconnue'}
+                    {detailData.document?.article_url && (
+                      <> · <a href={detailData.document.article_url} target="_blank" rel="noreferrer" className="text-blue-400 underline">Ouvrir la source</a></>
+                    )}
+                  </p>
+                  {detailData.document?.qualification && (
+                    <p className="text-[11px] mt-1" style={{ color: '#cbd5e1' }}>
+                      Qualification : <strong>{detailData.document.qualification.decision}</strong>
+                      {detailData.document.qualification.reasons && (
+                        <> · {typeof detailData.document.qualification.reasons === 'string'
+                          ? detailData.document.qualification.reasons
+                          : JSON.stringify(detailData.document.qualification.reasons)}</>
+                      )}
+                    </p>
+                  )}
+                  {detailData.classification?.rationale && (
+                    <p className="text-[11px] mt-1" style={{ color: '#cbd5e1' }}>
+                      Justification : {detailData.classification.rationale}
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {[
+                    { label: 'Contenu brut', text: detailData.document?.content_raw },
+                    { label: 'Contenu nettoyé', text: detailData.document?.content_clean },
+                  ].map((content) => (
+                    <section key={content.label} className="p-3 rounded-lg border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                      <h4 className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#94a3b8' }}>{content.label}</h4>
+                      <p className="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto" style={{ color: '#cbd5e1' }}>
+                        {content.text || 'Contenu non disponible.'}
+                      </p>
+                    </section>
+                  ))}
                 </div>
 
                 {/* 7 dimensions séparées */}
@@ -331,6 +467,67 @@ export default function CorpusClassificationPanel({
                   </div>
                 )}
 
+                <section className="space-y-3 border-t pt-3" style={{ borderColor: '#1e2535' }}>
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>
+                    Corriger les rattachements proposés
+                  </h4>
+                  {[
+                    { label: 'Objectifs', values: options.objectives || [], selected: draftObjectiveIds, change: setDraftObjectiveIds, text: (item: any) => `${item.code} · ${item.content}` },
+                    { label: 'Axes', values: options.axes || [], selected: draftAxisIds, change: setDraftAxisIds, text: (item: any) => `${item.code} · ${item.name}` },
+                    { label: 'Hypothèses', values: options.hypotheses || [], selected: draftHypothesisIds, change: setDraftHypothesisIds, text: (item: any) => `${item.code} · ${item.content}` },
+                    { label: 'Questions', values: options.questions || [], selected: draftQuestionIds, change: setDraftQuestionIds, text: (item: any) => `${item.code} · ${item.question}` },
+                  ].map((field) => (
+                    <label key={field.label} className="block text-[11px] text-slate-300">
+                      {field.label} (sélection multiple)
+                      <select multiple value={field.selected}
+                        onChange={(event) => field.change(multiSelectValues(event))}
+                        className="block w-full mt-1 min-h-20 px-2 py-1 rounded-lg border"
+                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        {field.values.map((item: any) => <option key={item.id} value={item.id}>{field.text(item)}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                  <div className="flex flex-wrap gap-3">
+                    <label className="text-[11px] text-slate-300">
+                      Statut
+                      <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}
+                        className="block mt-1 px-2 py-1.5 rounded-lg border"
+                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        <option value="ASSIGNED">ASSIGNED</option>
+                        <option value="TO_REVIEW">TO_REVIEW</option>
+                        <option value="UNASSIGNED">UNASSIGNED</option>
+                      </select>
+                    </label>
+                    <label className="text-[11px] text-slate-300">
+                      Nature stratégique
+                      <select value={draftNature} onChange={(event) => setDraftNature(event.target.value)}
+                        className="block mt-1 px-2 py-1.5 rounded-lg border"
+                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        {(['OPPORTUNITY', 'THREAT', 'RISK', 'ADVANTAGE', 'NEUTRAL'] as const).map((value) => (
+                          <option key={value} value={value}>{NATURE_META[value].label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <button type="button" disabled={validateMut.isPending}
+                    onClick={() => validateMut.mutate({
+                      itemId: selectedItemId,
+                      body: {
+                        objective_ids: draftObjectiveIds,
+                        axis_ids: draftAxisIds,
+                        hypothesis_ids: draftHypothesisIds,
+                        question_ids: draftQuestionIds,
+                        strategic_nature: draftNature,
+                        status: draftStatus,
+                        validated: true,
+                      },
+                    })}
+                    className="text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-50"
+                    style={{ background: '#2563eb', color: 'white' }}>
+                    {validateMut.isPending ? 'Enregistrement…' : 'Enregistrer et valider'}
+                  </button>
+                </section>
+
                 {/* Actions validation rapide analyste */}
                 <div className="flex flex-wrap gap-2 pt-2 border-t" style={{ borderColor: '#1e2535' }}>
                   {(['OPPORTUNITY', 'THREAT', 'RISK', 'ADVANTAGE', 'NEUTRAL'] as const).map((n) => (
@@ -359,6 +556,26 @@ export default function CorpusClassificationPanel({
             )}
           </div>
         </div>
+        <div className="flex items-center justify-between gap-3 text-xs" style={{ color: '#94a3b8' }}>
+          <span>
+            {corpusData?.total ?? 0} document(s) · page {page} / {Math.max(corpusData?.total_pages ?? 1, 1)}
+          </span>
+          <div className="flex gap-2">
+            <button type="button" disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="px-3 py-1.5 rounded-lg border disabled:opacity-40"
+              style={{ borderColor: '#2d3a52', color: '#e2e8f0' }}>
+              Précédent
+            </button>
+            <button type="button" disabled={page >= (corpusData?.total_pages ?? 1)}
+              onClick={() => setPage((current) => current + 1)}
+              className="px-3 py-1.5 rounded-lg border disabled:opacity-40"
+              style={{ borderColor: '#2d3a52', color: '#e2e8f0' }}>
+              Suivant
+            </button>
+          </div>
+        </div>
+        </>
       )}
     </div>
   );

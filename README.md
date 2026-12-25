@@ -147,12 +147,18 @@ D'après la documentation technique :
 ### Collecte de données
 - Sources **RSS**, **web (scraping d'articles)**, **PDF** (téléchargement + upload manuel) et **API REST (JSON)**.
 - **Planification** des plans de collecte (à la demande, quotidienne, hebdomadaire, mensuelle) via un cron horaire.
-- Mots-clés d'**inclusion / exclusion / principaux**, déduplication par empreinte SHA-256.
+- Règles avancées avec groupes de mots-clés, expressions exactes, logiques AND/OR, exclusions et synonymes; simulation explicable avant la collecte.
+- Adaptation des filtres à chaque connecteur : les connecteurs ne sont pas supposés interpréter uniformément la syntaxe Google Alerts.
+- Simulation explicable des documents retenus, rejetés ou à vérifier, avec raisons et mots-clés déclencheurs.
+- Déduplication de collecte par source : les occurrences identiques provenant de sources distinctes conservent chacune leur provenance.
 - Suivi des **jobs de collecte** (`PENDING → RUNNING → DONE/FAILED`) avec progression temps réel.
 - Upload manuel de documents PDF dans un plan.
 
 ### Traitement & Enrichissement IA
 - Nettoyage HTML (Cheerio), détection de langue, extraction d'extraits, statistiques de contenu.
+- Corpus qualifié avec pagination serveur et filtres par décision, langue, dates, axe, hypothèse, question et statut de classification.
+- Consultation séparée du contenu brut et nettoyé, de la provenance, des raisons de qualification et des propositions stratégiques.
+- Correction humaine des rattachements multi-objectifs, axes, hypothèses et questions, avec validation persistée.
 - **Enrichissement automatique multi-fournisseur** avec chaîne de repli : **Mistral → Groq → Ollama (local)**.
 - Par contenu : `answer`, `summary`, `entities[]`, `topics[]`, `sentiment`, `relevance_score`, `hypothesis_impact`, `confidence_score`.
 - **Évaluation automatique des hypothèses** (`OPEN`, `PARTIALLY_SUPPORTED`, `SUPPORTED`, `CONTRADICTED`, `NEEDS_MORE_RESEARCH`).
@@ -419,7 +425,8 @@ L'API REST est servie sous `/api` (via Nginx) et directement sur `:3000`. Princi
 | `/projects/:id/{objectives,axes,hypotheses,perimeters,stakeholders}` | Cadrage |
 | `/collection-plans`, `/hypotheses/:id/collection-plans` | Plans de collecte |
 | `/collection-plans/:id/run`, `/collection-jobs/:id` | Collecte |
-| `/projects/:id/process`, `/processed-items/:id` | Traitement |
+| `/projects/:id/process`, `/projects/:id/corpus`, `/projects/:id/processed-items/:itemId/classification` | Traitement, corpus qualifié et classification stratégique |
+| `/projects/:id/classification-options` | Options de rattachement stratégique du projet |
 | `/projects/:id/enrich`, `/enrichment-jobs/:id` | Enrichissement IA |
 | `/insight-engine` | Tendances, signaux faibles, anomalies, insights |
 | `/analyse` | Statistiques et dashboards |
@@ -463,6 +470,7 @@ Le frontend ne dispose pas encore de tests automatisés.
 
 - **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs, moteurs IA, sécurité, modèle de données, API, configuration.
 - **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA, design system, état & données.
+- **[`docs/CORPUS_QUALIFIE_CLASSIFICATION.md`](./docs/CORPUS_QUALIFIE_CLASSIFICATION.md)** — parcours du corpus qualifié, filtres paginés et endpoints de classification.
 - **[`docs/COMPRENDRE_LES_INDICATEURS_IA.md`](./docs/COMPRENDRE_LES_INDICATEURS_IA.md)** — signification réelle de `pertinence`, `confiance`, `sentiment` et `hypothesis_impact` : ce sont des estimations du LLM, pas des mesures métier. Explique aussi l'anomalie `hypothesis_id = null` et la différence avec le prototype `PFE_Veille_IA`.
 - **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
 - **[`docs/PLAN_AMELIORATION_VEILLEAI.md`](./docs/PLAN_AMELIORATION_VEILLEAI.md)** — plan d'exécution vivant : décisions, phases S0 → P13, cases à cocher = source de vérité de l'avancement, journal de session et risques suivis.
@@ -475,18 +483,17 @@ Le frontend ne dispose pas encore de tests automatisés.
 - Le pipeline n'est pas chaîné automatiquement : traitement → enrichissement → insights doivent être lancés manuellement. Piste : enchaîner les étapes après chaque collecte ou via un cron dédié.
 
 **Qualité / bugs connus**
-- Le champ `EnrichedItem.hypothesis_id` n'est jamais renseigné → les évaluations d'hypothèses restent bloquées sur `OPEN` et les filtres par hypothèse ne retournent rien.
-- L'extraction de texte PDF dépend du paquet `pdf-parse`, non déclaré dans `package.json`.
-- L'upload de PDF n'utilise pas de `diskStorage` (contrairement à l'avatar), ce qui peut casser la lecture du fichier.
-- Le secret JWT est en partie codé en dur dans la stratégie d'authentification (source unique à rétablir).
+- Le champ historique `EnrichedItem.hypothesis_id` peut rester absent lorsqu'aucune hypothèse n'est associée; les rattachements multi-axes/hypothèses/questions du corpus stratégique sont enregistrés séparément dans la classification du document.
+- Les connecteurs n'offrent pas tous les mêmes opérateurs de recherche; les règles sont simulées et adaptées à leurs capacités plutôt que traduites uniformément en syntaxe Google.
+- Le traitement, l'enrichissement et la génération d'insights ne sont pas automatiquement enchaînés.
 
 **Sécurité**
-- Plusieurs endpoints (sources, analyse, upload, collecte héritée) n'appliquent pas le contrôle d'accès organisation.
-- Le guard de rôles `RolesGuard` n'est pas branché (autorisation gérée manuellement dans les services).
+- Les nouveaux endpoints du corpus contrôlent l'accès au projet via `OrgAccessService`; les routes héritées doivent continuer à être évaluées séparément avant d'étendre les permissions.
+- `JWT_SECRET` est validé au démarrage et doit être fourni dans la configuration; aucun secret de repli n'est attendu dans le code.
 
 **Maintenance**
 - Coexistence d'un pipeline hérité (`Source`/`RawData`/`WatchResult`) et du pipeline actuel (`RawItem`/`ProcessedItem`/`EnrichedItem`).
-- Fichiers résiduels : `src/collection-engine/filters_` (vide), `prisma.config.ts.bak`, `frontend/src/App.css` (non importé).
+- Le frontend ne dispose pas encore de tests automatisés; les builds TypeScript et Vite restent les vérifications disponibles côté interface.
 
 ---
 
