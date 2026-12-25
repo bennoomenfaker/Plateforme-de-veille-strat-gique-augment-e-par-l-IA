@@ -102,9 +102,10 @@ export class SchedulerService {
    * par lots bornés. Il tourne à la minute 30, soit 30 min après le cron de
    * collecte (minute 0), pour éviter toute course entre les deux.
    *
-   * Aucun `collection_job_id` n'existe dans le schéma : le lien exact job →
-   * items est impossible sans migration. Le rattrapage se base donc sur
-   * l'absence de `ProcessedItem`, ce qui rend la reprise idempotente.
+   * Aucun lien relationnel/indexé `collection_job_id` n'existe dans le schéma.
+   * Le collecteur conserve toutefois l'identifiant exact du job dans
+   * `RawItem.metadata.collection_job_id` pour l'audit. Le rattrapage reste
+   * idempotent et s'appuie sur l'absence de `ProcessedItem` (ou son échec).
    */
   @Cron('30 * * * *')
   async handleProcessingCatchUp() {

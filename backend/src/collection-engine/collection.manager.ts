@@ -474,6 +474,7 @@ export class CollectionManager {
                 published_at: published.value,
                 hash: this.sourceScopedCollectionHash(source.id, item.contentHash),
                 metadata: {
+                  collection_job_id: job.id,
                   feedTitle: item.feedTitle || null,
                   isPdf: item.isPdf || false,
                   source_item_hash: item.contentHash,

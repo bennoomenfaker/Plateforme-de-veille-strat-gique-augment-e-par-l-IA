@@ -216,6 +216,10 @@ describe('CollectionManager — déduplication et erreurs', () => {
       'same-document-hash',
       'same-document-hash',
     ]);
+    expect(writes.map((write: any) => write.metadata.collection_job_id)).toEqual([
+      'job-1',
+      'job-1',
+    ]);
   });
 
   it('plan : P2002 sur une autre contrainte n’est pas un doublon documentaire', async () => {
