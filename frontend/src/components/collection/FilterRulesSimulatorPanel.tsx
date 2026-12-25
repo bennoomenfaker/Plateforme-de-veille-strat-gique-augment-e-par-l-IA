@@ -1,0 +1,475 @@
+/**
+ * Constructeur de requêtes avancées (style Google Alerts), gestion des
+ * exclusions (STRICT / SOFT / CONTEXTUAL), synonymes, simulation et historique
+ * de filtrage pour un plan de collecte.
+ */
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { collectionFilterService, formatApiError } from '../../services/api';
+
+type ExclusionSeverity = 'STRICT' | 'SOFT' | 'CONTEXTUAL';
+
+interface ExclusionEntry {
+  term: string;
+  severity: ExclusionSeverity;
+}
+
+interface SynonymEntry {
+  canonical: string;
+  aliases: string;
+}
+
+const DECISION_STYLE: Record<string, { color: string; bg: string; label: string }> = {
+  KEEP: { color: '#34d399', bg: 'rgba(16,185,129,0.12)', label: 'Retenu (KEEP)' },
+  REVIEW: { color: '#fbbf24', bg: 'rgba(245,158,11,0.12)', label: 'À vérifier (REVIEW)' },
+  REJECT: { color: '#f87171', bg: 'rgba(239,68,68,0.12)', label: 'Rejeté (REJECT)' },
+};
+
+const cardStyle: React.CSSProperties = {
+  background: '#161b27',
+  border: '1px solid #1e2535',
+  borderRadius: '1rem',
+};
+
+const inputStyle: React.CSSProperties = {
+  background: '#0f1117',
+  border: '1px solid #1e2535',
+  color: '#f1f5f9',
+  borderRadius: '0.5rem',
+  padding: '0.5rem 0.75rem',
+  fontSize: '0.8125rem',
+  outline: 'none',
+  width: '100%',
+};
+
+function splitCsv(val: string): string[] {
+  return val
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export default function FilterRulesSimulatorPanel({ planId }: { planId: string }) {
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState('');
+  const [required, setRequired] = useState('');
+  const [alternatives, setAlternatives] = useState('');
+  const [context, setContext] = useState('');
+  const [priority, setPriority] = useState('');
+  const [languages, setLanguages] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [allowedDomains, setAllowedDomains] = useState('');
+  const [blockedDomains, setBlockedDomains] = useState('');
+  const [exclusions, setExclusions] = useState<ExclusionEntry[]>([]);
+  const [newExclusionTerm, setNewExclusionTerm] = useState('');
+  const [newExclusionSeverity, setNewExclusionSeverity] = useState<ExclusionSeverity>('STRICT');
+  const [synonyms, setSynonyms] = useState<SynonymEntry[]>([]);
+  const [newSynCanon, setNewSynCanon] = useState('');
+  const [newSynAliases, setNewSynAliases] = useState('');
+  const [fields, setFields] = useState<string[]>(['title', 'summary', 'content']);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [simResult, setSimResult] = useState<any | null>(null);
+  const [showCatalog, setShowCatalog] = useState(false);
+
+  const { data: rulesData } = useQuery({
+    queryKey: ['plan-filter-rules', planId],
+    queryFn: () => collectionFilterService.getRules(planId).then((r) => r.data),
+    enabled: !!planId,
+  });
+
+  const { data: historyData } = useQuery({
+    queryKey: ['plan-filter-history', planId],
+    queryFn: () => collectionFilterService.getHistory(planId).then((r) => r.data),
+    enabled: !!planId,
+  });
+
+  const { data: catalogData } = useQuery({
+    queryKey: ['external-sources-catalog'],
+    queryFn: () => collectionFilterService.getExternalSourcesCatalog().then((r) => r.data),
+    enabled: showCatalog,
+  });
+
+  useEffect(() => {
+    const r = rulesData?.rules;
+    if (!r) return;
+    setQuery(r.query || '');
+    setRequired((r.required || []).join(', '));
+    setAlternatives((r.alternatives || []).join(', '));
+    setContext((r.context || []).join(', '));
+    setPriority((r.priority || []).join(', '));
+    setLanguages((r.languages || []).join(', '));
+    setDateFrom(r.dateFrom || '');
+    setDateTo(r.dateTo || '');
+    setAllowedDomains((r.allowedDomains || []).join(', '));
+    setBlockedDomains((r.blockedDomains || []).join(', '));
+    setExclusions(Array.isArray(r.exclusions) ? r.exclusions : []);
+    setSynonyms(
+      Array.isArray(r.synonyms)
+        ? r.synonyms.map((g: any) => ({ canonical: g.canonical, aliases: (g.aliases || []).join(', ') }))
+        : [],
+    );
+    if (Array.isArray(r.fields) && r.fields.length) setFields(r.fields);
+  }, [rulesData]);
+
+  const buildPayload = () => ({
+    query,
+    fields,
+    required: splitCsv(required),
+    alternatives: splitCsv(alternatives),
+    context: splitCsv(context),
+    priority: splitCsv(priority),
+    languages: splitCsv(languages),
+    dateFrom: dateFrom || null,
+    dateTo: dateTo || null,
+    allowedDomains: splitCsv(allowedDomains),
+    blockedDomains: splitCsv(blockedDomains),
+    exclusions,
+    synonyms: synonyms
+      .filter((s) => s.canonical.trim())
+      .map((s) => ({ canonical: s.canonical.trim(), aliases: splitCsv(s.aliases) })),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () => collectionFilterService.saveRules(planId, buildPayload()),
+    onSuccess: () => {
+      setNotice({ type: 'ok', text: 'Règles de filtrage enregistrées pour ce plan.' });
+      queryClient.invalidateQueries({ queryKey: ['plan-filter-rules', planId] });
+      setTimeout(() => setNotice(null), 4000);
+    },
+    onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Erreur lors de la sauvegarde.') }),
+  });
+
+  const simMutation = useMutation({
+    mutationFn: () => collectionFilterService.simulate(planId, buildPayload(), 200),
+    onSuccess: (res) => {
+      setSimResult(res.data);
+      setNotice({ type: 'ok', text: `Simulation effectuée sur ${res.data?.total_evaluated ?? 0} document(s).` });
+    },
+    onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la simulation.') }),
+  });
+
+  const toggleField = (f: string) => {
+    setFields((prev) =>
+      prev.includes(f) ? (prev.length > 1 ? prev.filter((x) => x !== f) : prev) : [...prev, f],
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Constructeur de requêtes */}
+      <div style={cardStyle} className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-white">Requête avancée (style Google Alerts)</h2>
+            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>
+              Supporte <code className="text-blue-400">AND</code>, <code className="text-blue-400">OR</code>, <code className="text-blue-400">NOT</code>, <code className="text-blue-400">&quot;expression exacte&quot;</code>, <code className="text-blue-400">-exclusion</code>, <code className="text-blue-400">site:domaine.com</code>, multilingue FR/EN/AR.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCatalog((v) => !v)}
+            className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
+            style={{ borderColor: '#2d3a52', color: '#93c5fd', background: 'rgba(59,130,246,0.08)' }}
+          >
+            {showCatalog ? 'Masquer catalogue API' : 'Sources & API externes'}
+          </button>
+        </div>
+
+        <textarea
+          rows={2}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          style={inputStyle}
+          placeholder='Ex: ("énergie solaire" OR solar OR الطاقة) AND Tunisie -emploi site:reuters.com'
+        />
+
+        {/* Champs recherchés */}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold" style={{ color: '#94a3b8' }}>Champs analysés :</span>
+          {[
+            { key: 'title', label: 'Titre' },
+            { key: 'summary', label: 'Résumé' },
+            { key: 'content', label: 'Contenu' },
+          ].map((f) => (
+            <label key={f.key} className="flex items-center gap-1.5 text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={fields.includes(f.key)} onChange={() => toggleField(f.key)} />
+              {f.label}
+            </label>
+          ))}
+        </div>
+
+        {/* Groupes de mots-clés */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Obligatoires (virgules)</label>
+            <input value={required} onChange={(e) => setRequired(e.target.value)} style={inputStyle} placeholder="solaire, photovoltaïque" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Alternatives (OR)</label>
+            <input value={alternatives} onChange={(e) => setAlternatives(e.target.value)} style={inputStyle} placeholder="batterie, stockage" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Contexte</label>
+            <input value={context} onChange={(e) => setContext(e.target.value)} style={inputStyle} placeholder="transition, décarbonation" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Prioritaires</label>
+            <input value={priority} onChange={(e) => setPriority(e.target.value)} style={inputStyle} placeholder="appel d'offres, décret" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Langues (ISO, virgules)</label>
+            <input value={languages} onChange={(e) => setLanguages(e.target.value)} style={inputStyle} placeholder="fr, en, ar" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1 text-slate-300">Depuis (UTC)</label>
+              <input type="date" value={dateFrom ? dateFrom.slice(0, 10) : ''} onChange={(e) => setDateFrom(e.target.value ? `${e.target.value}T00:00:00.000Z` : '')} style={inputStyle} />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold mb-1 text-slate-300">Jusqu'au (UTC)</label>
+              <input type="date" value={dateTo ? dateTo.slice(0, 10) : ''} onChange={(e) => setDateTo(e.target.value ? `${e.target.value}T23:59:59.999Z` : '')} style={inputStyle} />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Liste blanche domaines</label>
+            <input value={allowedDomains} onChange={(e) => setAllowedDomains(e.target.value)} style={inputStyle} placeholder="reuters.com, eur-lex.europa.eu" />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Liste noire domaines</label>
+            <input value={blockedDomains} onChange={(e) => setBlockedDomains(e.target.value)} style={inputStyle} placeholder="spam.example" />
+          </div>
+        </div>
+
+        {/* Exclusions typées */}
+        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+          <p className="text-xs font-semibold text-white">Exclusions typées (STRICT / SOFT / CONTEXTUAL)</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={newExclusionTerm}
+              onChange={(e) => setNewExclusionTerm(e.target.value)}
+              placeholder="Terme à exclure…"
+              style={{ ...inputStyle, flex: 1, minWidth: '160px' }}
+            />
+            <select
+              value={newExclusionSeverity}
+              onChange={(e) => setNewExclusionSeverity(e.target.value as ExclusionSeverity)}
+              style={{ ...inputStyle, width: 'auto' }}
+            >
+              <option value="STRICT">Stricte (REJECT)</option>
+              <option value="SOFT">Souple (REVIEW)</option>
+              <option value="CONTEXTUAL">Contextuelle (REVIEW)</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                if (!newExclusionTerm.trim()) return;
+                setExclusions((prev) => [...prev, { term: newExclusionTerm.trim(), severity: newExclusionSeverity }]);
+                setNewExclusionTerm('');
+              }}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
+              style={{ background: '#2563eb', color: 'white' }}
+            >
+              Ajouter
+            </button>
+          </div>
+          {exclusions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {exclusions.map((ex, i) => (
+                <span key={`${ex.term}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
+                  style={ex.severity === 'STRICT'
+                    ? { background: 'rgba(239,68,68,0.14)', color: '#fca5a5' }
+                    : { background: 'rgba(245,158,11,0.14)', color: '#fcd34d' }}>
+                  <span>{ex.term} ({ex.severity})</span>
+                  <button type="button" onClick={() => setExclusions((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer">×</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Synonymes / acronymes */}
+        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+          <p className="text-xs font-semibold text-white">Synonymes, acronymes et variantes (FR/EN/AR)</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={newSynCanon}
+              onChange={(e) => setNewSynCanon(e.target.value)}
+              placeholder="Terme principal (ex: solar)"
+              style={{ ...inputStyle, flex: 1, minWidth: '150px' }}
+            />
+            <input
+              value={newSynAliases}
+              onChange={(e) => setNewSynAliases(e.target.value)}
+              placeholder="Alias séparés par virgules (ex: photovoltaïque, PV, الطاقة الشمسية)"
+              style={{ ...inputStyle, flex: 2, minWidth: '200px' }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newSynCanon.trim()) return;
+                setSynonyms((prev) => [...prev, { canonical: newSynCanon.trim(), aliases: newSynAliases }]);
+                setNewSynCanon('');
+                setNewSynAliases('');
+              }}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
+              style={{ background: '#2563eb', color: 'white' }}
+            >
+              Ajouter
+            </button>
+          </div>
+          {synonyms.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {synonyms.map((s, i) => (
+                <span key={`${s.canonical}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
+                  style={{ background: 'rgba(59,130,246,0.14)', color: '#93c5fd' }}>
+                  <span>{s.canonical} = {s.aliases || '—'}</span>
+                  <button type="button" onClick={() => setSynonyms((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer">×</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Adaptation connecteurs */}
+        {Array.isArray(rulesData?.connector_adaptations) && rulesData.connector_adaptations.length > 0 && (
+          <div className="p-3 rounded-lg space-y-1 text-xs" style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#94a3b8' }}>
+            <p className="font-semibold text-slate-200 mb-1">Capacités réelles des connecteurs du plan :</p>
+            {rulesData.connector_adaptations.map((a: any) => (
+              <p key={a.connector}>
+                <strong className="text-blue-400">{a.connector}</strong> — requête native : {a.nativeQuerySupported ? 'oui (simplifiée)' : 'non'} · post-filtrage local : {a.postFilterRequired ? 'actif' : 'non requis'}
+                {a.warnings?.[0] ? ` · ${a.warnings[0]}` : ''}
+              </p>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+            className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-50"
+            style={{ background: '#2563eb', color: 'white' }}
+          >
+            {saveMutation.isPending ? 'Enregistrement…' : 'Enregistrer les règles'}
+          </button>
+          <button
+            type="button"
+            disabled={simMutation.isPending}
+            onClick={() => simMutation.mutate()}
+            className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
+            style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399', borderColor: 'rgba(16,185,129,0.3)' }}
+          >
+            {simMutation.isPending ? 'Simulation…' : 'Simuler sur les documents collectés'}
+          </button>
+        </div>
+
+        {notice && (
+          <p className="text-xs px-3 py-2 rounded-lg"
+            style={{
+              background: notice.type === 'err' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
+              color: notice.type === 'err' ? '#fca5a5' : '#6ee7b7',
+            }}>
+            {notice.text}
+          </p>
+        )}
+      </div>
+
+      {/* Catalogue sources externes */}
+      {showCatalog && Array.isArray(catalogData) && (
+        <div style={cardStyle} className="p-5 space-y-3">
+          <h3 className="text-sm font-bold text-white">Catalogue vérifié des API & sources externes</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {catalogData.map((s: any) => (
+              <div key={s.id} className="p-3 rounded-lg border text-xs space-y-1" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-white">{s.name}</strong>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(59,130,246,0.12)', color: '#93c5fd' }}>
+                    {s.recommendedConnector}
+                  </span>
+                </div>
+                <p style={{ color: '#94a3b8' }}><strong>API publique officielle :</strong> {s.hasOfficialPublicApi ? 'Oui' : 'Non'} · {s.costAndQuota}</p>
+                <p style={{ color: '#cbd5e1' }}>{s.integrationNote}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Résultats de simulation */}
+      {simResult && (
+        <div style={cardStyle} className="p-5 space-y-4">
+          <h3 className="text-sm font-bold text-white">Résultats de la simulation ({simResult.total_evaluated} document(s))</h3>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(16,185,129,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#34d399' }}>{simResult.counts?.KEEP ?? 0}</p>
+              <p className="text-[11px] text-slate-300">Retenus (KEEP)</p>
+            </div>
+            <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(245,158,11,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#fbbf24' }}>{simResult.counts?.REVIEW ?? 0}</p>
+              <p className="text-[11px] text-slate-300">À vérifier (REVIEW)</p>
+            </div>
+            <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(239,68,68,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#f87171' }}>{simResult.counts?.REJECT ?? 0}</p>
+              <p className="text-[11px] text-slate-300">Rejetés (REJECT)</p>
+            </div>
+          </div>
+
+          {Array.isArray(simResult.noise_by_source) && simResult.noise_by_source.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-slate-200 mb-2">Sources générant du bruit</p>
+              <div className="space-y-1.5">
+                {simResult.noise_by_source.map((src: any) => (
+                  <div key={src.source_name} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                    <span className="text-white font-medium">{src.source_name}</span>
+                    <span style={{ color: '#94a3b8' }}>
+                      {src.keep} KEEP · {src.review} REVIEW · {src.reject} REJECT ({Math.round(src.noise_ratio * 100)}% bruit)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {(simResult.items || []).slice(0, 40).map((it: any) => {
+              const st = DECISION_STYLE[it.trace?.decision] ?? DECISION_STYLE.KEEP;
+              return (
+                <div key={it.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-semibold text-white truncate">{it.title || 'Sans titre'}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ color: st.color, background: st.bg }}>
+                      {st.label}
+                    </span>
+                  </div>
+                  <p style={{ color: '#94a3b8' }}>
+                    {it.source_name} {it.trace?.matchedTerms?.length ? `· Termes : ${it.trace.matchedTerms.join(', ')}` : ''}
+                  </p>
+                  <p className="mt-1" style={{ color: '#cbd5e1' }}>{(it.trace?.reasons || []).join(' · ')}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Historique du filtrage */}
+      {Array.isArray(historyData) && historyData.length > 0 && (
+        <div style={cardStyle} className="p-5 space-y-2">
+          <h3 className="text-sm font-bold text-white mb-2">Historique des exécutions de filtrage</h3>
+          <div className="space-y-1.5 max-h-56 overflow-y-auto">
+            {historyData.map((h: any) => (
+              <div key={h.job_id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                <span className="text-slate-200">{h.status} · {h.trigger_type} · {h.started_at ? new Date(h.started_at).toLocaleString('fr-FR') : '—'}</span>
+                <span style={{ color: '#94a3b8' }}>
+                  {h.collected} collectés · {h.duplicates} doublons · {h.failed} erreurs
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

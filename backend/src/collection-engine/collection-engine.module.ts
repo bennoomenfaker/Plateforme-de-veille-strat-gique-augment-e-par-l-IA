@@ -8,6 +8,8 @@ import { WebService } from './connectors/web.service';
 import { PdfScraperService } from './connectors/pdf-scraper.service';
 import { BrowserService } from './connectors/browser.service';
 import { SourceRouter } from './connectors/source-router.service';
+import { ExternalSourcesService } from './connectors/external-sources.service';
+import { CollectionSimulationService } from './collection-simulation.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { BrowserSafety } from '../common/browser-safety';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +29,8 @@ import {
   controllers: [CollectionController],
   providers: [
     CollectionManager,
+    CollectionSimulationService,
+    ExternalSourcesService,
     RobotsCache,
     HostLimiter,
     PoliteHttp,
@@ -39,6 +43,6 @@ import {
     KeywordFilter,
     PrismaService,
   ],
-  exports: [CollectionManager],
+  exports: [CollectionManager, CollectionSimulationService, ExternalSourcesService],
 })
 export class CollectionEngineModule {}

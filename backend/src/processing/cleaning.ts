@@ -38,7 +38,9 @@ function cleanHtml(raw: string): string {
   if (!raw) return '';
   try {
     const $ = cheerio.load(raw);
-    $('script, style, nav, footer, header, aside, iframe, noscript').remove();
+    $(
+      'script, style, nav, footer, header, aside, iframe, noscript, .ad, .advertisement, .cookie, .cookie-banner, .popup, .modal, .sidebar, .menu, .share, .social-share',
+    ).remove();
     $('br').replaceWith('\n');
     $(
       'p, div, li, h1, h2, h3, h4, h5, h6, section, article, blockquote, tr, table, ul, ol',

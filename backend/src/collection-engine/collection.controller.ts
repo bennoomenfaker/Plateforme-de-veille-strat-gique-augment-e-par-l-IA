@@ -1,13 +1,17 @@
 import {
+  Body,
   Controller,
   Post,
   Get,
+  Patch,
   Param,
   Query,
   UseGuards,
   Request,
 } from '@nestjs/common';
 import { CollectionManager } from './collection.manager';
+import { CollectionSimulationService } from './collection-simulation.service';
+import { ExternalSourcesService } from './connectors/external-sources.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
 
@@ -15,8 +19,17 @@ import { OrgAccessService } from '../common/org-access.service';
 export class CollectionController {
   constructor(
     private readonly collectionManager: CollectionManager,
+    private readonly simulationService: CollectionSimulationService,
+    private readonly externalSources: ExternalSourcesService,
     private readonly orgAccess: OrgAccessService,
   ) {}
+
+  // ─── Catalogue vérifié des sources externes & API ouvertes ────────────────
+  @Get('collection-engine/external-sources/catalog')
+  @UseGuards(JwtAuthGuard)
+  getExternalSourcesCatalog() {
+    return this.externalSources.getCatalog();
+  }
 
   // ─── Legacy ETL (Sprint 1/2) ──────────────────────────────────────────────
   @Post('etl/collect/project/:id')
@@ -34,6 +47,48 @@ export class CollectionController {
   @UseGuards(JwtAuthGuard)
   async runPlan(@Param('planId') planId: string, @Request() req: any) {
     return this.collectionManager.runCollectionPlan(planId, req.user.userId);
+  }
+
+  // ─── Filtrage avancé (style Google Alerts), simulation & historique ───────
+  @Get('collection-plans/:planId/filter-rules')
+  @UseGuards(JwtAuthGuard)
+  getPlanFilterRules(@Param('planId') planId: string, @Request() req: any) {
+    return this.simulationService.getPlanFilterRules(planId, req.user.userId);
+  }
+
+  @Patch('collection-plans/:planId/filter-rules')
+  @UseGuards(JwtAuthGuard)
+  savePlanFilterRules(
+    @Param('planId') planId: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    return this.simulationService.savePlanFilterRules(
+      planId,
+      req.user.userId,
+      body?.rules ?? body ?? {},
+    );
+  }
+
+  @Post('collection-plans/:planId/filter-rules/simulate')
+  @UseGuards(JwtAuthGuard)
+  simulatePlanFilterRules(
+    @Param('planId') planId: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    return this.simulationService.simulatePlanFilterRules(
+      planId,
+      req.user.userId,
+      body?.rules,
+      body?.limit,
+    );
+  }
+
+  @Get('collection-plans/:planId/filter-history')
+  @UseGuards(JwtAuthGuard)
+  getPlanFilterHistory(@Param('planId') planId: string, @Request() req: any) {
+    return this.simulationService.getPlanFilterHistory(planId, req.user.userId);
   }
 
   // ─── Sprint 3 — Voir les jobs d'un plan ───────────────────────────────────
