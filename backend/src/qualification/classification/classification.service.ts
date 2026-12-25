@@ -6,7 +6,8 @@
  * l'évaluation de déduplication étendue dans `ProcessedItem.metadata.occurrence`
  * (aucune migration destructive ; CRAAP et QCV restent 100 % intacts).
  */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrgAccessService } from '../../common/org-access.service';
 import { classifyOccurrenceRelation } from '../../processing/deduplication-classifier';
@@ -267,7 +268,7 @@ export class ClassificationService {
           qualifications: {
             orderBy: [{ evaluated_at: 'desc' }, { created_at: 'desc' }],
             take: 1,
-            select: { decision: true, geo_decision: true },
+            select: { decision: true, geo_decision: true, relevance_score: true, reasons: true },
           },
         },
       }),
@@ -302,6 +303,20 @@ export class ClassificationService {
       classification,
       occurrence: meta.occurrence ?? null,
       prepared_signals: meta.prepared_signals ?? extractStructuredSignals(item.content_clean),
+      document: {
+        title: item.title,
+        content_raw: item.raw_item?.content_raw ?? null,
+        content_clean: item.content_clean,
+        content_excerpt: item.content_excerpt,
+        language: item.language,
+        source_type: item.source_type,
+        source_name: item.source_name,
+        source_url: item.source_url,
+        article_url: item.article_url,
+        published_at: item.published_at,
+        processed_at: item.processed_at,
+        qualification: latestQual,
+      },
       context_options: {
         objectives: ctx.objectives.map((o, i) => ({ ...o, code: formatStableCode('OBJ', i + 1) })),
         axes: ctx.axes.map((a, i) => ({ ...a, code: formatStableCode('AXE', i + 1) })),
@@ -455,35 +470,111 @@ export class ClassificationService {
       classification_status?: string;
       language?: string;
       search?: string;
+      axis_id?: string;
+      hypothesis_id?: string;
+      question_id?: string;
+      date_from?: string;
+      date_to?: string;
+      page?: number;
       limit?: number;
     } = {},
   ) {
     await this.orgAccess.assertProjectRead(projectId, userId);
 
     const take = Math.min(Math.max(Number(filters.limit) || 100, 1), 300);
-    const items = await this.prisma.processedItem.findMany({
-      where: {
-        project_id: projectId,
-        ...(filters.language ? { language: filters.language.toLowerCase() } : {}),
-        ...(filters.search
+    const qualificationDecisions = ['KEEP', 'REVIEW', 'EXCLUDE'] as const;
+    if (
+      filters.decision &&
+      !qualificationDecisions.includes(
+        filters.decision as (typeof qualificationDecisions)[number],
+      )
+    ) {
+      throw new BadRequestException('Décision de qualification invalide.');
+    }
+    const decision = qualificationDecisions.find((value) => value === filters.decision);
+    const page = Math.max(1, Math.trunc(Number(filters.page) || 1));
+    const dateFrom = this.parseDateBound(filters.date_from, 'date_from');
+    const dateTo = this.parseDateBound(filters.date_to, 'date_to');
+    const and: Prisma.ProcessedItemWhereInput[] = [];
+
+    if (filters.nature) {
+      and.push(
+        filters.nature === 'NEUTRAL'
           ? {
               OR: [
-                { title: { contains: filters.search, mode: 'insensitive' } },
-                { content_clean: { contains: filters.search, mode: 'insensitive' } },
+                { metadata: { path: ['classification', 'strategic_nature'], equals: 'NEUTRAL' } },
+                { metadata: { path: ['classification'], equals: Prisma.DbNull } },
               ],
             }
-          : {}),
-      },
-      orderBy: { processed_at: 'desc' },
-      take,
-      include: {
-        qualifications: {
-          orderBy: [{ evaluated_at: 'desc' }, { created_at: 'desc' }],
-          take: 1,
-          select: { id: true, decision: true, geo_decision: true, relevance_score: true },
+          : {
+              metadata: { path: ['classification', 'strategic_nature'], equals: filters.nature },
+            },
+      );
+    }
+    if (filters.classification_status === 'UNASSIGNED') {
+      and.push({
+        OR: [
+          { metadata: { path: ['classification', 'status'], equals: 'UNASSIGNED' } },
+          { metadata: { path: ['classification'], equals: Prisma.DbNull } },
+        ],
+      });
+    } else if (filters.classification_status) {
+      and.push({
+        metadata: { path: ['classification', 'status'], equals: filters.classification_status },
+      });
+    }
+    if (filters.axis_id) {
+      and.push({
+        metadata: { path: ['classification', 'axis_ids'], array_contains: [filters.axis_id] },
+      });
+    }
+    if (filters.hypothesis_id) {
+      and.push({
+        metadata: { path: ['classification', 'hypothesis_ids'], array_contains: [filters.hypothesis_id] },
+      });
+    }
+    if (filters.question_id) {
+      and.push({
+        metadata: { path: ['classification', 'question_ids'], array_contains: [filters.question_id] },
+      });
+    }
+
+    const where: Prisma.ProcessedItemWhereInput = {
+      project_id: projectId,
+      ...(filters.language ? { language: filters.language.toLowerCase() } : {}),
+      ...(dateFrom || dateTo
+        ? { published_at: { ...(dateFrom ? { gte: dateFrom } : {}), ...(dateTo ? { lte: dateTo } : {}) } }
+        : {}),
+      ...(decision
+        ? { qualifications: { some: { decision, superseded_by: { none: {} } } } }
+        : {}),
+      ...(filters.search
+        ? {
+            OR: [
+              { title: { contains: filters.search, mode: 'insensitive' } },
+              { content_clean: { contains: filters.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(and.length ? { AND: and } : {}),
+    };
+
+    const [total, items] = await Promise.all([
+      this.prisma.processedItem.count({ where }),
+      this.prisma.processedItem.findMany({
+        where,
+        orderBy: { processed_at: 'desc' },
+        skip: (page - 1) * take,
+        take,
+        include: {
+          qualifications: {
+            orderBy: [{ evaluated_at: 'desc' }, { created_at: 'desc' }],
+            take: 1,
+            select: { id: true, decision: true, geo_decision: true, relevance_score: true },
+          },
         },
-      },
-    });
+      }),
+    ]);
 
     const mapped = items.map((item) => {
       const meta = (item.metadata as Record<string, any> | null) ?? {};
@@ -514,17 +605,34 @@ export class ClassificationService {
       };
     });
 
-    const filtered = mapped.filter((row) => {
-      if (filters.decision && row.qualification_decision !== filters.decision) return false;
-      if (filters.nature && row.strategic_nature !== filters.nature) return false;
-      if (filters.classification_status && row.classification_status !== filters.classification_status) return false;
-      return true;
-    });
-
     return {
       project_id: projectId,
-      total: filtered.length,
-      data: filtered,
+      page,
+      page_size: take,
+      total,
+      total_pages: Math.ceil(total / take),
+      data: mapped,
     };
+  }
+
+  async getClassificationOptions(projectId: string, userId: string) {
+    await this.orgAccess.assertProjectRead(projectId, userId);
+    const ctx = await this.loadContext(projectId);
+    return {
+      objectives: ctx.objectives.map((item, index) => ({ ...item, code: formatStableCode('OBJ', index + 1) })),
+      axes: ctx.axes.map((item, index) => ({ ...item, code: formatStableCode('AXE', index + 1) })),
+      hypotheses: ctx.hypotheses.map((item, index) => ({ ...item, code: formatStableCode('HYP', index + 1) })),
+      questions: ctx.questions.map((item, index) => ({ ...item, code: formatStableCode('QST', index + 1) })),
+      actors: ctx.actors,
+    };
+  }
+
+  private parseDateBound(value: string | undefined, field: string): Date | undefined {
+    if (!value) return undefined;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException(`Date de filtre invalide : ${field}`);
+    }
+    return date;
   }
 }
