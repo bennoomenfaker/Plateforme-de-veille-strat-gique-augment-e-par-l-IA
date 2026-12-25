@@ -130,6 +130,10 @@ export class CollectionSimulationService {
         : {};
 
     const sanitized: CollectionFilterRules = {
+      ...(Number.isInteger(rules?.version) ? { version: rules.version } : {}),
+      ...(typeof rules?.name === 'string' && rules.name.trim()
+        ? { name: rules.name.trim() }
+        : {}),
       query: typeof rules?.query === 'string' ? rules.query.trim() : '',
       fields: Array.isArray(rules?.fields) && rules.fields.length
         ? rules.fields.filter((f): f is 'title' | 'summary' | 'content' =>
@@ -139,7 +143,14 @@ export class CollectionSimulationService {
       required: this.cleanStringList(rules?.required),
       alternatives: this.cleanStringList(rules?.alternatives),
       context: this.cleanStringList(rules?.context),
+      contextLogic:
+        rules?.contextLogic === 'AND' || rules?.contextLogic === 'OR'
+          ? rules.contextLogic
+          : 'NONE',
       priority: this.cleanStringList(rules?.priority),
+      exactPhrases: this.cleanStringList(rules?.exactPhrases),
+      exactPhrasesLogic: rules?.exactPhrasesLogic === 'AND' ? 'AND' : 'OR',
+      enabledGroups: this.sanitizeEnabledGroups(rules?.enabledGroups),
       synonyms: Array.isArray(rules?.synonyms)
         ? rules.synonyms
             .filter((g) => g && typeof g.canonical === 'string' && g.canonical.trim())
@@ -158,6 +169,13 @@ export class CollectionSimulationService {
                   ? e.severity
                   : 'STRICT',
               ...(typeof e.note === 'string' && e.note.trim() ? { note: e.note.trim() } : {}),
+              ...(e.severity === 'CONTEXTUAL'
+                ? {
+                    contextTerms: this.cleanStringList(e.contextTerms),
+                    unlessContext: this.cleanStringList(e.unlessContext),
+                    strictWhenContextMatched: e.strictWhenContextMatched === true,
+                  }
+                : {}),
             }))
         : [],
       languages: this.cleanStringList(rules?.languages).map((l) => l.toLowerCase()),
@@ -166,6 +184,9 @@ export class CollectionSimulationService {
       documentTypes: this.cleanStringList(rules?.documentTypes).map((t) => t.toUpperCase()),
       allowedDomains: this.cleanStringList(rules?.allowedDomains).map((d) => d.toLowerCase()),
       blockedDomains: this.cleanStringList(rules?.blockedDomains).map((d) => d.toLowerCase()),
+      authors: this.cleanStringList(rules?.authors),
+      publishers: this.cleanStringList(rules?.publishers),
+      geographies: this.cleanStringList(rules?.geographies),
     };
 
     rulesMap[planId] = sanitized;
@@ -240,7 +261,10 @@ export class CollectionSimulationService {
           source_name: item.source_name,
           source_type: item.source_type,
           language: meta.language ?? null,
-          document_type: meta.document_type ?? null,
+          document_type: meta.document_type ?? meta.documentType ?? null,
+          author: meta.author ?? null,
+          publisher: meta.publisher ?? null,
+          geography: meta.geography ?? null,
           published_at: item.published_at,
         },
         rules,
@@ -332,5 +356,24 @@ export class CollectionSimulationService {
       if (typeof entry === 'string' && entry.trim()) unique.add(entry.trim());
     }
     return Array.from(unique);
+  }
+
+  private sanitizeEnabledGroups(value: unknown): CollectionFilterRules['enabledGroups'] {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    const validKeys = [
+      'required',
+      'alternatives',
+      'context',
+      'priority',
+      'exactPhrases',
+      'exclusions',
+      'synonyms',
+    ] as const;
+    const result: NonNullable<CollectionFilterRules['enabledGroups']> = {};
+    for (const key of validKeys) {
+      const enabled = (value as Record<string, unknown>)[key];
+      if (typeof enabled === 'boolean') result[key] = enabled;
+    }
+    return result;
   }
 }
