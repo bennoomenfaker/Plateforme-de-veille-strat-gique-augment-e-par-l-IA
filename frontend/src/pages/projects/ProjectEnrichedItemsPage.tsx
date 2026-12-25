@@ -215,6 +215,7 @@ export default function ProjectEnrichedItemsPage() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [jobProgress, setJobProgress] = useState<{ processed: number; total: number; skipped: number; failed: number } | null>(null);
   const [pollTrigger, setPollTrigger] = useState(0);
+  const [showAttempts, setShowAttempts] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const LIMIT = 20;
 
@@ -230,6 +231,12 @@ export default function ProjectEnrichedItemsPage() {
     queryKey: ['processing-stats', projectId],
     queryFn:  () => processingService.getStats(projectId!).then(r => r.data),
     enabled:  !!projectId,
+  });
+
+  const { data: attemptsData } = useQuery({
+    queryKey: ['enrichment-attempts', projectId],
+    queryFn:  () => aiEnrichmentService.getAttempts(projectId!).then(r => r.data),
+    enabled:  !!projectId && showAttempts,
   });
 
   const { data, isLoading } = useQuery({
@@ -425,6 +432,17 @@ export default function ProjectEnrichedItemsPage() {
               Analyse Sprint 7
             </Link>
             <button
+              type="button"
+              onClick={() => setShowAttempts(v => !v)}
+              className="text-sm font-semibold px-4 py-2 rounded-xl transition cursor-pointer"
+              style={{
+                background: showAttempts ? 'rgba(59,130,246,0.18)' : 'var(--va-surface)',
+                color: showAttempts ? '#60a5fa' : '#cbd5e1',
+                border: '1px solid var(--va-border-strong)',
+              }}>
+              {showAttempts ? 'Masquer tentatives' : 'Tentatives IA'}
+            </button>
+            <button
               onClick={() => retryMut.mutate()}
               disabled={isRunning || retryMut.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
@@ -442,15 +460,59 @@ export default function ProjectEnrichedItemsPage() {
               disabled={isRunning || retryMut.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
               style={{
-                background: isRunning || retryMut.isPending ? '#1e2535' : 'linear-gradient(135deg,#7c3aed,#a78bfa)',
+                background: isRunning || retryMut.isPending ? '#1e2535' : '#2563eb',
                 color:  isRunning || retryMut.isPending ? '#6b7280' : 'white',
                 cursor: isRunning || retryMut.isPending ? 'not-allowed' : 'pointer',
               }}>
-              {isRunning ? 'En cours...' : '🧠 Lancer l\'enrichissement IA'}
+              {isRunning ? 'En cours...' : 'Lancer l\'enrichissement IA'}
             </button>
 
           </div>
         </div>
+
+        {/* Synthèse des tentatives d'enrichissement */}
+        {showAttempts && (
+          <div className="mb-6 rounded-xl p-5 border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#94a3b8' }}>
+                Synthèse des tentatives d'enrichissement
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAttempts(false)}
+                className="text-xs hover:text-white cursor-pointer"
+                style={{ color: '#64748b' }}>
+                Fermer
+              </button>
+            </div>
+            {!attemptsData ? (
+              <p className="text-xs" style={{ color: '#64748b' }}>Chargement…</p>
+            ) : Array.isArray(attemptsData) && attemptsData.length === 0 ? (
+              <p className="text-xs" style={{ color: '#64748b' }}>Aucune tentative enregistrée pour ce projet.</p>
+            ) : Array.isArray(attemptsData) ? (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {attemptsData.slice(0, 20).map((att: any) => (
+                  <div key={att.id ?? `${att.processed_item_id}-${att.attempt_number}`}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg"
+                    style={{ background: 'var(--va-canvas)', border: '1px solid var(--va-border)' }}>
+                    <span className="font-medium text-slate-200 truncate max-w-md">
+                      {att.processed_item?.title ?? att.processed_item_id ?? 'Document'}
+                    </span>
+                    <div className="flex items-center gap-3 shrink-0" style={{ color: '#94a3b8' }}>
+                      <span>Statut : <strong className="text-white">{att.status}</strong></span>
+                      {att.error_type && <span style={{ color: '#fbbf24' }}>{att.error_type}</span>}
+                      {att.model_used && <span>{att.model_used}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <pre className="text-[11px] overflow-x-auto p-3 rounded-lg" style={{ background: 'var(--va-canvas)', color: '#cbd5e1' }}>
+                {JSON.stringify(attemptsData, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
 
         {/* Progress bar */}
         {isRunning && jobProgress && jobProgress.total > 0 && (

@@ -1,10 +1,103 @@
 @import "tailwindcss";
 
+:root {
+  --va-canvas: #0b0e14;
+  --va-surface: #121722;
+  --va-surface-elevated: #181f2e;
+  --va-border: #20293a;
+  --va-border-strong: #2d3a52;
+  --va-text: #f1f5f9;
+  --va-text-secondary: #94a3b8;
+  --va-text-muted: #64748b;
+  --va-accent: #3b82f6;
+  --va-accent-soft: rgba(59, 130, 246, 0.12);
+  --va-success: #10b981;
+  --va-warning: #f59e0b;
+  --va-danger: #ef4444;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--va-canvas);
+    color: var(--va-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--va-canvas);
+    color: var(--va-text);
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--va-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Scrollbars discrets et cohérents */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #253046;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #33415c;
+}
+
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(-8px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-fade-in {
-  animation: fade-in 0.3s ease-out;
+  animation: fade-in 0.25s ease-out;
+}
+
+/* Impression / export PDF propre depuis la vue Rapport décisionnel */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+  }
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .print-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    break-inside: avoid;
+  }
+  .print-text-dark {
+    color: #0f172a !important;
+  }
+  .print-text-muted {
+    color: #475569 !important;
+  }
 }

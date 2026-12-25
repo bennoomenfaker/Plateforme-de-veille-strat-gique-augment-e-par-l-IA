@@ -400,15 +400,22 @@ rapports, recommandations, avec preuves et citations.
 | T-8.1 | Insights (moteurs existants) | — | P2 | 🟡 partiel |
 | T-8.2 | Refonte des insights sur signaux sourcés | P6 | P2 | ⬜ todo |
 | T-8.3 | Alertes (seuils configurables, déduplication, email) | — | P2 | 🟡 partiel |
-| T-8.4 | Rapports (HTML, export, planification) | — | P2 | 🟡 partiel |
+| T-8.4 | Rapports (HTML exécutif, brief décisionnel JSON, impression PDF, planification) | — | P2 | 🟡 **HTML exécutif + brief JSON + impression PDF faits (2026-12-24)** ; planification et historique persisté à faire |
 | T-8.5 | Questions de veille sourcées (« données insuffisantes » autorisé) | P11 | P2 | ⬜ todo |
 | T-8.6 | Citations et preuves consultables (onglet Preuves) | P2b | P1 | ✅ |
 | T-8.7 | Évaluation méthodologique (précision/rappel, faux positifs) | P13 | P2 | ⬜ todo |
-| T-8.8 | Tableau de bord stratégique | — | P3 | 🟡 partiel |
+| T-8.8 | Tableau de bord stratégique & arbitrage Opportunités/Menaces/Risques/Avantages | — | P3 | 🟡 **SWOT 4 catégories + validation analyste + onglet signaux faibles faits (2026-12-24)** |
 
-**Constat d'audit** : `reports.service.ts` génère du HTML (pas de PDF, pas de
-planification) ; `alertes.service.ts` utilise des seuils fixes `0,85`/`0,8` et
-déduplique par `contains(message)` ; `GraphPage.tsx` utilise `reactflow`.
+**Constat d'audit (mis à jour 2026-12-24)** : `reports.service.ts` génère désormais un
+rapport exécutif HTML complet (cadrage, SWOT sourcé, signaux faibles, tendances, QCV,
+CRAAP/bruit séparés, recommandations déterministes) et un brief JSON
+`GET /reports/project/:projectId/decision-brief` consommé par `/projects/:id/report`
+(impression PDF via `@media print`). La planification et l'historique persisté restent
+à faire. `alertes.service.ts` utilise toujours des seuils fixes `0,8`/`0,6` et
+déduplique par `contains(message)`. `StrategicInsightService` expose désormais
+`summary` et `PATCH status` (`PROPOSED`/`VALIDATED`/`REJECTED`). Correctifs ajoutés :
+filtre `project_id` manquant dans `analyseProject`, dédoublonnage `getUserProjectIds`,
+et suppression du N+1 dans `TrendDetectionService`.
 
 ---
 

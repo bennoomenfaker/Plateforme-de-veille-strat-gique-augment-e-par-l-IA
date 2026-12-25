@@ -618,6 +618,8 @@ export const adminService = {
 
 // --- 14. REPORTS ---
 export const reportsService = {
+  getDecisionBrief: (projectId: string) =>
+    api.get(`/reports/project/${projectId}/decision-brief`),
   openReportHtml: async (projectId: string, axisId?: string) => {
     const res = await api.get(`/reports/project/${projectId}/html`, {
       params: axisId ? { axisId } : undefined,
@@ -779,6 +781,8 @@ export const insightService = {
     api.post(`/insight-engine/strategic/generate/${projectId}`),
   getStrategicStats: (projectId: string) =>
     api.get(`/insight-engine/strategic/${projectId}/stats`),
+  getStrategicSummary: (projectId: string) =>
+    api.get(`/insight-engine/strategic/${projectId}/stats`),
   getStrategicInsights: (
     projectId: string,
     params: { category?: string; status?: string; page?: number; limit?: number } = {},
@@ -788,8 +792,16 @@ export const insightService = {
   updateStrategicStatus: (
     projectId: string,
     insightId: string,
-    data: { status: 'PROPOSED' | 'VALIDATED' | 'REJECTED'; note?: string },
-  ) => api.patch(`/insight-engine/strategic/${projectId}/${insightId}/status`, data),
+    data:
+      | { status: 'PROPOSED' | 'VALIDATED' | 'REJECTED'; note?: string }
+      | 'PROPOSED'
+      | 'VALIDATED'
+      | 'REJECTED',
+  ) =>
+    api.patch(
+      `/insight-engine/strategic/${projectId}/${insightId}/status`,
+      typeof data === 'string' ? { status: data } : data,
+    ),
   // Analyse multidocumentaire et questions de veille sourcées
   getCrossDocumentAnalysis: (projectId: string) =>
     api.get(`/insight-engine/cross-document/${projectId}`),

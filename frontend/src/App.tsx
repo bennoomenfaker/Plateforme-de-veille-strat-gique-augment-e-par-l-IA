@@ -25,6 +25,7 @@ import ProjectInsightDashboardPage from './pages/projects/ProjectInsightDashboar
 import ProjectSynthesisPage from './pages/projects/ProjectSynthesisPage';
 import ProjectRisksPage from './pages/projects/ProjectRisksPage';
 import ProjectDecisionsPage from './pages/projects/ProjectDecisionsPage';
+import ProjectDecisionReportPage from './pages/projects/ProjectDecisionReportPage';
 import OrganisationPage from './pages/organisation/OrganisationPage';
 import AnalysePage from './pages/analyse/AnalysePage';
 import AdminPage from './pages/admin/AdminPage';
@@ -109,6 +110,7 @@ export default function App() {
         <Route path="/projects/:id/risks" element={<PrivateRoute><ProjectRisksPage /></PrivateRoute>} />
         <Route path="/projects/:id/decisions" element={<PrivateRoute><ProjectDecisionsPage /></PrivateRoute>} />
         <Route path="/projects/:id/insights" element={<PrivateRoute><ProjectInsightDashboardPage /></PrivateRoute>} />
+        <Route path="/projects/:id/report" element={<PrivateRoute><ProjectDecisionReportPage /></PrivateRoute>} />
 
         {/* Autres */}
         <Route path="/graph" element={<PrivateRoute><GraphPage /></PrivateRoute>} />

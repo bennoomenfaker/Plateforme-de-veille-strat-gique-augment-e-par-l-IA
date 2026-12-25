@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import { aiEnrichmentService, collectionPlanService, uploadService } from '../../services/api';
+import { aiEnrichmentService, collectionPlanService, formatApiError, uploadService } from '../../services/api';
 
 import type { CollectionJob, RawItem } from '../../types';
 
@@ -16,8 +16,8 @@ const SOURCE_TYPE_COLORS: Record<string, { bg: string; color: string; border: st
 const JOB_STATUS_STYLE: Record<string, { bg: string; color: string; border: string; label: string }> = {
   PENDING: { bg: 'rgba(251,191,36,0.1)',  color: '#fbbf24', border: 'rgba(251,191,36,0.2)',  label: 'En attente'  },
   RUNNING: { bg: 'rgba(59,130,246,0.1)',  color: '#60a5fa', border: 'rgba(59,130,246,0.2)',  label: 'En cours'    },
-  DONE:    { bg: 'rgba(16,185,129,0.1)',  color: '#34d399', border: 'rgba(16,185,129,0.2)',  label: 'Termine'     },
-  FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: '#f87171', border: 'rgba(239,68,68,0.2)',   label: 'Echoue'      },
+  DONE:    { bg: 'rgba(16,185,129,0.1)',  color: '#34d399', border: 'rgba(16,185,129,0.2)',  label: 'Terminé'     },
+  FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: '#f87171', border: 'rgba(239,68,68,0.2)',   label: 'Échoué'      },
 };
 
 const SUGGESTED_RSS = [
@@ -87,6 +87,11 @@ export default function CollectionPlanDetailPage() {
   const [newKeyword, setNewKeyword] = useState('');
   const [newKeywordType, setNewKeywordType] = useState<'PRINCIPAL' | 'EXCLUDE'>('PRINCIPAL');
   const [addingKeyword, setAddingKeyword] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [planForm, setPlanForm] = useState({ question: '', frequency: 'ON_DEMAND', is_active: true });
+  const [editingSourceId, setEditingSourceId] = useState<string | null>(null);
+  const [sourceEditForm, setSourceEditForm] = useState({ source_label: '', source_url: '', frequency: 'DAILY' });
+  const [enrichMsg, setEnrichMsg] = useState('');
 
   // Queries
   const { data: plan, isLoading: planLoading } = useQuery({
@@ -117,6 +122,39 @@ export default function CollectionPlanDetailPage() {
   const removeSourceMutation = useMutation({
     mutationFn: (sourceId: string) => collectionPlanService.removeSource(sourceId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] }),
+  });
+
+  const updatePlanMutation = useMutation({
+    mutationFn: (payload: { question: string; frequency: string; is_active: boolean }) =>
+      collectionPlanService.update(planId!, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] });
+      setEditingPlan(false);
+    },
+    onError: (err) => setRunMsg(formatApiError(err, 'Erreur lors de la mise à jour du plan.')),
+  });
+
+  const updateSourceMutation = useMutation({
+    mutationFn: ({ sourceId, data }: { sourceId: string; data: { source_label: string; source_url?: string; frequency: string } }) =>
+      collectionPlanService.updateSource(planId!, sourceId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] });
+      setEditingSourceId(null);
+      setAddSourceMsg('Source mise à jour avec succès');
+    },
+    onError: (err) => setAddSourceMsg(formatApiError(err, 'Erreur lors de la modification de la source.')),
+  });
+
+  const enrichPlanMutation = useMutation({
+    mutationFn: () => aiEnrichmentService.enrichByPlan(planId!),
+    onSuccess: (res) => {
+      const d = res.data ?? {};
+      setEnrichMsg(
+        d.message || `Enrichissement lancé : ${d.processed ?? 0} traité(s), ${d.skipped ?? 0} ignoré(s), ${d.failed ?? 0} erreur(s).`,
+      );
+      setTimeout(() => setEnrichMsg(''), 8000);
+    },
+    onError: (err) => setEnrichMsg(formatApiError(err, "Erreur lors de l'enrichissement du plan.")),
   });
 
   const removeKeywordMutation = useMutation({
@@ -395,92 +433,160 @@ export default function CollectionPlanDetailPage() {
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between mb-8">
-          <div className="flex-1">
-            <h1 className="text-xl font-bold text-white mb-3 leading-snug max-w-3xl">
-              {plan.question}
-            </h1>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                style={{ background: 'rgba(99,102,241,0.1)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' }}>
-                {plan.frequency}
-              </span>
-              <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                style={plan.is_active
-                  ? { background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }
-                  : { background: 'rgba(107,114,128,0.1)', color: '#9ca3af', border: '1px solid rgba(107,114,128,0.2)' }
-                }>
-                {plan.is_active ? 'Actif' : 'Inactif'}
-              </span>
-              {plan.last_run_at && (
-                <span className="text-xs" style={{ color: '#6b7280' }}>
-                  Dernier run : {formatDate(plan.last_run_at)}
-                </span>
-              )}
-              {plan.next_run_at && (
-                <span className="text-xs" style={{ color: '#6b7280' }}>
-                  Prochain : {formatDate(plan.next_run_at)}
-                </span>
-              )}
-            </div>
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-8">
+          <div className="flex-1 min-w-0">
+            {editingPlan ? (
+              <div className="space-y-2.5 max-w-2xl p-4 rounded-xl border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
+                <input
+                  value={planForm.question}
+                  onChange={e => setPlanForm({ ...planForm, question: e.target.value })}
+                  style={inputStyle}
+                  placeholder="Question de veille du plan"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={planForm.frequency}
+                    onChange={e => setPlanForm({ ...planForm, frequency: e.target.value })}
+                    style={{ ...inputStyle, width: 'auto' }}
+                  >
+                    <option value="ON_DEMAND">À la demande</option>
+                    <option value="DAILY">Quotidienne</option>
+                    <option value="WEEKLY">Hebdomadaire</option>
+                    <option value="MONTHLY">Mensuelle</option>
+                  </select>
+                  <label className="flex items-center gap-1.5 text-xs text-slate-300 px-2">
+                    <input
+                      type="checkbox"
+                      checked={planForm.is_active}
+                      onChange={e => setPlanForm({ ...planForm, is_active: e.target.checked })}
+                    />
+                    Plan actif
+                  </label>
+                  <button
+                    type="button"
+                    disabled={updatePlanMutation.isPending || !planForm.question.trim()}
+                    onClick={() => updatePlanMutation.mutate({
+                      question: planForm.question.trim(),
+                      frequency: planForm.frequency,
+                      is_active: planForm.is_active,
+                    })}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
+                    style={{ background: '#2563eb', color: 'white' }}
+                  >
+                    {updatePlanMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPlan(false)}
+                    className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
+                    style={{ borderColor: 'var(--va-border)', color: '#94a3b8' }}
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h1 className="text-xl font-bold text-white mb-3 leading-snug max-w-3xl">
+                  {plan.question}
+                </h1>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
+                    style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.25)' }}>
+                    {plan.frequency}
+                  </span>
+                  <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
+                    style={plan.is_active
+                      ? { background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }
+                      : { background: 'rgba(107,114,128,0.1)', color: '#9ca3af', border: '1px solid rgba(107,114,128,0.2)' }
+                    }>
+                    {plan.is_active ? 'Actif' : 'Inactif'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlanForm({
+                        question: plan.question ?? '',
+                        frequency: plan.frequency ?? 'ON_DEMAND',
+                        is_active: plan.is_active !== false,
+                      });
+                      setEditingPlan(true);
+                    }}
+                    className="text-xs font-medium px-2.5 py-1 rounded-lg border cursor-pointer hover:text-white"
+                    style={{ borderColor: 'var(--va-border)', color: '#94a3b8' }}
+                  >
+                    Modifier le plan
+                  </button>
+                  {plan.last_run_at && (
+                    <span className="text-xs" style={{ color: '#94a3b8' }}>
+                      Dernier run : {formatDate(plan.last_run_at)}
+                    </span>
+                  )}
+                  {plan.next_run_at && (
+                    <span className="text-xs" style={{ color: '#94a3b8' }}>
+                      Prochain : {formatDate(plan.next_run_at)}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Bouton Lancer */}
-          <div className="flex flex-col items-end gap-2 ml-6">
-            <button
-              onClick={handleRun}
-              disabled={running}
-              className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl transition"
-              style={{
-                background: running ? '#1e2535' : 'linear-gradient(135deg,#3b82f6,#6366f1)',
-                color: running ? '#6b7280' : 'white',
-                cursor: running ? 'not-allowed' : 'pointer',
-              }}>
-              {running ? (
-                <>
-                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                  </svg>
-                  Collecte en cours...
-                </>
-              ) : (
-                <>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                  </svg>
-                  Lancer la collecte
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (!planId) return;
-                try {
-                  setRunMsg('Enrichissement IA lancé pour ce plan…');
-                  await aiEnrichmentService.enrichByPlan(planId);
-                  setRunMsg('Enrichissement IA démarré pour ce plan.');
-                } catch {
-                  setRunMsg('Impossible de lancer l’enrichissement pour ce plan.');
-                }
-              }}
-              className="text-xs font-semibold px-4 py-1.5 rounded-xl transition hover:bg-purple-500/20"
-              style={{
-                background: 'rgba(139,92,246,0.12)',
-                color: '#a78bfa',
-                border: '1px solid rgba(139,92,246,0.3)',
-              }}
-            >
-              Enrichir ce plan (IA)
-            </button>
+          {/* Boutons Lancer collecte & Enrichir */}
+          <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => enrichPlanMutation.mutate()}
+                disabled={enrichPlanMutation.isPending}
+                className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition cursor-pointer disabled:opacity-50"
+                style={{
+                  background: 'rgba(16,185,129,0.1)',
+                  color: '#34d399',
+                  borderColor: 'rgba(16,185,129,0.3)',
+                }}>
+                {enrichPlanMutation.isPending ? 'Enrichissement…' : 'Enrichir ce plan (IA)'}
+              </button>
+              <button
+                onClick={handleRun}
+                disabled={running}
+                className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl transition"
+                style={{
+                  background: running ? '#1e2535' : '#2563eb',
+                  color: running ? '#6b7280' : 'white',
+                  cursor: running ? 'not-allowed' : 'pointer',
+                }}>
+                {running ? (
+                  <>
+                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    Collecte en cours...
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                        d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                        d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Lancer la collecte
+                  </>
+                )}
+              </button>
+            </div>
             {runMsg && (
               <p className="text-xs text-right max-w-xs"
                 style={{ color: runMsg.includes('Erreur') ? '#f87171' : '#34d399' }}>
                 {runMsg}
+              </p>
+            )}
+            {enrichMsg && (
+              <p className="text-xs text-right max-w-xs"
+                style={{ color: enrichMsg.includes('Erreur') ? '#f87171' : '#6ee7b7' }}>
+                {enrichMsg}
               </p>
             )}
           </div>
@@ -698,26 +804,99 @@ export default function CollectionPlanDetailPage() {
                 ) : (
                   plan.sources.map((src: any) => {
                     const srcStyle = SOURCE_TYPE_COLORS[src.source_type?.toUpperCase()] || SOURCE_TYPE_COLORS.RSS;
+                    const isEditingThis = editingSourceId === src.id;
                     return (
                       <div key={src.id}
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
-                        style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-md shrink-0"
-                          style={{ background: srcStyle.bg, color: srcStyle.color, border: `1px solid ${srcStyle.border}` }}>
-                          {src.source_type}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-white truncate">{src.source_label}</p>
-                          <p className="text-[10px] truncate" style={{ color: '#6b7280' }}>{src.source_url}</p>
-                        </div>
-                        <button
-                          onClick={() => removeSourceMutation.mutate(src.id)}
-                          className="p-1 rounded-lg shrink-0 transition hover:bg-red-500/10"
-                          style={{ color: '#6b7280' }}>
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
-                          </svg>
-                        </button>
+                        className="px-3 py-2.5 rounded-xl space-y-2"
+                        style={{ background: 'var(--va-canvas)', border: '1px solid var(--va-border)' }}>
+                        {isEditingThis ? (
+                          <div className="space-y-2">
+                            <input
+                              value={sourceEditForm.source_label}
+                              onChange={e => setSourceEditForm({ ...sourceEditForm, source_label: e.target.value })}
+                              placeholder="Libellé"
+                              style={inputStyle}
+                            />
+                            {src.source_type?.toUpperCase() !== 'DOCUMENT' && (
+                              <input
+                                value={sourceEditForm.source_url}
+                                onChange={e => setSourceEditForm({ ...sourceEditForm, source_url: e.target.value })}
+                                placeholder="URL"
+                                style={inputStyle}
+                              />
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={sourceEditForm.frequency}
+                                onChange={e => setSourceEditForm({ ...sourceEditForm, frequency: e.target.value })}
+                                style={{ ...inputStyle, width: 'auto' }}
+                              >
+                                <option value="ON_DEMAND">À la demande</option>
+                                <option value="DAILY">Quotidienne</option>
+                                <option value="WEEKLY">Hebdomadaire</option>
+                                <option value="MONTHLY">Mensuelle</option>
+                              </select>
+                              <button
+                                type="button"
+                                disabled={updateSourceMutation.isPending || !sourceEditForm.source_label.trim()}
+                                onClick={() => updateSourceMutation.mutate({
+                                  sourceId: src.id,
+                                  data: {
+                                    source_label: sourceEditForm.source_label.trim(),
+                                    ...(src.source_type?.toUpperCase() !== 'DOCUMENT' ? { source_url: sourceEditForm.source_url.trim() } : {}),
+                                    frequency: sourceEditForm.frequency,
+                                  },
+                                })}
+                                className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
+                                style={{ background: '#2563eb', color: 'white' }}
+                              >
+                                Enregistrer
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingSourceId(null)}
+                                className="text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer"
+                                style={{ borderColor: 'var(--va-border)', color: '#94a3b8' }}
+                              >
+                                Annuler
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded-md shrink-0"
+                              style={{ background: srcStyle.bg, color: srcStyle.color, border: `1px solid ${srcStyle.border}` }}>
+                              {src.source_type}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-white truncate">{src.source_label}</p>
+                              <p className="text-[10px] truncate" style={{ color: '#94a3b8' }}>{src.source_url || src.frequency}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSourceId(src.id);
+                                setSourceEditForm({
+                                  source_label: src.source_label ?? '',
+                                  source_url: src.source_url ?? '',
+                                  frequency: src.frequency ?? 'DAILY',
+                                });
+                              }}
+                              className="text-[11px] font-medium px-2 py-1 rounded-lg border shrink-0 cursor-pointer hover:text-white"
+                              style={{ borderColor: 'var(--va-border)', color: '#94a3b8' }}>
+                              Modifier
+                            </button>
+                            <button
+                              onClick={() => removeSourceMutation.mutate(src.id)}
+                              title="Supprimer la source"
+                              className="p-1 rounded-lg shrink-0 transition hover:bg-red-500/10 cursor-pointer"
+                              style={{ color: '#94a3b8' }}>
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
+                              </svg>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     );
                   })

@@ -16,6 +16,7 @@ import api, {
   reportsService,
   evidenceService,
 } from '../../services/api';
+import WeakSignalsPanel from '../../components/WeakSignalsPanel';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
 import { formatQcv, qcvLabel } from '../../utils/qcv';
 
@@ -35,7 +36,7 @@ const TOOLTIP_STYLE = {
 
 export default function ProjectInsightDashboardPage() {
   const { id: projectId } = useParams<{ id: string }>();
-  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'strategic' | 'synthese'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'hypotheses' | 'feed' | 'evidence' | 'strategic' | 'signals' | 'synthese'>('overview');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [minScore, setMinScore] = useState(0);
   const [exporting, setExporting] = useState<'view' | 'download' | 'pdf' | 'snapshot' | null>(null);
@@ -276,6 +277,23 @@ export default function ProjectInsightDashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link to={`/projects/${projectId}/enriched`}
+              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              style={{ background: 'rgba(139,92,246,0.15)', color: '#a78bfa',
+                       border: '1px solid rgba(139,92,246,0.3)' }}>
+              Enrichissement IA
+            </Link>
+            <Link to={`/projects/${projectId}/processed`}
+              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              style={{ background: 'rgba(16,185,129,0.15)', color: '#34d399',
+                       border: '1px solid rgba(16,185,129,0.3)' }}>
+              Données nettoyées
+            </Link>
+            <Link to={`/projects/${projectId}/report`}
+              className="text-sm font-semibold px-4 py-2 rounded-xl transition"
+              style={{ background: '#2563eb', color: 'white' }}>
+              Rapport décisionnel
+            </Link>
             <button
               type="button"
               onClick={handleExportView}
@@ -372,14 +390,14 @@ export default function ProjectInsightDashboardPage() {
               color: '#a78bfa', bg: 'rgba(139,92,246,0.1)' },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl"
-              style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-              <div className="flex items-center gap-3">
-                <div className="min-w-12 h-12 px-2 rounded-xl flex items-center justify-center text-lg font-bold"
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-bold"
                   style={{ background: stat.bg, color: stat.color }}>
                   {stat.count}
                 </div>
                 <p className="text-[10px] font-bold uppercase tracking-widest"
-                  style={{ color: '#6b7280' }}>{stat.label}</p>
+                  style={{ color: '#94a3b8' }}>{stat.label}</p>
               </div>
             </div>
           ))}
@@ -429,21 +447,22 @@ export default function ProjectInsightDashboardPage() {
         )}
 
         {/* Onglets */}
-        <div className="flex gap-2 mb-6">
+        <div className="flex flex-wrap gap-2 mb-6">
           {[
             { key: 'overview',   label: 'Vue générale'    },
             { key: 'hypotheses', label: 'Hypothèses'       },
             { key: 'feed',       label: "Flux d'insights"  },
             { key: 'evidence',   label: 'Preuves'          },
             { key: 'strategic',  label: 'Synthèse stratégique' },
+            { key: 'signals',    label: 'Signaux faibles'  },
             { key: 'synthese',   label: 'Synthèse & jobs'  },
           ].map(tab => (
             <button key={tab.key}
               onClick={() => setActiveTab(tab.key as any)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className="px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer"
               style={activeTab === tab.key
-                ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
-                : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }}>
+                ? { background: '#2563eb', color: 'white' }
+                : { background: 'var(--va-surface)', color: '#94a3b8', border: '1px solid var(--va-border)' }}>
               {tab.label}
             </button>
           ))}
@@ -452,6 +471,11 @@ export default function ProjectInsightDashboardPage() {
         {/* ════ TAB: SYNTHÈSE STRATÉGIQUE ════ */}
         {activeTab === 'strategic' && projectId && (
           <StrategicInsightsPanel key={projectId} projectId={projectId} />
+        )}
+
+        {/* ════ TAB: SIGNAUX FAIBLES & TENDANCES ════ */}
+        {activeTab === 'signals' && projectId && (
+          <WeakSignalsPanel key={projectId} projectId={projectId} />
         )}
 
         {/* ════ TAB: VUE GÉNÉRALE ════ */}
