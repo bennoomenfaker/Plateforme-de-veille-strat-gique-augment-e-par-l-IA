@@ -127,6 +127,15 @@ export class InsightEngineController {
     );
   }
 
+  /** Lot 6 : cadres méthodologiques PESTEL/Porter/SWOT/… (lecture seule). */
+  @Get('methods/:projectId/frameworks')
+  async getMethodFrameworks(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.getMethodFrameworks(projectId, req.user.userId);
+  }
+
   /** Validation humaine d'un insight stratégique (PROPOSED / VALIDATED / REJECTED). */
   @Patch('strategic/:projectId/:insightId/status')
   async updateStrategicStatus(

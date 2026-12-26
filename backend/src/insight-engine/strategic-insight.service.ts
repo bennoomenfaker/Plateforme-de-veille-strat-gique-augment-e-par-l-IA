@@ -7,6 +7,10 @@ import { createHash } from 'node:crypto';
 import { InsightStatus, Prisma, StrategicCategory } from '../../generated/prisma';
 import { OrgAccessService } from '../common/org-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  buildMethodFrameworks,
+  sanitizeMethodTags,
+} from './strategic-methods';
 
 export const STRATEGIC_CATEGORIES: readonly StrategicCategory[] = [
   'OPPORTUNITY',
@@ -36,6 +40,7 @@ export interface StrategicItemInput {
   rationale: string | null;
   factIds: string[];
   hypothesisIds: string[];
+  methodTags?: string[];
 }
 
 export interface StrategicGenerationResult {
@@ -89,6 +94,8 @@ function parseStrategicItems(raw: unknown): StrategicItemInput[] | null {
       rationale,
       factIds: stringArray(obj.factIds),
       hypothesisIds: stringArray(obj.hypothesisIds),
+      // Lot 6 : tags méthodes bruts, sanitisés au référentiel à la persistance.
+      methodTags: stringArray(obj.methodTags),
     });
   }
   return items;
@@ -318,6 +325,7 @@ export class StrategicInsightService {
                     rationale: item.rationale,
                     factIds: item.factIds,
                     hypothesisIds: item.hypothesisIds,
+                    method_tags: sanitizeMethodTags(item.methodTags),
                     source_enriched_item_id: enriched.id,
                     analysis_version: enriched.analysis_version,
                   } as Prisma.InputJsonValue,
@@ -673,5 +681,34 @@ export class StrategicInsightService {
     }
 
     return { total, by_category, by_status };
+  }
+
+  /**
+   * Lot 6 : cadres méthodologiques (PESTEL/Porter/SWOT/…) en lecture seule.
+   * Seuls les insights déjà persistés avec preuves et explicitement tagués
+   * apparaissent ; les facteurs vides sont déclarés comme tels.
+   */
+  async getMethodFrameworks(projectId: string, actorUserId: string) {
+    await this.orgAccess.assertProjectRead(projectId, actorUserId);
+    const insights = await this.prisma.insight.findMany({
+      where: { project_id: projectId, type: 'STRATEGIC' },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      take: 500,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        status: true,
+        evidence_count: true,
+        metadata: true,
+      },
+    });
+    return {
+      project_id: projectId,
+      frameworks: buildMethodFrameworks(insights as any),
+      methodological_note:
+        'Classifications explicites uniquement : aucun article n’est classé automatiquement dans un cadre sans analyse de son effet sur l’organisation. Les facteurs vides signalent des données manquantes, pas des conclusions.',
+    };
   }
 }

@@ -85,6 +85,9 @@ export interface StrategicItem {
   rationale: string;
   factIds: string[];
   hypothesisIds: string[];
+  /** Lot 6 : tags méthodes optionnels (PESTEL/Porter/SWOT/…), validés
+   *  contre le référentiel backend. Absent = aucune classification. */
+  methodTags?: string[];
 }
 
 export interface StrategicAnalysisOutput {
@@ -411,8 +414,15 @@ function parseStrategicItems(
       path,
       allowed?.hypothesisIds,
     );
+    // Lot 6 : tags méthodes optionnels. Tolérant (absent = []) pour
+    // rétro-compatibilité ; la validation stricte contre le référentiel
+    // est faite par sanitizeMethodTags au moment de la persistance.
+    const rawTags = entry.methodTags;
+    const methodTags: string[] = Array.isArray(rawTags)
+      ? rawTags.filter((t): t is string => typeof t === 'string').slice(0, 10)
+      : [];
     if (statement && rationale && factIds) {
-      items.push({ statement, rationale, factIds, hypothesisIds });
+      items.push({ statement, rationale, factIds, hypothesisIds, methodTags });
     }
   });
   return items;

@@ -69,6 +69,21 @@ RÈGLES IMPÉRATIVES
    pas de nombre.
 9. N'utilise que les identifiants du contexte pour objectiveIds / hypothesisIds /
    questionIds ; sinon tableau vide.
+10. (Optionnel) "methodTags" : n'ajoute un tag méthode QUE si l'effet du fait
+    sur l'organisation est explicitement analysé. Tags admis :
+    PESTEL_POLITIQUE, PESTEL_ECONOMIQUE, PESTEL_SOCIOCULTUREL,
+    PESTEL_TECHNOLOGIQUE, PESTEL_ENVIRONNEMENTAL, PESTEL_LEGAL,
+    PORTER_RIVALITE, PORTER_NOUVEAUX_ENTRANTS, PORTER_FOURNISSEURS,
+    PORTER_CLIENTS, PORTER_SUBSTITUTION,
+    SWOT_FORCE, SWOT_FAIBLESSE, SWOT_OPPORTUNITE, SWOT_MENACE,
+    BENCH_ACTEURS, BENCH_PRODUITS, BENCH_PRIX, BENCH_POSITIONNEMENT,
+    BENCH_PARTENARIATS, BENCH_INNOVATION,
+    REG_TEXTE, REG_OBLIGATIONS, REG_ACTEURS, REG_DATES, REG_SANCTIONS,
+    REG_APPLICABILITE,
+    TECH_EMERGENTES, TECH_ACTEURS, TECH_PUBLICATIONS, TECH_MATURITE,
+    TECH_LIMITES, TECH_ADOPTION,
+    PROSP_MOTEURS, PROSP_INCERTITUDES, PROSP_SCENARIOS, PROSP_INDICATEURS.
+    Sinon : tableau vide. Ne classe jamais automatiquement un article.
 
 FORMAT DE SORTIE — réponds UNIQUEMENT avec ce JSON, sans markdown ni texte autour :
 {
@@ -82,19 +97,19 @@ FORMAT DE SORTIE — réponds UNIQUEMENT avec ce JSON, sans markdown ni texte au
     "questionIds": []
   },
   "opportunities": [
-    { "statement": "opportunité", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [] }
+    { "statement": "opportunité", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [], "methodTags": [] }
   ],
   "threats": [
-    { "statement": "menace", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [] }
+    { "statement": "menace", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [], "methodTags": [] }
   ],
   "risks": [
-    { "statement": "risque", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [] }
+    { "statement": "risque", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [], "methodTags": [] }
   ],
   "advantages": [
-    { "statement": "avantage", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [] }
+    { "statement": "avantage", "rationale": "raisonnement", "factIds": ["F1"], "hypothesisIds": [], "methodTags": [] }
   ],
   "recommendations": [
-    { "statement": "recommandation", "rationale": "justification par les faits", "factIds": ["F1"], "hypothesisIds": [] }
+    { "statement": "recommandation", "rationale": "justification par les faits", "factIds": ["F1"], "hypothesisIds": [], "methodTags": [] }
   ],
   "sentiment": "POSITIF" | "NEGATIF" | "NEUTRE",
   "relevance_score": 0.0,

@@ -817,6 +817,9 @@ export const insightService = {
   // Analyse multidocumentaire et questions de veille sourcées
   getCrossDocumentAnalysis: (projectId: string) =>
     api.get(`/insight-engine/cross-document/${projectId}`),
+  // Lot 6 : cadres méthodologiques PESTEL/Porter/SWOT/… (lecture seule)
+  getMethodFrameworks: (projectId: string) =>
+    api.get(`/insight-engine/methods/${projectId}/frameworks`),
   answerWatchQuestion: (
     projectId: string,
     data: {

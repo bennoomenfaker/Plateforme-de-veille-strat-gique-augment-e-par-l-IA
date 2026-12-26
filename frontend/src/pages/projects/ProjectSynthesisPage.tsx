@@ -48,7 +48,7 @@ export default function ProjectSynthesisPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<
-    'questions' | 'hypotheses' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
+    'questions' | 'hypotheses' | 'methods' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
   >('questions');
   const [questionText, setQuestionText] = useState('');
   const [selectedHypothesisId, setSelectedHypothesisId] = useState('');
@@ -83,6 +83,12 @@ export default function ProjectSynthesisPage() {
         .get(`/projects/${projectId}/hypothesis-evaluations/${selectedHypForDetail}/detail`)
         .then((r) => r.data),
     enabled: !!projectId && !!selectedHypForDetail,
+  });
+
+  const { data: methodFrameworks, isLoading: methodsLoading } = useQuery({
+    queryKey: ['method-frameworks', projectId],
+    queryFn: () => insightService.getMethodFrameworks(projectId!).then((r) => r.data),
+    enabled: !!projectId && tab === 'methods',
   });
 
   const { data: history = [] } = useQuery({
@@ -241,6 +247,7 @@ export default function ProjectSynthesisPage() {
           {[
             ['questions', 'Questions de veille'],
             ['hypotheses', `Hypothèses (${hypotheses.length})`],
+            ['methods', 'Méthodes'],
             ['convergences', `Convergences (${crossDoc?.summary?.convergences_count ?? 0})`],
             ['contradictions', `Contradictions (${crossDoc?.summary?.contradictions_count ?? 0})`],
             ['signals', `Signaux faibles (${crossDoc?.summary?.weak_signals_count ?? 0})`],
@@ -261,6 +268,54 @@ export default function ProjectSynthesisPage() {
             </button>
           ))}
         </div>
+
+        {/* Tab Lot 6: Méthodes stratégiques (PESTEL/Porter/SWOT/…) */}
+        {tab === 'methods' && (
+          <div className="space-y-4">
+            <div className="p-5" style={cardStyle}>
+              <h2 className="text-sm font-bold text-white">Méthodes d’analyse stratégique</h2>
+              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+                Cadres configurables appliqués uniquement aux insights déjà validés par preuves et
+                explicitement tagués. Un facteur vide signifie « aucune classification persistée »,
+                jamais une conclusion. Aucun classement automatique d’article.
+              </p>
+              {methodFrameworks?.methodological_note && (
+                <p className="text-[11px] mt-2" style={{ color: '#93c5fd' }}>{methodFrameworks.methodological_note}</p>
+              )}
+            </div>
+            {methodsLoading ? (
+              <p className="text-xs" style={{ color: '#6b7280' }}>Chargement des cadres méthodologiques…</p>
+            ) : (
+              (methodFrameworks?.frameworks ?? []).map((fw: any) => (
+                <div key={fw.id} className="p-5 space-y-3" style={cardStyle}>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{fw.label}</h3>
+                    <p className="text-[11px] mt-0.5" style={{ color: '#9ca3af' }}>{fw.applicability}</p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(fw.factors ?? []).map((f: any) => (
+                      <div key={f.tag} className="p-3 rounded-xl" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                        <p className="text-[11px] font-bold text-white">{f.label}</p>
+                        <p className="text-[10px] mt-0.5" style={{ color: '#6b7280' }}>{f.guidance}</p>
+                        {f.empty ? (
+                          <p className="text-[10px] mt-1.5 italic" style={{ color: '#6b7280' }}>{f.empty_reason}</p>
+                        ) : (
+                          <div className="space-y-1.5 mt-1.5">
+                            {(f.insights ?? []).map((ins: any) => (
+                              <p key={ins.id} className="text-[11px]" style={{ color: '#d1d5db' }}>
+                                <strong className="text-white">{ins.title}</strong> · {ins.category ?? ''} · {ins.status ?? ''} · {ins.evidence_count} preuve(s)
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
         {/* Tab Lot 4: Hypothèses + QCV (étape E) */}
         {tab === 'hypotheses' && (
