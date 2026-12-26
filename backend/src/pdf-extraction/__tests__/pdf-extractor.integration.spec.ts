@@ -108,13 +108,21 @@ describeIfBuilt('PdfExtractorService — intégration', () => {
     expect(rangesMatchText(result.text, result.pages)).toBe(true);
   });
 
-  it('signale un PDF scanné sans couche texte (OCR requis)', async () => {
+  it('reconnaît un PDF scanné par OCR, ou signale « OCR requis » si l’OCR est indisponible', async () => {
     const result = await pdf.extract(await store('no-text.pdf'));
 
-    expect(result.status).toBe('SKIPPED');
-    expect(result.reason).toBe('no_text_layer');
-    expect(result.ocrRequired).toBe(true);
-    expect(result.text).toBe('');
+    if (result.status === 'DONE') {
+      // OCR réel disponible (tesseract + pdftoppm) : le scan produit du texte.
+      expect(result.text.length).toBeGreaterThan(0);
+      expect(result.extractor).toContain('ocr');
+      expect(rangesMatchText(result.text, result.pages)).toBe(true);
+    } else {
+      // Repli historique quand l'OCR n'est pas installé sur la machine.
+      expect(result.status).toBe('SKIPPED');
+      expect(result.reason).toBe('no_text_layer');
+      expect(result.ocrRequired).toBe(true);
+      expect(result.text).toBe('');
+    }
   });
 
   it('refuse un PDF corrompu sans planter', async () => {

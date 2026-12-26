@@ -37,7 +37,11 @@
   select,
   input,
   textarea {
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  }
+
+  button:not(:disabled):active {
+    transform: translateY(1px) scale(0.99);
   }
 
   :focus-visible {
@@ -69,6 +73,34 @@
 
 .animate-fade-in {
   animation: fade-in 0.25s ease-out;
+}
+
+/* ── Transitions de navigation (Lot 4) ────────────────────────────────
+   Changement d'onglet / de vue : fondu + léger glissement vertical,
+   réutilisant le keyframe fade-in existant. Respecte reduced-motion. */
+.va-tab-panel {
+  animation: fade-in 0.22s ease-out both;
+}
+
+.va-tab-button {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.va-tab-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+}
+.va-tab-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Impression / export PDF propre depuis la vue Rapport décisionnel */

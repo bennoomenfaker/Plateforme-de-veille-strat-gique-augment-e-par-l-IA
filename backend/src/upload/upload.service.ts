@@ -31,6 +31,10 @@ import {
 const SERVED_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -42,7 +46,8 @@ const SERVED_TYPES: Record<string, string> = {
 /**
  * Types de documents acceptés à l'upload.
  *
- * `docx` et `txt` sont acceptés parce que l'extracteur sait en lire le texte.
+ * `docx`, `xlsx`, `pptx`, `html` et `txt` sont acceptés parce que
+ * l'extracteur sait en lire le texte (OCR inclus pour les PDF scannés).
  * L'extension déclarée ne suffit jamais : la signature binaire est vérifiée
  * pour les formats qui en ont une.
  */
@@ -57,6 +62,18 @@ const UPLOAD_TYPES: Record<
     extension: '.docx',
     signature: '.docx',
   },
+  xlsx: {
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    extension: '.xlsx',
+    signature: '.xlsx',
+  },
+  pptx: {
+    contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    extension: '.pptx',
+    signature: '.xlsx',
+  },
+  html: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
+  htm: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
   txt: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
   md: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
   csv: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
@@ -111,7 +128,7 @@ export class UploadService {
     if (!uploadType) {
       this.removeFileQuietly(file.path);
       throw new BadRequestException(
-        'Type de fichier non pris en charge (PDF, DOCX, TXT, MD, CSV)',
+        'Type de fichier non pris en charge (PDF, DOCX, XLSX, PPTX, HTML, TXT, MD, CSV)',
       );
     }
 

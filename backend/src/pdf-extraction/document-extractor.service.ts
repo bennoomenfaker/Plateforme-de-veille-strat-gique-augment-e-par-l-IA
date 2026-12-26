@@ -12,13 +12,30 @@ import {
   extractDocxText,
   isDocxSignature,
 } from './ooxml-text';
+import {
+  extractHtmlText,
+  extractPptxText,
+  extractXlsxText,
+  isZipSignature,
+} from './office-text';
 
-export type DocumentKind = 'pdf' | 'docx' | 'txt' | 'unsupported';
+export type DocumentKind =
+  | 'pdf'
+  | 'docx'
+  | 'xlsx'
+  | 'pptx'
+  | 'html'
+  | 'txt'
+  | 'unsupported';
 
 /** Extensions prises en charge pour l'extraction du texte. */
 export const DOCUMENT_EXTENSIONS: Record<string, DocumentKind> = {
   '.pdf': 'pdf',
   '.docx': 'docx',
+  '.xlsx': 'xlsx',
+  '.pptx': 'pptx',
+  '.html': 'html',
+  '.htm': 'html',
   '.txt': 'txt',
   '.md': 'txt',
   '.csv': 'txt',
@@ -29,8 +46,9 @@ export const DOCUMENT_EXTENSIONS: Record<string, DocumentKind> = {
  *
  * Les deux parcours (upload manuel, collecte automatique) passent par ce
  * service : une seule logique, un seul format de résultat, un seul jeu de
- * statuts. Les PDF sont analysés dans un processus fils ; les DOCX et les
- * fichiers texte, plus simples, sont lus en mémoire avec des bornes strictes.
+ * statuts. Les PDF sont analysés dans un processus fils (OCR réel des pages
+ * scannées si tesseract/pdftoppm sont disponibles) ; DOCX, XLSX, PPTX, HTML
+ * et fichiers texte sont lus en mémoire avec des bornes strictes.
  */
 @Injectable()
 export class DocumentExtractorService {
@@ -58,7 +76,7 @@ export class DocumentExtractorService {
     return this.extractPlain(reference, kind);
   }
 
-  /** DOCX et fichiers texte : lecture bornée, sans processus fils. */
+  /** DOCX/XLSX/PPTX/HTML/texte : lecture bornée, sans processus fils. */
   private async extractPlain(
     reference: string,
     kind: Exclude<DocumentKind, 'pdf' | 'unsupported'>,
@@ -78,7 +96,7 @@ export class DocumentExtractorService {
 
     let rawText: string;
     try {
-      if (kind === 'docx') {
+      if (kind === 'docx' || kind === 'xlsx' || kind === 'pptx') {
         if (!isDocxSignature(buffer.subarray(0, 4))) {
           return this.result(limits, startedAt, kind, {
             status: 'FAILED',
@@ -86,7 +104,18 @@ export class DocumentExtractorService {
             sha256: read.sha256,
           });
         }
-        rawText = extractDocxText(buffer);
+        if (kind === 'docx') rawText = extractDocxText(buffer);
+        else if (kind === 'xlsx') rawText = extractXlsxText(buffer);
+        else rawText = extractPptxText(buffer);
+      } else if (kind === 'html') {
+        if (buffer.subarray(0, 4_096).includes(0)) {
+          return this.result(limits, startedAt, kind, {
+            status: 'FAILED',
+            reason: 'corrupt',
+            sha256: read.sha256,
+          });
+        }
+        rawText = extractHtmlText(decodeTextFile(buffer));
       } else {
         // Un fichier texte ne doit pas contenir d'octet nul : signe d'un
         // binaire renommé.
@@ -144,8 +173,13 @@ export class DocumentExtractorService {
       pages: built.pages,
       sha256: read.sha256,
       durationMs: Date.now() - startedAt,
-      extractor: kind === 'docx' ? 'ooxml' : 'text',
-      extractorVersion: kind === 'docx' ? '1' : '1',
+      extractor:
+        kind === 'docx' || kind === 'xlsx' || kind === 'pptx'
+          ? 'ooxml'
+          : kind === 'html'
+            ? 'html'
+            : 'text',
+      extractorVersion: '1',
       limits,
     };
   }
@@ -186,7 +220,16 @@ export class DocumentExtractorService {
       pages: input.pages ?? [],
       sha256: input.sha256,
       durationMs: Date.now() - startedAt,
-      extractor: kind === 'pdf' ? 'pdf-parse' : kind === 'docx' ? 'ooxml' : kind === 'txt' ? 'text' : 'none',
+      extractor:
+        kind === 'pdf'
+          ? 'pdf-parse'
+          : kind === 'docx' || kind === 'xlsx' || kind === 'pptx'
+            ? 'ooxml'
+            : kind === 'html'
+              ? 'html'
+              : kind === 'txt'
+                ? 'text'
+                : 'none',
       extractorVersion: '1',
       limits,
     };

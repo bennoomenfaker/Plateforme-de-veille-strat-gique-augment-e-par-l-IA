@@ -466,7 +466,7 @@ export default function CollectionPlanDetailPage() {
     { key: 'filters',  label: 'Règles & simulation'                    },
     { key: 'jobs',     label: `Jobs (${jobs.length})`                   },
     { key: 'rawdata',  label: `Donnees collectees (${rawData?.total || 0})` },
-    { key: 'upload',   label: `Upload PDF (${uploads.length})`          },
+    { key: 'upload',   label: `Documents (${uploads.length})`           },
   ];
 
   if (planLoading) {
@@ -717,8 +717,10 @@ export default function CollectionPlanDetailPage() {
           {tabs.map(tab => (
             <button
               key={tab.key}
+              type="button"
+              aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className="px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className="va-tab-button px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
                 ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
                 : { background: '#161b27', color: '#6b7280', border: '1px solid #1e2535' }
@@ -729,12 +731,14 @@ export default function CollectionPlanDetailPage() {
         </div>
 
         {activeTab === 'filters' && planId && (
-          <FilterRulesSimulatorPanel planId={planId} />
+          <div key="filters" className="va-tab-panel">
+            <FilterRulesSimulatorPanel planId={planId} />
+          </div>
         )}
 
         {/* TAB: VUE D'ENSEMBLE */}
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div key="overview" className="va-tab-panel grid grid-cols-1 lg:grid-cols-2 gap-6">
 
             {/* Sources */}
             <div style={cardStyle} className="overflow-hidden">
@@ -1186,7 +1190,7 @@ export default function CollectionPlanDetailPage() {
 
         {/* TAB: JOBS */}
         {activeTab === 'jobs' && (
-          <div style={cardStyle} className="overflow-hidden">
+          <div key="jobs" style={cardStyle} className="va-tab-panel overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
               style={{ borderBottom: '1px solid #1e2535' }}>
               <h2 className="text-sm font-bold text-white">Historique des jobs</h2>
@@ -1301,7 +1305,7 @@ export default function CollectionPlanDetailPage() {
 
         {/* TAB: RAW DATA */}
         {activeTab === 'rawdata' && (
-          <div style={cardStyle} className="overflow-hidden">
+          <div key="rawdata" style={cardStyle} className="va-tab-panel overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
               style={{ borderBottom: '1px solid #1e2535' }}>
               <div>
@@ -1410,12 +1414,12 @@ export default function CollectionPlanDetailPage() {
 
         {/* TAB: UPLOAD PDF */}
         {activeTab === 'upload' && (
-          <div className="space-y-6">
+          <div key="upload" className="va-tab-panel space-y-6">
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
                 <h2 className="text-sm font-bold text-white">Importer un document</h2>
                 <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
-                  PDF, DOCX ou TXT. Le fichier sera ajoute aux donnees brutes du plan, avec le texte extrait.
+                  PDF, DOCX, XLSX, PPTX, HTML ou TXT. Le fichier sera ajoute aux donnees brutes du plan, avec le texte extrait (OCR automatique pour les PDF scannes).
                 </p>
               </div>
               <div className="p-6">
@@ -1427,11 +1431,11 @@ export default function CollectionPlanDetailPage() {
                     e.preventDefault();
                     const file = e.dataTransfer.files[0];
                     const name = (file?.name || '').toLowerCase();
-                    if (file && /\.(pdf|docx|txt|md|csv)$/.test(name)) {
+                    if (file && /\.(pdf|docx|xlsx|pptx|html|htm|txt|md|csv)$/.test(name)) {
                       setUploadFile(file);
                       setUploadMsg('');
                     } else {
-                      setUploadMsg('Formats acceptes : PDF, DOCX, TXT');
+                      setUploadMsg('Formats acceptes : PDF, DOCX, XLSX, PPTX, HTML, TXT, MD, CSV');
                       setUploadMsgType('error');
                     }
                   }}>
@@ -1458,7 +1462,7 @@ export default function CollectionPlanDetailPage() {
                       <p className="text-sm font-semibold text-white mb-1">Glissez un document ici</p>
                       <p className="text-xs mb-4" style={{ color: '#6b7280' }}>ou</p>
                       <label className="cursor-pointer">
-                        <input type="file" accept=".pdf,.docx,.txt,.md,.csv" className="hidden"
+                        <input type="file" accept=".pdf,.docx,.xlsx,.pptx,.html,.htm,.txt,.md,.csv" className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file) { setUploadFile(file); setUploadMsg(''); }
@@ -1487,19 +1491,19 @@ export default function CollectionPlanDetailPage() {
                     color: !uploadFile || uploading ? '#4b5568' : 'white',
                     cursor: !uploadFile || uploading ? 'not-allowed' : 'pointer',
                   }}>
-                  {uploading ? 'Upload en cours...' : 'Uploader le PDF'}
+                  {uploading ? 'Upload en cours...' : 'Importer le document'}
                 </button>
               </div>
             </div>
 
-            {/* Liste PDFs */}
+            {/* Liste des documents importés */}
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
-                <h2 className="text-sm font-bold text-white">PDFs uploades ({uploads.length})</h2>
+                <h2 className="text-sm font-bold text-white">Documents importes ({uploads.length})</h2>
               </div>
               {uploads.length === 0 ? (
                 <div className="py-10 text-center">
-                  <p className="text-xs" style={{ color: '#6b7280' }}>Aucun PDF uploade pour ce plan</p>
+                  <p className="text-xs" style={{ color: '#6b7280' }}>Aucun document importe pour ce plan</p>
                 </div>
               ) : (
                 <div>

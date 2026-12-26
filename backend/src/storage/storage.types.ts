@@ -201,6 +201,9 @@ export const SERVED_MIME_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
 };
 
 /** Signature binaire attendue pour les formats vérifiables. */
@@ -208,6 +211,7 @@ export const FILE_SIGNATURES: Record<string, Buffer> = {
   '.pdf': Buffer.from('%PDF-'),
   '.docx': Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   '.xlsx': Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+  '.pptx': Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   '.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
   '.jpg': Buffer.from([0xff, 0xd8, 0xff]),
   '.jpeg': Buffer.from([0xff, 0xd8, 0xff]),

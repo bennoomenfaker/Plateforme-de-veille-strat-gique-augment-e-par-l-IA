@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { PdfExtractorService } from './pdf-extractor.service';
 import { DocumentExtractorService } from './document-extractor.service';
+import { OcrService } from './ocr.service';
 
 /**
  * Module global d'extraction du texte.
@@ -11,7 +12,7 @@ import { DocumentExtractorService } from './document-extractor.service';
  */
 @Global()
 @Module({
-  providers: [PdfExtractorService, DocumentExtractorService],
-  exports: [PdfExtractorService, DocumentExtractorService],
+  providers: [PdfExtractorService, DocumentExtractorService, OcrService],
+  exports: [PdfExtractorService, DocumentExtractorService, OcrService],
 })
 export class DocumentExtractionModule {}

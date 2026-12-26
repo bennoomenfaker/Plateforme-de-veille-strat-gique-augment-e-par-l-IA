@@ -16,6 +16,7 @@ import {
   PdfExtractionStatus,
 } from './pdf-extraction.types';
 import { buildPdfText } from './pdf-text';
+import { OcrService } from './ocr.service';
 
 /** Signature binaire d'un PDF. */
 const PDF_MAGIC = Buffer.from('%PDF-');
@@ -37,16 +38,23 @@ interface ChildPayload {
  *   chemin MinIO, et l'extracteur ne connaît pas le SDK S3.
  * - L'analyse tourne dans un **processus fils** : mémoire bornée, délai
  *   maximal, aucun processus bloqué après un échec.
+ * - Les pages sans couche texte (scans) sont reconnues par OCR réel
+ *   (`OcrService`, tesseract + pdftoppm) quand il est disponible ; sinon le
+ *   comportement historique est conservé (`ocrRequired: true`).
  * - Le fichier temporaire est toujours supprimé, même en cas d'erreur.
  * - Deux extractions au plus en parallèle (configurable).
  */
 @Injectable()
 export class PdfExtractorService {
   private readonly logger = new Logger(PdfExtractorService.name);
+
   private active = 0;
   private readonly waiting: Array<() => void> = [];
 
-  constructor(private readonly storage: StorageService) {}
+  constructor(
+    private readonly storage: StorageService,
+    private readonly ocr?: OcrService,
+  ) {}
 
   /** Limites effectives, lues dans l'environnement au moment de l'appel. */
   get limits(): PdfExtractionLimits {
@@ -237,6 +245,59 @@ export class PdfExtractorService {
       pages.map((page) => ({ n: page.num, text: page.text })),
       { maxCharsPerPage: limits.maxCharsPerPage, maxChars: limits.maxChars },
     );
+
+    // ─── OCR réel des pages sans couche texte (scans) ─────────────────────
+    // Si tesseract/pdftoppm sont disponibles, les pages vides sont
+    // reconnues et réinjectées dans l'assemblage (offsets recalculés).
+    // Sinon, comportement historique inchangé ci-dessous.
+    if (this.ocr && built.emptyPages.length > 0) {
+      try {
+        const ocrPages = await this.ocr.ocrPdfPages(filePath, built.emptyPages);
+        if (ocrPages.length > 0) {
+          const textByPage = new Map(pages.map((page) => [page.num, page.text]));
+          for (const ocrPage of ocrPages) {
+            if (ocrPage.text && ocrPage.text.trim().length >= 8) {
+              textByPage.set(ocrPage.n, ocrPage.text);
+            }
+          }
+          const merged = [...textByPage.entries()]
+            .sort(([a], [b]) => a - b)
+            .map(([n, text]) => ({ n, text }));
+          const rebuilt = buildPdfText(merged, {
+            maxCharsPerPage: limits.maxCharsPerPage,
+            maxChars: limits.maxChars,
+          });
+          if (rebuilt.text.length > built.text.length) {
+            if (rebuilt.text.length === 0) {
+              // Jamais atteint (garde-fou) : rebuilt.text > built.text >= 0.
+              void rebuilt;
+            } else {
+              return {
+                status: 'DONE',
+                reason: null,
+                text: rebuilt.text,
+                totalPages: total,
+                extractedPages: rebuilt.pages.length,
+                emptyPages: rebuilt.emptyPages,
+                totalCharacters: rebuilt.totalCharacters,
+                truncated: rebuilt.truncated,
+                ocrRequired: rebuilt.emptyPages.length > 0,
+                pages: rebuilt.pages,
+                sha256: context.sha256,
+                durationMs: Date.now() - startedAt,
+                extractor: `${PDF_EXTRACTOR_NAME}+ocr`,
+                extractorVersion: PDF_EXTRACTOR_VERSION,
+                limits,
+              };
+            }
+          }
+        }
+      } catch (error) {
+        this.logger.warn(
+          `[OCR] Reconnaissance abandonnée, repli extraction native : ${(error as Error).message}`,
+        );
+      }
+    }
 
     if (built.text.length === 0) {
       const result = this.base('no_text_layer', context.sha256, limits, startedAt);
