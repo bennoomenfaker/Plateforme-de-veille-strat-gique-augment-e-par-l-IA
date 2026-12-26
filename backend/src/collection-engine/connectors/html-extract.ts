@@ -303,3 +303,50 @@ export function extractSitemapUrls(xml: string, limit = 50): string[] {
     return [];
   }
 }
+
+/**
+ * Détecte un index de sitemaps (`<sitemapindex>`) : ses `<loc>` pointent
+ * vers d'autres sitemaps, pas vers des articles. Le connecteur Web doit
+ * alors descendre d'un niveau au lieu de traiter ces URLs comme des pages.
+ */
+export function isSitemapIndex(xml: string): boolean {
+  return /<sitemapindex[\s>]/i.test(xml || '');
+}
+
+/**
+ * URLs de sitemaps déclarées dans un HTML (`<link rel="sitemap">`),
+ * résolues par rapport à la page. Borné et dédupliqué.
+ */
+export function extractDeclaredSitemapUrls(
+  html: string,
+  pageUrl: string,
+  limit = 5,
+): string[] {
+  if (!html) return [];
+  try {
+    const $ = cheerio.load(html);
+    const urls = new Set<string>();
+    $('link[rel="sitemap"]').each((_, el) => {
+      if (urls.size >= limit) return;
+      const href = $(el).attr('href');
+      if (!href) return;
+      const resolved = absoluteUrl(href, pageUrl);
+      if (resolved) urls.add(resolved);
+    });
+    return Array.from(urls);
+  } catch {
+    return [];
+  }
+}
+
+/** Titre synthétique d'un article découvert via sitemap (pas de titre éditorial). */
+export function titleFromSitemapUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const segment = parsed.pathname.split('/').filter(Boolean).pop() ?? '';
+    const slug = segment.replace(/\.(html?|php|aspx?)$/i, '').replace(/[-_]+/g, ' ').trim();
+    return (slug || parsed.hostname).slice(0, 200);
+  } catch {
+    return 'Article (sitemap)';
+  }
+}

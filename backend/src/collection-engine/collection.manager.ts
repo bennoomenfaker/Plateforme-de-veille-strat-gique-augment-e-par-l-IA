@@ -38,12 +38,41 @@ import {
   PdfExtractionResult,
   toPdfMetadataSummary,
 } from '../pdf-extraction/pdf-extraction.types';
+import {
+  SourceSyncState,
+  applySyncFailure,
+  applySyncSuccess,
+  readSyncState,
+  sanitizeSyncError,
+  withSyncState,
+} from './connectors/sync-state';
+import {
+  ApiPaginationConfig,
+  buildPageUrl,
+  externalIdOf,
+  extractApiItems,
+  extractNextCursor,
+  extractTotalCount,
+  readApiPaginationConfig,
+} from './connectors/api-pagination';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import axios from 'axios';
 
 /** Réponse API maximale acceptée (2 Mo), avant mise en mémoire. */
 const MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+/** Résultat interne d'un connecteur, avec son état de synchronisation. */
+interface ConnectorFetchOutcome {
+  items: any[];
+  notModified: boolean;
+  etag: string | null;
+  lastModified: string | null;
+  apiCursor: string | null;
+  apiPage: number | null;
+  apiLastExternalId: string | null;
+  pagination: ApiPaginationConfig | null;
+}
 
 @Injectable()
 export class CollectionManager {
@@ -238,81 +267,96 @@ export class CollectionManager {
     try {
       for (const source of plan.sources) {
         const sourceLog: any = {
+          source_id: source.id,
           source: source.source_label,
           type: source.source_type,
           url: source.source_url,
           items: 0,
           errors: 0,
+          status: 'PENDING',
+          fetched: 0,
+          duplicates: 0,
+          not_modified: false,
+          last_success_at: null,
+          last_failure_at: null,
+          consecutive_failures: 0,
         };
 
         let rawItems: any[] = [];
         let provenance: any = null;
         const sourceType = source.source_type?.toUpperCase();
+        // Lot 2 : état de synchronisation incrémentale de cette source,
+        // persisté dans `metadata.sync_state` (aucune migration requise).
+        const previousSyncState = readSyncState(source.metadata);
+        let syncOutcome: ConnectorFetchOutcome | null = null;
+        let connectorError: string | null = null;
 
         // ── Connecteurs selon source_type ──
         try {
-          if (sourceType === 'RSS') {
-            rawItems = await this.rssService.fetch(source.source_url);
-          } else if (sourceType === 'WEB') {
-            const routed = await this.sourceRouter.fetchWebSource(
-              source.source_url,
-              normalizeRenderingMode(
-                (source.metadata as Record<string, any> | null)?.renderingMode,
-              ),
-            );
-            rawItems = routed.items;
-            provenance = routed.provenance;
-          } else if (sourceType === 'PDF') {
-            rawItems = await this.pdfScraperService.fetchPdfLinks(
-              source.source_url,
-            );
-          } else if (sourceType === 'UPLOAD' || sourceType === 'DOCUMENT') {
-            this.logger.log(
-              `Source ${sourceType} ignorée dans le run automatique (ajout manuel / upload)`,
-            );
-            logs.push(sourceLog);
-            continue;
-          } else if (sourceType === 'API') {
-            rawItems = await this.fetchApiSource(source);
-          } else {
-            this.logger.warn(
-              `Type source inconnu: ${source.source_type} — ignoré`,
-            );
+          syncOutcome = await this.fetchSourceItems(
+            source,
+            sourceType,
+            previousSyncState,
+            (p) => {
+              provenance = p;
+            },
+          );
+          if (syncOutcome === null) {
+            // UPLOAD / DOCUMENT / type inconnu : ignoré dans le run auto.
+            sourceLog.status = 'SKIPPED';
             logs.push(sourceLog);
             continue;
           }
+          rawItems = syncOutcome.items;
         } catch (connectorErr) {
           this.logger.warn(
             `Erreur connecteur ${sourceType}, retry dans 3s... : ${connectorErr.message}`,
           );
           await this.sleep(3000);
           try {
-            if (sourceType === 'RSS') {
-              rawItems = await this.rssService.fetch(source.source_url);
-            } else if (sourceType === 'WEB') {
-              const routed = await this.sourceRouter.fetchWebSource(
-                source.source_url,
-                normalizeRenderingMode(
-                  (source.metadata as Record<string, any> | null)?.renderingMode,
-                ),
-              );
-              rawItems = routed.items;
-              provenance = routed.provenance;
-            } else if (sourceType === 'PDF') {
-              rawItems = await this.pdfScraperService.fetchPdfLinks(
-                source.source_url,
-              );
-            } else if (sourceType === 'API') {
-              rawItems = await this.fetchApiSource(source);
+            syncOutcome = await this.fetchSourceItems(
+              source,
+              sourceType,
+              previousSyncState,
+              (p) => {
+                provenance = p;
+              },
+            );
+            if (syncOutcome === null) {
+              sourceLog.status = 'SKIPPED';
+              logs.push(sourceLog);
+              continue;
             }
+            rawItems = syncOutcome.items;
           } catch (retryErr) {
             this.logger.error(
               `Echec retry source ${source.source_label}: ${retryErr.message}`,
             );
+            connectorError = sanitizeSyncError(retryErr);
             sourceLog.errors++;
+            sourceLog.status = 'FAILED';
+            sourceLog.error = connectorError;
+            // Échec : curseurs et validateurs inchangés → reprise exacte.
+            const failedState = applySyncFailure(
+              previousSyncState,
+              connectorError,
+            );
+            await this.persistSyncState(source.id, source.metadata, failedState);
+            sourceLog.last_failure_at = failedState.last_failure_at;
+            sourceLog.consecutive_failures = failedState.consecutive_failures;
+            sourceLog.sync_state = failedState;
             logs.push(sourceLog);
             continue;
           }
+        }
+
+        sourceLog.fetched = rawItems.length;
+        sourceLog.not_modified = syncOutcome?.notModified ?? false;
+        if (syncOutcome?.pagination) {
+          sourceLog.pagination = {
+            mode: syncOutcome.pagination.mode,
+            pages_fetched: syncOutcome.apiPage ?? null,
+          };
         }
 
         const rawConfig = (project.qualification_config as Record<string, any> | null) ?? {};
@@ -516,6 +560,7 @@ export class CollectionManager {
             // est un doublon de cette occurrence. Toute autre erreur reste visible.
             if (this.isProjectHashUniqueError(err)) {
               duplicates++;
+              sourceLog.duplicates++;
             } else {
               failed++;
               sourceLog.errors++;
@@ -526,6 +571,27 @@ export class CollectionManager {
             await this.removeStoredQuietly(filePath);
           }
         }
+
+        // Lot 2 : persistance de l'état de synchronisation après stockage.
+        // Un 304 est un succès « rien de nouveau » ; un 200 avance les
+        // validateurs et curseurs réellement reçus. Si le stockage a
+        // échoué sur des items, l'état reste visible via `errors` mais le
+        // run connecteur est considéré réussi (les doublons sont idempotents).
+        const successState = applySyncSuccess(previousSyncState, {
+          outcome: syncOutcome?.notModified ? 'NOT_MODIFIED' : 'SUCCESS',
+          etag: syncOutcome?.etag ?? null,
+          lastModified: syncOutcome?.lastModified ?? null,
+          apiCursor: syncOutcome?.apiCursor ?? null,
+          apiPage: syncOutcome?.apiPage ?? null,
+          apiLastExternalId: syncOutcome?.apiLastExternalId ?? null,
+          itemsCount: sourceLog.items,
+          advanceCursor: !(syncOutcome?.pagination?.mode === 'NONE' && false),
+        });
+        await this.persistSyncState(source.id, source.metadata, successState);
+        sourceLog.status = syncOutcome?.notModified ? 'NOT_MODIFIED' : 'DONE';
+        sourceLog.last_success_at = successState.last_success_at;
+        sourceLog.consecutive_failures = successState.consecutive_failures;
+        sourceLog.sync_state = successState;
 
         logs.push(sourceLog);
         this.logger.log(
@@ -817,71 +883,278 @@ export class CollectionManager {
     return terms.filter(Boolean);
   }
 
-  private async fetchApiSource(source: any): Promise<any[]> {
-    const meta = (source.metadata as Record<string, any>) || {};
-    const method = (meta.api_method || 'GET').toUpperCase();
-    const headers: Record<string, string> =
-      typeof meta.api_headers === 'object' && meta.api_headers
-        ? meta.api_headers
-        : {};
+  /**
+   * Persiste `sync_state` dans `CollectionPlanSource.metadata` sans jamais
+   * faire échouer le run : si l'écriture d'état échoue, elle est journalisée
+   * mais les documents déjà collectés restent valides. Le run suivant
+   * re-collectera (idempotent par hash scopé source).
+   */
+  private async persistSyncState(
+    sourceId: string,
+    metadata: unknown,
+    state: SourceSyncState,
+  ): Promise<void> {
+    try {
+      const delegate = (this.prisma as any).collectionPlanSource;
+      if (!delegate?.update) return;
+      await delegate.update({
+        where: { id: sourceId },
+        data: { metadata: withSyncState(metadata, state) },
+      });
+    } catch (err: any) {
+      this.logger.warn(
+        `[Sync] Persistance sync_state impossible (source ${sourceId}) : ${err?.message ?? 'erreur'}`,
+      );
+    }
+  }
 
-    if (meta.api_key) {
-      headers.Authorization = headers.Authorization || `Bearer ${meta.api_key}`;
+  /**
+   * Aiguille vers le connecteur adapté et normalise le résultat avec les
+   * validateurs/curseurs à persister. Retourne `null` pour les sources
+   * ignorées par le run automatique (UPLOAD, DOCUMENT, type inconnu).
+   * Toute erreur connecteur remonte (après l'unique retry du run) pour
+   * être comptée comme échec de source — jamais convertie en liste vide.
+   */
+  private async fetchSourceItems(
+    source: any,
+    sourceType: string | undefined,
+    previousSyncState: SourceSyncState,
+    setProvenance: (provenance: any) => void,
+  ): Promise<ConnectorFetchOutcome | null> {
+    const empty: ConnectorFetchOutcome = {
+      items: [],
+      notModified: false,
+      etag: null,
+      lastModified: null,
+      apiCursor: null,
+      apiPage: null,
+      apiLastExternalId: null,
+      pagination: null,
+    };
+
+    if (sourceType === 'RSS') {
+      // Tolérance historique : si le service injecté n'expose pas encore
+      // `fetchWithState` (anciens doubles de test), on retombe sur `fetch`.
+      const result =
+        typeof this.rssService.fetchWithState === 'function'
+          ? await this.rssService.fetchWithState(
+              source.source_url,
+              previousSyncState,
+            )
+          : {
+              items: await this.rssService.fetch(source.source_url),
+              notModified: false,
+              etag: null,
+              lastModified: null,
+            };
+      return {
+        ...empty,
+        items: result.items,
+        notModified: result.notModified,
+        etag: result.etag,
+        lastModified: result.lastModified,
+      };
     }
 
-    // Une source API reste une sortie réseau comme les autres : même
-    // validation SSRF, même robots.txt, même cadence et mêmes agents que le
-    // connecteur HTTP. Les redirections sont revalidées une par une.
-    const response = await this.polite.run(source.source_url, () =>
-      axios.request({
-        url: source.source_url,
-        method,
-        headers,
-        timeout: 30000,
-        maxContentLength: MAX_API_RESPONSE_BYTES,
-        maxBodyLength: MAX_API_RESPONSE_BYTES,
-        httpAgent: this.polite.httpAgent(),
-        httpsAgent: this.polite.httpsAgent(),
-        maxRedirects: 5,
-        beforeRedirect: (options) =>
-          assertSafeRedirectTarget(options as any),
-      }),
+    if (sourceType === 'WEB') {
+      const routed = await this.sourceRouter.fetchWebSource(
+        source.source_url,
+        normalizeRenderingMode(
+          (source.metadata as Record<string, any> | null)?.renderingMode,
+        ),
+        previousSyncState,
+      );
+      setProvenance(routed.provenance);
+      return {
+        ...empty,
+        items: routed.items,
+        notModified: routed.notModified ?? false,
+        etag: routed.etag ?? null,
+        lastModified: routed.lastModified ?? null,
+      };
+    }
+
+    if (sourceType === 'PDF') {
+      const items = await this.pdfScraperService.fetchPdfLinks(
+        source.source_url,
+      );
+      return { ...empty, items };
+    }
+
+    if (sourceType === 'API') {
+      return this.fetchApiSourcePaginated(source, previousSyncState);
+    }
+
+    if (sourceType === 'UPLOAD' || sourceType === 'DOCUMENT') {
+      this.logger.log(
+        `Source ${sourceType} ignorée dans le run automatique (ajout manuel / upload)`,
+      );
+      return null;
+    }
+
+    this.logger.warn(`Type source inconnu: ${source.source_type} — ignoré`);
+    return null;
+  }
+
+  /**
+   * Collecte API paginée (Lot 2).
+   *
+   * - Sans `metadata.api_pagination`, comportement historique : un appel.
+   * - Avec pagination configurée : pages successives bornées
+   *   (`maxPages`/`maxItems`), arrêt sur page vide / total atteint /
+   *   curseur absent ou répété.
+   * - Reprise : si `api_pagination.resume` et un curseur/page est déjà
+   *   persisté, on repart de là au lieu du début.
+   * - Un échec sur une page lève : le manager ne persiste alors pas le
+   *   nouvel état, donc la reprise repartira de l'ancien curseur.
+   */
+  private async fetchApiSourcePaginated(
+    source: any,
+    syncState: SourceSyncState,
+  ): Promise<ConnectorFetchOutcome> {
+    const meta = (source.metadata as Record<string, any>) || {};
+    const config = readApiPaginationConfig(source.metadata);
+    const method = (meta.api_method || 'GET').toUpperCase();
+    const baseHeaders: Record<string, string> =
+      typeof meta.api_headers === 'object' && meta.api_headers
+        ? { ...meta.api_headers }
+        : {};
+    if (meta.api_key) {
+      baseHeaders.Authorization =
+        baseHeaders.Authorization || `Bearer ${meta.api_key}`;
+    }
+
+    const collected: any[] = [];
+    const seenCursors = new Set<string>();
+    let nextCursor: string | null = null;
+    let lastPage: number | null = null;
+    let lastExternalId: string | null = null;
+    let pagesFetched = 0;
+
+    const maxPages = config.mode === 'NONE' ? 1 : config.maxPages;
+
+    for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
+      const requestUrl =
+        config.mode === 'NONE'
+          ? source.source_url
+          : buildPageUrl(
+              source.source_url,
+              config,
+              pageIndex,
+              syncState,
+              nextCursor,
+            );
+
+      // Une source API reste une sortie réseau comme les autres : même
+      // validation SSRF, même robots.txt, même cadence et mêmes agents que
+      // le connecteur HTTP. Les redirections sont revalidées une par une.
+      const response = await this.polite.run(requestUrl, () =>
+        axios.request({
+          url: requestUrl,
+          method,
+          headers: baseHeaders,
+          timeout: 30000,
+          maxContentLength: MAX_API_RESPONSE_BYTES,
+          maxBodyLength: MAX_API_RESPONSE_BYTES,
+          httpAgent: this.polite.httpAgent(),
+          httpsAgent: this.polite.httpsAgent(),
+          maxRedirects: 5,
+          beforeRedirect: (options) =>
+            assertSafeRedirectTarget(options as any),
+        }),
+      );
+      pagesFetched++;
+
+      const payload = response.data;
+      const pageItems = extractApiItems(payload, config);
+      if (pageItems.length === 0) break;
+
+      for (const rawItem of pageItems) {
+        if (collected.length >= config.maxItems) break;
+        collected.push(this.mapApiItem(rawItem, collected.length, source));
+        const extId = externalIdOf(rawItem);
+        if (extId) lastExternalId = extId;
+      }
+
+      if (config.mode === 'PAGE') {
+        const startPage =
+          config.resume && syncState.api_page ? syncState.api_page : 1;
+        lastPage = startPage + pageIndex;
+      } else if (config.mode === 'OFFSET') {
+        const size = config.pageSize ?? 50;
+        const startOffset =
+          config.resume && syncState.api_page
+            ? (syncState.api_page - 1) * size
+            : 0;
+        lastPage = Math.floor((startOffset + pageIndex * size) / size) + 1;
+      }
+
+      if (collected.length >= config.maxItems) break;
+
+      const total = extractTotalCount(payload, config);
+      if (total !== null && collected.length >= total) break;
+
+      if (config.mode === 'CURSOR') {
+        const cursor = extractNextCursor(payload, config);
+        if (!cursor || seenCursors.has(cursor)) break;
+        seenCursors.add(cursor);
+        nextCursor = cursor;
+      } else if (config.mode === 'NONE') {
+        break;
+      }
+      // PAGE / OFFSET : la page suivante est implicite ; une page courte
+      // (< pageSize) signale la fin quand la taille est configurée.
+      if (
+        (config.mode === 'PAGE' || config.mode === 'OFFSET') &&
+        config.pageSize &&
+        pageItems.length < config.pageSize
+      ) {
+        break;
+      }
+    }
+
+    this.logger.log(
+      `[API] ${collected.length} éléments (${config.mode}, ${pagesFetched} page(s)) depuis ${source.source_url}`,
     );
 
-    const payload = response.data;
-    const items = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload?.items)
-        ? payload.items
-        : Array.isArray(payload?.data)
-          ? payload.data
-          : [payload];
+    return {
+      items: collected,
+      notModified: false,
+      etag: null,
+      lastModified: null,
+      apiCursor: config.mode === 'CURSOR' ? nextCursor : null,
+      apiPage: lastPage,
+      apiLastExternalId: lastExternalId,
+      pagination: config,
+    };
+  }
 
-    return items.map((item: any, index: number) => {
-      const title =
-        item.title || item.name || item.headline || `API item ${index + 1}`;
-      const content =
-        item.content ||
-        item.description ||
-        item.summary ||
-        JSON.stringify(item);
-      const url = item.url || item.link || source.source_url;
-      const contentHash = crypto
-        .createHash('sha256')
-        .update(`${title}${content}${url}`)
-        .digest('hex');
+  private mapApiItem(item: any, index: number, source: any): any {
+    const title =
+      item.title || item.name || item.headline || `API item ${index + 1}`;
+    const content =
+      item.content ||
+      item.description ||
+      item.summary ||
+      JSON.stringify(item);
+    const url = item.url || item.link || source.source_url;
+    const contentHash = crypto
+      .createHash('sha256')
+      .update(`${title}${content}${url}`)
+      .digest('hex');
 
-      const published = normalizeItemPublishedDate({
-        publishedAt: item.publishedAt ?? item.pubDate ?? item.published_at ?? item.date,
-      });
-      return {
-        title,
-        content,
-        url,
-        contentHash,
-        publishedAt: published.value,
-        publishedAtRaw: published.raw,
-      };
+    const published = normalizeItemPublishedDate({
+      publishedAt: item.publishedAt ?? item.pubDate ?? item.published_at ?? item.date,
     });
+    const externalId = externalIdOf(item);
+    return {
+      title,
+      content,
+      url,
+      contentHash,
+      publishedAt: published.value,
+      publishedAtRaw: published.raw,
+      ...(externalId ? { externalId } : {}),
+    };
   }
 }

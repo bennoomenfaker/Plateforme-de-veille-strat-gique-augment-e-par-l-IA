@@ -9,6 +9,28 @@ import {
   assertSafeRedirectTarget,
 } from '../../common/url-safety';
 import { normalizePublishedDate } from '../published-date';
+import {
+  SourceSyncState,
+  conditionalHeaders,
+  validatorsFromHeaders,
+} from './sync-state';
+
+/**
+ * Résultat d'une collecte RSS incrémentale.
+ *
+ * - `items` : articles du flux (vide si le flux est valide sans article,
+ *   ou si le serveur répond 304) ;
+ * - `notModified` : vrai uniquement sur HTTP 304 (« rien de nouveau »),
+ *   à distinguer d'un échec qui, lui, lève une erreur ;
+ * - `etag` / `lastModified` : validateurs du dernier corps 200 reçu,
+ *   à persister dans `CollectionPlanSource.metadata.sync_state`.
+ */
+export interface RssFetchResult {
+  items: any[];
+  notModified: boolean;
+  etag: string | null;
+  lastModified: string | null;
+}
 
 @Injectable()
 export class RssService {
@@ -31,81 +53,74 @@ export class RssService {
     },
   });
 
+  /**
+   * Collecte un flux RSS/Atom.
+   *
+   * Sans état de synchronisation, comportement historique inchangé
+   * (`parser.parseURL`). Avec un état porteur d'ETag/Last-Modified, la
+   * requête devient conditionnelle : un 304 court-circuite le parsing et
+   * retourne `notModified: true` sans erreur.
+   */
+  async fetchWithState(
+    url: string,
+    syncState?: SourceSyncState | null,
+  ): Promise<RssFetchResult> {
+    const headers = syncState ? conditionalHeaders(syncState) : {};
+    const hasValidators = Object.keys(headers).length > 0;
+
+    if (!hasValidators) {
+      const items = await this.fetch(url);
+      return { items, notModified: false, etag: null, lastModified: null };
+    }
+
+    try {
+      const response = await this.polite.run(url, () =>
+        axios.get(url, {
+          timeout: 15000,
+          maxContentLength: MAX_DOWNLOAD_BYTES,
+          httpAgent: this.polite.httpAgent(),
+          httpsAgent: this.polite.httpsAgent(),
+          beforeRedirect: (options) =>
+            assertSafeRedirectTarget(options as any),
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (compatible; VeilleAI/2.0; +https://veilleai.com)',
+            Accept: 'application/rss+xml, application/xml, text/xml, */*',
+            ...headers,
+          },
+          maxRedirects: 5,
+          // 304 = « inchangé » : réponse normale, pas une erreur axios.
+          validateStatus: (status) => status === 200 || status === 304,
+        }),
+      );
+
+      const { etag, lastModified } = validatorsFromHeaders(
+        response.headers as Record<string, unknown>,
+      );
+
+      if (response.status === 304) {
+        this.logger.log(`[RSS] 304 Not Modified : ${url}`);
+        return { items: [], notModified: true, etag, lastModified };
+      }
+
+      const xml = typeof response.data === 'string' ? response.data : '';
+      const feed = await this.parser.parseString(xml);
+      const items = await this.mapFeedItems(feed, url);
+      return { items, notModified: false, etag, lastModified };
+    } catch (error) {
+      const cause = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`[RSS] Erreur sur ${url}: ${cause.message}`);
+      throw new Error(`Échec de collecte RSS (${url}): ${cause.message}`, {
+        cause,
+      });
+    }
+  }
+
   async fetch(url: string): Promise<any[]> {
     try {
       // robots.txt + limite par hôte + SSRF, puis lecture du flux.
       const feed = await this.polite.run(url, () => this.parser.parseURL(url));
-      const results: any[] = [];
-
-      for (const item of feed.items) {
-        const title = item.title?.trim() || 'Sans titre';
-        const link = item.link || '';
-
-        // Contenu brut du flux (souvent HTML encodé)
-        const rawContent =
-          (item as any).contentEncoded ||
-          item.content ||
-          (item as any).description ||
-          (item as any).summary ||
-          item.contentSnippet ||
-          '';
-
-        // Nettoyer le HTML du contenu RSS
-        const cleanedContent = this.cleanHtml(rawContent);
-
-        // Si contenu trop court ET qu'on a un lien → scraper l'article
-        let finalContent = cleanedContent;
-        if (cleanedContent.length < 200 && link) {
-          try {
-            const scraped = await this.scrapeArticle(link);
-            if (scraped && scraped.length > cleanedContent.length) {
-              finalContent = scraped;
-            }
-          } catch {
-            // Garder le contenu RSS si le scraping échoue
-          }
-        }
-
-        const contentHash = crypto
-          .createHash('sha256')
-          .update(`${title}${link}`.trim())
-          .digest('hex');
-        const published = normalizePublishedDate(item.pubDate ?? item.isoDate);
-        const author =
-          (item as any).creator ||
-          (item as any).author ||
-          (item as any)['dc:creator'] ||
-          null;
-        const summary = item.contentSnippet
-          ? item.contentSnippet.replace(/\s+/g, ' ').trim().slice(0, 600)
-          : null;
-        const language =
-          typeof (feed as any).language === 'string' && (feed as any).language.trim()
-            ? (feed as any).language.trim().slice(0, 2).toLowerCase()
-            : null;
-        const categories = Array.isArray(item.categories)
-          ? item.categories.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
-          : [];
-
-        results.push({
-          title,
-          url: link,
-          content: finalContent,
-          summary,
-          author: author ? String(author).trim() : null,
-          publisher: feed.title || null,
-          language,
-          categories,
-          guid: item.guid || null,
-          feedTitle: feed.title || null,
-          publishedAt: published.value,
-          publishedAtRaw: published.raw,
-          contentHash,
-        });
-      }
-
-      this.logger.log(`[RSS] ${results.length} articles depuis ${url}`);
-      return results;
+      return await this.mapFeedItems(feed, url);
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       this.logger.error(`[RSS] Erreur sur ${url}: ${cause.message}`);
@@ -115,6 +130,80 @@ export class RssService {
         cause,
       });
     }
+  }
+
+  private async mapFeedItems(feed: any, url: string): Promise<any[]> {
+    const results: any[] = [];
+
+    for (const item of feed.items) {
+      const title = item.title?.trim() || 'Sans titre';
+      const link = item.link || '';
+
+      // Contenu brut du flux (souvent HTML encodé)
+      const rawContent =
+        (item as any).contentEncoded ||
+        item.content ||
+        (item as any).description ||
+        (item as any).summary ||
+        item.contentSnippet ||
+        '';
+
+      // Nettoyer le HTML du contenu RSS
+      const cleanedContent = this.cleanHtml(rawContent);
+
+      // Si contenu trop court ET qu'on a un lien → scraper l'article
+      let finalContent = cleanedContent;
+      if (cleanedContent.length < 200 && link) {
+        try {
+          const scraped = await this.scrapeArticle(link);
+          if (scraped && scraped.length > cleanedContent.length) {
+            finalContent = scraped;
+          }
+        } catch {
+          // Garder le contenu RSS si le scraping échoue
+        }
+      }
+
+      const contentHash = crypto
+        .createHash('sha256')
+        .update(`${title}${link}`.trim())
+        .digest('hex');
+      const published = normalizePublishedDate(item.pubDate ?? item.isoDate);
+      const author =
+        (item as any).creator ||
+        (item as any).author ||
+        (item as any)['dc:creator'] ||
+        null;
+      const summary = item.contentSnippet
+        ? item.contentSnippet.replace(/\s+/g, ' ').trim().slice(0, 600)
+        : null;
+      const language =
+        typeof (feed as any).language === 'string' && (feed as any).language.trim()
+          ? (feed as any).language.trim().slice(0, 2).toLowerCase()
+          : null;
+      const categories = Array.isArray(item.categories)
+        ? item.categories.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+        : [];
+
+      results.push({
+        title,
+        url: link,
+        content: finalContent,
+        summary,
+        author: author ? String(author).trim() : null,
+        publisher: feed.title || null,
+        language,
+        categories,
+        guid: item.guid || null,
+        feedTitle: feed.title || null,
+        publishedAt: published.value,
+        publishedAtRaw: published.raw,
+        contentHash,
+      });
+    }
+
+    this.logger.log(`[RSS] ${results.length} articles depuis ${url}`);
+    return results;
   }
 
   private cleanHtml(html: string): string {

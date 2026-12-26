@@ -7,6 +7,7 @@ import {
   extractArticleText,
   extractPublishedDate,
 } from './html-extract';
+import { SourceSyncState } from './sync-state';
 
 /**
  * Routeur des sources WEB.
@@ -42,6 +43,10 @@ export interface SourceProvenance {
 export interface RoutedFetchResult {
   items: RawCollectItem[];
   provenance: SourceProvenance;
+  /** HTTP 304 : la page est inchangée, rien à retraiter. */
+  notModified?: boolean;
+  etag?: string | null;
+  lastModified?: string | null;
 }
 
 function envNumber(name: string, fallback: number): number {
@@ -92,8 +97,22 @@ export class SourceRouter {
   async fetchWebSource(
     url: string,
     requestedMode: RenderingMode = 'AUTO',
+    syncState?: SourceSyncState | null,
   ): Promise<RoutedFetchResult> {
-    const http = await this.web.fetchHttpDiagnostics(url);
+    const http = await this.web.fetchHttpDiagnostics(url, { syncState });
+
+    // 304 : court-circuit avant toute décision de rendu. Le navigateur
+    // n'a rien à faire sur une page inchangée.
+    if (http.notModified) {
+      return {
+        items: [],
+        notModified: true,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
+        provenance: this.httpProvenance('NOT_MODIFIED', [], requestedMode),
+      };
+    }
+
     const totalChars = http.items.reduce(
       (sum, item) => sum + (item.content?.length ?? 0),
       0,
@@ -104,6 +123,8 @@ export class SourceRouter {
     if (requestedMode === 'HTTP_ONLY') {
       return {
         items: http.items,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
         provenance: this.httpProvenance('HTTP_ONLY_REQUESTED', http.javascript.reasons, requestedMode),
       };
     }
@@ -111,6 +132,8 @@ export class SourceRouter {
     if (requestedMode === 'AUTO' && sufficient) {
       return {
         items: http.items,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
         provenance: this.httpProvenance(
           `HTTP_SUFFICIENT (${http.items.length} articles, ${totalChars} caractères)`,
           http.javascript.reasons,
@@ -122,6 +145,8 @@ export class SourceRouter {
     if (requestedMode === 'AUTO' && !http.javascript.required) {
       return {
         items: http.items,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
         provenance: this.httpProvenance(
           `NO_JAVASCRIPT_SIGNAL (${http.items.length} articles, ${totalChars} caractères)`,
           [],
@@ -133,6 +158,8 @@ export class SourceRouter {
     if (!this.browser.enabled) {
       return {
         items: http.items,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
         provenance: this.httpProvenance(
           'BROWSER_DISABLED',
           http.javascript.reasons,
@@ -144,6 +171,8 @@ export class SourceRouter {
     if (!this.browser.canOpenPage()) {
       return {
         items: http.items,
+        etag: http.etag ?? null,
+        lastModified: http.lastModified ?? null,
         provenance: this.httpProvenance(
           'BROWSER_BUDGET_EXHAUSTED',
           http.javascript.reasons,

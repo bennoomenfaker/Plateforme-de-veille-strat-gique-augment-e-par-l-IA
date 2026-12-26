@@ -21,6 +21,70 @@ const JOB_STATUS_STYLE: Record<string, { bg: string; color: string; border: stri
   FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: '#f87171', border: 'rgba(239,68,68,0.2)',   label: 'Échoué'      },
 };
 
+// ─── Lot 2 : état de synchronisation incrémentale par source ────────────────
+// Source de vérité : `CollectionPlanSource.metadata.sync_state` (backend)
+// et `CollectionJob.logs.sources[]` pour l'historique des runs.
+type SyncStateView = {
+  last_outcome?: string | null;
+  last_success_at?: string | null;
+  last_failure_at?: string | null;
+  last_error?: string | null;
+  consecutive_failures?: number;
+  last_items_count?: number | null;
+  runs_total?: number;
+};
+
+function syncStateOf(source: any): SyncStateView | null {
+  const state = source?.metadata?.sync_state;
+  return state && typeof state === 'object' ? state : null;
+}
+
+function syncBadge(state: SyncStateView | null): { label: string; color: string; bg: string; border: string } | null {
+  if (!state) return null;
+  if (state.last_outcome === 'FAILED') {
+    const n = state.consecutive_failures ?? 0;
+    return {
+      label: n > 1 ? `Échec ×${n}` : 'Échec',
+      color: '#f87171',
+      bg: 'rgba(239,68,68,0.1)',
+      border: 'rgba(239,68,68,0.25)',
+    };
+  }
+  if (state.last_outcome === 'NOT_MODIFIED') {
+    return {
+      label: 'Inchangé (304)',
+      color: '#94a3b8',
+      bg: 'rgba(148,163,184,0.1)',
+      border: 'rgba(148,163,184,0.25)',
+    };
+  }
+  if (state.last_outcome === 'SUCCESS') {
+    return {
+      label: 'Synchronisé',
+      color: '#34d399',
+      bg: 'rgba(16,185,129,0.1)',
+      border: 'rgba(16,185,129,0.25)',
+    };
+  }
+  return null;
+}
+
+function syncDetailText(state: SyncStateView | null): string | null {
+  if (!state) return null;
+  const parts: string[] = [];
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleDateString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+  if (state.last_success_at) parts.push(`Dernier succès : ${fmt(state.last_success_at)}`);
+  if (state.last_items_count !== null && state.last_items_count !== undefined) {
+    parts.push(`${state.last_items_count} élément(s) au dernier run`);
+  }
+  if (state.last_failure_at) parts.push(`Dernier échec : ${fmt(state.last_failure_at)}`);
+  if (state.last_error) parts.push(state.last_error);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 const SUGGESTED_RSS = [
   { label: 'TechCrunch IA',     url: 'https://techcrunch.com/category/artificial-intelligence/feed/' },
   { label: 'TechCrunch',        url: 'https://techcrunch.com/feed/' },
@@ -875,8 +939,30 @@ export default function CollectionPlanDetailPage() {
                               {src.source_type}
                             </span>
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-semibold text-white truncate">{src.source_label}</p>
+                              <p className="text-xs font-semibold text-white truncate">
+                                {src.source_label}
+                                {(() => {
+                                  const badge = syncBadge(syncStateOf(src));
+                                  return badge ? (
+                                    <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full align-middle"
+                                      style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
+                                      {badge.label}
+                                    </span>
+                                  ) : null;
+                                })()}
+                              </p>
                               <p className="text-[10px] truncate" style={{ color: '#94a3b8' }}>{src.source_url || src.frequency}</p>
+                              {(() => {
+                                const detail = syncDetailText(syncStateOf(src));
+                                const st = syncStateOf(src);
+                                return detail ? (
+                                  <p className="text-[10px] truncate mt-0.5"
+                                    style={{ color: st?.last_outcome === 'FAILED' ? '#f87171' : '#64748b' }}
+                                    title={st?.last_error || undefined}>
+                                    {detail}
+                                  </p>
+                                ) : null;
+                              })()}
                             </div>
                             <button
                               type="button"
@@ -1157,13 +1243,41 @@ export default function CollectionPlanDetailPage() {
                         </div>
                       </div>
                       {logs?.sources && Array.isArray(logs.sources) && logs.sources.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {logs.sources.map((src: any, i: number) => (
-                            <span key={i} className="text-[10px] px-2 py-0.5 rounded-md"
-                              style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}>
-                              {src.source} · {src.items} items
-                            </span>
-                          ))}
+                        <div className="mt-3 space-y-1.5">
+                          {logs.sources.map((src: any, i: number) => {
+                            const st = src.sync_state as SyncStateView | undefined;
+                            const badge = syncBadge(st ?? null);
+                            const statusLabel =
+                              src.status === 'NOT_MODIFIED' ? 'Inchangé (304)'
+                              : src.status === 'FAILED' ? 'Échec'
+                              : src.status === 'DONE' ? 'OK'
+                              : src.status === 'SKIPPED' ? 'Ignorée'
+                              : null;
+                            return (
+                              <div key={i} className="text-[11px] px-2.5 py-1.5 rounded-md"
+                                style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}>
+                                <span className="font-medium text-white">{src.source}</span>
+                                {' · '}{src.items ?? 0} items
+                                {src.fetched !== undefined && src.fetched !== src.items ? ` (${src.fetched} récupérés)` : ''}
+                                {src.duplicates ? ` · ${src.duplicates} doublon(s)` : ''}
+                                {statusLabel ? ` · ${statusLabel}` : ''}
+                                {badge && src.status !== 'FAILED' ? (
+                                  <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                    style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
+                                    {badge.label}
+                                  </span>
+                                ) : null}
+                                {src.error ? (
+                                  <span className="block mt-0.5" style={{ color: '#f87171' }}>{src.error}</span>
+                                ) : null}
+                                {src.last_success_at ? (
+                                  <span className="block mt-0.5" style={{ color: '#64748b' }}>
+                                    Dernier succès : {formatDate(src.last_success_at)}
+                                  </span>
+                                ) : null}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
