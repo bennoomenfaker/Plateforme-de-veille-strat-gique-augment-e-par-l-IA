@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:craap-ui": "node --experimental-strip-types scripts/craap-ui-check.ts",
+    "check:strategic-ui": "node --experimental-strip-types scripts/strategic-insights-ui-check.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.94.5",

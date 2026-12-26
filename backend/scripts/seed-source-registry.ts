@@ -7,12 +7,13 @@
  * est conservée dans SourceRegistryHistory.
  *
  * Usage :
- *   DATABASE_URL=postgresql://... node scripts/seed-source-registry.js
+ *   DATABASE_URL=postgresql://... npm run seed:sources
  *   (--dry-run pour simuler)
  *
  * Aucun DELETE, aucun DROP.
  */
 const { PrismaClient } = require('../generated/prisma');
+export {};
 
 const prisma = new PrismaClient();
 const dryRun = process.argv.includes('--dry-run');

@@ -10,9 +10,10 @@
  *
  * Il ne modifie aucune analyse et ne supprime rien. Relançable sans effet.
  *
- * Usage : DATABASE_URL=... node scripts/backfill-enrichment-attempts.js [--dry-run]
+ * Usage : DATABASE_URL=... npm run backfill:attempts -- [--dry-run]
  */
 const { PrismaClient } = require('../generated/prisma');
+export {};
 
 const prisma = new PrismaClient();
 const dryRun = process.argv.includes('--dry-run');

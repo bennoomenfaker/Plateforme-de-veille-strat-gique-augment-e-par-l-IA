@@ -25,7 +25,7 @@ Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploi
 
 - **Périmètre** : P3.2 uniquement, base locale. Aucun P3.3/P3.4, aucun changement `RawItem.hash`, aucune modification collecte/upload/endpoints/schéma P3.1, aucune donnée métier hors `ProjectKeyword` modifiée, aucun commit/push.
 - **Sauvegarde préalable** : `/tmp/opencode/veille_db_pre_p3_2_20261204_171723.sql` (382 Ko, non vide), SHA-256 `2ebdde66dffe28fe527ecd150abd9d86ee68dc10ea2f4fb55718c20399faed1c`.
-- **Script** : `backend/scripts/backfill-project-keywords.js` — dry-run par défaut, `--apply` en transaction Prisma, idempotent, ne touche jamais une entrée `MANUAL`, ne supprime rien.
+- **Script** : `backend/scripts/backfill-project-keywords.ts` — dry-run par défaut, `--apply` en transaction Prisma, idempotent, ne touche jamais une entrée `MANUAL`, ne supprime rien.
 - **Normalisation** : reprise exacte de `normalizeForMatch` (`ai-enrichment.service.ts`) — apostrophes/guillemets courbes, espaces compactés, trim, minuscules ; accents conservés.
 - **Résultat** : 1 projet examiné, 6 mots-clés sources, **6 `ProjectKeyword` créés** (`CONTEXT`/`BACKFILL`, weight 1, `und`, `WORD`, actifs), 0 entrée vide, 0 `MANUAL` avant/après, 0 conflit, 0 doublon.
 - **Idempotence** : second dry-run `already_present=6, to_create=0` ; second `--apply` `created=0`.
@@ -65,7 +65,7 @@ Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploi
 ## 2026-12-03 — P2b local : cohérence QCV (E1 / E2 / E6)
 
 - **Documentation d'abord** : `docs/CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md` créé (hiérarchie métier, 8 dimensions d'étiquetage, 4 niveaux d'évaluation, conclusion explicable, SMART facultatif, matrice 5×5). `docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md` et `docs/PLAN_AMELIORATION_VEILLEAI.md` mis à jour (cycle en 9 étapes, anti-doublon, E1–E7, P2b avant P3).
-- **Migration additive** `20261203140000_qcv_evidence_visibility` : `HypothesisEvaluation.exploitable_evidence_count` et `excluded_low_relevance_count`. Aucun `DROP`, aucune suppression, aucune preuve réécrite. Les évaluations existantes gardent leur statut ; leurs compteurs sont réalignés par `backend/scripts/backfill-qcv-visibility.js` (idempotent, `--dry-run` disponible).
+- **Migration additive** `20261203140000_qcv_evidence_visibility` : `HypothesisEvaluation.exploitable_evidence_count` et `excluded_low_relevance_count`. Aucun `DROP`, aucune suppression, aucune preuve réécrite. Les évaluations existantes gardent leur statut ; leurs compteurs sont réalignés par `backend/scripts/backfill-qcv-visibility.ts` (idempotent, `--dry-run` disponible).
 - **E1 — la confiance LLM n'est plus une conclusion** :
   - `hypothesis-insight.service.ts` ne lit plus `confidence` ni ne produit « solidement étayée » ; le texte décrit statut QCV, preuves exploitables, preuves exclues et sources indépendantes.
   - `insight-generator.service.ts` ne propage plus la confiance LLM dans les insights d'hypothèse ; le QCV et son motif vont dans les métadonnées.
@@ -87,11 +87,11 @@ Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploi
   - `Evidence.source_registry_id`, `registry_version`, `source_category`, `is_official`, `reliability_evaluated_at` : photographie de la fiabilité au moment de l'analyse (une modification ultérieure du registre ne réécrit pas le passé).
   - `EnrichmentAttempt` + enum `EnrichmentAttemptStatus` (`SUCCESS`, `FAILED_RETRYABLE`, `FAILED_PERMANENT`, `PENDING`).
 - **Barème unique** : `A=0.9`, `B=0.75`, `C=0.6`, `D=0.4`, `E=0.2`, repli explicite `UNKNOWN=0.5`. La note n'est jamais demandée au LLM.
-- **Seed idempotent** `backend/scripts/seed-source-registry.js` : 4 sources justifiées par écrit (`legislation.tn` A officiel, `ins.tn` A officiel, `leconomistemaghrebin.com` C média, `leaders.com.tn` C média). Relancer le script ne crée pas de doublon ; tout changement de note incrémente `version` et écrit `SourceRegistryHistory`.
+- **Seed idempotent** `backend/scripts/seed-source-registry.ts` : 4 sources justifiées par écrit (`legislation.tn` A officiel, `ins.tn` A officiel, `leconomistemaghrebin.com` C média, `leaders.com.tn` C média). Relancer le script ne crée pas de doublon ; tout changement de note incrémente `version` et écrit `SourceRegistryHistory`.
 - **Résolution** : override du projet → registre global → `UNKNOWN` (0.5), avec normalisation du domaine (`www`, protocole, casse).
 - **QCV testable** : logique extraite dans `backend/src/ai-enrichment/qcv-status.ts` (fonction pure). Une preuve dont la pertinence est sous le seuil du projet est conservée mais exclue du calcul ; deux domaines citant mot pour mot le même passage comptent pour une seule voix (syndication par citation identique).
 - **Seuils configurables** : `min_independent`, `allow_single_official`, `official_min_grade`, `min_relevance` via `Project.qcv_config` (repli sur variables d'environnement puis valeurs neutres). Exception explicite : une source unique officielle de grade suffisant peut conclure.
-- **Échecs réseau traçables** : `backend/scripts/backfill-enrichment-attempts.js` a reconstitué 25 tentatives (18 `SUCCESS`, 7 `FAILED_RETRYABLE`, 0 perte). Endpoint `POST /projects/:projectId/enrich/retry-failed?limit=N` : ne relance que les échecs temporaires, jamais un article déjà réussi. Test réel avec `limit=1` : 1 article repris avec succès, passé en `analysis_version=2`, sans créer de version 3.
+- **Échecs réseau traçables** : `backend/scripts/backfill-enrichment-attempts.ts` a reconstitué 25 tentatives (18 `SUCCESS`, 7 `FAILED_RETRYABLE`, 0 perte). Endpoint `POST /projects/:projectId/enrich/retry-failed?limit=N` : ne relance que les échecs temporaires, jamais un article déjà réussi. Test réel avec `limit=1` : 1 article repris avec succès, passé en `analysis_version=2`, sans créer de version 3.
 - **UI** : la carte d'hypothèse affiche désormais preuves vérifiées, sources indépendantes, QCV et motif lisible (« Preuves hors sujet », « Une seule voix indépendante »…).
 - **Tests** : 14 tests unitaires ajoutés (8 QCV couvrant les cinq cas de discernement + garde-fous, 6 registre/snapshot). `npx tsc --noEmit` OK backend et frontend. Suite complète : 28/29 (1 échec préexistant `scheduler.service.spec.ts`, DI `PrismaService` absente, sans lien avec P2).
 - **Déploiement** : non effectué — travail local uniquement.
@@ -108,7 +108,7 @@ Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploi
 - **Aucune suppression** : `force` ne supprime plus les analyses ; l'ancienne version est archivée dans `EnrichedItemVersion` avant réécriture.
 - **Prompt d'enrichissement 2.0** : ajout d'un tableau `evidence` (claim + quote + polarity) avec règles de citation stricte ; `max_tokens` relevé de 1000 à 2500 (Mistral et Groq).
 - **Chaîne LLM** : Mistral renvoie `402 billing_no_api_budget_configured` sur cette clé → bascule Groq `qwen/qwen3.8-27b`. Palier gratuit 8000 TPM : `LLM_DELAY_MS` et retry 429 ; `describeError()` ajouté pour des logs lisibles (HTTP + message API).
-- **Script** : `backend/scripts/backfill-hypothesis-id.js` (idempotent, `--dry-run`), testé localement (0 ligne à corriger).
+- **Script** : `backend/scripts/backfill-hypothesis-id.ts` (idempotent, `--dry-run`), testé localement (0 ligne à corriger).
 - **Déploiement** : non effectué — travail local uniquement, serveur de production non touché.
 
 ## 2026-12-02 — Identification du dossier déployé + documentation des indicateurs IA

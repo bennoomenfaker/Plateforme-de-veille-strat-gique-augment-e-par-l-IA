@@ -1,6 +1,6 @@
 /**
  * Contrôle F1 CRAAP V1 — logique pure, couche mock et rendu des composants.
- * Exécution : `cd frontend && node scripts/craap-ui-check.mjs`
+ * Exécution : `cd frontend && npm run check:craap-ui`
  * N'ajoute aucune dépendance : utilise Vite (déjà présent) et react-dom/server.
  */
 import assert from 'node:assert/strict';
@@ -13,6 +13,19 @@ import { MemoryRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 
 const results = [];
+function hasErrorName(error: unknown, name: string): boolean {
+  return error instanceof Error && error.name === name;
+}
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === code
+  );
+}
+
 async function check(name, fn) {
   try {
     await fn();
@@ -371,7 +384,7 @@ try {
           { data: [], total: 0, page: 1, limit: 20, totalPages: 0 },
           'project-1',
         ),
-      (err) => err.name === 'CraapDtoError',
+      (err) => hasErrorName(err, 'CraapDtoError'),
     );
     assert.throws(
       () =>
@@ -387,7 +400,7 @@ try {
           },
           'project-1',
         ),
-      (err) => err.name === 'CraapDtoError',
+      (err) => hasErrorName(err, 'CraapDtoError'),
     );
   });
 
@@ -409,13 +422,13 @@ try {
   await check('Mock : état erreur (identifiant inconnu) et erreur simulée', async () => {
     await assert.rejects(
       () => mockService.craapMockService.getEvaluationDetail('x', 'inconnu'),
-      (err) => err.code === 'NOT_FOUND',
+      (err) => hasErrorCode(err, 'NOT_FOUND'),
     );
     mockService.setCraapMockFailure(true);
     try {
       await assert.rejects(
         () => mockService.craapMockService.listEvaluations('x'),
-        (err) => err.code === 'MOCK_FAILURE',
+        (err) => hasErrorCode(err, 'MOCK_FAILURE'),
       );
     } finally {
       mockService.setCraapMockFailure(false);
@@ -431,7 +444,7 @@ try {
           craapEvaluationId: 'mock-eval-0201',
           action: 'VALIDATED',
         }),
-      (err) => err.code === 'MOCK_READONLY',
+      (err) => hasErrorCode(err, 'MOCK_READONLY'),
     );
   });
 
@@ -746,9 +759,9 @@ try {
   await check('Mapper : champ obligatoire absent => erreur explicite (aucune valeur inventée)', () => {
     const broken = { ...rawEvaluation };
     delete broken.input_fingerprint;
-    assert.throws(() => mapper.mapCraapEvaluation(broken), (err) => err.name === 'CraapDtoError');
+    assert.throws(() => mapper.mapCraapEvaluation(broken), (err) => hasErrorName(err, 'CraapDtoError'));
     const badScore = { ...rawEvaluation, relevance_score: 5 };
-    assert.throws(() => mapper.mapCraapEvaluation(badScore), (err) => err.name === 'CraapDtoError');
+    assert.throws(() => mapper.mapCraapEvaluation(badScore), (err) => hasErrorName(err, 'CraapDtoError'));
   });
 
   await check('Mapper : review et état effectif (snake_case + diagnostics C2)', () => {

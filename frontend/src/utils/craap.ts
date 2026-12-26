@@ -111,7 +111,7 @@ export const CRAAP_STATE_STYLE: Record<
 
 /**
  * Libellés des 22 valeurs réelles de l'enum Prisma `MonitoringType`.
- * L'ordre suit l'enum backend ; `scripts/craap-ui-check.mjs` vérifie
+ * L'ordre suit l'enum backend ; `scripts/craap-ui-check.ts` vérifie
  * l'exhaustivité et la correspondance avec le schéma Prisma.
  */
 export const CRAAP_MONITORING_TYPE_LABEL: Record<CraapMonitoringTypeValue, string> = {

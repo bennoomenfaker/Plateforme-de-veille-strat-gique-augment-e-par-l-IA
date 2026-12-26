@@ -14,10 +14,11 @@
  *   espaces compactés, trim, minuscules. Aucun retrait de diacritiques.
  *
  * Usage :
- *   DATABASE_URL=... node scripts/backfill-project-keywords.js            # dry-run
- *   DATABASE_URL=... node scripts/backfill-project-keywords.js --apply    # exécution
+ *   DATABASE_URL=... npm run backfill:keywords            # dry-run
+ *   DATABASE_URL=... npm run backfill:keywords -- --apply # exécution
  */
 const { PrismaClient } = require('../generated/prisma');
+export {};
 
 const prisma = new PrismaClient();
 const apply = process.argv.includes('--apply');

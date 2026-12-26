@@ -6,9 +6,10 @@
  *
  * Relançable sans effet (idempotent). Aucune suppression.
  *
- * Usage : DATABASE_URL=... node scripts/backfill-qcv-visibility.js [--dry-run]
+ * Usage : DATABASE_URL=... npm run backfill:qcv -- [--dry-run]
  */
 const { PrismaClient } = require('../generated/prisma');
+export {};
 
 const prisma = new PrismaClient();
 const dryRun = process.argv.includes('--dry-run');
@@ -24,7 +25,7 @@ async function main() {
   const projects = await prisma.project.findMany({
     select: { id: true, qcv_config: true },
   });
-  const configByProject = new Map(
+  const configByProject = new Map<string, number>(
     projects.map((p) => [p.id, minRelevanceFor(p)]),
   );
 

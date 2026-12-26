@@ -19,7 +19,14 @@
     "test:debug": "node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register ./node_modules/jest/bin/jest.js --runInBand",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "test:e2e:validation": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runTestsByPath test/validation-history.e2e-spec.ts",
-    "db:seed:local": "ts-node prisma/seed.ts"
+    "db:seed:local": "ts-node prisma/seed.ts",
+    "fixtures:pdf": "ts-node scripts/generate-pdf-fixtures.ts",
+    "fixtures:docx": "ts-node scripts/generate-docx-fixtures.ts",
+    "backfill:attempts": "ts-node scripts/backfill-enrichment-attempts.ts",
+    "backfill:hypothesis": "ts-node scripts/backfill-hypothesis-id.ts",
+    "backfill:keywords": "ts-node scripts/backfill-project-keywords.ts",
+    "backfill:qcv": "ts-node scripts/backfill-qcv-visibility.ts",
+    "seed:sources": "ts-node scripts/seed-source-registry.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",

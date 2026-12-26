@@ -2,7 +2,7 @@
  * Service CRAAP mocké — RÉSERVÉ AUX TESTS ISOLÉS ET À LA VÉRIFICATION UI.
  *
  * Le parcours normal de l'application utilise `craapService.ts` (API réelle).
- * Ce module n'est importé que par `scripts/craap-ui-check.mjs`. Ses données
+ * Ce module n'est importé que par `scripts/craap-ui-check.ts`. Ses données
  * portent le préfixe « [MOCK] » et il n'écrit jamais rien.
  */
 import type {

@@ -139,7 +139,7 @@ export interface CraapEffectiveEvaluationResult {
 /**
  * Types de veille réels de l'enum Prisma `MonitoringType` (22 valeurs).
  * Toute valeur ajoutée côté backend doit être ajoutée ici et dans
- * `CRAAP_MONITORING_TYPE_LABEL` (vérifié par `scripts/craap-ui-check.mjs`).
+ * `CRAAP_MONITORING_TYPE_LABEL` (vérifié par `scripts/craap-ui-check.ts`).
  */
 export type CraapMonitoringTypeValue =
   | 'STRATEGIC'

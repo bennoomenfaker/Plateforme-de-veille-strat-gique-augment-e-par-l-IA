@@ -1,6 +1,6 @@
 /**
  * Contrôles UI — persistance stratégique (onglet Synthèse stratégique).
- * Exécution : `cd frontend && node scripts/strategic-insights-ui-check.mjs`
+ * Exécution : `cd frontend && npm run check:strategic-ui`
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ try {
     assert.equal((out.match(/data-testid="strategic-insight-row"/g) ?? []).length, 2);
     assert.ok(out.includes('Ouverture marché'));
     assert.ok(out.includes('1 preuve(s)'));
-    assert.ok(out.includes('Générer les insights stratégiques'));
+    assert.ok(out.includes('Générer depuis les enrichissements'));
     assert.ok(out.includes('data-testid="strategic-status-filters"'));
     for (const statusLabel of ['Tous statuts', 'Proposé', 'Validé', 'Rejeté']) {
       assert.ok(out.includes(statusLabel), `filtre statut ${statusLabel} absent`);

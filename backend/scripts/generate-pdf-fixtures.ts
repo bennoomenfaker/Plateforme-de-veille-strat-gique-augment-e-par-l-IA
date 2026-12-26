@@ -2,7 +2,7 @@
  * Génère le corpus de PDF utilisé par les tests d'extraction.
  *
  * Aucun PDF n'est versionné comme un fichier opaque non reproductible : il est
- * régénéré par ce script (`node scripts/generate-pdf-fixtures.js`).
+ * régénéré par ce script (`npm run fixtures:pdf`).
  *
  * Chaque fichier correspond à un cas réel du pipeline :
  *   simple.pdf        PDF numérique d'une page
@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const PDFDocument = require('pdfkit');
+export {};
 
 const OUT = path.resolve(__dirname, '..', 'test', 'fixtures', 'pdf');
 fs.mkdirSync(OUT, { recursive: true });

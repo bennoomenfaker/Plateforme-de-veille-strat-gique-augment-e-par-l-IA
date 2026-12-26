@@ -10,10 +10,11 @@
  * renseignées. Le script peut être relancé sans effet de bord.
  *
  * Usage :
- *   DATABASE_URL=postgresql://... node scripts/backfill-hypothesis-id.js
+ *   DATABASE_URL=postgresql://... npm run backfill:hypothesis
  *   (accepter --dry-run pour ne rien écrire)
  */
 const { PrismaClient } = require('../generated/prisma');
+export {};
 
 const prisma = new PrismaClient();
 const dryRun = process.argv.includes('--dry-run');
