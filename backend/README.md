@@ -93,6 +93,8 @@ Fichier de référence : **`.env.dev.example`**. En développement, les scripts 
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` | — | Envoi d'emails |
 | `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | *(codé en dur)* | Compte super-admin |
 | `UPLOAD_AVATAR_DIR` | `./uploads/avatars` | Dossier des avatars |
+| `PDF_EXTRACT_MAX_BYTES` / `PDF_EXTRACT_MAX_PAGES` / `PDF_EXTRACT_MAX_CHARS*` / `PDF_EXTRACT_TIMEOUT_MS` / `PDF_EXTRACT_MEMORY_MB` / `PDF_EXTRACT_CONCURRENCY` | `30 Mo` / `500` / `20 000` par page, `2 000 000` au total / `60 000` / `512` / `2` | Bornes de l'extraction PDF (processus fils) |
+| `PDF_OCR_ENABLED` / `PDF_OCR_MAX_PAGES` / `PDF_OCR_TIMEOUT_MS` / `PDF_OCR_DPI` / `PDF_OCR_LANGS` | activé / `20` / `120 000` / défaut service / `fra+eng` | OCR des PDF scannés (`pdftoppm` + `tesseract`) ; **production : installer `tesseract-ocr` et `poppler-utils`**, sinon repli propre `SKIPPED` |
 
 > 🚫 **Ne jamais commiter** `.env` / `.env.dev` (dans `.gitignore`).
 
@@ -240,13 +242,32 @@ Déclenché par `POST /projects/:projectId/enrich?force=true` ou `POST /collecti
 
 | Connecteur | Fichier | Fonctionnement |
 |---|---|---|
-| **RSS** | `connectors/rss.service.ts` | `rss-parser` (timeout 15 s) ; nettoyage HTML ; si le contenu est trop court, tentative de scraping de l'article par sélecteurs ; `hash = SHA-256(title + link)`. |
-| **Web** | `connectors/web.service.ts` | Axios + détection des liens d'articles par sélecteurs, filtrage de la navigation, dédoublonnage, max **20** articles, délai de 500 ms entre chaque ; `hash = SHA-256(title + url)`. |
-| **PDF** | `connectors/pdf-scraper.service.ts` | Extrait les liens `.pdf` d'une page, les télécharge dans `uploads/pdfs/`, `hash = SHA-256(title + pdfUrl)`. |
-| **API** | `CollectionManager.fetchApiSource()` | Axios GET ; détection automatique du tableau utile (`payload`, `.items`, `.data`). |
-| **Filtrage** | `filters/keyword.filter.ts` | `filterInclude` / `filterExclude` (insensible à la casse). |
+| **RSS** | `connectors/rss.service.ts` | `rss-parser` (timeout 15 s) ; **requêtes conditionnelles ETag / Last-Modified, court-circuit `304`** (Lot 2) ; nettoyage HTML ; si le contenu est trop court, tentative de scraping de l'article par sélecteurs ; `hash = SHA-256(title + link)`. |
+| **Web** | `connectors/web.service.ts` | Axios + détection des liens d'articles par sélecteurs, filtrage de la navigation, dédoublonnage, max **20** articles, délai de 500 ms entre chaque ; **découverte sitemap** (lien déclaré, `robots.txt`, `/sitemap.xml`, descente d'index) sous protections SSRF/robots (Lot 2) ; `hash = SHA-256(title + url)`. |
+| **PDF** | `connectors/pdf-scraper.service.ts` | Extrait les liens `.pdf` d'une page, les télécharge dans le stockage, **extrait le texte avant création du `RawItem`** ; `hash = SHA-256(title + pdfUrl)`. |
+| **API** | `CollectionManager.fetchApiSource()` | Axios GET ; détection automatique du tableau utile (`payload`, `.items`, `.data`) ; **pagination configurable PAGE / OFFSET / CURSOR avec reprise sur curseur persisté** (Lot 2). |
+| **Filtrage** | `filters/keyword.filter.ts`, `filters/advanced-query.ts` | Mots-clés simples (`filterInclude` / `filterExclude`, insensible à la casse) et **requêtes avancées AST** (groupes, expressions exactes, AND/OR, exclusions, synonymes) avec **versions de règles et simulation comparée** (Lots 1 et 3) ; requête mal formée → `ADVANCED_QUERY_INVALID` + décision `REVIEW`. |
+| **Sources externes** | `connectors/external-sources.service.ts` | Catalogue vérifié (pas d'API imaginaire) : **Google Alerts sans API officielle → flux RSS manuel** ajouté comme source RSS ; Google Trends non intégré ; OpenAlex / Semantic Scholar / HAL / EUR-Lex branchables via le connecteur API. |
 
 Le **retry** d'un connecteur est tenté une fois après 3 s en cas d'échec.
+
+**État de synchronisation par source (Lot 2)** : validateurs ETag/Last-Modified et curseurs de pagination persistés dans `CollectionPlanSource.metadata.sync_state`, exposés dans `CollectionJob.logs.sources` (statut `DONE` / `NOT_MODIFIED` / `FAILED`, éléments récupérés/doublons, dernier succès/échec, échecs consécutifs). Un échec ne fait jamais avancer curseurs ni validateurs. Détail : [`docs/COLLECTE_TRAITEMENT.md`](../docs/COLLECTE_TRAITEMENT.md).
+
+### Extraction documentaire et OCR (Lot 4)
+
+Point d'entrée unique : `DocumentExtractorService` (`src/pdf-extraction/document-extractor.service.ts`), utilisé par l'upload manuel (`POST /uploads/pdf`, alias `/uploads/document`) et par `CollectionManager`.
+
+| Format | Méthode |
+|---|---|
+| PDF | `pdf-parse` 2.4.5 en processus fils borné (mémoire, délai, concurrence) ; signature `%PDF-` vérifiée ; pages et offsets absolus dans `content_raw`, tracés dans `metadata.pdf.pages[]`. |
+| DOCX | ZIP + XML (`word/document.xml`), plafond de taille décompressée (anti bombe ZIP). |
+| XLSX / PPTX | `office-text.ts` : XLSX via `sharedStrings`/`inlineStr` dans l'ordre du classeur ; PPTX dans l'ordre de présentation (relations), paragraphes `a:p` (Lot 4). |
+| HTML / HTM | contenu principal (`main`/`article`/`body`) via Cheerio, suppression `script/style/nav/header/footer/form` (Lot 4). |
+| TXT / MD / CSV | lecture texte (BOM géré). |
+
+**OCR réel** (`src/pdf-extraction/ocr.service.ts`) : les pages PDF sans couche texte sont rendues par `pdftoppm` puis lues par `tesseract` ; le texte est réinjecté avec offsets recalculés (extracteur `pdf-parse+ocr`). Bornes `PDF_OCR_*` (voir section 3). **Production** : installer `tesseract-ocr` et `poppler-utils` dans l'image backend ; sans ces binaires, repli propre (`SKIPPED`, motif explicite).
+
+L'upload accepte **PDF, DOCX, TXT, MD, CSV, XLSX, PPTX, HTML, HTM** (signatures vérifiées : `%PDF-`, `PK` pour OOXML). Statuts d'extraction explicites (`DONE`, `SKIPPED`, `FAILED` + motif) dans `RawItem.metadata.pdf` ; en cas d'échec, le fichier est conservé et `content_raw = null`.
 
 ---
 

@@ -216,6 +216,15 @@ Situés dans `src/components/ai/` :
 Ils s'appuient sur `aiCopilotService` (`/ai-copilot/suggest`, `/refine`, `/project`) et sont
 principalement utilisés dans `ProjectDetailPage` et `CollectionPlanDetailPage`.
 
+### Collecte : versions de règles, simulation et relance (Lots 2 et 3)
+
+Dans `CollectionPlanDetailPage` (onglets vue d'ensemble / filtres / jobs / données brutes / import) :
+
+- **Panneau de simulation des règles** (`components/collection/FilterRulesSimulatorPanel.tsx`) : versions des règles de filtrage, **comparaison avant/après** de deux simulations et **explications détaillées** des décisions `KEEP` / `REVIEW` / `REJECT` (groupes, champs, règles prioritaires/contexte, exclusions neutralisées) — service `collectionPlansService` (`getVersions`, `compare` dans `services/api.ts`).
+- **Badges d'état par source** : statut de synchronisation incrémentale (`DONE` / `NOT_MODIFIED` / `FAILED`, dernier succès, compteur d'échecs) issu de `sync_state` du Lot 2.
+- **Relance des collectes en échec** : bouton « Relancer la collecte » sur les jobs `FAILED`.
+- **Import de documents** : formats acceptés **PDF, DOCX, TXT, MD, CSV, XLSX, PPTX, HTML, HTM** (sélecteur et glisser-déposer), messages de statut d'extraction (succès / OCR nécessaire / erreur).
+
 ---
 
 ## 9. Design system & UI
@@ -224,6 +233,7 @@ principalement utilisés dans `ProjectDetailPage` et `CollectionPlanDetailPage`.
   `#1e2535`…) plutôt que par des variables CSS centralisées.
 - **Tailwind CSS 4** chargé dans `index.css` via `@import "tailwindcss";` + une animation
   `.animate-fade-in`. Pas de configuration `dark:` ni de design tokens.
+- **Transitions de navigation (Lot 4)** : boutons avec transition `transform`/`box-shadow` (180 ms, effet `:active`), onglets `.va-tab-button` (survol relevé, `aria-pressed`) et panneaux `.va-tab-panel` (fondu 220 ms rejoué à chaque changement d'onglet via `key`), `prefers-reduced-motion` respecté.
 - **`Layout.tsx`** : coquille applicative (barre latérale de navigation + zone de contenu) et
   **polling des alertes non lues**.
 - **`Toast.tsx`** : notifications utilisées par les pages d'authentification.

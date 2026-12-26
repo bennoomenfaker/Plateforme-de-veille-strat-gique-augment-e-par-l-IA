@@ -9,9 +9,12 @@
 > autorisation explicite et une tâche nommée.
 > **Documents liés** : [`ETAT_AVANCEMENT_VEILLEAI.md`](./ETAT_AVANCEMENT_VEILLEAI.md)
 > (suivi), [`DECISIONS_ARCHITECTURE_VEILLEAI.md`](./DECISIONS_ARCHITECTURE_VEILLEAI.md)
-> (ADR), [`ARCHITECTURE_CIBLE_VEILLEAI.md`](./ARCHITECTURE_CIBLE_VEILLEAI.md)
-> (cible), [`AUDIT_GLOBAL_VEILLEAI_2026-12-06.md`](./AUDIT_GLOBAL_VEILLEAI_2026-12-06.md)
-> (constat).
+> (ADR), [`ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)
+> (cible).
+> **Note (2026-12-26)** : nettoyage documentaire — les anciens audits/rapports datés
+> cités dans ce document (`AUDIT_GLOBAL_VEILLEAI_2026-12-06.md`,
+> `ARCHITECTURE_CIBLE_VEILLEAI.md`, etc.) ont été supprimés du dépôt et restent
+> consultables dans l'historique Git. Index : [`README.md`](./README.md).
 > **Règle** : ce document décrit **le quoi et le pourquoi**. L'avancement réel, les
 > preuves et les blocages vivent dans `ETAT_AVANCEMENT_VEILLEAI.md`, seule source
 > de vérité sur les statuts.

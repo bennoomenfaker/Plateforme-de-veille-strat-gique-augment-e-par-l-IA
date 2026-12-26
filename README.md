@@ -147,14 +147,17 @@ D'après la documentation technique :
 ### Collecte de données
 - Sources **RSS**, **web (scraping d'articles)**, **PDF** (téléchargement + upload manuel) et **API REST (JSON)**.
 - **Planification** des plans de collecte (à la demande, quotidienne, hebdomadaire, mensuelle) via un cron horaire.
-- Règles avancées avec groupes de mots-clés, expressions exactes, logiques AND/OR, exclusions et synonymes; simulation explicable avant la collecte.
+- **Synchronisation incrémentale** (Lot 2) : requêtes conditionnelles ETag / Last-Modified avec court-circuit `304` (RSS/Web), pagination API configurable PAGE / OFFSET / CURSOR avec reprise sur curseur persisté, découverte sitemap Web (lien déclaré, `robots.txt`, `/sitemap.xml`, index) ; état par source (`sync_state` : dernier succès/échec, échecs consécutifs) visible dans les logs des jobs — un échec ne fait jamais avancer les curseurs.
+- Règles avancées avec groupes de mots-clés, expressions exactes, logiques AND/OR, exclusions et synonymes ; **versioning des règles** et **comparaison de simulations** avant/après (Lots 1 et 3).
 - Adaptation des filtres à chaque connecteur : les connecteurs ne sont pas supposés interpréter uniformément la syntaxe Google Alerts.
-- Simulation explicable des documents retenus, rejetés ou à vérifier, avec raisons et mots-clés déclencheurs.
+- Simulation explicable des documents retenus, rejetés ou à vérifier (`KEEP` / `REJECT` / `REVIEW`), avec raisons détaillées par règle et mots-clés déclencheurs ; requêtes mal formées signalées (`ADVANCED_QUERY_INVALID`, décision `REVIEW`).
+- **Google Alerts** : pas d'API officielle — l'alerte est créée en mode « Flux RSS » et son URL ajoutée comme source RSS du plan (catalogue vérifié dans `external-sources.service.ts`).
 - Déduplication de collecte par source : les occurrences identiques provenant de sources distinctes conservent chacune leur provenance.
-- Suivi des **jobs de collecte** (`PENDING → RUNNING → DONE/FAILED`) avec progression temps réel.
-- Upload manuel de documents PDF dans un plan.
+- Suivi des **jobs de collecte** (`PENDING → RUNNING → DONE/FAILED`) avec progression temps réel et **relance des jobs en échec** depuis l'interface.
+- Upload manuel de documents dans un plan : **PDF, DOCX, TXT, MD, CSV, XLSX, PPTX, HTML, HTM**.
 
 ### Traitement & Enrichissement IA
+- **Extraction documentaire** (Lot 4) : PDF (pages et offsets tracés), DOCX, **XLSX, PPTX, HTML** (nouveaux), TXT/MD/CSV ; **OCR réel** des PDF scannés (`pdftoppm` + `tesseract`, repli propre si les binaires sont absents). Détail : [`docs/COLLECTE_TRAITEMENT.md`](./docs/COLLECTE_TRAITEMENT.md).
 - Nettoyage HTML (Cheerio), détection de langue, extraction d'extraits, statistiques de contenu.
 - Corpus qualifié avec pagination serveur et filtres par décision, langue, dates, axe, hypothèse, question et statut de classification.
 - Consultation séparée du contenu brut et nettoyé, de la provenance, des raisons de qualification et des propositions stratégiques.
@@ -468,12 +471,15 @@ Le frontend ne dispose pas encore de tests automatisés.
 
 ## 13. Documentation détaillée
 
-- **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs, moteurs IA, sécurité, modèle de données, API, configuration.
-- **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA, design system, état & données.
+La documentation est nettoyée depuis le 2026-12-26 : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
+
+- **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs (sync incrémentale, sitemap, pagination API), extraction et OCR, moteurs IA, sécurité, modèle de données, API, configuration.
+- **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA (versions de règles, simulation comparée), design system et transitions UI, état & données.
+- **[`docs/COLLECTE_TRAITEMENT.md`](./docs/COLLECTE_TRAITEMENT.md)** — synthèse à jour des phases 1-2 (fermées au Lot 4) : connecteurs, requêtes avancées versionnées, Google Alerts en RSS, extraction PDF/DOCX/XLSX/PPTX/HTML/TXT et OCR.
 - **[`docs/CORPUS_QUALIFIE_CLASSIFICATION.md`](./docs/CORPUS_QUALIFIE_CLASSIFICATION.md)** — parcours du corpus qualifié, filtres paginés et endpoints de classification.
 - **[`docs/COMPRENDRE_LES_INDICATEURS_IA.md`](./docs/COMPRENDRE_LES_INDICATEURS_IA.md)** — signification réelle de `pertinence`, `confiance`, `sentiment` et `hypothesis_impact` : ce sont des estimations du LLM, pas des mesures métier. Explique aussi l'anomalie `hypothesis_id = null` et la différence avec le prototype `PFE_Veille_IA`.
 - **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
-- **[`docs/PLAN_AMELIORATION_VEILLEAI.md`](./docs/PLAN_AMELIORATION_VEILLEAI.md)** — plan d'exécution vivant : décisions, phases S0 → P13, cases à cocher = source de vérité de l'avancement, journal de session et risques suivis.
+- **[`docs/ROADMAP_GLOBALE_VEILLEAI.md`](./docs/ROADMAP_GLOBALE_VEILLEAI.md)** — roadmap globale et planification ; l'avancement réel reste suivi dans [`docs/ETAT_AVANCEMENT_VEILLEAI.md`](./docs/ETAT_AVANCEMENT_VEILLEAI.md).
 
 ---
 

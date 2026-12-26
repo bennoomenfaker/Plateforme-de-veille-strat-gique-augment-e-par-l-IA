@@ -1,0 +1,35 @@
+# Documentation VeilleAI
+
+Documentation nettoyée le 2026-12-26 (commit docs suivant `ef9c107`) : le dossier ne
+contient plus que les documents de référence maintenus. Les anciens rapports d'audit,
+passations et prompts datés (décembre 2026) ont été supprimés ; ils restent consultables
+dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoyage.
+
+## Lire dans l'ordre
+
+1. [`../README.md`](../README.md) — vue globale : objectif, fonctionnalités, architecture, démarrage.
+2. [`COLLECTE_TRAITEMENT.md`](./COLLECTE_TRAITEMENT.md) — collecte (RSS/Web/PDF/API, sync incrémentale, sitemap, requêtes avancées versionnées, simulation) et extraction documentaire (PDF/DOCX/XLSX/PPTX/HTML/TXT, OCR), phases 1-2 fermées au Lot 4.
+3. [`../backend/README.md`](../backend/README.md) — API NestJS : modules, pipeline, connecteurs, IA, sécurité, modèle de données.
+4. [`../frontend/README.md`](../frontend/README.md) — SPA React : routes, authentification client, composants IA, design system.
+5. [`../MODIFICATIONS_VEILLEAI.md`](../MODIFICATIONS_VEILLEAI.md) — journal daté des modifications (dont les Lots 1 à 4, 2026-12-26).
+
+## Références métier et architecture
+
+| Document | Contenu |
+|---|---|
+| [`ETAT_AVANCEMENT_VEILLEAI.md`](./ETAT_AVANCEMENT_VEILLEAI.md) | État d'avancement détaillé (source de vérité historique des statuts). |
+| [`DECISIONS_ARCHITECTURE_VEILLEAI.md`](./DECISIONS_ARCHITECTURE_VEILLEAI.md) | Décisions d'architecture (ADR). |
+| [`ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md) | Architecture fonctionnelle et technique cible. |
+| [`FONCTIONNEL_VEILLEAI.md`](./FONCTIONNEL_VEILLEAI.md) | Documentation fonctionnelle (état réel, datée 2026-12-05, mise à jour Lot 3 du 2026-12-15). |
+| [`ROADMAP_GLOBALE_VEILLEAI.md`](./ROADMAP_GLOBALE_VEILLEAI.md) | Roadmap globale et planification. |
+| [`METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md) | Cadre méthodologique d'analyse de l'information. |
+| [`CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md`](./CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md) | Convention d'étiquetage et d'évaluation (« le LLM propose, le backend vérifie, l'analyste valide »). |
+| [`COMPRENDRE_LES_INDICATEURS_IA.md`](./COMPRENDRE_LES_INDICATEURS_IA.md) | Signification réelle des scores LLM (pertinence, confiance, sentiment, impact). |
+| [`CORPUS_QUALIFIE_CLASSIFICATION.md`](./CORPUS_QUALIFIE_CLASSIFICATION.md) | Corpus qualifié : parcours analyste et API de classification. |
+| [`VALIDATION_HUMAINE_REVIEW.md`](./VALIDATION_HUMAINE_REVIEW.md) | Validation humaine des documents `REVIEW` (modèle append-only). |
+| [`API_CRAAP_V1.md`](./API_CRAAP_V1.md) | API d'évaluation CRAAP V1 (référencée par `frontend/src/services/craapService.ts`). |
+| [`INTEGRATION_MINIO.md`](./INTEGRATION_MINIO.md) | Stockage centralisé MinIO des documents. |
+| [`INTEGRATION_PLAYWRIGHT.md`](./INTEGRATION_PLAYWRIGHT.md) | Collecte des sites rendus en JavaScript (référencée par `backend/src/common/browser-safety.ts`). |
+
+Les trois fiches projet `.txt` de ce dossier (cadrage PFE) sont conservées hors périmètre
+Markdown.

@@ -2,6 +2,15 @@
 
 Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploiement) afin de garder un historique lisible dans le dépôt.
 
+## 2026-12-26 — Lots 1 à 4 (phases 1-2 fermées) + nettoyage de la documentation
+
+- **Lot 1 — requêtes avancées versionnées** (`c5ccc5e`) : opérateurs de site scopés dans l'AST, versioning des règles de filtrage, comparaison de simulations.
+- **Lot 2 — fiabilisation des connecteurs** (`58896f8`) : synchronisation incrémentale ETag/Last-Modified avec court-circuit `304` (RSS/Web), pagination API PAGE/OFFSET/CURSOR avec reprise, découverte sitemap Web, état `sync_state` par source dans `CollectionPlanSource.metadata` et `CollectionJob.logs.sources`. 828 tests backend verts à l'époque.
+- **Lot 3 — intégration frontend collecte** (`c5037f4`) : panneau de simulation (versions, comparaison avant/après, explications `KEEP`/`REVIEW`/`REJECT`) dans la page plan, bouton de relance des jobs `FAILED`.
+- **Lot 4 — extraction et OCR, fermeture phases 1-2** (`ef9c107`) : extraction XLSX/PPTX/HTML en plus de PDF/DOCX/TXT, OCR réel des PDF scannés (`pdftoppm` + `tesseract`, repli propre sans les binaires), upload étendu (`.xlsx`, `.pptx`, `.html`, `.htm`) et transitions UI/UX des onglets. Backend : build OK, 54 tests ciblés verts, suite complète 867 tests verts (168 ignorés faute de DB/MinIO) ; frontend `tsc --noEmit` et build OK. Production : installer `tesseract-ocr` et `poppler-utils` pour activer l'OCR.
+- **Google Alerts** : aucune API officielle ; l'alerte en mode « Flux RSS » est ajoutée comme source RSS (catalogue vérifié `external-sources.service.ts`).
+- **Nettoyage documentaire (cette entrée)** : 108 fichiers `.md` ramenés à ~17 documents maintenus. Nouveaux fichiers `docs/README.md` (index) et `docs/COLLECTE_TRAITEMENT.md` (fusion de l'évolution filtrage 2026-12-25 et du guide d'extraction PDF). Supprimés : rapports/audits datés, passations et prompts d'agents IA, plans/propositions supersédés, séries P0/P3/T-5 closes, `docs/review/` (patches) et `docs/audit_e2e_captures/` (captures) — tous récupérables via l'historique Git. `docs/ETAT_AVANCEMENT_VEILLEAI.md` inchangé. README racine, backend et frontend mis à jour avec les Lots 1-4.
+
 ## 2026-12-04 — P3.3 : plan technique et 9 tests (documentation seule, puis révisé)
 
 - **Périmètre** : P3.3 **planifiée, non autorisée, non implémentée**. Aucun code, aucune migration, aucune écriture en base, aucun changement de schéma, aucun commit/push.
