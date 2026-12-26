@@ -820,6 +820,9 @@ export const insightService = {
   // Lot 6 : cadres méthodologiques PESTEL/Porter/SWOT/… (lecture seule)
   getMethodFrameworks: (projectId: string) =>
     api.get(`/insight-engine/methods/${projectId}/frameworks`),
+  // Lot 7 : graphe de preuves déterministe (lecture seule)
+  getEvidenceGraph: (projectId: string, limit = 12) =>
+    api.get(`/insight-engine/evidence-graph/${projectId}`, { params: { limit } }),
   answerWatchQuestion: (
     projectId: string,
     data: {

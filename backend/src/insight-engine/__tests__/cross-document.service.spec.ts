@@ -201,3 +201,99 @@ describe('explainDivergences — Lot 3 (analyse temporelle et explication des co
     expect(out.join(' ')).toMatch(/Dates manquantes/);
   });
 });
+
+describe('getEvidenceGraph — Lot 7 (graphe des preuves déterministe)', () => {
+  it('construit documents, sources, hypothèses, corroborations, contradictions et origines communes', async () => {
+    const ev = (over: any) => ({
+      claim: 'claim',
+      quote: 'q',
+      polarity: 'SUPPORT',
+      reliability_grade: 'B',
+      relevance: 0.9,
+      source_url: null,
+      independence_key: 'a.example',
+      quote_hash: 'qh1',
+      verified: true,
+      created_at: new Date('2026-01-01'),
+      ...over,
+    });
+    const prisma: any = {
+      project: {
+        findUnique: jest.fn().mockResolvedValue({
+          objectives: [
+            {
+              axes: [
+                {
+                  name: 'Concurrence',
+                  hypotheses: [{ id: 'h1', content: 'Entrants low-cost' }],
+                },
+              ],
+            },
+          ],
+        }),
+      },
+      evidence: {
+        findMany: jest.fn().mockResolvedValue([
+          ev({ id: 'e1', enriched_item_id: 'en1', hypothesis_id: 'h1' }),
+          ev({
+            id: 'e2',
+            enriched_item_id: 'en2',
+            hypothesis_id: 'h1',
+            independence_key: 'b.example',
+            quote_hash: 'qh2',
+          }),
+          ev({
+            id: 'e3',
+            enriched_item_id: 'en3',
+            hypothesis_id: 'h1',
+            polarity: 'CONTRADICT',
+            independence_key: 'c.example',
+            quote_hash: 'qh3',
+          }),
+          ev({
+            id: 'e4',
+            enriched_item_id: 'en4',
+            hypothesis_id: 'h1',
+            independence_key: 'd.example',
+            quote_hash: 'qh1',
+          }),
+        ]),
+      },
+      enrichedItem: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'en1', processed_item_id: 'pr1' },
+          { id: 'en2', processed_item_id: 'pr2' },
+          { id: 'en3', processed_item_id: 'pr3' },
+          { id: 'en4', processed_item_id: 'pr4' },
+        ]),
+      },
+      processedItem: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'pr1', title: 'Doc 1', source_name: 'Source A', published_at: new Date('2026-01-01') },
+          { id: 'pr2', title: 'Doc 2', source_name: 'Source B', published_at: new Date('2026-01-02') },
+          { id: 'pr3', title: 'Doc 3', source_name: 'Source C', published_at: new Date('2026-01-03') },
+          { id: 'pr4', title: 'Doc 4', source_name: 'Source D', published_at: new Date('2026-01-04') },
+        ]),
+      },
+    };
+    const service = new CrossDocumentService(
+      prisma,
+      { detectTrends: jest.fn() } as any,
+      { getStoredSignals: jest.fn() } as any,
+    );
+
+    const graph: any = await service.getEvidenceGraph('p1');
+    const types = graph.nodes.map((n: any) => n.type);
+    expect(types).toContain('hypothesis');
+    expect(types).toContain('document');
+    expect(types).toContain('source');
+    expect(types).toContain('evidence');
+    const edgeTypes = graph.edges.map((e: any) => e.type);
+    expect(edgeTypes).toContain('corroborates');
+    expect(edgeTypes).toContain('contradicts');
+    expect(edgeTypes).toContain('common_origin');
+    expect(graph.summary.common_origins_count).toBeGreaterThanOrEqual(1);
+    expect(graph.summary.contradictions_count).toBeGreaterThanOrEqual(1);
+    expect(graph.methodological_note).toMatch(/Aucun lien n’est inventé/);
+  });
+});

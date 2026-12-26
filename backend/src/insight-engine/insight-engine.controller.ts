@@ -163,6 +163,20 @@ export class InsightEngineController {
     return this.crossDocument.analyzeProject(projectId);
   }
 
+  /** Lot 7 : graphe déterministe des preuves (documents, sources, hypothèses). */
+  @Get('evidence-graph/:projectId')
+  async getEvidenceGraph(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('limit') limit?: string,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.crossDocument.getEvidenceGraph(
+      projectId,
+      limit ? parseInt(limit, 10) : undefined,
+    );
+  }
+
   /** Réponse sourcée et déterministe à une question de veille stratégique. */
   @Post('questions/:projectId/answer')
   async answerWatchQuestion(

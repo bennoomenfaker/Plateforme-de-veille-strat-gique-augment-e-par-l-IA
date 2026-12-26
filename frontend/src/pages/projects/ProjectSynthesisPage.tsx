@@ -48,7 +48,7 @@ export default function ProjectSynthesisPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<
-    'questions' | 'hypotheses' | 'methods' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
+    'questions' | 'hypotheses' | 'graph' | 'methods' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
   >('questions');
   const [questionText, setQuestionText] = useState('');
   const [selectedHypothesisId, setSelectedHypothesisId] = useState('');
@@ -89,6 +89,13 @@ export default function ProjectSynthesisPage() {
     queryKey: ['method-frameworks', projectId],
     queryFn: () => insightService.getMethodFrameworks(projectId!).then((r) => r.data),
     enabled: !!projectId && tab === 'methods',
+  });
+
+  // Lot 7 : graphe de preuves déterministe (lecture seule, preuves vérifiées).
+  const { data: evidenceGraph, isLoading: graphLoading } = useQuery({
+    queryKey: ['evidence-graph', projectId],
+    queryFn: () => insightService.getEvidenceGraph(projectId!).then((r) => r.data),
+    enabled: !!projectId && tab === 'graph',
   });
 
   const { data: history = [] } = useQuery({
@@ -247,6 +254,7 @@ export default function ProjectSynthesisPage() {
           {[
             ['questions', 'Questions de veille'],
             ['hypotheses', `Hypothèses (${hypotheses.length})`],
+            ['graph', 'Graphe de preuves'],
             ['methods', 'Méthodes'],
             ['convergences', `Convergences (${crossDoc?.summary?.convergences_count ?? 0})`],
             ['contradictions', `Contradictions (${crossDoc?.summary?.contradictions_count ?? 0})`],
@@ -318,6 +326,110 @@ export default function ProjectSynthesisPage() {
         )}
 
         {/* Tab Lot 4: Hypothèses + QCV (étape E) */}
+        {/* Tab Lot 7: Graphe de preuves déterministe (lecture seule) */}
+        {tab === 'graph' && (
+          <div className="space-y-4">
+            <div className="p-5" style={cardStyle}>
+              <h2 className="text-sm font-bold text-white">Graphe de preuves</h2>
+              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+                Construit uniquement à partir des preuves vérifiées persistées : documents, sources,
+                preuves et hypothèses, avec corroborations, contradictions et origines communes.
+                Aucun lien n’est inventé.
+              </p>
+              {evidenceGraph?.methodological_note && (
+                <p className="text-[11px] mt-2" style={{ color: '#93c5fd' }}>{evidenceGraph.methodological_note}</p>
+              )}
+              {evidenceGraph?.summary && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+                  {[
+                    [`Preuves dans le graphe`, `${evidenceGraph.summary.evidence_in_graph} / ${evidenceGraph.summary.verified_evidence_total}`],
+                    ['Documents', evidenceGraph.summary.documents_count],
+                    ['Sources indépendantes', evidenceGraph.summary.sources_count],
+                    ['Hypothèses concernées', evidenceGraph.summary.hypotheses_count],
+                    ['Corroborations', evidenceGraph.summary.corroborations_count],
+                    ['Contradictions', evidenceGraph.summary.contradictions_count],
+                    ['Origines communes', evidenceGraph.summary.common_origins_count],
+                    ['Limite / hypothèse', evidenceGraph.summary.per_hypothesis_limit],
+                  ].map(([label, value]: any) => (
+                    <div key={label} className="p-3 rounded-xl" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                      <p className="text-[10px]" style={{ color: '#6b7280' }}>{label}</p>
+                      <p className="text-sm font-bold mt-0.5" style={{ color: '#e5e7eb' }}>{value}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {evidenceGraph?.summary?.truncated && (
+                <p className="text-[11px] mt-2 italic" style={{ color: '#fbbf24' }}>
+                  Affichage tronqué : seules les preuves récentes par hypothèse sont incluses dans le graphe.
+                </p>
+              )}
+            </div>
+            {graphLoading ? (
+              <p className="text-xs" style={{ color: '#6b7280' }}>Chargement du graphe de preuves…</p>
+            ) : !(evidenceGraph?.nodes?.length) ? (
+              <div className="p-5" style={cardStyle}>
+                <p className="text-xs italic" style={{ color: '#6b7280' }}>
+                  Aucune preuve vérifiée pour ce projet : le graphe est vide.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="p-5 space-y-4" style={cardStyle}>
+                  <h3 className="text-sm font-bold text-white">Preuves par hypothèse</h3>
+                  {(evidenceGraph.nodes ?? []).filter((n: any) => n.type === 'hypothesis').map((hyp: any) => (
+                    <div key={hyp.id} className="p-3 rounded-xl space-y-2" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="text-[11px] font-bold text-white">{hyp.label}{hyp.axis_name ? ` · ${hyp.axis_name}` : ''}</p>
+                        <button
+                          type="button"
+                          className="text-[10px] font-semibold"
+                          style={{ color: '#93c5fd' }}
+                          onClick={() => { setSelectedHypForDetail(hyp.hypothesis_id ?? ''); setTab('hypotheses'); }}
+                        >
+                          Voir le détail QCV →
+                        </button>
+                      </div>
+                      {(evidenceGraph.nodes ?? []).filter((n: any) => n.type === 'evidence' && n.hypothesis_id === hyp.hypothesis_id).map((ev: any) => (
+                        <p key={ev.id} className="text-[11px]" style={{ color: '#d1d5db' }}>
+                          <strong style={{ color: ev.polarity === 'CONTRADICT' ? '#f87171' : '#34d399' }}>{ev.polarity ?? ''}</strong>{' '}
+                          {ev.label} · fiabilité {ev.reliability_grade ?? 'UNKNOWN'}
+                          {ev.published_at ? ` · ${new Date(ev.published_at).toLocaleDateString('fr-FR')}` : ' · date inconnue'}
+                          {ev.independence_key ? ` · source : ${ev.independence_key}` : ''}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="p-5 space-y-2" style={cardStyle}>
+                  <h3 className="text-sm font-bold text-white">Relations entre preuves</h3>
+                  {(() => {
+                    const byId = new Map<string, any>((evidenceGraph.nodes ?? []).map((n: any) => [n.id, n]));
+                    const rels = (evidenceGraph.edges ?? []).filter((e: any) => ['corroborates', 'contradicts', 'common_origin'].includes(e.type));
+                    if (!rels.length) return <p className="text-[11px] italic" style={{ color: '#6b7280' }}>Aucune corroboration, contradiction ou origine commune détectée.</p>;
+                    return rels.map((e: any) => (
+                      <p key={e.id} className="text-[11px]" style={{ color: '#d1d5db' }}>
+                        <strong style={{ color: e.type === 'contradicts' ? '#f87171' : e.type === 'common_origin' ? '#fbbf24' : '#34d399' }}>{e.label}</strong> :{' '}
+                        {(byId.get(e.source)?.label ?? e.source)} ↔ {(byId.get(e.target)?.label ?? e.target)}
+                      </p>
+                    ));
+                  })()}
+                </div>
+                <div className="p-5 space-y-1.5" style={cardStyle}>
+                  <h3 className="text-sm font-bold text-white">Chronologie des documents</h3>
+                  {(evidenceGraph.nodes ?? [])
+                    .filter((n: any) => n.type === 'document')
+                    .sort((a: any, b: any) => String(a.published_at ?? '').localeCompare(String(b.published_at ?? '')))
+                    .map((d: any) => (
+                      <p key={d.id} className="text-[11px]" style={{ color: '#d1d5db' }}>
+                        {d.published_at ? new Date(d.published_at).toLocaleDateString('fr-FR') : 'Date inconnue'} · {d.label}
+                      </p>
+                    ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {tab === 'hypotheses' && (
           <div className="space-y-4">
             <div className="p-5" style={cardStyle}>

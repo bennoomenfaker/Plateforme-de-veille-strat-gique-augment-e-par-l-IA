@@ -660,4 +660,248 @@ export class CrossDocumentService {
         'Analyse déterministe calculée à partir des preuves vérifiées et des évaluations QCV. Aucun signal fort n’est déclaré sans corroboration multisources indépendantes. Les opportunités et menaces restent séparées des risques P×I.',
     };
   }
+
+  /**
+   * Lot 7 (brief §10.C) : graphe des preuves en lecture seule.
+   *
+   * Nœuds : documents, preuves vérifiées, sources indépendantes, hypothèses.
+   * Arêtes déterministes : preuve→document, preuve→source,
+   * preuve→hypothèse, corroboration (même hypothèse + même polarité,
+   * sources indépendantes distinctes), contradiction (même hypothèse,
+   * polarités opposées), origine commune (même `quote_hash`).
+   * Aucun nœud ni lien inventé ; limite explicite par hypothèse pour la
+   * lisibilité (les compteurs complets restent dans l'analyse croisée).
+   */
+  async getEvidenceGraph(projectId: string, perHypothesisLimit = 12) {
+    const limit = Math.min(
+      50,
+      Math.max(1, Number.isFinite(perHypothesisLimit) ? Math.trunc(perHypothesisLimit) : 12),
+    );
+    const [project, evidences] = await Promise.all([
+      this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: {
+          objectives: {
+            select: {
+              axes: {
+                select: {
+                  name: true,
+                  hypotheses: { select: { id: true, content: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.evidence.findMany({
+        where: { project_id: projectId, verified: true },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+
+    const hypMeta = new Map<string, { content: string; axisName: string }>();
+    for (const obj of project?.objectives ?? []) {
+      for (const axe of obj.axes ?? []) {
+        for (const hyp of axe.hypotheses ?? []) {
+          hypMeta.set(hyp.id, { content: hyp.content, axisName: axe.name });
+        }
+      }
+    }
+
+    // Documents via EnrichedItem → ProcessedItem (même résolution que le croisement).
+    const enrichedIds = [...new Set(evidences.map((e) => e.enriched_item_id))];
+    const enrichedDocs = enrichedIds.length
+      ? await this.prisma.enrichedItem.findMany({
+          where: { project_id: projectId, id: { in: enrichedIds } },
+          select: { id: true, processed_item_id: true },
+        })
+      : [];
+    const procIdByEnriched = new Map(enrichedDocs.map((d) => [d.id, d.processed_item_id]));
+    const procIds = [...new Set(enrichedDocs.map((d) => d.processed_item_id))];
+    const processedDocs = procIds.length
+      ? await this.prisma.processedItem.findMany({
+          where: { project_id: projectId, id: { in: procIds } },
+          select: { id: true, title: true, source_name: true, published_at: true },
+        })
+      : [];
+    const procById = new Map(processedDocs.map((p) => [p.id, p]));
+
+    // Limite par hypothèse (les plus récentes conservées, tri chronologique ensuite).
+    const byHyp = new Map<string, any[]>();
+    for (const ev of evidences) {
+      const arr = byHyp.get(ev.hypothesis_id) ?? [];
+      arr.push(ev);
+      byHyp.set(ev.hypothesis_id, arr);
+    }
+    const kept: any[] = [];
+    for (const rows of byHyp.values()) {
+      kept.push(...rows.slice(-limit));
+    }
+
+    type GNode = {
+      id: string;
+      type: 'document' | 'evidence' | 'source' | 'hypothesis';
+      label: string;
+      hypothesis_id?: string;
+      polarity?: string;
+      reliability_grade?: string;
+      independence_key?: string;
+      published_at?: string | null;
+      axis_name?: string;
+    };
+    type GEdge = {
+      id: string;
+      source: string;
+      target: string;
+      type: 'from_document' | 'from_source' | 'supports_hypothesis' | 'corroborates' | 'contradicts' | 'common_origin';
+      label: string;
+    };
+    const nodes = new Map<string, GNode>();
+    const edges: GEdge[] = [];
+    const addNode = (n: GNode) => {
+      if (!nodes.has(n.id)) nodes.set(n.id, n);
+    };
+    const addEdge = (e: GEdge) => {
+      if (!edges.some((x) => x.id === e.id)) edges.push(e);
+    };
+
+    for (const hypId of new Set(kept.map((e) => e.hypothesis_id))) {
+      const meta = hypMeta.get(hypId);
+      addNode({
+        id: `hypothesis:${hypId}`,
+        type: 'hypothesis',
+        label: meta?.content ?? hypId,
+        hypothesis_id: hypId,
+        axis_name: meta?.axisName,
+      });
+    }
+
+    for (const ev of kept) {
+      const procId = procIdByEnriched.get(ev.enriched_item_id);
+      const doc = procId ? procById.get(procId) : undefined;
+      const indepKey = deriveIndependenceKey({
+        independence_key: ev.independence_key,
+        source_url: ev.source_url,
+        source_name: doc?.source_name ?? null,
+      });
+      const evNodeId = `evidence:${ev.id}`;
+      addNode({
+        id: evNodeId,
+        type: 'evidence',
+        label: ev.claim,
+        hypothesis_id: ev.hypothesis_id,
+        polarity: ev.polarity,
+        reliability_grade: ev.reliability_grade || 'UNKNOWN',
+        independence_key: indepKey,
+        published_at: doc?.published_at ? doc.published_at.toISOString() : null,
+      });
+      addNode({
+        id: `source:${indepKey}`,
+        type: 'source',
+        label: doc?.source_name || indepKey,
+        independence_key: indepKey,
+      });
+      addEdge({
+        id: `e-${evNodeId}-source`,
+        source: `source:${indepKey}`,
+        target: evNodeId,
+        type: 'from_source',
+        label: 'source de la preuve',
+      });
+      if (doc) {
+        addNode({
+          id: `document:${doc.id}`,
+          type: 'document',
+          label: doc.title || doc.id,
+          published_at: doc.published_at ? doc.published_at.toISOString() : null,
+        });
+        addEdge({
+          id: `e-${evNodeId}-doc`,
+          source: `document:${doc.id}`,
+          target: evNodeId,
+          type: 'from_document',
+          label: 'document d’origine',
+        });
+      }
+      addEdge({
+        id: `e-${evNodeId}-hyp`,
+        source: evNodeId,
+        target: `hypothesis:${ev.hypothesis_id}`,
+        type: 'supports_hypothesis',
+        label: ev.polarity === 'CONTRADICT' ? 'contredit l’hypothèse' : 'concerne l’hypothèse',
+      });
+    }
+
+    // Corroborations, contradictions, origines communes (paires déterministes).
+    const sorted = [...kept].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const a = sorted[i];
+        const b = sorted[j];
+        if (a.hypothesis_id !== b.hypothesis_id) continue;
+        const aKey = deriveIndependenceKey({
+          independence_key: a.independence_key,
+          source_url: a.source_url,
+          source_name: procById.get(procIdByEnriched.get(a.enriched_item_id) ?? '')?.source_name ?? null,
+        });
+        const bKey = deriveIndependenceKey({
+          independence_key: b.independence_key,
+          source_url: b.source_url,
+          source_name: procById.get(procIdByEnriched.get(b.enriched_item_id) ?? '')?.source_name ?? null,
+        });
+        if (a.quote_hash && a.quote_hash === b.quote_hash) {
+          addEdge({
+            id: `common-origin:${a.id}__${b.id}`,
+            source: `evidence:${a.id}`,
+            target: `evidence:${b.id}`,
+            type: 'common_origin',
+            label: 'citation identique (origine commune possible)',
+          });
+          continue;
+        }
+        if (aKey === bKey) continue;
+        const opposite =
+          (a.polarity === 'SUPPORT' && b.polarity === 'CONTRADICT') ||
+          (a.polarity === 'CONTRADICT' && b.polarity === 'SUPPORT');
+        if (opposite) {
+          addEdge({
+            id: `contradicts:${a.id}__${b.id}`,
+            source: `evidence:${a.id}`,
+            target: `evidence:${b.id}`,
+            type: 'contradicts',
+            label: 'contradiction entre sources indépendantes',
+          });
+        } else if (a.polarity === b.polarity && a.polarity !== 'NEUTRAL') {
+          addEdge({
+            id: `corroborates:${a.id}__${b.id}`,
+            source: `evidence:${a.id}`,
+            target: `evidence:${b.id}`,
+            type: 'corroborates',
+            label: 'corroboration indépendante',
+          });
+        }
+      }
+    }
+
+    return {
+      project_id: projectId,
+      generated_at: new Date().toISOString(),
+      nodes: [...nodes.values()],
+      edges,
+      summary: {
+        verified_evidence_total: evidences.length,
+        evidence_in_graph: kept.length,
+        per_hypothesis_limit: limit,
+        truncated: kept.length < evidences.length,
+        documents_count: [...nodes.values()].filter((n) => n.type === 'document').length,
+        sources_count: [...nodes.values()].filter((n) => n.type === 'source').length,
+        hypotheses_count: [...nodes.values()].filter((n) => n.type === 'hypothesis').length,
+        corroborations_count: edges.filter((e) => e.type === 'corroborates').length,
+        contradictions_count: edges.filter((e) => e.type === 'contradicts').length,
+        common_origins_count: edges.filter((e) => e.type === 'common_origin').length,
+      },
+      methodological_note:
+        'Graphe déterministe construit uniquement à partir des preuves vérifiées persistées. Corroboration = même hypothèse, même polarité, sources indépendantes distinctes. Origine commune = citation identique (même quote_hash). Aucun lien n’est inventé.',
+    };
+  }
 }
