@@ -110,11 +110,21 @@ export class DecisionService {
       const unique = [...new Set(refs.evidence_ids.filter(Boolean))];
       const found = await this.prisma.evidence.findMany({
         where: { project_id: projectId, id: { in: unique } },
-        select: { id: true },
+        select: { id: true, verified: true },
       });
       if (found.length !== unique.length) {
         throw new BadRequestException(
           'Une ou plusieurs preuves référencées n’appartiennent pas à ce projet.',
+        );
+      }
+      // Lot 2 (phase analyse) : une preuve non vérifiée (citation non
+      // retrouvée mot pour mot dans le document) ne peut soutenir ni un
+      // risque ni une recommandation. Même règle que le corpus du
+      // CrossDocumentService, qui ne lit que les preuves vérifiées.
+      const unverified = found.filter((row) => !row.verified);
+      if (unverified.length > 0) {
+        throw new BadRequestException(
+          'Une ou plusieurs preuves référencées ne sont pas vérifiées : une citation non vérifiée ne peut pas soutenir une conclusion stratégique.',
         );
       }
     }

@@ -126,4 +126,55 @@ describe('DecisionService — règles métier et isolation projet', () => {
       NotFoundException,
     );
   });
+
+  // Lot 2 (phase analyse) — une preuve non vérifiée ne soutient aucune
+  // conclusion stratégique : ni risque, ni recommandation.
+  it('refuse un risque lié à une preuve non vérifiée', async () => {
+    prisma.evidence.findMany.mockResolvedValueOnce([
+      { id: 'ev-unverified', verified: false },
+    ]);
+
+    await expect(
+      service.createRisk(PROJECT_A, USER_1, {
+        title: 'Risque sur preuve non vérifiée',
+        description: 'Citation inventée par le LLM',
+        probability: 3,
+        probability_justification: 'Justification valable',
+        impact: 3,
+        impact_justification: 'Justification valable',
+        evidence_ids: ['ev-unverified'],
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('refuse une recommandation liée à une preuve non vérifiée', async () => {
+    prisma.evidence.findMany.mockResolvedValueOnce([
+      { id: 'ev-unverified', verified: false },
+    ]);
+
+    await expect(
+      service.createRecommendation(PROJECT_A, USER_1, {
+        title: 'Recommandation sans preuve valide',
+        strategic_finding: 'Constat non étayé',
+        proposed_action: 'Action proposée',
+        evidence_ids: ['ev-unverified'],
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('accepte une recommandation liée à une preuve vérifiée du projet', async () => {
+    prisma.evidence.findMany.mockResolvedValueOnce([
+      { id: 'ev-verified', verified: true },
+    ]);
+
+    const created = await service.createRecommendation(PROJECT_A, USER_1, {
+      title: 'Recommandation étayée',
+      strategic_finding: 'Constat vérifié',
+      proposed_action: 'Action proposée',
+      evidence_ids: ['ev-verified'],
+    });
+
+    expect(created.id).toBe('rec-1');
+    expect(created.evidence_ids).toEqual(['ev-verified']);
+  });
 });
