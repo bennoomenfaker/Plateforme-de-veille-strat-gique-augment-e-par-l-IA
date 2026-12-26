@@ -177,4 +177,67 @@ describe('DecisionService — règles métier et isolation projet', () => {
     expect(created.id).toBe('rec-1');
     expect(created.evidence_ids).toEqual(['ev-verified']);
   });
+
+  // Lot 5 (étape G) : opportunités et menaces séparées des risques P×I,
+  // classification identifiée (VALIDATED) vs hypothèse (PROPOSED).
+  it('expose menaces séparées et directions stratégiques sans les convertir en criticité', async () => {
+    const opp = {
+      id: 'opp-1',
+      title: 'Nouveau segment',
+      description: 'Opportunité',
+      status: 'VALIDATED',
+      origin: 'LLM_VALIDATED_TWO_STAGE',
+      evidence_count: 2,
+      metadata: null,
+      hypothesisEvaluationLinks: [
+        { hypothesis_evaluation_id: 'he1', evaluation: { hypothesis_id: 'h1' } },
+      ],
+      created_at: new Date(),
+    };
+    const threatHyp = {
+      id: 'thr-1',
+      title: 'Pression concurrentielle',
+      description: 'Même évolution, lecture menace',
+      status: 'PROPOSED',
+      origin: 'LLM_VALIDATED_TWO_STAGE',
+      evidence_count: 1,
+      metadata: null,
+      hypothesisEvaluationLinks: [
+        { hypothesis_evaluation_id: 'he1', evaluation: { hypothesis_id: 'h1' } },
+      ],
+      created_at: new Date(),
+    };
+    prisma.insight.findMany
+      .mockResolvedValueOnce([opp])
+      .mockResolvedValueOnce([threatHyp]);
+    prisma.risk.findMany.mockResolvedValueOnce([
+      {
+        id: 'r1',
+        probability: 2,
+        impact: 3,
+        criticality: 6,
+        level: 'MODERATE',
+        validation_status: 'PROPOSED',
+        title: 'Risque distinct',
+        time_horizon: null,
+        proposed_owner: null,
+      },
+    ]);
+
+    const matrix: any = await service.getRiskMatrix(PROJECT_A);
+
+    expect(matrix.summary.opportunities_count).toBe(1);
+    expect(matrix.summary.threats_count).toBe(1);
+    expect(matrix.threats_separate).toHaveLength(1);
+    expect(matrix.strategic_directions.opportunities.identified).toBe(1);
+    expect(matrix.strategic_directions.opportunities.hypothesis).toBe(0);
+    expect(matrix.strategic_directions.threats.hypothesis).toBe(1);
+    expect(matrix.strategic_directions.threats.items[0].hypothesis_ids).toEqual(['h1']);
+    // La même hypothèse h1 porte une opportunité identifiée ET une menace
+    // hypothèse : les deux lectures coexistent, jamais fusionnées.
+    expect(matrix.strategic_directions.note).toMatch(/jamais fusionnées/);
+    // Aucune criticité n'est fabriquée pour opportunités/menaces.
+    expect(matrix.strategic_directions.opportunities.items[0].criticality).toBeUndefined();
+    expect(matrix.strategic_directions.threats.items[0].criticality).toBeUndefined();
+  });
 });

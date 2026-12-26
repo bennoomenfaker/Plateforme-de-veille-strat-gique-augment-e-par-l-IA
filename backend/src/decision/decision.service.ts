@@ -549,7 +549,7 @@ export class DecisionService {
 
   /** Agrégation complète pour la matrice interactive 5×5. */
   async getRiskMatrix(projectId: string) {
-    const [thresholds, risks, opportunities] = await Promise.all([
+    const [thresholds, risks, opportunities, threats] = await Promise.all([
       this.getProjectThresholds(projectId),
       this.prisma.risk.findMany({
         where: { project_id: projectId },
@@ -567,7 +567,42 @@ export class DecisionService {
           title: true,
           description: true,
           status: true,
+          origin: true,
           evidence_count: true,
+          metadata: true,
+          hypothesisEvaluationLinks: {
+            select: {
+              hypothesis_evaluation_id: true,
+              evaluation: { select: { hypothesis_id: true } },
+            },
+          },
+          created_at: true,
+        },
+      }),
+      // Lot 5 (étape G du brief analyse) : les menaces sont exposées
+      // séparément des risques P×I, comme les opportunités. Une menace
+      // identifiée (insight) n'est jamais une criticité de risque.
+      this.prisma.insight.findMany({
+        where: {
+          project_id: projectId,
+          type: 'STRATEGIC',
+          category: 'THREAT',
+        },
+        orderBy: { created_at: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          status: true,
+          origin: true,
+          evidence_count: true,
+          metadata: true,
+          hypothesisEvaluationLinks: {
+            select: {
+              hypothesis_evaluation_id: true,
+              evaluation: { select: { hypothesis_id: true } },
+            },
+          },
           created_at: true,
         },
       }),
@@ -628,6 +663,46 @@ export class DecisionService {
       REJECTED: risks.filter((r) => r.validation_status === 'REJECTED').length,
     };
 
+    // Lot 5 : classification déterministe identifiée vs hypothèse.
+    // VALIDATED (validation humaine) = identifiée ; PROPOSED = hypothèse
+    // en attente d'arbitrage ; REJECTED = écartée. Aucun acteur n'est
+    // inventé : seuls les liens hypothèse existants sont exposés.
+    const directionOf = (row: any) => {
+      const hypothesisIds = [
+        ...new Set<string>(
+          (row.hypothesisEvaluationLinks ?? [])
+            .map((l: any) => l?.evaluation?.hypothesis_id)
+            .filter(Boolean),
+        ),
+      ];
+      const level =
+        row.status === 'VALIDATED'
+          ? 'IDENTIFIED'
+          : row.status === 'REJECTED'
+            ? 'REJECTED'
+            : 'HYPOTHESIS';
+      return { ...row, direction_level: level, hypothesis_ids: hypothesisIds };
+    };
+    const oppDirections = opportunities.map(directionOf);
+    const threatDirections = threats.map(directionOf);
+    const countLevel = (rows: any[], level: string) =>
+      rows.filter((r) => r.direction_level === level).length;
+    const strategicDirections = {
+      opportunities: {
+        identified: countLevel(oppDirections, 'IDENTIFIED'),
+        hypothesis: countLevel(oppDirections, 'HYPOTHESIS'),
+        rejected: countLevel(oppDirections, 'REJECTED'),
+        items: oppDirections,
+      },
+      threats: {
+        identified: countLevel(threatDirections, 'IDENTIFIED'),
+        hypothesis: countLevel(threatDirections, 'HYPOTHESIS'),
+        rejected: countLevel(threatDirections, 'REJECTED'),
+        items: threatDirections,
+      },
+      note: 'Une même évolution peut figurer à la fois en opportunité et en menace selon les hypothèses concernées ; les deux lectures sont conservées séparément et jamais fusionnées en criticité.',
+    };
+
     return {
       project_id: projectId,
       thresholds,
@@ -640,9 +715,12 @@ export class DecisionService {
         by_level,
         by_status,
         opportunities_count: opportunities.length,
+        threats_count: threats.length,
       },
       cells,
       opportunities_separate: opportunities,
+      threats_separate: threats,
+      strategic_directions: strategicDirections,
     };
   }
 

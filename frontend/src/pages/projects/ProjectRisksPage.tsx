@@ -417,7 +417,36 @@ export default function ProjectRisksPage() {
                   <p className="text-xs font-bold" style={{ color: '#34d399' }}>{o.title}</p>
                   <p className="text-xs mt-1" style={{ color: '#d1d5db' }}>{o.description}</p>
                   <p className="text-[10px] mt-1.5" style={{ color: '#6b7280' }}>
-                    {o.evidence_count} preuve(s) · Statut : {o.status ?? 'PROPOSED'}
+                    {o.evidence_count} preuve(s) · Statut : {o.status ?? 'PROPOSED'} ·{' '}
+                    {o.status === 'VALIDATED' ? 'Opportunité identifiée' : o.status === 'REJECTED' ? 'Écartée' : 'Hypothèse d’opportunité'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Lot 5 (étape G) : Menaces (séparées des risques P×I) */}
+        <div className="p-6" style={cardStyle}>
+          <h2 className="text-sm font-bold text-white mb-1">
+            Menaces identifiées (traitées séparément des risques)
+          </h2>
+          <p className="text-xs mb-4" style={{ color: '#6b7280' }}>
+            Une même évolution peut présenter une opportunité et une menace simultanément selon les hypothèses
+            concernées. Les menaces ne reçoivent pas de criticité P×I : seuls les risques identifiés et
+            justifiés entrent dans la matrice ci-dessus.
+          </p>
+          {(matrix?.threats_separate ?? []).length === 0 ? (
+            <p className="text-xs" style={{ color: '#6b7280' }}>Aucune menace stratégique persistée pour ce projet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {matrix.threats_separate.map((t: any) => (
+                <div key={t.id} className="p-3 rounded-xl" style={{ background: '#0f1117', border: '1px solid rgba(248,113,113,0.25)' }}>
+                  <p className="text-xs font-bold" style={{ color: '#f87171' }}>{t.title}</p>
+                  <p className="text-xs mt-1" style={{ color: '#d1d5db' }}>{t.description}</p>
+                  <p className="text-[10px] mt-1.5" style={{ color: '#6b7280' }}>
+                    {t.evidence_count} preuve(s) · Statut : {t.status ?? 'PROPOSED'} ·{' '}
+                    {t.status === 'VALIDATED' ? 'Menace identifiée' : t.status === 'REJECTED' ? 'Écartée' : 'Hypothèse de menace'}
                   </p>
                 </div>
               ))}
