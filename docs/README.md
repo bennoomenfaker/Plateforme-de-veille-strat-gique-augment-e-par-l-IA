@@ -27,6 +27,7 @@ dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoya
 | [`COMPRENDRE_LES_INDICATEURS_IA.md`](./COMPRENDRE_LES_INDICATEURS_IA.md) | Signification réelle des scores LLM (pertinence, confiance, sentiment, impact). |
 | [`CORPUS_QUALIFIE_CLASSIFICATION.md`](./CORPUS_QUALIFIE_CLASSIFICATION.md) | Corpus qualifié : parcours analyste et API de classification. |
 | [`VALIDATION_HUMAINE_REVIEW.md`](./VALIDATION_HUMAINE_REVIEW.md) | Validation humaine des documents `REVIEW` (modèle append-only). |
+| [`LOT8_VALIDATION_ET_EVALUATION.md`](./LOT8_VALIDATION_ET_EVALUATION.md) | Chronologie transversale des validations et métriques sans corpus annoté inventé. |
 | [`API_CRAAP_V1.md`](./API_CRAAP_V1.md) | API d'évaluation CRAAP V1 (référencée par `frontend/src/services/craapService.ts`). |
 | [`INTEGRATION_MINIO.md`](./INTEGRATION_MINIO.md) | Stockage centralisé MinIO des documents. |
 | [`INTEGRATION_PLAYWRIGHT.md`](./INTEGRATION_PLAYWRIGHT.md) | Collecte des sites rendus en JavaScript (référencée par `backend/src/common/browser-safety.ts`). |

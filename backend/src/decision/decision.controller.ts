@@ -22,6 +22,20 @@ export class DecisionController {
     private readonly orgAccess: OrgAccessService,
   ) {}
 
+  @Get('validation/history')
+  async getValidationHistory(
+    @Param('projectId') projectId: string,
+    @Query('limit') limit: string | undefined,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    const parsedLimit = limit === undefined ? 100 : Number(limit);
+    return this.decision.getValidationHistory(
+      projectId,
+      Number.isInteger(parsedLimit) ? parsedLimit : 100,
+    );
+  }
+
   // ── Risques & Matrice 5×5 ─────────────────────────────────────────────────
 
   @Get('risks/matrix')

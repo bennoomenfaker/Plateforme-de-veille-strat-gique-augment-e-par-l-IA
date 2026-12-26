@@ -426,7 +426,9 @@ export const uploadService = {
     const res = await api.get(`/uploads/raw-item/${rawItemId}/file`, {
       responseType: 'blob',
     });
-    const contentType = res.headers?.['content-type'] || 'application/octet-stream';
+    const header = res.headers?.['content-type'];
+    const contentType =
+      typeof header === 'string' ? header : 'application/octet-stream';
     const blob = new Blob([res.data], { type: contentType });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -696,6 +698,8 @@ export const reportsService = {
 
 // --- 15. DECISION (Risques 5×5, Recommandations, Plans d'action) ---
 export const decisionService = {
+  getValidationHistory: (projectId: string, limit = 100) =>
+    api.get(`/projects/${projectId}/validation/history`, { params: { limit } }),
   getRiskMatrix: (projectId: string) =>
     api.get(`/projects/${projectId}/risks/matrix`),
   updateRiskThresholds: (

@@ -327,16 +327,18 @@ export default function ProjectQualificationConfigPage() {
   };
 
   const keywordSave = useMutation({
-    mutationFn: (input: { id: string | null; payload: KeywordInput }) =>
-      input.id
-        ? projectConfigService.updateKeyword(projectId!, input.id, input.payload)
-        : projectConfigService.createKeyword(projectId!, input.payload),
+    mutationFn: async (input: { id: string | null; payload: KeywordInput }) => {
+      const response = input.id
+        ? await projectConfigService.updateKeyword(projectId!, input.id, input.payload)
+        : await projectConfigService.createKeyword(projectId!, input.payload);
+      return response.data;
+    },
     onSuccess: (response, input) => {
       invalidate();
       resetKeywordForm();
       notify(
         "success",
-        `Mot-clé ${input.id ? "mis à jour" : "ajouté"} — configuration v${response.data.config_version}. Relancez la qualification pour appliquer aux documents existants.`,
+        `Mot-clé ${input.id ? "mis à jour" : "ajouté"} — configuration v${response.config_version}. Relancez la qualification pour appliquer aux documents existants.`,
       );
     },
     onError: (error) =>
@@ -381,20 +383,22 @@ export default function ProjectQualificationConfigPage() {
   });
 
   const competitorSave = useMutation({
-    mutationFn: (input: { id: string | null; payload: CompetitorInput }) =>
-      input.id
-        ? projectConfigService.updateCompetitor(
+    mutationFn: async (input: { id: string | null; payload: CompetitorInput }) => {
+      const response = input.id
+        ? await projectConfigService.updateCompetitor(
             projectId!,
             input.id,
             input.payload,
           )
-        : projectConfigService.createCompetitor(projectId!, input.payload),
+        : await projectConfigService.createCompetitor(projectId!, input.payload);
+      return response.data;
+    },
     onSuccess: (response, input) => {
       invalidate();
       resetCompetitorForm();
       notify(
         "success",
-        `Concurrent ${input.id ? "mis à jour" : "ajouté"} — configuration v${response.data.config_version}.`,
+        `Concurrent ${input.id ? "mis à jour" : "ajouté"} — configuration v${response.config_version}.`,
       );
     },
     onError: (error) =>

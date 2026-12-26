@@ -28,6 +28,13 @@ describe('DecisionService — règles métier et isolation projet', () => {
     },
     riskHistory: {
       create: jest.fn().mockResolvedValue({ id: 'hist-1' }),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    documentQualificationReview: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    craapEvaluationReview: {
+      findMany: jest.fn().mockResolvedValue([]),
     },
     recommendation: {
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'rec-1', ...data })),
@@ -239,5 +246,62 @@ describe('DecisionService — règles métier et isolation projet', () => {
     // Aucune criticité n'est fabriquée pour opportunités/menaces.
     expect(matrix.strategic_directions.opportunities.items[0].criticality).toBeUndefined();
     expect(matrix.strategic_directions.threats.items[0].criticality).toBeUndefined();
+  });
+
+  it('agrège les seuls journaux disponibles, triés et filtrés par projet', async () => {
+    prisma.documentQualificationReview.findMany.mockResolvedValueOnce([
+      {
+        id: 'q-review',
+        processed_item_id: 'doc-1',
+        decision: 'APPROVED',
+        comment: 'Validé',
+        created_at: new Date('2026-01-03T00:00:00Z'),
+      },
+    ]);
+    prisma.craapEvaluationReview.findMany.mockResolvedValueOnce([
+      {
+        id: 'craap-review',
+        processed_item_id: 'doc-2',
+        action: 'CORRECTED',
+        comment: 'Correction documentée',
+        created_at: new Date('2026-01-02T00:00:00Z'),
+      },
+    ]);
+    prisma.riskHistory.findMany.mockResolvedValueOnce([
+      {
+        id: 'risk-change',
+        risk_id: 'risk-1',
+        validation_status: 'VALIDATED',
+        change_reason: 'Revue analyste',
+        created_at: new Date('2026-01-01T00:00:00Z'),
+      },
+    ]);
+
+    const result = await service.getValidationHistory(PROJECT_A, 10);
+
+    expect(result.events.map((event) => event.domain)).toEqual([
+      'QUALIFICATION',
+      'CRAAP',
+      'RISK',
+    ]);
+    expect(result.sources).toEqual({ QUALIFICATION: 1, CRAAP: 1, RISK: 1 });
+    expect(result.not_covered.join(' ')).toMatch(/recommandations/);
+    expect(prisma.documentQualificationReview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { project_id: PROJECT_A }, take: 10 }),
+    );
+    expect(prisma.craapEvaluationReview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { project_id: PROJECT_A }, take: 10 }),
+    );
+    expect(prisma.riskHistory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { project_id: PROJECT_A }, take: 10 }),
+    );
+  });
+
+  it('borne la limite de chaque source à 200 événements', async () => {
+    await service.getValidationHistory(PROJECT_A, 1000);
+
+    expect(prisma.documentQualificationReview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 200 }),
+    );
   });
 });

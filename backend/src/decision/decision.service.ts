@@ -1031,4 +1031,88 @@ export class DecisionService {
     await this.prisma.actionItem.delete({ where: { id: existing.id } });
     return { deleted: true, id: existing.id };
   }
+
+  /** Lot 8 : lecture transversale des journaux humains déjà persistés. */
+  async getValidationHistory(projectId: string, requestedLimit = 100) {
+    const limit = Math.min(200, Math.max(1, Math.trunc(requestedLimit) || 100));
+    const [qualificationReviews, craapReviews, riskHistory] = await Promise.all([
+      this.prisma.documentQualificationReview.findMany({
+        where: { project_id: projectId },
+        orderBy: { created_at: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          processed_item_id: true,
+          decision: true,
+          comment: true,
+          created_at: true,
+        },
+      }),
+      this.prisma.craapEvaluationReview.findMany({
+        where: { project_id: projectId },
+        orderBy: { created_at: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          processed_item_id: true,
+          action: true,
+          comment: true,
+          created_at: true,
+        },
+      }),
+      this.prisma.riskHistory.findMany({
+        where: { project_id: projectId },
+        orderBy: { created_at: 'desc' },
+        take: limit,
+        select: {
+          id: true,
+          risk_id: true,
+          validation_status: true,
+          change_reason: true,
+          created_at: true,
+        },
+      }),
+    ]);
+
+    const events = [
+      ...qualificationReviews.map((row) => ({
+        id: row.id,
+        domain: 'QUALIFICATION' as const,
+        item_id: row.processed_item_id,
+        action: row.decision,
+        note: row.comment,
+        created_at: row.created_at,
+      })),
+      ...craapReviews.map((row) => ({
+        id: row.id,
+        domain: 'CRAAP' as const,
+        item_id: row.processed_item_id,
+        action: row.action,
+        note: row.comment,
+        created_at: row.created_at,
+      })),
+      ...riskHistory.map((row) => ({
+        id: row.id,
+        domain: 'RISK' as const,
+        item_id: row.risk_id,
+        action: row.validation_status,
+        note: row.change_reason,
+        created_at: row.created_at,
+      })),
+    ].sort((left, right) => right.created_at.getTime() - left.created_at.getTime());
+
+    return {
+      limit,
+      events,
+      sources: {
+        QUALIFICATION: qualificationReviews.length,
+        CRAAP: craapReviews.length,
+        RISK: riskHistory.length,
+      },
+      not_covered: [
+        'Les transitions de recommandations ne disposent pas encore d’un journal append-only dédié.',
+        'Les décisions d’insights ne sont pas agrégées dans cette chronologie.',
+      ],
+    };
+  }
 }

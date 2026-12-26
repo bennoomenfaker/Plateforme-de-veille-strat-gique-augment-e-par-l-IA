@@ -14,7 +14,8 @@ const STEPS = [
   { key: 'synthesis', label: '7. Croisement & Q&A', path: (id: string) => `/projects/${id}/synthesis` },
   { key: 'risks', label: '8. Risques 5×5', path: (id: string) => `/projects/${id}/risks` },
   { key: 'decisions', label: '9. Décisions', path: (id: string) => `/projects/${id}/decisions` },
-  { key: 'insights', label: '10. Dashboard & Rapports', path: (id: string) => `/projects/${id}/insights` },
+  { key: 'validation', label: '10. Validation', path: (id: string) => `/projects/${id}/validation` },
+  { key: 'insights', label: '11. Dashboard & Rapports', path: (id: string) => `/projects/${id}/insights` },
 ];
 
 export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
