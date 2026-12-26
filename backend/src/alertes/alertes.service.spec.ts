@@ -92,3 +92,73 @@ describe('AlertesService — P0.5 indicateurs et seuils explicites', () => {
     expect(created).toHaveLength(0);
   });
 });
+
+describe('AlertesService — diffusion idempotente des signaux faibles', () => {
+  it('crée une alerte explicative une seule fois pour un signal multi-sources admissible', async () => {
+    const persistedByKey = new Map<string, any>();
+    const created: any[] = [];
+    const signal = {
+      id: 'weak-1',
+      entity_name: 'Hydrogène',
+      entity_type: 'TOPIC',
+      score: 0.62,
+      source_count: 3,
+      mention_count: 5,
+      first_seen_at: new Date('2026-12-20T00:00:00.000Z'),
+      explanation: 'Sujet « Hydrogène » — en forte croissance.',
+    };
+    const prisma: any = {
+      risk: { findMany: jest.fn().mockResolvedValue([]) },
+      hypothesisEvaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      insight: { findMany: jest.fn().mockResolvedValue([]) },
+      weakSignal: { findMany: jest.fn().mockResolvedValue([signal]) },
+      alert: {
+        findFirst: jest
+          .fn()
+          .mockImplementation(({ where }: any) =>
+            Promise.resolve(persistedByKey.get(where.dedup_key) ?? null),
+          ),
+        create: jest.fn().mockImplementation(({ data }: any) => {
+          const row = { id: `alert-${created.length + 1}`, ...data };
+          created.push(row);
+          persistedByKey.set(data.dedup_key, row);
+          return Promise.resolve(row);
+        }),
+      },
+    };
+    const service = new AlertesService(prisma, {
+      sendAlertEmail: jest.fn(),
+    } as any);
+
+    const firstRun = await service.evaluateStrategicAlerts(
+      'project-1',
+      'user-1',
+    );
+    const secondRun = await service.evaluateStrategicAlerts(
+      'project-1',
+      'user-1',
+    );
+
+    expect(prisma.weakSignal.findMany).toHaveBeenCalledWith({
+      where: {
+        project_id: 'project-1',
+        source_count: { gte: 2 },
+        score: { gte: 0.5 },
+      },
+    });
+    expect(firstRun.created).toBe(1);
+    expect(firstRun.alerts[0]).toMatchObject({
+      userId: 'user-1',
+      alert_type: 'WEAK_SIGNAL',
+      source_entity_type: 'WEAK_SIGNAL',
+      source_entity_id: 'weak-1',
+      dedup_key: 'weak_signal:weak-1',
+      explanation: {
+        why: signal.explanation,
+        evidence_count: signal.mention_count,
+      },
+    });
+    expect(secondRun.created).toBe(0);
+    expect(prisma.alert.create).toHaveBeenCalledTimes(1);
+  });
+});

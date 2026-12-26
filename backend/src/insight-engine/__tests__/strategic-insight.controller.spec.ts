@@ -25,6 +25,7 @@ describe('InsightEngineController — routes stratégiques', () => {
       {} as any,
       {} as any,
       {} as any,
+      { evaluateStrategicAlerts: jest.fn() } as any,
     );
   });
 

@@ -12,6 +12,7 @@ import { CrossDocumentService } from './cross-document.service';
 import { WatchQuestionService } from './watch-question.service';
 import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { AlertesModule } from '../alertes/alertes.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
       signOptions: { expiresIn: '1d' },
     }),
     AiEnrichmentModule,
+    AlertesModule,
   ],
   controllers: [InsightEngineController],
   providers: [

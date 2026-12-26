@@ -18,6 +18,7 @@ import { AnomalyDetectionService } from './anomaly-detection.service';
 import { CrossDocumentService } from './cross-document.service';
 import { WatchQuestionService } from './watch-question.service';
 import { OrgAccessService } from '../common/org-access.service';
+import { AlertesService } from '../alertes/alertes.service';
 
 @Controller('insight-engine')
 @UseGuards(JwtAuthGuard)
@@ -31,6 +32,7 @@ export class InsightEngineController {
     private readonly crossDocument: CrossDocumentService,
     private readonly watchQuestion: WatchQuestionService,
     private readonly orgAccess: OrgAccessService,
+    private readonly alertes: AlertesService,
   ) {}
 
   @Post('generate/:projectId')
@@ -233,7 +235,12 @@ export class InsightEngineController {
     @Request() req: any,
   ) {
     await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
-    return this.weakSignal.detectWeakSignals(projectId);
+    const signals = await this.weakSignal.detectWeakSignals(projectId);
+    // La détection persistée alimente ensuite le centre d'alertes existant.
+    // L'évaluateur applique ses seuils multi-sources et ses clés de déduplication;
+    // les scores de signal faible restent distincts de QCV et de P×I.
+    await this.alertes.evaluateStrategicAlerts(projectId, req.user.userId);
+    return signals;
   }
 
   @Get('weak-signals/:projectId')
