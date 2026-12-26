@@ -1,4 +1,8 @@
-import { CrossDocumentService } from '../cross-document.service';
+import {
+  CrossDocumentService,
+  explainDivergences,
+  type CrossDocEvidenceRef,
+} from '../cross-document.service';
 
 describe('CrossDocumentService — croisement multidocumentaire déterministe', () => {
   it('détecte les convergences indépendantes, préserve les contradictions et expose les incertitudes', async () => {
@@ -117,8 +121,83 @@ describe('CrossDocumentService — croisement multidocumentaire déterministe', 
     expect(result.contradictions).toHaveLength(1);
     expect(result.contradictions[0].supporting_evidence).toHaveLength(2);
     expect(result.contradictions[0].contradicting_evidence).toHaveLength(1);
+    // Lot 3 : la contradiction expose une explication déterministe des
+    // divergences (ancienneté + fiabilité comparée), sans changer les compteurs.
+    expect(Array.isArray(result.contradictions[0].divergence_explanations)).toBe(true);
+    expect(result.contradictions[0].divergence_explanations.length).toBeGreaterThanOrEqual(2);
+    expect(result.contradictions[0].divergence_explanations.join(' ')).toMatch(/Ancienneté/);
+    expect(result.contradictions[0].divergence_explanations.join(' ')).toMatch(/Fiabilité comparée/);
     // h2 has no evidence -> flagged as uncertainty
     expect(result.uncertainties.some((u) => u.hypothesis_id === 'h2')).toBe(true);
     expect(result.evolutions.trending_up[0].name).toBe('low-cost');
+  });
+});
+
+describe('explainDivergences — Lot 3 (analyse temporelle et explication des contradictions)', () => {
+  const ref = (over: Partial<CrossDocEvidenceRef>): CrossDocEvidenceRef => ({
+    id: 'x',
+    claim: 'c',
+    quote: 'q',
+    polarity: 'SUPPORT',
+    reliability_grade: 'B',
+    relevance: 0.8,
+    source_url: null,
+    independence_key: 'source.example',
+    document_title: null,
+    source_name: null,
+    published_at: null,
+    ...over,
+  });
+
+  it('explique une divergence par l’ancienneté lorsque les camps ne se recouvrent pas', () => {
+    const out = explainDivergences(
+      [ref({ published_at: '2026-01-05T00:00:00.000Z', reliability_grade: 'A' })],
+      [ref({ polarity: 'CONTRADICT', published_at: '2026-03-10T00:00:00.000Z', independence_key: 'other.example' })],
+    );
+    expect(out.join(' ')).toMatch(/les preuves favorables sont antérieures/);
+    expect(out.join(' ')).toMatch(/05\/01\/2026/);
+    expect(out.join(' ')).toMatch(/10\/03\/2026/);
+  });
+
+  it('signale le recouvrement temporel et le camp le plus fiable', () => {
+    const out = explainDivergences(
+      [
+        ref({ published_at: '2026-02-01T00:00:00.000Z', reliability_grade: 'E' }),
+        ref({
+          id: 'y',
+          published_at: '2026-02-20T00:00:00.000Z',
+          reliability_grade: 'E',
+          independence_key: 'second.example',
+        }),
+      ],
+      [
+        ref({
+          polarity: 'CONTRADICT',
+          published_at: '2026-02-10T00:00:00.000Z',
+          reliability_grade: 'A',
+          independence_key: 'other.example',
+        }),
+      ],
+    );
+    expect(out.join(' ')).toMatch(/se recouvrent temporellement/);
+    expect(out.join(' ')).toMatch(/Le camp défavorable repose en moyenne sur des sources plus fiables/);
+  });
+
+  it('signale les sources communes aux deux polarités et les dates manquantes', () => {
+    const out = explainDivergences(
+      [ref({ independence_key: 'shared.example', published_at: null })],
+      [ref({ polarity: 'CONTRADICT', independence_key: 'shared.example', published_at: null })],
+    );
+    expect(out.join(' ')).toMatch(/Sources communes : shared\.example/);
+    expect(out.join(' ')).toMatch(/Dates manquantes/);
+  });
+
+  it('ne fabrique aucune explication temporelle sans dates des deux côtés', () => {
+    const out = explainDivergences(
+      [ref({ published_at: '2026-01-01T00:00:00.000Z' })],
+      [ref({ polarity: 'CONTRADICT', independence_key: 'other.example' })],
+    );
+    expect(out.join(' ')).not.toMatch(/Ancienneté/);
+    expect(out.join(' ')).toMatch(/Dates manquantes/);
   });
 });

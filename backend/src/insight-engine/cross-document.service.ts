@@ -44,6 +44,12 @@ export interface ContradictionItem {
   independent_support_sources: number;
   independent_contradict_sources: number;
   interpretation: string;
+  /** Lot 3 (phase analyse) : explications déterministes des divergences
+   *  entre preuves favorables et défavorables (ancienneté relative,
+   *  fiabilité comparée des camps, sources communes aux deux polarités,
+   *  dates de publication manquantes). Additif : les compteurs et
+   *  l'interprétation existants sont inchangés. */
+  divergence_explanations: string[];
   uncertainties: string[];
   strategic_importance: string;
 }
@@ -159,6 +165,137 @@ function deriveIndependenceKey(ev: {
     return ev.source_name.trim().toLowerCase();
   }
   return 'source-inconnue';
+}
+
+/** Rang de fiabilité A (meilleur) à E (plus faible) ; UNKNOWN hors échelle. */
+const RELIABILITY_RANK: Record<string, number> = {
+  A: 5,
+  B: 4,
+  C: 3,
+  D: 2,
+  E: 1,
+};
+
+function formatDateFr(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+
+function gradeSummary(refs: CrossDocEvidenceRef[]): string {
+  const counts = new Map<string, number>();
+  for (const r of refs) {
+    const g = r.reliability_grade || 'UNKNOWN';
+    counts.set(g, (counts.get(g) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([g, n]) => `${g}×${n}`)
+    .join(', ');
+}
+
+/**
+ * Lot 3 : explications déterministes des divergences entre preuves
+ * favorables (SUPPORT) et défavorables (CONTRADICT).
+ *
+ * Purement descriptif : aucun compteur, score QCV ni pondération n'est
+ * modifié. Chaque phrase est calculée uniquement à partir des dates de
+ * publication, des grades de fiabilité et des clés d'indépendance déjà
+ * exposés sur les preuves vérifiées.
+ */
+export function explainDivergences(
+  supports: CrossDocEvidenceRef[],
+  contradicts: CrossDocEvidenceRef[],
+): string[] {
+  const explanations: string[] = [];
+
+  const supportDates = supports
+    .map((r) => r.published_at)
+    .filter((d): d is string => Boolean(d))
+    .map((d) => new Date(d).getTime())
+    .filter((t) => !Number.isNaN(t))
+    .sort((a, b) => a - b);
+  const contradictDates = contradicts
+    .map((r) => r.published_at)
+    .filter((d): d is string => Boolean(d))
+    .map((d) => new Date(d).getTime())
+    .filter((t) => !Number.isNaN(t))
+    .sort((a, b) => a - b);
+
+  // 1) Ancienneté relative des deux camps (analyse temporelle).
+  if (supportDates.length && contradictDates.length) {
+    const sMin = supportDates[0];
+    const sMax = supportDates[supportDates.length - 1];
+    const cMin = contradictDates[0];
+    const cMax = contradictDates[contradictDates.length - 1];
+    const fmt = (t: number) => formatDateFr(new Date(t).toISOString());
+    if (sMax < cMin) {
+      explanations.push(
+        `Ancienneté : les preuves favorables sont antérieures aux preuves défavorables (favorables du ${fmt(sMin)} au ${fmt(sMax)} ; défavorables du ${fmt(cMin)} au ${fmt(cMax)}). Une évolution temporelle peut expliquer la divergence.`,
+      );
+    } else if (cMax < sMin) {
+      explanations.push(
+        `Ancienneté : les preuves défavorables sont antérieures aux preuves favorables (défavorables du ${fmt(cMin)} au ${fmt(cMax)} ; favorables du ${fmt(sMin)} au ${fmt(sMax)}). Une évolution temporelle peut expliquer la divergence.`,
+      );
+    } else {
+      explanations.push(
+        `Ancienneté : les preuves favorables et défavorables se recouvrent temporellement (favorables du ${fmt(sMin)} au ${fmt(sMax)} ; défavorables du ${fmt(cMin)} au ${fmt(cMax)}). La divergence ne s'explique donc pas par la seule ancienneté.`,
+      );
+    }
+  }
+
+  // 2) Fiabilité comparée des deux camps.
+  const ranksOf = (refs: CrossDocEvidenceRef[]) =>
+    refs
+      .map((r) => RELIABILITY_RANK[r.reliability_grade])
+      .filter((v): v is number => typeof v === 'number');
+  const sRanks = ranksOf(supports);
+  const cRanks = ranksOf(contradicts);
+  if (sRanks.length && cRanks.length) {
+    const sAvg = sRanks.reduce((a, b) => a + b, 0) / sRanks.length;
+    const cAvg = cRanks.reduce((a, b) => a + b, 0) / cRanks.length;
+    const detail = `Fiabilité comparée : preuves favorables ${gradeSummary(supports)} ; preuves défavorables ${gradeSummary(contradicts)}.`;
+    if (sAvg > cAvg) {
+      explanations.push(
+        `${detail} Le camp favorable repose en moyenne sur des sources plus fiables.`,
+      );
+    } else if (cAvg > sAvg) {
+      explanations.push(
+        `${detail} Le camp défavorable repose en moyenne sur des sources plus fiables.`,
+      );
+    } else {
+      explanations.push(
+        `${detail} Les deux camps reposent sur un niveau de fiabilité comparable.`,
+      );
+    }
+  }
+
+  // 3) Sources communes aux deux polarités (même clé d'indépendance).
+  const supportKeys = new Set(supports.map((r) => r.independence_key));
+  const sharedKeys = [
+    ...new Set(
+      contradicts
+        .map((r) => r.independence_key)
+        .filter((k) => supportKeys.has(k)),
+    ),
+  ];
+  if (sharedKeys.length) {
+    explanations.push(
+      `Sources communes : ${sharedKeys.join(', ')} alimente(nt) à la fois des preuves favorables et défavorables ; vérifier le périmètre ou la date de chaque affirmation avant arbitrage.`,
+    );
+  }
+
+  // 4) Dates de publication manquantes (limite de comparabilité temporelle).
+  const sMissing = supports.filter((r) => !r.published_at).length;
+  const cMissing = contradicts.filter((r) => !r.published_at).length;
+  if (sMissing > 0 || cMissing > 0) {
+    explanations.push(
+      `Dates manquantes : ${sMissing} preuve(s) favorable(s) et ${cMissing} preuve(s) défavorable(s) n'ont pas de date de publication ; la comparaison temporelle est partielle.`,
+    );
+  }
+
+  return explanations;
 }
 
 /**
@@ -372,6 +509,7 @@ export class CrossDocumentService {
           independent_support_sources: supportIndep.size,
           independent_contradict_sources: contradictIndep.size,
           interpretation: `Divergence factuelle détectée : ${supports.length} preuve(s) favorable(s) (${supportIndep.size} source(s) indép.) contre ${contradicts.length} preuve(s) défavorable(s) (${contradictIndep.size} source(s) indép.). Les deux positions sont conservées.`,
+          divergence_explanations: explainDivergences(supports, contradicts),
           uncertainties: hypUncertainties,
           strategic_importance:
             'Signal de prudence : ne pas fonder une décision irréversible avant d’avoir arbitré la contradiction.',
