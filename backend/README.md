@@ -449,14 +449,17 @@ Les migrations sont appliquées automatiquement au démarrage du conteneur.
 ## 13. Tests
 
 - **Framework** : Jest + ts-jest (`rootDir: src`, `testRegex: .*\.spec\.ts$`).
-- Specs présents : `src/app.controller.spec.ts`, `src/scheduler/scheduler.service.spec.ts`.
-- Tests e2e : `test/app.e2e-spec.ts` (`test/jest-e2e.json`).
+- Tests unitaires : suites Jest réparties sous `src/**/*.spec.ts`.
+- Tests e2e : `test/app.e2e-spec.ts` (smoke test de `GET /`) et `test/validation-history.e2e-spec.ts` (authentification, contrôle d’accès projet et historique Lot 8).
 
 ```bash
 npm run test        # unitaires
 npm run test:cov    # couverture
-npm run test:e2e    # e2e
+npm run test:e2e    # toutes les suites e2e; le smoke test complet peut nécessiter PostgreSQL
+npm run test:e2e:validation # test HTTP ciblé, Prisma simulé, sans base de données
 ```
+
+Le test HTTP Lot 9 ne certifie pas les 13 scénarios métier du §12 : leur brief n’est pas présent dans le dépôt. Voir [`docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`](../docs/LOT9_TESTS_E2E_ET_HARMONISATION.md) pour la matrice de couverture et les limites.
 
 ---
 

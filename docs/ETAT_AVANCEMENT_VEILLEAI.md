@@ -774,3 +774,11 @@ place `main.js` à la racine de `dist/` : `node dist/main` (Dockerfile) et
 `PORT=3101`.
 
 Détail et preuves : `docs/AUDIT_SECURITE_ET_PLAN_CORRECTION_VEILLEAI.md`.
+
+## Mise à jour — Lots 8–9 (2026-12-26)
+
+**Lot 8 livré.** La page de validation transversale et l’API regroupent les journaux existants de qualification, CRAAP et risques. Les transitions de recommandations et les décisions d’insights restent hors de cette chronologie. Les fonctions précision/rappel/F1/kappa sont testées, mais aucun corpus annoté de référence n’est fourni : qualité produit non mesurée.
+
+**Lot 9 — couverture vérifiée.** Le test `backend/test/validation-history.e2e-spec.ts` a réussi : 4 tests HTTP couvrant 401 sans jeton, 403 sans accès au projet, 200 avec les trois journaux et plafonnement de la limite à 200. Il utilise le vrai routage Nest, la stratégie JWT, `OrgAccessService` et `DecisionService`; Prisma est simulé. Commande : `cd backend && npm run test:e2e:validation`. Les tests unitaires Lot 8 (17/17), les builds backend et frontend ont réussi. Le smoke test global de `AppModule` et la suite complète n’ont pas été exécutés dans ce contrôle ciblé.
+
+**Critères §12 en attente.** Le brief détaillant les 13 cas E2E n’est pas présent dans le checkout. Leur contenu et leur correspondance avec les tests restent inconnus; aucune certification 13/13 ou décompte 0/13 n’est déclaré. Récupérer le brief original avant d’établir la matrice d’acceptation. Détail : `docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`.

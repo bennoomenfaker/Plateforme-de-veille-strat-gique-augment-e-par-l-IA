@@ -462,10 +462,11 @@ L'API REST est servie sous `/api` (via Nginx) et directement sur `:3000`. Princi
 cd backend
 npm run test        # tests unitaires (Jest)
 npm run test:cov    # couverture
-npm run test:e2e    # tests end-to-end
+npm run test:e2e    # smoke test app + suites HTTP E2E configurées
+npm run test:e2e:validation # E2E HTTP Lot 9, isolé de la base de données
 ```
 
-Le frontend ne dispose pas encore de tests automatisés.
+Le test E2E Lot 9 couvre l’authentification, l’accès projet et l’historique transversal. Le brief §12 qui définit les 13 cas n’est pas présent dans le dépôt; leur couverture reste inconnue. Le frontend ne dispose pas encore de tests automatisés.
 
 ---
 
@@ -480,6 +481,7 @@ La documentation est nettoyée depuis le 2026-12-26 : [`docs/README.md`](./docs/
 - **[`docs/COMPRENDRE_LES_INDICATEURS_IA.md`](./docs/COMPRENDRE_LES_INDICATEURS_IA.md)** — signification réelle de `pertinence`, `confiance`, `sentiment` et `hypothesis_impact` : ce sont des estimations du LLM, pas des mesures métier. Explique aussi l'anomalie `hypothesis_id = null` et la différence avec le prototype `PFE_Veille_IA`.
 - **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
 - **[`docs/ROADMAP_GLOBALE_VEILLEAI.md`](./docs/ROADMAP_GLOBALE_VEILLEAI.md)** — roadmap globale et planification ; l'avancement réel reste suivi dans [`docs/ETAT_AVANCEMENT_VEILLEAI.md`](./docs/ETAT_AVANCEMENT_VEILLEAI.md).
+- **[`docs/LOT8_VALIDATION_ET_EVALUATION.md`](./docs/LOT8_VALIDATION_ET_EVALUATION.md)** et **[`docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`](./docs/LOT9_TESTS_E2E_ET_HARMONISATION.md)** — validation transversale, métriques non mesurées sans corpus et couverture E2E vérifiée.
 
 ---
 

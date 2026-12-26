@@ -11,8 +11,8 @@
 > **Verdict général** : la phase d'analyse n'est pas à créer — elle existe déjà largement
 > (extraction factuelle en deux étapes vérifiée, preuves localisées, registre de fiabilité,
 > CRAAP V1, QCV pondéré, croisement/contradictions, tendances/signaux/anomalies, risques
-> P×I, recommandations, plans d'action, validation humaine, 26 suites de tests). Les manques
-> réels sont ciblés : méthodes stratégiques formalisées (PESTEL/SWOT/Porter/benchmarking),
+> P×I, recommandations, plans d'action et validation humaine. Le décompte de 26 suites
+> correspond à la date de cet audit. Les manques réels sont ciblés : méthodes stratégiques formalisées (PESTEL/SWOT/Porter/benchmarking),
 > graphe de preuves, analyse temporelle fine, évaluation scientifique de la qualité.
 > Aucun lot suivant ne réimplémente une fonction opérationnelle.
 
@@ -30,14 +30,14 @@
 | Signaux faibles | **Opérationnelle** | `WeakSignalService` (fenêtres 14 j / 14-60 j sur 90 j, nouveauté/croissance/multi-sources/fréquence, `first_seen_at`) | Score composite interne au signal (acceptable : c'est la force du signal, pas une fusion des 4 dimensions) | Conserver ; Lot 3 : invalidation d'un signal dans le temps |
 | Anomalies | **Opérationnelle** | `AnomalyDetectionService` (VOLUME_SPIKE, SENTIMENT_SHIFT, VOLUME_EXPLOSION) | — | Conserver |
 | Analyse des hypothèses (QCV) | **Opérationnelle** | `qcv-status.ts` (`evaluateQcv`, fonction pure) ; `HypothesisEvaluation` (score pondéré, motif stable, preuves vérifiées/exploitables/exclues, sources indépendantes) ; config QCV par projet | Historique d'évolution par version d'analyse (`analysis_version`) mais pas de courbe dédiée | Lot 4 : vue hypothèses complète (pour/contre/neutre, lacunes, historique) |
-| Criticité (risques) | **Opérationnelle** | Modèle `Risk` + `RiskHistory` append-only ; `risk-math.ts` (criticité backend P×I, niveaux) ; API `projects/:projectId/risks` (+ `risks/matrix`, `risks/thresholds`) ; page `ProjectRisksPage` | Seuils configurables déjà présents ; à vérifier en E2E (Lot 9) | Lot 5 : compléter (opportunités/menaces reliées, justifications) |
+| Criticité (risques) | **Opérationnelle** | Modèle `Risk` + `RiskHistory` append-only ; `risk-math.ts` (criticité backend P×I, niveaux) ; API `projects/:projectId/risks` (+ `risks/matrix`, `risks/thresholds`) ; page `ProjectRisksPage` | Le test HTTP Lot 9 porte sur l’historique de validation; les seuils ne sont pas couverts par ce test. | Lot 5 : compléter (opportunités/menaces reliées, justifications) |
 | Opportunités et menaces | **Partielle** | `StrategicInsightService` génère `Insight` catégorisés OPPORTUNITY/THREAT/RISK/ADVANTAGE avec liens preuves (`InsightEvidence`) ; `StrategicInsightsPanel` affiche une synthèse « SWOT 2×2 » | Pas de distinction hypothèse d'opportunité vs opportunité identifiée ; pas de lecture par acteur | Lot 5 : modèle opportunités/menaces explicite |
 | Recommandations | **Opérationnelle** | Modèle `Recommendation` (statuts PROPOSED→VALIDATED/REJECTED→IN_PROGRESS→COMPLETED, liens preuves/risques/hypothèses) ; API dans le module `decision` ; page `ProjectDecisionsPage` | Origine LLM possible (`LLM_PROPOSED`) mais pas de garde-fou « preuve vérifiée obligatoire » côté service | Lot 5 : garde-fou backend (aucune recommandation sans preuve vérifiée) |
 | Méthodes PESTEL / SWOT / Porter / benchmarking | **Absente (formellement)** | Seules mentions : libellé « SWOT 2×2 » dans `StrategicInsightsPanel`, compteur « Insights SWOT » dans `ProjectDecisionReportPage` | Aucun moteur de méthodes, aucune classification PESTEL/Porter, pas de benchmarking structuré | Lot 6 : moteur de méthodes configurables |
 | Graphe des preuves | **Absente** | `GraphPage` = graphe du cadrage (Projet→Objectif→Axe→Hypothèse), pas un graphe de preuves | Corroborations/contradictions/origines communes non visualisables | Lot 7 : graphe preuves-sources-documents |
 | Analyse temporelle | **Partielle** | `published_at` sur `RawItem`/`ProcessedItem` ; `WeakSignal.first_seen_at` ; fenêtres des détecteurs | Pas de date d'événement distinguée, pas de première apparition par fait, pas d'historique de tendance visible | Lot 3 |
-| Interface analyste | **Partielle** | Pages existantes : synthèse, risques (matrice), décisions, insights (1113 lignes), analyse, fiabilité des sources, preuves (`EvidenceTagPanel`), revue humaine (`ProjectReviewPage`) | Pas d'espace analyste unifié naviguant fait→preuve→hypothèse→risque ; validation présente par module mais pas de vue transversale | Lot 7 : espace analyste unifié ; Lot 8 : validation transversale |
-| Évaluation scientifique de la qualité | **Absente** | Aucun corpus annoté, aucune métrique précision/rappel/F1/kappa dans le code (les occurrences « precision » sont des tests d'extraction) | Impossible de présenter un score de qualité mesuré aujourd'hui | Lot 8 : corpus annoté + métriques avec dénominateurs |
+| Interface analyste | **Partiellement unifiée** | Pages existantes : synthèse, risques (matrice), décisions, insights, analyse, fiabilité des sources, preuves (`EvidenceTagPanel`), revue humaine (`ProjectReviewPage`) et validation transversale (`ProjectValidationPage`) | L’historique transversal couvre qualification, CRAAP et risques; les transitions de recommandations et les décisions d’insights sont hors couverture. | Lots 7–8 livrés; poursuivre l’unification sans masquer les domaines non historisés. |
+| Évaluation scientifique de la qualité | **Métriques calculables, qualité non mesurée** | `backend/src/evaluation/classification-metrics.ts` calcule précision, rappel, F1 et kappa; tests unitaires sur fixtures synthétiques. | Aucun corpus de référence annoté n’est fourni (0 item); aucune métrique produit n’est mesurée. | Lot 8 livré pour les formules; constituer et versionner un corpus analyste avant toute mesure. |
 
 ## 2. Règles méthodologiques déjà respectées par le code
 
@@ -70,8 +70,8 @@ parallèle :
   opportunités/menaces explicites, criticité P×I backend inchangée).
 - **Étape G — Méthodes** : moteur de méthodes configurables (Lot 6) produisant des `Insight`
   catégorisés supplémentaires, jamais des scores fusionnés.
-- **Étape H — Validation et qualité** : revues humaines existantes unifiées (Lot 8) +
-  corpus annoté et métriques honnêtes (dénominateurs affichés).
+- **Étape H — Validation et qualité** : chronologie transversale Lot 8 limitée aux revues
+  de qualification, CRAAP et risques; métriques implémentées sans corpus annoté de référence.
 
 Gouvernance inchangée : isolation multi-tenant via `OrgAccessService`, rôles existants,
 aucun LLM ne modifie une décision humaine validée.
@@ -86,8 +86,8 @@ aucun LLM ne modifie une décision humaine validée.
 | 5 | Risques, opportunités, menaces, criticité (compléments) | Module `decision`, `StrategicInsightService` |
 | 6 | Méthodes PESTEL, SWOT, Porter, benchmarking, réglementaire, technologique, prospective | `Insight` catégorisés, prompts versionnés |
 | 7 | Interface analyste unifiée + graphe de preuves | Pages existantes à fédérer |
-| 8 | Validation humaine transversale, historique, évaluation scientifique | Revues existantes, corpus annoté à créer |
-| 9 | Tests de bout en bout (13 cas du brief §12) et harmonisation | 26 suites existantes à compléter |
+| 8 | Validation humaine transversale et fonctions de métriques | Livré; historiques de recommandations/insights non agrégés; corpus annoté absent. |
+| 9 | Tests E2E et harmonisation documentaire | Quatre tests HTTP ciblent l’historique transversal. Le brief §12 et ses 13 cas sont absents du checkout; aucun lien ni statut de réussite ne peut leur être attribué. Les « 26 suites » sont un décompte historique à la date de cet audit. Voir [`LOT9_TESTS_E2E_ET_HARMONISATION.md`](./LOT9_TESTS_E2E_ET_HARMONISATION.md). |
 
 ## 5. Limites et points de vigilance
 
