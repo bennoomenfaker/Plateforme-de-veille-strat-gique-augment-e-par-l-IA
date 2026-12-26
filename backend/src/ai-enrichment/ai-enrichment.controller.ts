@@ -144,4 +144,14 @@ export class AiEnrichmentController {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.aiService.getHypothesisEvaluations(projectId);
   }
+
+  @Get('projects/:projectId/hypothesis-evaluations/:hypothesisId/detail')
+  async getHypothesisEvalDetail(
+    @Param('projectId') projectId: string,
+    @Param('hypothesisId') hypothesisId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.aiService.getHypothesisEvaluationDetail(projectId, hypothesisId);
+  }
 }

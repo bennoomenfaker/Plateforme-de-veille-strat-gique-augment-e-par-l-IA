@@ -557,6 +557,130 @@ export class AiEnrichmentService implements OnModuleInit {
     });
   }
 
+  /**
+   * Lot 4 (étape E du brief analyse) : vue complète d'une hypothèse.
+   *
+   * Réutilise l'évaluation QCV stockée (source de vérité, jamais recalculée
+   * ni écrasée ici) et les preuves vérifiées existantes. L'historique est
+   * reconstruit de façon déterministe en réappliquant `evaluateQcv` aux
+   * preuves vérifiées groupées par `analysis_version` : aucune migration,
+   * aucune modification du moteur QCV.
+   */
+  async getHypothesisEvaluationDetail(projectId: string, hypothesisId: string) {
+    const evaluation = await this.prisma.hypothesisEvaluation.findUnique({
+      where: { hypothesis_id: hypothesisId },
+    });
+    if (!evaluation || evaluation.project_id !== projectId) {
+      throw new NotFoundException('Évaluation hypothèse introuvable pour ce projet');
+    }
+
+    const cfg = await this.sources.getQcvConfig(projectId);
+    const minRelevance = Number.isFinite(cfg.minRelevance)
+      ? cfg.minRelevance
+      : 0.5;
+    const evidences = await this.prisma.evidence.findMany({
+      where: { project_id: projectId, hypothesis_id: hypothesisId, verified: true },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+    });
+
+    const isExploitable = (ev: any) =>
+      Number(ev.relevance ?? 0) >= minRelevance && Number(ev.weight) > 0;
+
+    const serialize = (ev: any) => ({
+      id: ev.id,
+      claim: ev.claim,
+      quote: ev.quote,
+      polarity: ev.polarity,
+      reliability_grade: ev.reliability_grade || 'UNKNOWN',
+      relevance: Number(ev.relevance ?? 0),
+      weight: Number(ev.weight ?? 0),
+      source_url: ev.source_url ?? null,
+      independence_key: ev.independence_key ?? null,
+      is_official: ev.is_official ?? null,
+      analysis_version: ev.analysis_version,
+      exploitable: isExploitable(ev),
+      created_at: ev.created_at,
+    });
+
+    const exploitable = evidences.filter(isExploitable);
+    const byPolarity = {
+      SUPPORT: exploitable.filter((e) => e.polarity === 'SUPPORT').map(serialize),
+      CONTRADICT: exploitable.filter((e) => e.polarity === 'CONTRADICT').map(serialize),
+      NEUTRAL: exploitable.filter((e) => e.polarity === 'NEUTRAL').map(serialize),
+    };
+
+    const gaps: string[] = [];
+    if (evidences.length === 0) {
+      gaps.push('Aucune preuve vérifiée rattachée à cette hypothèse : collecte et enrichissement requis.');
+    }
+    if (exploitable.length === 0 && evidences.length > 0) {
+      gaps.push(`Aucune preuve exploitable (seuil de pertinence projet : ${minRelevance}).`);
+    }
+    if (byPolarity.SUPPORT.length > 0 && byPolarity.CONTRADICT.length > 0) {
+      gaps.push('Contradiction active entre preuves favorables et défavorables : les deux positions sont conservées, arbitrage analyste requis.');
+    }
+    const unknownCount = exploitable.filter(
+      (e) => (e.reliability_grade || 'UNKNOWN') === 'UNKNOWN',
+    ).length;
+    if (unknownCount > 0) {
+      gaps.push(`${unknownCount} preuve(s) exploitable(s) proviennent de sources à fiabilité inconnue (UNKNOWN).`);
+    }
+    if (evaluation.independent_evidence_count < 2) {
+      gaps.push(`Corroboration insuffisante : ${evaluation.independent_evidence_count} source(s) indépendante(s) exploitable(s) selon le QCV stocké.`);
+    }
+
+    // Historique reconstruit par version d'analyse (lecture seule).
+    const byVersion = new Map<number, any[]>();
+    for (const ev of evidences) {
+      const v = ev.analysis_version || 1;
+      const arr = byVersion.get(v) ?? [];
+      arr.push(ev);
+      byVersion.set(v, arr);
+    }
+    const history = [...byVersion.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([version, rows]) => {
+        const outcome = evaluateQcv(
+          rows.map((ev: any) => ({
+            polarity: ev.polarity,
+            weight: Number(ev.weight) || 0,
+            relevance: ev.relevance,
+            independence_key: ev.independence_key,
+            quote_hash: ev.quote_hash,
+            is_official: ev.is_official,
+            reliability_grade: ev.reliability_grade,
+          })),
+          cfg,
+        );
+        return {
+          analysis_version: version,
+          status: outcome.status,
+          status_reason: outcome.statusReason,
+          weighted_score: outcome.weightedScore,
+          evidence_count: outcome.evidenceCount,
+          exploitable_evidence_count: outcome.exploitableCount,
+          excluded_low_relevance_count: outcome.excludedLowRelevance,
+          support_count: outcome.supportCount,
+          against_count: outcome.againstCount,
+          neutral_count: outcome.neutralCount,
+          independent_evidence_count: outcome.independentCount,
+        };
+      });
+
+    return {
+      evaluation,
+      min_relevance: minRelevance,
+      verified_evidence_count: evidences.length,
+      exploitable_evidence_count: exploitable.length,
+      excluded_low_relevance_count: evidences.length - exploitable.length,
+      evidence_by_polarity: byPolarity,
+      gaps,
+      history,
+      history_note:
+        'Historique reconstruit en lecture seule par application déterministe du QCV aux preuves vérifiées de chaque version d’analyse. L’évaluation stockée ci-dessus reste la source de vérité pour le statut courant.',
+    };
+  }
+
   async getEnrichmentStats(projectId: string) {
     const items = await this.prisma.enrichedItem.findMany({
       where: { project_id: projectId },

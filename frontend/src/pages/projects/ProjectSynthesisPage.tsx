@@ -48,13 +48,15 @@ export default function ProjectSynthesisPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<
-    'questions' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
+    'questions' | 'hypotheses' | 'convergences' | 'contradictions' | 'signals' | 'uncertainties'
   >('questions');
   const [questionText, setQuestionText] = useState('');
   const [selectedHypothesisId, setSelectedHypothesisId] = useState('');
   const [useLlm, setUseLlm] = useState(true);
   const [latestAnswer, setLatestAnswer] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  // Lot 4 : détail d'une hypothèse sélectionnée (QCV + preuves + historique).
+  const [selectedHypForDetail, setSelectedHypForDetail] = useState('');
 
   const { data: project } = useQuery({
     queryKey: ['project', projectId],
@@ -66,6 +68,21 @@ export default function ProjectSynthesisPage() {
     queryKey: ['cross-document', projectId],
     queryFn: () => insightService.getCrossDocumentAnalysis(projectId!).then((r) => r.data),
     enabled: !!projectId,
+  });
+
+  const { data: hypEvals = [] } = useQuery({
+    queryKey: ['hypothesis-evaluations', projectId],
+    queryFn: () => api.get(`/projects/${projectId}/hypothesis-evaluations`).then((r) => r.data),
+    enabled: !!projectId,
+  });
+
+  const { data: hypDetail, isLoading: hypDetailLoading } = useQuery({
+    queryKey: ['hypothesis-detail', projectId, selectedHypForDetail],
+    queryFn: () =>
+      api
+        .get(`/projects/${projectId}/hypothesis-evaluations/${selectedHypForDetail}/detail`)
+        .then((r) => r.data),
+    enabled: !!projectId && !!selectedHypForDetail,
   });
 
   const { data: history = [] } = useQuery({
@@ -223,6 +240,7 @@ export default function ProjectSynthesisPage() {
         <div className="flex flex-wrap gap-1 p-1 rounded-xl mb-6 w-fit" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
           {[
             ['questions', 'Questions de veille'],
+            ['hypotheses', `Hypothèses (${hypotheses.length})`],
             ['convergences', `Convergences (${crossDoc?.summary?.convergences_count ?? 0})`],
             ['contradictions', `Contradictions (${crossDoc?.summary?.contradictions_count ?? 0})`],
             ['signals', `Signaux faibles (${crossDoc?.summary?.weak_signals_count ?? 0})`],
@@ -243,6 +261,102 @@ export default function ProjectSynthesisPage() {
             </button>
           ))}
         </div>
+
+        {/* Tab Lot 4: Hypothèses + QCV (étape E) */}
+        {tab === 'hypotheses' && (
+          <div className="space-y-4">
+            <div className="p-5" style={cardStyle}>
+              <h2 className="text-sm font-bold text-white">Analyse des hypothèses — QCV</h2>
+              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+                Statut calculé par le moteur QCV (indépendant du LLM), preuves vérifiées exploitables
+                pour / contre / neutres, lacunes et historique reconstruit par version d’analyse.
+                Sélectionnez une hypothèse pour le détail.
+              </p>
+              <div className="space-y-2 mt-4">
+                {hypotheses.length === 0 ? (
+                  <p className="text-xs" style={{ color: '#6b7280' }}>Aucune hypothèse dans le cadrage du projet.</p>
+                ) : (
+                  hypotheses.map((h: any) => {
+                    const eva = (hypEvals as any[]).find((e: any) => e.hypothesis_id === h.id);
+                    const active = selectedHypForDetail === h.id;
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => setSelectedHypForDetail(active ? '' : h.id)}
+                        className="w-full text-left p-3 rounded-xl transition hover:bg-white/5"
+                        style={{ background: active ? 'rgba(59,130,246,0.10)' : '#0f1117', border: `1px solid ${active ? 'rgba(59,130,246,0.4)' : '#1e2535'}` }}
+                      >
+                        <p className="text-xs font-semibold text-white">{h.content}</p>
+                        <p className="text-[11px] mt-1" style={{ color: '#9ca3af' }}>
+                          Axe : {h.axisName} · Statut QCV : <strong className="text-white">{eva?.status ?? 'OPEN'}</strong>
+                          {eva?.status_reason ? ` (${eva.status_reason})` : ''}
+                          {' · '}Score pondéré : <strong className="text-white">{eva?.weighted_score != null ? Number(eva.weighted_score).toFixed(2) : '—'}</strong>
+                          {' · '}Pour {eva?.support_count ?? 0} · Contre {eva?.against_count ?? 0} · Neutre {eva?.neutral_count ?? 0}
+                          {' · '}Sources indép. {eva?.independent_evidence_count ?? 0}
+                        </p>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {selectedHypForDetail && (
+              <div className="p-5 space-y-4" style={cardStyle}>
+                {hypDetailLoading ? (
+                  <p className="text-xs" style={{ color: '#6b7280' }}>Chargement du détail QCV…</p>
+                ) : !hypDetail ? (
+                  <p className="text-xs" style={{ color: '#6b7280' }}>Aucune évaluation QCV pour cette hypothèse.</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: '#9ca3af' }}>
+                      <span>Preuves vérifiées : <strong className="text-white">{hypDetail.verified_evidence_count}</strong></span>
+                      <span>Exploitables : <strong className="text-white">{hypDetail.exploitable_evidence_count}</strong></span>
+                      <span>Exclues (pertinence) : <strong className="text-white">{hypDetail.excluded_low_relevance_count}</strong></span>
+                      <span>Statut stocké : <strong className="text-white">{hypDetail.evaluation?.status}</strong></span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <p className="text-[11px] font-bold mb-2" style={{ color: '#34d399' }}>Favorables ({hypDetail.evidence_by_polarity?.SUPPORT?.length ?? 0})</p>
+                        {renderEvidenceList(hypDetail.evidence_by_polarity?.SUPPORT ?? [], '#10b981', 'Aucune preuve favorable exploitable.')}
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-bold mb-2" style={{ color: '#f87171' }}>Défavorables ({hypDetail.evidence_by_polarity?.CONTRADICT?.length ?? 0})</p>
+                        {renderEvidenceList(hypDetail.evidence_by_polarity?.CONTRADICT ?? [], '#ef4444', 'Aucune preuve défavorable exploitable.')}
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-bold mb-2" style={{ color: '#9ca3af' }}>Neutres ({hypDetail.evidence_by_polarity?.NEUTRAL?.length ?? 0})</p>
+                        {renderEvidenceList(hypDetail.evidence_by_polarity?.NEUTRAL ?? [], '#6b7280', 'Aucune preuve neutre exploitable.')}
+                      </div>
+                    </div>
+                    {(hypDetail.gaps ?? []).length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold mb-1" style={{ color: '#fbbf24' }}>Lacunes identifiées</p>
+                        <ul className="text-xs list-disc pl-4 space-y-1" style={{ color: '#d1d5db' }}>
+                          {(hypDetail.gaps as string[]).map((g: string, i: number) => <li key={i}>{g}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                    {(hypDetail.history ?? []).length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold mb-1" style={{ color: '#93c5fd' }}>Évolution par version d’analyse</p>
+                        <div className="flex flex-wrap gap-2">
+                          {(hypDetail.history as any[]).map((hh: any) => (
+                            <span key={hh.analysis_version} className="text-[10px] px-2 py-1 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#d1d5db' }}>
+                              v{hh.analysis_version} · {hh.status} · QCV {hh.weighted_score != null ? Number(hh.weighted_score).toFixed(2) : '—'} · {hh.support_count}P/{hh.against_count}C/{hh.neutral_count}N
+                            </span>
+                          ))}
+                        </div>
+                        {hypDetail.history_note && <p className="text-[10px] mt-2" style={{ color: '#6b7280' }}>{hypDetail.history_note}</p>}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Tab 1: Watch Questions */}
         {tab === 'questions' && (
