@@ -30,6 +30,7 @@ dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoya
 | [`API_CRAAP_V1.md`](./API_CRAAP_V1.md) | API d'évaluation CRAAP V1 (référencée par `frontend/src/services/craapService.ts`). |
 | [`INTEGRATION_MINIO.md`](./INTEGRATION_MINIO.md) | Stockage centralisé MinIO des documents. |
 | [`INTEGRATION_PLAYWRIGHT.md`](./INTEGRATION_PLAYWRIGHT.md) | Collecte des sites rendus en JavaScript (référencée par `backend/src/common/browser-safety.ts`). |
+| [`ANALYSE_AUDIT_LOT1.md`](./ANALYSE_AUDIT_LOT1.md) | Phase d'analyse — audit de l'existant (matrice) et architecture analytique cible, plan des lots 2 à 9. |
 
 Les trois fiches projet `.txt` de ce dossier (cadrage PFE) sont conservées hors périmètre
 Markdown.
