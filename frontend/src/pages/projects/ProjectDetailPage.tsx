@@ -580,8 +580,11 @@ export default function ProjectDetailPage() {
                         opacity: analysing ? 0.5 : 1,
                       }}
                     >
-                      {analysing ? 'Vérification...' : 'Vérifier pipeline IA'}
+                      {analysing ? 'Vérification...' : 'Vérifier l’état de l’analyse'}
                     </button>
+                    <span className="text-[10px] mt-1" style={{ color: '#6b7280' }}>
+                      Ce contrôle ne lance pas l’enrichissement LLM.
+                    </span>
                     {analyseMsg && (
                       <span className="text-[10px] mt-1" style={{ color: analyseMsg.includes('Erreur') ? '#f87171' : '#34d399' }}>
                         {analyseMsg}

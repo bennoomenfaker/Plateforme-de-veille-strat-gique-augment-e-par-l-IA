@@ -57,6 +57,17 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
             </Link>
           );
         })}
+        <span className="mx-1 h-5 w-px" style={{ background: '#2a3447' }} aria-hidden="true" />
+        <Link
+          to={`/projects/${projectId}/workflow`}
+          aria-current={pathname === `/projects/${projectId}/workflow` ? 'page' : undefined}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all"
+          style={pathname === `/projects/${projectId}/workflow`
+            ? { background: 'rgba(96,165,250,0.12)', color: '#93c5fd' }
+            : { color: '#93c5fd' }}
+        >
+          Comprendre le cycle
+        </Link>
       </div>
     </div>
   );

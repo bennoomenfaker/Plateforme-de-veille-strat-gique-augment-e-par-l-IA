@@ -226,6 +226,13 @@ export default function ProjectSynthesisPage() {
             >
               Matrice des risques 5×5 →
             </Link>
+            <Link
+              to={`/projects/${projectId}/workflow`}
+              className="text-xs font-semibold px-3 py-2 rounded-xl"
+              style={{ background: 'rgba(96,165,250,0.1)', color: '#93c5fd', border: '1px solid rgba(96,165,250,0.25)' }}
+            >
+              Comment fonctionne l’IA ?
+            </Link>
           </div>
         </div>
 
@@ -531,7 +538,7 @@ export default function ProjectSynthesisPage() {
             <div className="p-6" style={cardStyle}>
               <h2 className="text-base font-bold text-white mb-1">Poser une question de veille</h2>
               <p className="text-xs mb-4" style={{ color: '#6b7280' }}>
-                Le moteur recherche les preuves vérifiées, calcule le niveau de suffisance et sépare le verdict déterministe de l’interprétation IA optionnelle.
+                Le backend recherche les preuves vérifiées et calcule seul le verdict et sa suffisance. L’option LLM ajoute une interprétation narrative à partir des preuves; elle ne modifie pas le verdict et peut être omise si le service IA est indisponible.
               </p>
 
               {planQuestions.length > 0 && (
@@ -588,7 +595,7 @@ export default function ProjectSynthesisPage() {
                       checked={useLlm}
                       onChange={(e) => setUseLlm(e.target.checked)}
                     />
-                    Ajouter interprétation IA (optionnelle)
+                    Ajouter une interprétation LLM (facultative)
                   </label>
                 </div>
 
@@ -636,7 +643,7 @@ export default function ProjectSynthesisPage() {
                   <p className="text-sm text-white font-medium">{displayedAnswer.synthetic_answer}</p>
                 </div>
 
-                {/* Interprétation IA optionnelle */}
+                {/* Interprétation IA optionnelle, distincte du verdict déterministe */}
                 {displayedAnswer.llm_interpretation && (
                   <div className="p-4 rounded-xl" style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.25)' }}>
                     <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: '#a78bfa' }}>
@@ -644,6 +651,11 @@ export default function ProjectSynthesisPage() {
                     </p>
                     <p className="text-sm" style={{ color: '#e5e7eb' }}>{displayedAnswer.llm_interpretation}</p>
                   </div>
+                )}
+                {!displayedAnswer.llm_interpretation && (
+                  <p className="text-[11px] px-3 py-2 rounded-lg" style={{ color: '#9ca3af', background: '#0f1117' }}>
+                    Aucune interprétation LLM n’est disponible pour cette réponse (option désactivée ou service indisponible). Le verdict déterministe et les preuves restent la référence.
+                  </p>
                 )}
 
                 {/* 2-4. Preuves */}
