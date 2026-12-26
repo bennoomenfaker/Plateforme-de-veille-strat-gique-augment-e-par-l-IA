@@ -859,6 +859,13 @@ export const collectionFilterService = {
     api.patch(`/collection-plans/${planId}/filter-rules`, { rules }),
   simulate: (planId: string, rules?: Record<string, any>, limit = 200) =>
     api.post(`/collection-plans/${planId}/filter-rules/simulate`, { rules, limit }),
+  getVersions: (planId: string) => api.get(`/collection-plans/${planId}/filter-rules/versions`),
+  compare: (
+    planId: string,
+    beforeRules?: Record<string, any>,
+    afterRules?: Record<string, any>,
+    limit = 200,
+  ) => api.post(`/collection-plans/${planId}/filter-rules/compare`, { beforeRules, afterRules, limit }),
   getHistory: (planId: string) => api.get(`/collection-plans/${planId}/filter-history`),
   getExternalSourcesCatalog: () => api.get('/collection-engine/external-sources/catalog'),
 };

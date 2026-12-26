@@ -95,6 +95,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   const [enabledGroups, setEnabledGroups] = useState<Partial<Record<FilterGroupName, boolean>>>({});
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [simResult, setSimResult] = useState<any | null>(null);
+  const [compareResult, setCompareResult] = useState<any | null>(null);
   const [showCatalog, setShowCatalog] = useState(false);
 
   const {
@@ -111,6 +112,16 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   const { data: historyData, error: historyError } = useQuery({
     queryKey: ['plan-filter-history', planId],
     queryFn: () => collectionFilterService.getHistory(planId).then((r) => r.data),
+    enabled: !!planId,
+  });
+
+  const {
+    data: versionsData,
+    error: versionsError,
+    refetch: refetchVersions,
+  } = useQuery({
+    queryKey: ['plan-filter-versions', planId],
+    queryFn: () => collectionFilterService.getVersions(planId).then((r) => r.data),
     enabled: !!planId,
   });
 
@@ -181,6 +192,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
     onSuccess: () => {
       setNotice({ type: 'ok', text: 'Règles de filtrage enregistrées pour ce plan.' });
       queryClient.invalidateQueries({ queryKey: ['plan-filter-rules', planId] });
+      queryClient.invalidateQueries({ queryKey: ['plan-filter-versions', planId] });
       setTimeout(() => setNotice(null), 4000);
     },
     onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Erreur lors de la sauvegarde.') }),
@@ -193,6 +205,21 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
       setNotice({ type: 'ok', text: `Simulation effectuée sur ${res.data?.total_evaluated ?? 0} document(s).` });
     },
     onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la simulation.') }),
+  });
+
+  const compareMutation = useMutation({
+    // Avant = règles actuellement enregistrées (le backend retombe sur les règles
+    // sauvegardées quand beforeRules est absent), Après = brouillon courant du formulaire.
+    mutationFn: () => collectionFilterService.compare(planId, undefined, buildPayload(), 200),
+    onSuccess: (res) => {
+      setCompareResult(res.data);
+      const changed = res.data?.comparison?.changed_count ?? 0;
+      setNotice({
+        type: 'ok',
+        text: `Comparaison avant/après effectuée : ${changed} décision(s) modifiée(s) sur ${res.data?.comparison?.total_evaluated ?? 0} document(s).`,
+      });
+    },
+    onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la comparaison des simulations.') }),
   });
 
   const toggleField = (f: string) => {
@@ -540,6 +567,16 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           >
             {simMutation.isPending ? 'Simulation…' : 'Simuler sur les documents collectés'}
           </button>
+          <button
+            type="button"
+            disabled={compareMutation.isPending || rulesLoading || !!rulesError}
+            onClick={() => compareMutation.mutate()}
+            className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
+            style={{ background: 'rgba(59,130,246,0.1)', color: '#93c5fd', borderColor: 'rgba(59,130,246,0.3)' }}
+            title="Compare les règles enregistrées (avant) au brouillon courant (après) sur les mêmes documents"
+          >
+            {compareMutation.isPending ? 'Comparaison…' : 'Comparer avant / après'}
+          </button>
         </div>
 
         {notice && (
@@ -624,6 +661,44 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                     {it.source_name} {it.trace?.matchedTerms?.length ? `· Termes : ${it.trace.matchedTerms.join(', ')}` : ''}
                   </p>
                   <p className="mt-1" style={{ color: '#cbd5e1' }}>{(it.trace?.reasons || []).join(' · ')}</p>
+                  {/* Explications détaillées de la décision (trace renvoyée par le moteur) */}
+                  {it.trace?.matchedGroups?.length > 0 && (
+                    <p className="mt-1" style={{ color: '#94a3b8' }}>
+                      Groupes déclenchés : {it.trace.matchedGroups.join(', ')}
+                      {it.trace?.matchedFields?.length ? ` · Champs : ${it.trace.matchedFields.join(', ')}` : ''}
+                    </p>
+                  )}
+                  {it.trace?.priorityTerms?.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#94a3b8' }}>
+                      Termes prioritaires : {it.trace.priorityTerms.join(', ')}
+                    </p>
+                  )}
+                  {it.trace?.contextTerms?.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#94a3b8' }}>
+                      Contexte : {it.trace.contextTerms.join(', ')}
+                    </p>
+                  )}
+                  {it.trace?.excludedTerms?.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#fca5a5' }}>
+                      Exclusions :{' '}
+                      {it.trace.excludedTerms
+                        .map((ex: any) => `${ex.term} (${ex.severity}${ex.field ? `, ${ex.field}` : ''})`)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {it.trace?.suppressedExclusions?.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#6ee7b7' }}>
+                      Exclusions neutralisées :{' '}
+                      {it.trace.suppressedExclusions
+                        .map((ex: any) => `${ex.term} (par ${(ex.suppressedBy || []).join(', ')})`)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {it.trace?.rulesTriggered?.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#64748b' }}>
+                      Règles déclenchées : {it.trace.rulesTriggered.join(', ')}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -637,6 +712,96 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           {formatApiError(historyError, 'Impossible de charger l’historique de filtrage.')}
         </p>
       )}
+
+      {/* Comparaison avant / après */}
+      {compareResult && (
+        <div style={cardStyle} className="p-5 space-y-4">
+          <h3 className="text-sm font-bold text-white">Comparaison avant / après</h3>
+          <p className="text-xs" style={{ color: '#94a3b8' }}>
+            Avant : règles enregistrées{compareResult.before_rules_version ? ` (v${compareResult.before_rules_version})` : ''}
+            {' '}· Après : brouillon courant{compareResult.after_rules_version ? ` (v${compareResult.after_rules_version})` : ''}
+            {' '}· {compareResult.comparison?.total_evaluated ?? 0} document(s) évalué(s),{' '}
+            {compareResult.comparison?.changed_count ?? 0} décision(s) modifiée(s).
+          </p>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="p-3 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#34d399' }}>{compareResult.comparison?.newly_kept ?? 0}</p>
+              <p className="text-[11px] text-slate-300">Nouveaux KEEP</p>
+            </div>
+            <div className="p-3 rounded-lg" style={{ background: 'rgba(245,158,11,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#fbbf24' }}>{compareResult.comparison?.newly_reviewed ?? 0}</p>
+              <p className="text-[11px] text-slate-300">Nouveaux REVIEW</p>
+            </div>
+            <div className="p-3 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)' }}>
+              <p className="text-xl font-bold" style={{ color: '#f87171' }}>{compareResult.comparison?.newly_rejected ?? 0}</p>
+              <p className="text-[11px] text-slate-300">Nouveaux REJECT</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <p className="font-semibold text-slate-200">Avant — KEEP {compareResult.comparison?.before_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.before_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.before_counts?.REJECT ?? 0}</p>
+              <p style={{ color: '#94a3b8' }}>Empreinte : {(compareResult.before_rules_hash || '').slice(0, 12)}…</p>
+            </div>
+            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <p className="font-semibold text-slate-200">Après — KEEP {compareResult.comparison?.after_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.after_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.after_counts?.REJECT ?? 0}</p>
+              <p style={{ color: '#94a3b8' }}>Empreinte : {(compareResult.after_rules_hash || '').slice(0, 12)}…</p>
+            </div>
+          </div>
+          {Array.isArray(compareResult.comparison?.changes) && compareResult.comparison.changes.length > 0 && (
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              <p className="text-xs font-semibold text-slate-200">Documents dont la décision change</p>
+              {compareResult.comparison.changes.slice(0, 40).map((ch: any) => {
+                const beforeSt = DECISION_STYLE[ch.before_decision] ?? DECISION_STYLE.KEEP;
+                const afterSt = DECISION_STYLE[ch.after_decision] ?? DECISION_STYLE.KEEP;
+                return (
+                  <div key={ch.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <span className="font-semibold text-white truncate">{ch.title || 'Sans titre'}</span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: beforeSt.color, background: beforeSt.bg }}>{beforeSt.label}</span>
+                        <span style={{ color: '#64748b' }}>→</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: afterSt.color, background: afterSt.bg }}>{afterSt.label}</span>
+                      </span>
+                    </div>
+                    <p style={{ color: '#94a3b8' }}>{ch.source_name || 'Source inconnue'}</p>
+                    {ch.before_reasons?.length > 0 && (
+                      <p className="mt-1" style={{ color: '#94a3b8' }}>Avant : {ch.before_reasons.join(' · ')}</p>
+                    )}
+                    {ch.after_reasons?.length > 0 && (
+                      <p className="mt-0.5" style={{ color: '#cbd5e1' }}>Après : {ch.after_reasons.join(' · ')}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Versions des règles */}
+      {versionsError && (
+        <p className="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-2" style={{ background: 'rgba(239,68,68,0.1)', color: '#fca5a5' }} role="alert">
+          <span>{formatApiError(versionsError, 'Impossible de charger les versions des règles.')}</span>
+          <button type="button" onClick={() => refetchVersions()} className="underline shrink-0">Réessayer</button>
+        </p>
+      )}
+      {Array.isArray(versionsData) && versionsData.length > 0 && (
+        <div style={cardStyle} className="p-5 space-y-2">
+          <h3 className="text-sm font-bold text-white mb-2">Versions des règles enregistrées</h3>
+          <div className="space-y-1.5 max-h-56 overflow-y-auto">
+            {versionsData.map((v: any) => (
+              <div key={v.version} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                <span className="text-slate-200">
+                  v{v.version} · {v.saved_at ? new Date(v.saved_at).toLocaleString('fr-FR') : '—'}
+                  {v.saved_by ? ` · par ${v.saved_by}` : ''}
+                </span>
+                <span style={{ color: '#94a3b8' }}>empreinte {(v.rules_hash || '').slice(0, 12)}…</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {Array.isArray(historyData) && historyData.length > 0 && (
         <div style={cardStyle} className="p-5 space-y-2">
           <h3 className="text-sm font-bold text-white mb-2">Historique des exécutions de filtrage</h3>

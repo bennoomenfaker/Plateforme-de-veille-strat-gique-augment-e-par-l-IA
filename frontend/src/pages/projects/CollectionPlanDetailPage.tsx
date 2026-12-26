@@ -1240,6 +1240,17 @@ export default function CollectionPlanDetailPage() {
                               {logs.error}
                             </p>
                           )}
+                          {job.status === 'FAILED' && (
+                            <button
+                              type="button"
+                              onClick={handleRun}
+                              disabled={running}
+                              className="mt-1.5 text-xs px-3 py-1.5 rounded-lg transition disabled:opacity-50"
+                              style={{ background: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}
+                            >
+                              {running ? 'Relance…' : 'Relancer la collecte'}
+                            </button>
+                          )}
                         </div>
                       </div>
                       {logs?.sources && Array.isArray(logs.sources) && logs.sources.length > 0 && (
