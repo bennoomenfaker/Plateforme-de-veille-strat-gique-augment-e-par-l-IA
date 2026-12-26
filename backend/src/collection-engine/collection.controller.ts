@@ -85,6 +85,28 @@ export class CollectionController {
     );
   }
 
+  @Get('collection-plans/:planId/filter-rules/versions')
+  @UseGuards(JwtAuthGuard)
+  getPlanFilterVersions(@Param('planId') planId: string, @Request() req: any) {
+    return this.simulationService.getPlanFilterVersions(planId, req.user.userId);
+  }
+
+  @Post('collection-plans/:planId/filter-rules/compare')
+  @UseGuards(JwtAuthGuard)
+  comparePlanSimulations(
+    @Param('planId') planId: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    return this.simulationService.comparePlanSimulations(
+      planId,
+      req.user.userId,
+      body?.beforeRules,
+      body?.afterRules ?? body?.rules,
+      body?.limit,
+    );
+  }
+
   @Get('collection-plans/:planId/filter-history')
   @UseGuards(JwtAuthGuard)
   getPlanFilterHistory(@Param('planId') planId: string, @Request() req: any) {

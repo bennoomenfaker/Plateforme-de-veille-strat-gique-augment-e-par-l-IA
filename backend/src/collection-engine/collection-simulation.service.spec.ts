@@ -124,4 +124,102 @@ describe('CollectionSimulationService', () => {
     expect(result.items[0].trace.rulesTriggered).not.toContain('AUTHOR_UNKNOWN');
     expect(result.items[0].trace.rulesTriggered).not.toContain('PUBLISHER_UNKNOWN');
   });
+
+  it('auto-increments rules version, stores history snapshot, and compares two simulations', async () => {
+    const { service, prisma } = makeService([
+      {
+        id: 'raw-1',
+        title: 'IA et emploi',
+        content_raw: 'Offre de recrutement pour ingénieur IA.',
+        article_url: 'https://example.com/1',
+        source_url: 'https://example.com/feed',
+        source_name: 'Feed A',
+        source_type: 'RSS',
+        published_at: new Date('2026-06-01T00:00:00.000Z'),
+        metadata: {},
+      },
+      {
+        id: 'raw-2',
+        title: 'IA industrielle',
+        content_raw: 'Investissement stratégique en usine.',
+        article_url: 'https://example.com/2',
+        source_url: 'https://example.com/feed',
+        source_name: 'Feed A',
+        source_type: 'RSS',
+        published_at: new Date('2026-06-01T00:00:00.000Z'),
+        metadata: {},
+      },
+    ]);
+
+    const saved = await service.savePlanFilterRules(planId, 'user-1', { query: 'IA' });
+    expect(saved.rules_version).toBe(1);
+    expect(saved.rules_hash).toHaveLength(16);
+    const updateCall = (prisma.project.update as jest.Mock).mock.calls[0][0];
+    expect(updateCall.data.qualification_config.collection_plan_rules_history[planId]).toHaveLength(1);
+
+    const compared = await service.comparePlanSimulations(
+      planId,
+      'user-1',
+      { query: 'IA' },
+      { query: 'IA', exclusions: [{ term: 'recrutement', severity: 'STRICT' }] },
+    );
+    expect(compared.comparison.before_counts).toEqual({ KEEP: 2, REVIEW: 0, REJECT: 0 });
+    expect(compared.comparison.after_counts).toEqual({ KEEP: 1, REVIEW: 0, REJECT: 1 });
+    expect(compared.comparison.delta).toEqual({ KEEP: -1, REVIEW: 0, REJECT: 1 });
+    expect(compared.comparison.changed_count).toBe(1);
+    expect(compared.comparison.changes[0]).toMatchObject({
+      id: 'raw-1',
+      before_decision: 'KEEP',
+      after_decision: 'REJECT',
+    });
+  });
+
+  it('aggregates per-source filtering counts in getPlanFilterHistory when top-level filtering is absent', async () => {
+    const { service, prisma } = makeService();
+    (prisma as any).collectionJob = {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'job-1',
+          status: 'DONE',
+          trigger_type: 'MANUAL',
+          started_at: new Date('2026-12-20T10:00:00Z'),
+          finished_at: new Date('2026-12-20T10:01:00Z'),
+          logs: {
+            collected: 3,
+            duplicates: 1,
+            failed: 0,
+            sources: [
+              {
+                source: 'Feed A',
+                type: 'RSS',
+                items: 2,
+                errors: 0,
+                filtering: { mode: 'advanced', rules_version: 2, total_fetched: 5, keep: 2, review: 1, reject: 2 },
+              },
+              {
+                source: 'Feed B',
+                type: 'WEB',
+                items: 1,
+                errors: 1,
+                error_message: 'HTTP 503',
+                filtering: { mode: 'advanced', rules_version: 2, total_fetched: 3, keep: 1, review: 0, reject: 2 },
+              },
+            ],
+          },
+        },
+      ]),
+    };
+
+    const history = await service.getPlanFilterHistory(planId, 'user-1');
+    expect(history[0].filtering).toEqual({
+      mode: 'advanced',
+      rules_version: 2,
+      total_fetched: 8,
+      keep: 3,
+      review: 1,
+      reject: 4,
+    });
+    expect(history[0].sources[1].status).toBe('FAILED');
+    expect(history[0].sources[1].error_message).toBe('HTTP 503');
+  });
 });

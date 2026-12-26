@@ -119,6 +119,21 @@ describe('Advanced Google-Alerts-style query engine', () => {
     expect(evaluateCollectionRules(item, { query: 'NOT (IA OR emploi)' }).decision).toBe('REJECT');
   });
 
+  it('préserve la portée logique des opérateurs site: / -site: dans AND, OR et NOT', () => {
+    const reuters = { title: 'IA industrielle', content: 'Rapport complet', url: 'https://www.reuters.com/tech/ia' };
+    const afp = { title: 'IA industrielle', content: 'Rapport complet', url: 'https://www.afp.com/tech/ia' };
+    const spam = { title: 'IA industrielle', content: 'Rapport complet', url: 'https://spam.example/ia' };
+
+    expect(evaluateCollectionRules(reuters, { query: 'site:reuters.com AND IA' }).decision).toBe('KEEP');
+    expect(evaluateCollectionRules(afp, { query: 'site:reuters.com AND IA' }).decision).toBe('REJECT');
+    expect(evaluateCollectionRules(afp, { query: '(site:reuters.com OR site:afp.com) AND IA' }).decision).toBe('KEEP');
+    expect(evaluateCollectionRules(spam, { query: '(site:reuters.com OR site:afp.com) AND IA' }).decision).toBe('REJECT');
+    expect(evaluateCollectionRules(spam, { query: 'IA AND -site:spam.example' }).decision).toBe('REJECT');
+    expect(evaluateCollectionRules(reuters, { query: 'IA AND -site:spam.example' }).decision).toBe('KEEP');
+    expect(evaluateCollectionRules(spam, { query: 'IA AND NOT site:spam.example' }).decision).toBe('REJECT');
+    expect(evaluateCollectionRules(reuters, { query: 'IA AND NOT site:spam.example' }).decision).toBe('KEEP');
+  });
+
   it('gère les exclusions contextuelles intelligentes (contextTerms / unlessContext)', () => {
     const rules = {
       exclusions: [

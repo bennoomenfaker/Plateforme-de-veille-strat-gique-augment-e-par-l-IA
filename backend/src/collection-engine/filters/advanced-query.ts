@@ -356,6 +356,7 @@ type Token =
 type AstNode =
   | { type: 'AND' | 'OR'; left: AstNode; right: AstNode }
   | { type: 'NOT'; operand: AstNode }
+  | { type: 'SITE'; value: string }
   | { type: 'TERM'; value: string; exact: boolean; proximity?: number };
 
 export interface ParsedAdvancedQuery {
@@ -540,6 +541,7 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
     if (tok.type === 'SITE') {
       if (tok.negated) excludedSites.push(tok.value);
       else includedSites.push(tok.value);
+      exprTokens.push(tok);
     } else {
       if (tok.type === 'TERM') {
         if (tok.negated) inlineExclusions.push(tok.value);
@@ -561,6 +563,11 @@ export function parseAdvancedQuery(rawQuery: string | null | undefined): ParsedA
       const inner = parseOr();
       if (peek()?.type === 'RPAREN') consume();
       return inner;
+    }
+    if (tok.type === 'SITE') {
+      consume();
+      const siteNode: AstNode = { type: 'SITE', value: tok.value };
+      return tok.negated ? { type: 'NOT', operand: siteNode } : siteNode;
     }
     if (tok.type === 'TERM') {
       consume();
@@ -643,21 +650,27 @@ function evaluateAst(
   synonyms: SynonymGroup[],
   matchedTerms: Set<string>,
   matchedFields: Set<SearchField>,
+  domain: string | null,
 ): boolean {
   if (node.type === 'NOT') {
     const tempTerms = new Set<string>();
     const tempFields = new Set<SearchField>();
-    return !evaluateAst(node.operand, fieldsMap, synonyms, tempTerms, tempFields);
+    return !evaluateAst(node.operand, fieldsMap, synonyms, tempTerms, tempFields, domain);
   }
   if (node.type === 'AND') {
-    const leftOk = evaluateAst(node.left, fieldsMap, synonyms, matchedTerms, matchedFields);
+    const leftOk = evaluateAst(node.left, fieldsMap, synonyms, matchedTerms, matchedFields, domain);
     if (!leftOk) return false;
-    return evaluateAst(node.right, fieldsMap, synonyms, matchedTerms, matchedFields);
+    return evaluateAst(node.right, fieldsMap, synonyms, matchedTerms, matchedFields, domain);
   }
   if (node.type === 'OR') {
-    const leftOk = evaluateAst(node.left, fieldsMap, synonyms, matchedTerms, matchedFields);
-    const rightOk = evaluateAst(node.right, fieldsMap, synonyms, matchedTerms, matchedFields);
+    const leftOk = evaluateAst(node.left, fieldsMap, synonyms, matchedTerms, matchedFields, domain);
+    const rightOk = evaluateAst(node.right, fieldsMap, synonyms, matchedTerms, matchedFields, domain);
     return leftOk || rightOk;
+  }
+  if (node.type === 'SITE') {
+    const ok = domainMatches(domain, node.value);
+    if (ok) matchedTerms.add(`site:${node.value}`);
+    return ok;
   }
 
   if (node.type !== 'TERM') return false;
@@ -836,25 +849,21 @@ export function evaluateCollectionRules(
   const parsed = parseAdvancedQuery(rules.query);
   const rulesHash = computeRulesHash(rules);
 
-  // 1. Listes blanches et noires de domaines (+ site: / -site:)
-  const whitelist = [
-    ...(rules.allowedDomains || []),
-    ...parsed.includedSites,
-  ].filter(Boolean);
-  const blacklist = [
-    ...(rules.blockedDomains || []),
-    ...parsed.excludedSites,
-  ].filter(Boolean);
+  // 1. Listes blanches et noires de domaines explicites
+  // Les opérateurs inline `site:` / `-site:` sont évalués dans l'AST pour
+  // préserver leur portée logique dans les expressions OR / NOT / parenthèses.
+  const whitelist = (rules.allowedDomains || []).filter(Boolean);
+  const blacklist = (rules.blockedDomains || []).filter(Boolean);
 
   if (blacklist.length > 0 && blacklist.some((d) => domainMatches(domain, d))) {
     rulesTriggered.push('DOMAIN_BLACKLIST');
-    reasons.push(`Domaine bloqué (${domain}) par la liste noire / -site:.`);
+    reasons.push(`Domaine bloqué (${domain}) par la liste noire.`);
     promote('REJECT');
   }
   if (whitelist.length > 0 && !whitelist.some((d) => domainMatches(domain, d))) {
     rulesTriggered.push('DOMAIN_WHITELIST');
     reasons.push(
-      `Domaine (${domain || 'inconnu'}) absent de la liste blanche / site: (${whitelist.join(', ')}).`,
+      `Domaine (${domain || 'inconnu'}) absent de la liste blanche (${whitelist.join(', ')}).`,
     );
     promote('REJECT');
   }
@@ -968,6 +977,7 @@ export function evaluateCollectionRules(
       synonyms,
       matchedTerms,
       matchedFields,
+      domain,
     );
     if (astOk) {
       rulesTriggered.push('ADVANCED_QUERY_MATCH');
@@ -1189,5 +1199,102 @@ export function evaluateCollectionRules(
     rulesVersion: rules.version ?? null,
     rulesHash,
     priorityBoost: priorityTerms.size > 0,
+  };
+}
+
+export interface SimulationItemSnapshot {
+  id: string;
+  title: string | null;
+  source_name: string | null;
+  source_type: string | null;
+  url: string | null;
+  published_at: string | null;
+  trace: FilterEvaluationTrace;
+}
+
+export interface SimulationComparisonDiff {
+  id: string;
+  title: string | null;
+  source_name: string | null;
+  url: string | null;
+  before_decision: FilterDecision;
+  after_decision: FilterDecision;
+  before_rules: string[];
+  after_rules: string[];
+  before_reasons: string[];
+  after_reasons: string[];
+}
+
+export interface SimulationComparisonResult {
+  total_evaluated: number;
+  before_counts: Record<FilterDecision, number>;
+  after_counts: Record<FilterDecision, number>;
+  delta: Record<FilterDecision, number>;
+  changed_count: number;
+  newly_kept: number;
+  newly_reviewed: number;
+  newly_rejected: number;
+  changes: SimulationComparisonDiff[];
+}
+
+/**
+ * Compare deux résultats de simulation sur les mêmes documents candidats
+ * (avant / après modification des règles).
+ */
+export function compareSimulationEvaluations(
+  beforeItems: SimulationItemSnapshot[],
+  afterItems: SimulationItemSnapshot[],
+): SimulationComparisonResult {
+  const beforeCounts: Record<FilterDecision, number> = { KEEP: 0, REVIEW: 0, REJECT: 0 };
+  const afterCounts: Record<FilterDecision, number> = { KEEP: 0, REVIEW: 0, REJECT: 0 };
+  const beforeById = new Map<string, SimulationItemSnapshot>();
+
+  for (const item of beforeItems) {
+    beforeCounts[item.trace.decision] += 1;
+    beforeById.set(item.id, item);
+  }
+
+  const changes: SimulationComparisonDiff[] = [];
+  let newlyKept = 0;
+  let newlyReviewed = 0;
+  let newlyRejected = 0;
+
+  for (const after of afterItems) {
+    afterCounts[after.trace.decision] += 1;
+    const before = beforeById.get(after.id);
+    if (!before || before.trace.decision === after.trace.decision) continue;
+
+    if (after.trace.decision === 'KEEP') newlyKept += 1;
+    else if (after.trace.decision === 'REVIEW') newlyReviewed += 1;
+    else newlyRejected += 1;
+
+    changes.push({
+      id: after.id,
+      title: after.title,
+      source_name: after.source_name,
+      url: after.url,
+      before_decision: before.trace.decision,
+      after_decision: after.trace.decision,
+      before_rules: before.trace.rulesTriggered,
+      after_rules: after.trace.rulesTriggered,
+      before_reasons: before.trace.reasons,
+      after_reasons: after.trace.reasons,
+    });
+  }
+
+  return {
+    total_evaluated: afterItems.length,
+    before_counts: beforeCounts,
+    after_counts: afterCounts,
+    delta: {
+      KEEP: afterCounts.KEEP - beforeCounts.KEEP,
+      REVIEW: afterCounts.REVIEW - beforeCounts.REVIEW,
+      REJECT: afterCounts.REJECT - beforeCounts.REJECT,
+    },
+    changed_count: changes.length,
+    newly_kept: newlyKept,
+    newly_reviewed: newlyReviewed,
+    newly_rejected: newlyRejected,
+    changes,
   };
 }
