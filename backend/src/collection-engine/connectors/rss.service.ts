@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as Parser from 'rss-parser';
+import Parser = require('rss-parser');
 import * as crypto from 'crypto';
 import axios from 'axios';
 import * as cheerio from 'cheerio';

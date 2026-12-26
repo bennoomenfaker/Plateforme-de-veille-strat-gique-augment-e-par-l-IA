@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, StrategicReportStatus } from '../../generated/prisma';
-import * as PDFDocument from 'pdfkit';
+import PDFDocument = require('pdfkit');
 import { PrismaService } from '../prisma/prisma.service';
 import { CrossDocumentService } from '../insight-engine/cross-document.service';
 import {

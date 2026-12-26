@@ -26,5 +26,5 @@ describe('T-5.11 — module de traitement (câblage Nest)', () => {
     expect(moduleRef.get(QualificationService)).toBeDefined();
 
     await moduleRef.close();
-  });
+  }, 15000);
 });

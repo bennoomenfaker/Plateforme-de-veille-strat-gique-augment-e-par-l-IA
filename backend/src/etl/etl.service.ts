@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma';
-import * as Parser from 'rss-parser';
+import Parser = require('rss-parser');
 import * as crypto from 'crypto';
 
 @Injectable()
