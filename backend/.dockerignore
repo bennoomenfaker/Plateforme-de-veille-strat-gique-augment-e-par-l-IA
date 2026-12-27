@@ -1,28 +1,8 @@
-# Contexte de build backend — tout ce qui n'est pas nécessaire au build ou au
-# runtime est exclu. Les secrets locaux ne doivent jamais entrer dans l'image.
-
-# Dépendances et artefacts locaux (réinstallés/reconstruits dans l'image)
 node_modules
 dist
-generated
 coverage
-.nyc_output
-*.log
-*.tsbuildinfo
-*.bak
-
-# Secrets et configuration locale : seuls les modèles *.example entrent
-.env
-.env.*
-!*.example
-
-# Outils de développement, tests et fichiers hors runtime
 .git
-.gitignore
-.eslintrc.js
-.prettierrc
-src/**/*.spec.ts
-test
-uploads
-docs
-README.md
+.env
+.env.dev
+.env.*.local
+*.log

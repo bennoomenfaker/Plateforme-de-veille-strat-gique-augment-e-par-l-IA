@@ -1,5 +1,5 @@
 import { ForbiddenException, INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
+const request = require('supertest');
 import { EtlController } from '../../etl/etl.controller';
 import { EtlService } from '../../etl/etl.service';
 import { CollectionController } from '../collection.controller';

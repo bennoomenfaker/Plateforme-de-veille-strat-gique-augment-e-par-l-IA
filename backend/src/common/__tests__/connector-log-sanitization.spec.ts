@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import * as request from 'supertest';
+const request = require('supertest');
 import { JwtAuthGuard } from '../../auth/jwt.guard';
 import { OrgAccessService } from '../org-access.service';
 import { CollectionController } from '../../collection-engine/collection.controller';
