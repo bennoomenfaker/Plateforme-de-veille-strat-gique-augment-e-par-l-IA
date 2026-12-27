@@ -131,6 +131,15 @@ export class CollectionController {
     return this.collectionManager.getJobById(jobId);
   }
 
+  // ─── Lot 3 — Relancer un job échoué (sources FAILED uniquement) ──────────
+  // Crée un nouveau job persisté qui ne recollete que les sources en échec
+  // du job d'origine ; l'autorisation d'écriture est vérifiée dans le manager.
+  @Post('collection-jobs/:jobId/retry')
+  @UseGuards(JwtAuthGuard)
+  async retryJob(@Param('jobId') jobId: string, @Request() req: any) {
+    return this.collectionManager.retryFailedJob(jobId, req.user.userId);
+  }
+
   // ─── Sprint 3 — Voir les raw items d'un plan ──────────────────────────────
   @Get('collection-plans/:planId/raw-items')
   @UseGuards(JwtAuthGuard)

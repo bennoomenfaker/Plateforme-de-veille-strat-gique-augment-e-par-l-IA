@@ -302,3 +302,140 @@ describe('CollectionManager Lot 2 — RSS 304 et suivi par source', () => {
     expect(state.last_outcome).toBe('FAILED');
   });
 });
+
+describe('CollectionManager Lot 3 — relance ciblée des sources en échec', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function twoSourcePlan() {
+    const plan = planFixture();
+    plan.sources = [
+      {
+        id: 'source-ok',
+        source_label: 'RSS OK',
+        source_type: 'RSS',
+        source_url: 'https://example.test/ok.xml',
+        metadata: null,
+      },
+      {
+        id: 'source-ko',
+        source_label: 'RSS KO',
+        source_type: 'RSS',
+        source_url: 'https://example.test/ko.xml',
+        metadata: null,
+      },
+    ];
+    return plan;
+  }
+
+  it('ne recollete que la source FAILED et crée un nouveau job lié à l’original', async () => {
+    const { manager, prisma, rss } = buildManager({
+      collectionJob: {
+        create: jest.fn().mockResolvedValue({ id: 'job-retry' }),
+        update: jest.fn().mockResolvedValue({}),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-orig',
+          collection_plan_id: 'plan-1',
+          status: 'FAILED',
+          logs: {
+            sources: [
+              { source_id: 'source-ok', status: 'DONE' },
+              { source_id: 'source-ko', status: 'FAILED', error: 'HTTP 503' },
+            ],
+          },
+        }),
+      },
+    });
+    // Deux appels findUnique à distinguer : le run complet (include profond
+    // avec objective.project) et getPlanProjectId (objective: true, donc
+    // project_id plat). La fixture complète porte les deux formes.
+    prisma.collectionPlan.findUnique.mockImplementation(async (args: any) => {
+      const objective = args?.include?.hypothesis?.include?.axis?.include?.objective;
+      if (objective && typeof objective === 'object' && objective.include) {
+        return twoSourcePlan();
+      }
+      return {
+        hypothesis: {
+          axis: {
+            objective: {
+              project_id: 'proj-1',
+              project: {
+                id: 'proj-1',
+                keywords: [],
+                perimeters: [],
+                qualification_keywords: [],
+                qualification_config: null,
+                organisation: { members: [] },
+              },
+            },
+          },
+        },
+      };
+    });
+    rss.fetchWithState.mockResolvedValue({
+      items: [
+        {
+          title: 'Recovered',
+          url: 'https://example.test/ko.xml/1',
+          content: 'Contenu',
+          contentHash: 'hash-ko-1',
+        },
+      ],
+      notModified: false,
+      etag: '"v-ko"',
+      lastModified: null,
+    });
+
+    const result = await manager.retryFailedJob('job-orig', 'user-1');
+
+    // Un seul appel connecteur : la source saine n'est jamais rappelée.
+    expect(rss.fetchWithState).toHaveBeenCalledTimes(1);
+    // fetchWithState(url, syncState) : l'URL appelée est celle de la source KO.
+    expect(rss.fetchWithState.mock.calls[0][0]).toBe(
+      'https://example.test/ko.xml',
+    );
+    expect(result.collected).toBe(1);
+    expect(result.job_id).toBe('job-retry');
+    // Traçabilité : le nouveau job référence l'original dans ses logs.
+    expect(lastJobLogs(prisma).retry_of_job_id).toBe('job-orig');
+    expect(lastJobLogs(prisma).sources).toHaveLength(1);
+    expect(lastJobLogs(prisma).sources[0].source_id).toBe('source-ko');
+  });
+
+  it('refuse de relancer un job qui n’est pas FAILED', async () => {
+    const { manager, prisma } = buildManager({
+      collectionJob: {
+        create: jest.fn(),
+        update: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-done',
+          collection_plan_id: 'plan-1',
+          status: 'DONE',
+          logs: { sources: [] },
+        }),
+      },
+    });
+    await expect(manager.retryFailedJob('job-done', 'user-1')).rejects.toThrow(
+      /FAILED/,
+    );
+    expect(prisma.collectionJob.create).not.toHaveBeenCalled();
+  });
+
+  it('job introuvable : NotFound explicite, aucun job créé', async () => {
+    const { manager, prisma } = buildManager({
+      collectionJob: {
+        create: jest.fn(),
+        update: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+    });
+    await expect(manager.retryFailedJob('missing', 'user-1')).rejects.toThrow(
+      /introuvable/,
+    );
+    expect(prisma.collectionJob.create).not.toHaveBeenCalled();
+  });
+});

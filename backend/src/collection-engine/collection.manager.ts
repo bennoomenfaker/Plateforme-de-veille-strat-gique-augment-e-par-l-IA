@@ -3,6 +3,7 @@ import {
   Logger,
   NotFoundException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma';
@@ -154,6 +155,7 @@ export class CollectionManager {
     planId: string,
     userId: string,
     triggerType: 'MANUAL' | 'SCHEDULED' = 'MANUAL',
+    options?: { onlySourceIds?: string[]; retryOfJobId?: string },
   ) {
     const plan = await this.prisma.collectionPlan.findUnique({
       where: { id: planId },
@@ -191,6 +193,20 @@ export class CollectionManager {
 
     await this.orgAccess.assertProjectWrite(project.id, userId);
 
+    // Relance ciblée (Lot 3 intégration front) : quand `onlySourceIds` est
+    // fourni, seules ces sources du plan sont recollectées. Les autres ne
+    // sont ni appelées ni comptées : l'ETag/curseur des sources saines
+    // reste intact et le nouveau job ne contient que la relance.
+    const requestedSourceIds = options?.onlySourceIds;
+    const planSources = requestedSourceIds?.length
+      ? plan.sources.filter((s) => requestedSourceIds.includes(s.id))
+      : plan.sources;
+    if (requestedSourceIds?.length && planSources.length === 0) {
+      throw new BadRequestException(
+        'Aucune source du job à relancer ne fait plus partie du plan',
+      );
+    }
+
     // Budget navigateur commun à tout le run : le mode BROWSER ne doit jamais
     // être ouvert page après page sans plafond.
     this.sourceRouter.startRun();
@@ -201,6 +217,9 @@ export class CollectionManager {
         collection_plan_id: planId,
         status: 'PENDING',
         trigger_type: triggerType, //  trigger_type dynamique
+        ...(options?.retryOfJobId
+          ? { logs: { retry_of_job_id: options.retryOfJobId } }
+          : {}),
       },
     });
 
@@ -210,11 +229,14 @@ export class CollectionManager {
         status: 'RUNNING',
         started_at: new Date(),
         logs: {
-          progress: { totalSources: plan.sources.length, processedSources: 0, currentSource: null },
+          progress: { totalSources: planSources.length, processedSources: 0, currentSource: null },
           collected: 0,
           duplicates: 0,
           failed: 0,
           sources: [],
+          ...(options?.retryOfJobId
+            ? { retry_of_job_id: options.retryOfJobId }
+            : {}),
         },
       },
     });
@@ -265,7 +287,7 @@ export class CollectionManager {
     const logs: any[] = [];
 
     try {
-      for (const source of plan.sources) {
+      for (const source of planSources) {
         const sourceLog: any = {
           source_id: source.id,
           source: source.source_label,
@@ -603,11 +625,14 @@ export class CollectionManager {
           where: { id: job.id },
           data: {
             logs: {
-              progress: { totalSources: plan.sources.length, processedSources: logs.length, currentSource: source.source_label },
+              progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
               collected,
               duplicates,
               failed,
               sources: logs,
+              ...(options?.retryOfJobId
+                ? { retry_of_job_id: options.retryOfJobId }
+                : {}),
             },
           },
         });
@@ -619,7 +644,15 @@ export class CollectionManager {
         data: {
           status: 'DONE',
           finished_at: new Date(),
-          logs: { collected, duplicates, failed, sources: logs },
+          logs: {
+            collected,
+            duplicates,
+            failed,
+            sources: logs,
+            ...(options?.retryOfJobId
+              ? { retry_of_job_id: options.retryOfJobId }
+              : {}),
+          },
         },
       });
 
@@ -660,6 +693,45 @@ export class CollectionManager {
   async getJobById(jobId: string) {
     return this.prisma.collectionJob.findUnique({
       where: { id: jobId },
+    });
+  }
+
+  /**
+   * Lot 3 (intégration front) — relance ciblée d'un job échoué.
+   *
+   * Crée un NOUVEAU job (historique préservé, jamais d'écrasement) qui ne
+   * recollete que les sources en échec dans `logs.sources` du job d'origine
+   * (`status === 'FAILED'`). Si le job d'origine a échoué globalement sans
+   * détail par source (logs réduits à `{ error }`), toutes les sources du
+   * plan sont relancées. Les sources supprimées du plan depuis sont
+   * ignorées silencieusement par `runCollectionPlan`.
+   */
+  async retryFailedJob(jobId: string, userId: string) {
+    const original = await this.prisma.collectionJob.findUnique({
+      where: { id: jobId },
+    });
+    if (!original) throw new NotFoundException('Job de collecte introuvable');
+    if (original.status !== 'FAILED') {
+      throw new BadRequestException(
+        'Seuls les jobs en échec (FAILED) peuvent être relancés',
+      );
+    }
+    const planId = original.collection_plan_id;
+    const projectId = await this.getPlanProjectId(planId);
+    await this.orgAccess.assertProjectWrite(projectId, userId);
+
+    const originalLogs = (original.logs ?? {}) as Record<string, any>;
+    const failedSourceIds = Array.isArray(originalLogs.sources)
+      ? originalLogs.sources
+          .filter((s: any) => s?.status === 'FAILED' && s?.source_id)
+          .map((s: any) => s.source_id as string)
+      : [];
+    // Détail par source absent ou aucune source FAILED identifiable :
+    // relance complète du plan (même comportement que le bouton historique).
+    const onlySourceIds = failedSourceIds.length ? failedSourceIds : undefined;
+    return this.runCollectionPlan(planId, userId, 'MANUAL', {
+      onlySourceIds,
+      retryOfJobId: jobId,
     });
   }
 

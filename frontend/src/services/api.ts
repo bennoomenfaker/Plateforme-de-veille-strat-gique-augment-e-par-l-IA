@@ -181,6 +181,9 @@ export const collectionPlanService = {
   removeKeyword: (keywordId: string) =>
     api.delete(`/collection-plans/keywords/${keywordId}`),
   run: (planId: string) => api.post(`/collection-plans/${planId}/run`),
+  // Lot 3 : relance ciblée d'un job échoué — le backend ne recollete que
+  // les sources FAILED du job d'origine et crée un nouveau job persisté.
+  retryJob: (jobId: string) => api.post(`/collection-jobs/${jobId}/retry`),
 };
 
 // --- 6. COLLECTION ENGINE ---

@@ -397,6 +397,30 @@ export default function CollectionPlanDetailPage() {
     }
   };
 
+  // Lot 3 : relance ciblée d'un job échoué. Le backend crée un nouveau job
+  // qui ne recollete que les sources FAILED de l'original ; l'historique
+  // et le sync_state des sources saines sont préservés.
+  const handleRetryJob = async (jobId: string) => {
+    setRunning(true);
+    setRunMsg('');
+    try {
+      const res = await collectionPlanService.retryJob(jobId);
+      const d = res.data;
+      setRunMsg(
+        `Relance ciblée terminée : ${d.collected} article(s) collecté(s), ${d.duplicates} doublon(s) ignoré(s), ${d.failed} échec(s).`,
+      );
+      await refetchJobs();
+      await refetchRaw();
+    } catch (e: any) {
+      setRunMsg(
+        e.response?.data?.message ||
+          'Échec de la relance ciblée. Vérifiez les sources du job d’origine puis réessayez.',
+      );
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const handleUpload = async () => {
     if (!uploadFile || !planId) return;
     setUploading(true);
@@ -1247,12 +1271,13 @@ export default function CollectionPlanDetailPage() {
                           {job.status === 'FAILED' && (
                             <button
                               type="button"
-                              onClick={handleRun}
+                              onClick={() => handleRetryJob(job.id)}
                               disabled={running}
                               className="mt-1.5 text-xs px-3 py-1.5 rounded-lg transition disabled:opacity-50"
                               style={{ background: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}
+                              title="Relance uniquement les sources en échec de ce job (nouveau job persisté)"
                             >
-                              {running ? 'Relance…' : 'Relancer la collecte'}
+                              {running ? 'Relance…' : 'Relancer les sources en échec'}
                             </button>
                           )}
                         </div>
