@@ -397,4 +397,156 @@ export class AlertesService {
       data: { is_validated: validated },
     });
   }
+
+  // ---- Phase 4 Lot 2 : cycle de vie stratégique des alertes ----
+  // États : DETECTED → PENDING_REVIEW → VALIDATED/DISMISSED → NOTIFIED →
+  // ACKNOWLEDGED → IN_PROGRESS → RESOLVED → ARCHIVED. Transitions gardées :
+  // une alerte RESOLVED/ARCHIVED/DISMISSED ne repart pas en arrière.
+  private static readonly TERMINAL = ['RESOLVED', 'ARCHIVED', 'DISMISSED'];
+
+  private async appendHistory(alertId: string, entry: Record<string, unknown>) {
+    const alert: any = await this.prisma.alert.findUnique({
+      where: { id: alertId },
+      select: { explanation: true },
+    });
+    if (!alert) return;
+    const expl: any =
+      alert.explanation && typeof alert.explanation === 'object' && !Array.isArray(alert.explanation)
+        ? alert.explanation
+        : {};
+    const history = Array.isArray(expl.history) ? expl.history : [];
+    history.push({ at: new Date().toISOString(), ...entry });
+    await this.prisma.alert.update({
+      where: { id: alertId },
+      data: { explanation: { ...expl, history } as any },
+    });
+  }
+
+  async transitionAlert(
+    alertId: string,
+    projectId: string,
+    actorUserId: string,
+    action: string,
+    payload: { reason?: string; assigned_to_id?: string } = {},
+  ) {
+    const alert: any = await this.prisma.alert.findFirst({
+      where: { id: alertId, projectId },
+    });
+    if (!alert) throw new Error('Alerte introuvable dans ce projet');
+    const current: string = alert.status ?? 'DETECTED';
+    if (AlertesService.TERMINAL.includes(current)) {
+      throw new Error(`Alerte déjà clôturée (statut ${current}) : transition impossible`);
+    }
+
+    const data: any = {};
+    let next = current;
+    switch (action) {
+      case 'submit':
+        next = 'PENDING_REVIEW';
+        break;
+      case 'validate':
+        next = 'VALIDATED';
+        data.is_validated = true;
+        break;
+      case 'dismiss':
+        if (!payload.reason?.trim()) throw new Error('Un motif de rejet est requis pour écarter une alerte');
+        next = 'DISMISSED';
+        data.is_validated = false;
+        data.dismissed_reason = payload.reason.trim();
+        break;
+      case 'notify':
+        next = 'NOTIFIED';
+        break;
+      case 'acknowledge':
+        next = 'ACKNOWLEDGED';
+        data.acknowledged_at = new Date();
+        data.acknowledged_by = actorUserId;
+        break;
+      case 'start':
+        next = 'IN_PROGRESS';
+        break;
+      case 'resolve':
+        next = 'RESOLVED';
+        data.resolved_at = new Date();
+        data.resolved_by = actorUserId;
+        break;
+      case 'archive':
+        next = 'ARCHIVED';
+        break;
+      case 'assign': {
+        if (!payload.assigned_to_id) throw new Error('assigned_to_id est requis');
+        const member = await (this.prisma as any).membreOrganisation.findFirst({
+          where: { user_id: payload.assigned_to_id, statut: 'ACTIF' },
+          select: { user_id: true },
+        }).catch(() => null);
+        const project: any = await this.prisma.project.findUnique({
+          where: { id: projectId },
+          select: { owner_user_id: true, organisation_id: true },
+        });
+        const isOwner = project?.owner_user_id === payload.assigned_to_id;
+        if (!isOwner && !member) throw new Error('Le responsable désigné ne fait pas partie du projet');
+        data.assigned_to_id = payload.assigned_to_id;
+        next = current === 'DETECTED' ? 'PENDING_REVIEW' : current;
+        break;
+      }
+      default:
+        throw new Error(`Action d’alerte inconnue : ${action}`);
+    }
+    data.status = next;
+    const updated: any = await this.prisma.alert.update({
+      where: { id: alertId },
+      data,
+    });
+    await this.appendHistory(alertId, {
+      action,
+      from: current,
+      to: next,
+      by: actorUserId,
+      ...(payload.reason ? { reason: payload.reason } : {}),
+      ...(payload.assigned_to_id ? { assigned_to_id: payload.assigned_to_id } : {}),
+    });
+    return updated;
+  }
+
+  async getAlertDetail(alertId: string, projectId: string) {
+    const alert: any = await this.prisma.alert.findFirst({
+      where: { id: alertId, projectId },
+      include: {
+        project: { select: { nom: true } },
+        assigned_to: { select: { id: true, nom: true, email: true } },
+        notifications: { orderBy: { createdAt: 'desc' }, take: 20 },
+        deliveries: { orderBy: { createdAt: 'desc' }, take: 20 },
+      },
+    });
+    if (!alert) throw new Error('Alerte introuvable dans ce projet');
+    return alert;
+  }
+
+  async listProjectAlertsLifecycle(
+    projectId: string,
+    filters: { status?: string; severity?: string; alert_type?: string; assigned_to_id?: string; page?: number; limit?: number } = {},
+  ) {
+    const page = Math.max(1, filters.page ?? 1);
+    const limit = Math.min(100, Math.max(1, filters.limit ?? 20));
+    const where: any = { projectId };
+    if (filters.status) where.status = filters.status;
+    if (filters.severity) where.severity = filters.severity;
+    if (filters.alert_type) where.alert_type = filters.alert_type;
+    if (filters.assigned_to_id) where.assigned_to_id = filters.assigned_to_id;
+    const [data, total] = await Promise.all([
+      this.prisma.alert.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          project: { select: { nom: true } },
+          assigned_to: { select: { id: true, nom: true } },
+          _count: { select: { notifications: true, deliveries: true } },
+        },
+      }),
+      this.prisma.alert.count({ where }),
+    ]);
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
 }

@@ -117,4 +117,55 @@ export class AlertesController {
       Boolean(body?.validated),
     );
   }
+
+  // Phase 4 Lot 2 : liste paginée filtrable (cycle de vie)
+  @Get('project/:projectId/lifecycle')
+  async listLifecycle(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('status') status?: string,
+    @Query('severity') severity?: string,
+    @Query('alert_type') alertType?: string,
+    @Query('assigned_to_id') assignedToId?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.alertesService.listProjectAlertsLifecycle(projectId, {
+      status,
+      severity,
+      alert_type: alertType,
+      assigned_to_id: assignedToId,
+      page: parseInt(page),
+      limit: parseInt(limit),
+    });
+  }
+
+  // Phase 4 Lot 2 : détail d'une alerte (responsable, notifications, diffusions)
+  @Get('project/:projectId/:id/detail')
+  async getAlertDetail(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.alertesService.getAlertDetail(id, projectId);
+  }
+
+  // Phase 4 Lot 2 : transitions de cycle de vie gardées
+  // POST /alertes/project/:projectId/:id/transition {action, reason?, assigned_to_id?}
+  @Post('project/:projectId/:id/transition')
+  async transitionAlert(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Body() body: { action: string; reason?: string; assigned_to_id?: string },
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    if (!body?.action) throw new BadRequestException('action est requise');
+    return this.alertesService.transitionAlert(id, projectId, req.user.userId, body.action, {
+      reason: body.reason,
+      assigned_to_id: body.assigned_to_id,
+    });
+  }
 }

@@ -162,3 +162,59 @@ describe('AlertesService — diffusion idempotente des signaux faibles', () => {
     expect(prisma.alert.create).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AlertesService — Phase 4 Lot 2 : cycle de vie', () => {
+  function makeService(alert: any, project: any = { owner_user_id: 'owner-1', organisation_id: null }) {
+    const state = { alert: { ...alert } };
+    const prisma: any = {
+      alert: {
+        findFirst: jest.fn().mockResolvedValue(state.alert),
+        findUnique: jest.fn().mockImplementation(() => Promise.resolve({ explanation: state.alert.explanation ?? {} })),
+        update: jest.fn().mockImplementation(({ data }: any) => {
+          Object.assign(state.alert, data);
+          return Promise.resolve(state.alert);
+        }),
+      },
+      project: { findUnique: jest.fn().mockResolvedValue(project) },
+      membreOrganisation: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new AlertesService(prisma, { sendAlertEmail: jest.fn() } as any);
+    return { service, prisma, state };
+  }
+
+  it('valide une alerte détectée et journalise l’historique', async () => {
+    const { service, state } = makeService({ id: 'a1', projectId: 'p1', status: 'PENDING_REVIEW', explanation: {} });
+    const updated: any = await service.transitionAlert('a1', 'p1', 'user-1', 'validate');
+    expect(updated.status).toBe('VALIDATED');
+    expect(updated.is_validated).toBe(true);
+    expect((state.alert.explanation as any).history[0]).toMatchObject({ action: 'validate', to: 'VALIDATED', by: 'user-1' });
+  });
+
+  it('refuse un rejet sans motif', async () => {
+    const { service } = makeService({ id: 'a1', projectId: 'p1', status: 'PENDING_REVIEW' });
+    await expect(service.transitionAlert('a1', 'p1', 'user-1', 'dismiss')).rejects.toThrow(/motif/);
+  });
+
+  it('refuse toute transition sur une alerte clôturée', async () => {
+    const { service } = makeService({ id: 'a1', projectId: 'p1', status: 'RESOLVED' });
+    await expect(service.transitionAlert('a1', 'p1', 'user-1', 'validate')).rejects.toThrow(/clôturée/);
+  });
+
+  it('accuse réception et résout avec acteur et dates', async () => {
+    const { service, state } = makeService({ id: 'a1', projectId: 'p1', status: 'NOTIFIED', explanation: {} });
+    await service.transitionAlert('a1', 'p1', 'user-9', 'acknowledge');
+    expect(state.alert.acknowledged_by).toBe('user-9');
+    expect(state.alert.acknowledged_at).toBeInstanceOf(Date);
+    await service.transitionAlert('a1', 'p1', 'user-9', 'resolve');
+    expect(state.alert.status).toBe('RESOLVED');
+    expect(state.alert.resolved_by).toBe('user-9');
+  });
+
+  it('affecte uniquement à un membre du projet ou au propriétaire', async () => {
+    const ok = makeService({ id: 'a1', projectId: 'p1', status: 'DETECTED', explanation: {} });
+    const upd: any = await ok.service.transitionAlert('a1', 'p1', 'user-1', 'assign', { assigned_to_id: 'owner-1' });
+    expect(upd.assigned_to_id).toBe('owner-1');
+    const ko = makeService({ id: 'a1', projectId: 'p1', status: 'DETECTED', explanation: {} });
+    await expect(ko.service.transitionAlert('a1', 'p1', 'user-1', 'assign', { assigned_to_id: 'inconnu' })).rejects.toThrow(/ne fait pas partie/);
+  });
+});
