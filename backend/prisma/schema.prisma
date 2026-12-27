@@ -1582,6 +1582,12 @@ model Risk {
   criticality               Int
   level                     RiskLevel
 
+  /// Axe séparé de P×I, calculé à partir des preuves vérifiées liées au risque.
+  information_confidence_level String?
+  information_confidence_rationale String? @db.Text
+  independent_source_count Int?
+  confidence_rules_version String?
+
   time_horizon              String?
   consequences              String?              @db.Text
   preventive_measures       String?              @db.Text

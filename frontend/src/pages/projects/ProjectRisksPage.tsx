@@ -18,6 +18,13 @@ const VALIDATION_LABEL: Record<string, string> = {
   REJECTED: 'Rejeté',
 };
 
+const CONFIDENCE_LABEL: Record<string, string> = {
+  NON_DETERMINABLE: 'Non déterminable',
+  FAIBLE: 'Faible',
+  MOYENNE: 'Moyenne',
+  ELEVEE: 'Élevée',
+};
+
 export default function ProjectRisksPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
@@ -350,6 +357,7 @@ export default function ProjectRisksPage() {
                       </div>
                       <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
                         P{r.probability} × I{r.impact} · {VALIDATION_LABEL[r.validation_status] ?? r.validation_status}
+                        {' · '}Confiance : {CONFIDENCE_LABEL[r.information_confidence_level] ?? 'Non déterminée'}
                       </p>
                     </button>
                   );
@@ -365,6 +373,17 @@ export default function ProjectRisksPage() {
                     {LEVEL_CFG[riskDetail.level]?.label} ({riskDetail.criticality}/25)
                   </span>
                 </div>
+                <p className="text-[11px]" style={{ color: '#fbbf24' }}>
+                  <strong>Confiance informationnelle :</strong>{' '}
+                  {CONFIDENCE_LABEL[riskDetail.information_confidence?.level ?? riskDetail.information_confidence_level] ?? 'Non déterminable'}
+                  {riskDetail.information_confidence?.independent_source_count != null &&
+                    ` · ${riskDetail.information_confidence.independent_source_count} source(s) indépendante(s)`}
+                </p>
+                {(riskDetail.information_confidence?.rationale || riskDetail.information_confidence_rationale) && (
+                  <p className="text-[10px]" style={{ color: '#A19DAE' }}>
+                    {riskDetail.information_confidence?.rationale ?? riskDetail.information_confidence_rationale}
+                  </p>
+                )}
                 <p className="text-xs" style={{ color: '#F8F7FC' }}>{riskDetail.description}</p>
                 <p className="text-[11px]" style={{ color: '#C8AAFF' }}>
                   <strong>P{riskDetail.probability} :</strong> {riskDetail.probability_justification}
