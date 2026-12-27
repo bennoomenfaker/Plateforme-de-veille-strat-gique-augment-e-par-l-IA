@@ -599,3 +599,59 @@ describe('WeakSignalService — Lot correctif A : indépendance dans le scoring'
     expect(c!.temporal.dataLimitations.join(' ')).toMatch(/provenance inconnue/);
   });
 });
+
+describe('WeakSignalService — Lot correctif B : persistance mesurée des deux côtés', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  function build(topic: string, recentDays: number[], previousDays: number[]) {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    recentDays.forEach((d, i) => {
+      enrichedItems.push({ processed_item_id: `r-${i}`, project_id: 'p-1', topics: [topic], entities: [], enriched_at: at(d) });
+      processedItems.push({ id: `r-${i}`, source_name: `S${i % 3}`, published_at: at(d), article_url: `https://s${i % 3}.example/r${i}`, title: `Récent ${i}`, content_excerpt: `Texte récent ${i}.` });
+    });
+    previousDays.forEach((d, i) => {
+      enrichedItems.push({ processed_item_id: `p-${i}`, project_id: 'p-1', topics: [topic], entities: [], enriched_at: at(d) });
+      processedItems.push({ id: `p-${i}`, source_name: `S${i % 3}`, published_at: at(d), article_url: `https://s${i % 3}.example/p${i}`, title: `Référence ${i}`, content_excerpt: `Texte référence ${i}.` });
+    });
+    return buildHarness({ enrichedItems, processedItems });
+  }
+
+  it('une seule mention ancienne + deux semaines récentes : pas une tendance persistante', async () => {
+    // Référence: 1 mention il y a 20 j. Récent: mentions sur 2 semaines.
+    const { service } = build('B1', [1, 3, 8, 10, 12], [20]);
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'B1');
+    expect(c).toBeDefined();
+    expect(c!.previousCount).toBe(1);
+    expect(c!.lifecycle.activeWeeksPrevious).toBe(1);
+    expect(c!.lifecycle.state).not.toBe('PERSISTENT_TREND');
+  });
+
+  it('persistance réelle des deux côtés : tendance persistante', async () => {
+    // Référence: 6 mentions réparties sur 2 semaines (15-27 j).
+    // Récent: 10 mentions sur 2 semaines (1-13 j).
+    const { service } = build(
+      'B2',
+      [1, 2, 4, 6, 8, 9, 11, 12, 13, 5],
+      [15, 17, 20, 22, 25, 27],
+    );
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'B2');
+    expect(c).toBeDefined();
+    expect(c!.lifecycle.activeWeeksPrevious).toBeGreaterThanOrEqual(2);
+    expect(c!.previousCount).toBeGreaterThanOrEqual(3);
+    expect(c!.lifecycle.state).toBe('PERSISTENT_TREND');
+  });
+
+  it('deux mentions de référence sur deux semaines : encore insuffisant (< 3)', async () => {
+    const { service } = build('B3', [1, 3, 8, 10, 12], [16, 26]);
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'B3');
+    expect(c).toBeDefined();
+    expect(c!.previousCount).toBe(2);
+    expect(c!.lifecycle.state).not.toBe('PERSISTENT_TREND');
+  });
+});

@@ -478,13 +478,18 @@ export class WeakSignalService {
       //  - mentions concentrées sur 1-2 jours sans récurrence : ONE_OFF_EVENT ;
       //  - croissance de fréquence avec présence sur >= 2 semaines :
       //    EMERGING_SIGNAL ;
-      //  - présence récurrente en référence ET en fenêtre récente sur
-      //    >= 2 semaines : PERSISTENT_TREND ;
+      //  - présence mesurée des deux côtés (>= 2 semaines distinctes en
+      //    référence, >= 3 mentions de référence, >= 2 semaines récentes) :
+      //    PERSISTENT_TREND. Une seule mention ancienne ne suffit jamais.
       //  - sinon : EMERGING_SIGNAL si croissance, ONE_OFF_EVENT sinon.
       const activeDaysCurrent = data.activeDaysCurrent.size;
       const activeWeeksCurrent = data.activeWeeksCurrent.size;
       const activeWeeksPrevious = data.activeWeeksPrevious.size;
       const recurrencePrevious = previousCount > 0;
+      const persistentBothSides =
+        activeWeeksPrevious >= 2 &&
+        previousCount >= 3 &&
+        activeWeeksCurrent >= 2;
       const persistenceRatio =
         windowDays > 0
           ? Math.round((activeDaysCurrent / windowDays) * 100) / 100
@@ -505,10 +510,10 @@ export class WeakSignalService {
         lifecycleState = 'NEW_APPEARANCE';
         lifecycleRationale =
           'Aucune mention sur la période de référence et première apparition dans la fenêtre récente : nouvelle apparition potentielle, à corroborer avant de conclure.';
-      } else if (recurrencePrevious && activeWeeksCurrent >= 2) {
+      } else if (persistentBothSides) {
         lifecycleState = 'PERSISTENT_TREND';
         lifecycleRationale =
-          'Présence récurrente sur la période de référence et sur au moins deux semaines de la fenêtre récente : tendance persistante.';
+          'Présence mesurée sur les deux périodes (au moins deux semaines distinctes en référence avec au moins trois mentions, et au moins deux semaines en fenêtre récente) : tendance persistante.';
       } else if (
         growthRate !== null &&
         growthRate > 0 &&
