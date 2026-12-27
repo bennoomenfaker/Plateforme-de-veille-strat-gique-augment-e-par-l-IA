@@ -7,6 +7,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { DOCUMENT_SELECT, toQualificationView } from './qualification.view';
 import { isEnrichmentEligible } from './qualification-review.policy';
+import {
+  calculateCohensKappa,
+  evaluateClassification,
+  type AnnotatedLabel,
+  type QualificationLabel,
+} from '../evaluation/classification-metrics';
 
 export interface ReviewQueueQuery {
   page?: number;
@@ -451,5 +457,67 @@ export class QualificationReviewService {
         }),
       };
     });
+  }
+
+  /**
+   * Mesure la qualification automatique sur les décisions humaines append-only.
+   * Ce rapport n'entraîne ni seuil ni pondération : il sert uniquement à la
+   * calibration documentée et reste explicitement non mesuré si le corpus est vide.
+   */
+  async evaluationMetrics(projectId: string) {
+    const reviews = await this.prisma.documentQualificationReview.findMany({
+      where: { project_id: projectId },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      select: {
+        processed_item_id: true,
+        reviewer_user_id: true,
+        decision: true,
+        qualification: { select: { decision: true } },
+      },
+    });
+
+    const labelOfHuman = (decision: string): QualificationLabel =>
+      decision === 'APPROVED' ? 'KEEP' : 'EXCLUDE';
+    const cases = reviews.map((review) => ({
+      item_id: review.processed_item_id,
+      reference: labelOfHuman(review.decision),
+      prediction: review.qualification.decision as QualificationLabel,
+    }));
+
+    const latestByItem = new Map<string, (typeof reviews)[number]>();
+    for (const review of reviews) latestByItem.set(review.processed_item_id, review);
+
+    const byReviewer = new Map<string, AnnotatedLabel[]>();
+    for (const review of reviews) {
+      const rows = byReviewer.get(review.reviewer_user_id) ?? [];
+      rows.push({ item_id: review.processed_item_id, label: labelOfHuman(review.decision) });
+      byReviewer.set(review.reviewer_user_id, rows);
+    }
+    const annotators = [...byReviewer.entries()];
+    const first = annotators[0]?.[1] ?? [];
+    const second = annotators[1]?.[1] ?? [];
+    const secondByItem = new Map(second.map((row) => [row.item_id, row]));
+    const pairedFirst = first.filter((row) => secondByItem.has(row.item_id));
+    const pairedSecond = pairedFirst.map((row) => secondByItem.get(row.item_id)!);
+    const agreement = pairedFirst.length >= 2
+      ? calculateCohensKappa(pairedFirst, pairedSecond)
+      : { status: 'NOT_MEASURED' as const, sample_size: pairedFirst.length, observed_agreement: null, expected_agreement: null, cohens_kappa: null };
+
+    return {
+      version: 'qualification-metrics-v1',
+      corpus: {
+        reviewed_decisions: reviews.length,
+        unique_items: latestByItem.size,
+        annotators: annotators.length,
+      },
+      automatic_vs_human: evaluateClassification(cases),
+      inter_annotator_agreement: agreement,
+      calibration: {
+        status: reviews.length >= 30 ? 'ELIGIBLE_FOR_REVIEW' : 'INSUFFICIENT_CORPUS',
+        minimum_reference_size: 30,
+        changes_applied: false,
+        note: 'Les métriques décrivent la baseline ; aucune pondération ni seuil n’est modifié automatiquement.',
+      },
+    };
   }
 }
