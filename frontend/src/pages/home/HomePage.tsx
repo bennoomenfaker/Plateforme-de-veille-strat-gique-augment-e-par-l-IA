@@ -2,8 +2,6 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getStoredTheme, applyTheme } from '../../utils/theme';
 
-const CONTACT_EMAIL = 'contact@falta.tn';
-
 const pipeline = [
   {
     title: '1. Cadrage',
@@ -200,11 +198,11 @@ export default function HomePage() {
             style={{ borderColor: 'var(--va-border)', background: 'var(--va-surface)' }}
           >
             <div>
-              <h3 className="text-base font-bold">Contact us</h3>
+              <h3 className="text-base font-bold">Contact us — Falta.tn</h3>
               <p className="mt-1 text-sm" style={{ color: 'var(--va-text-secondary)' }}>
-                Une question sur VeilleAI ou Falta.tn ? Écrivez-nous à{' '}
-                <a className="font-semibold underline" href={`mailto:${CONTACT_EMAIL}`} style={{ color: 'var(--va-accent)' }}>
-                  {CONTACT_EMAIL}
+                Une question sur VeilleAI ou Falta.tn ? Retrouvez-nous sur{' '}
+                <a className="font-semibold underline" href="https://falta.tn" target="_blank" rel="noreferrer" style={{ color: 'var(--va-accent)' }}>
+                  falta.tn
                 </a>
                 .
               </p>
