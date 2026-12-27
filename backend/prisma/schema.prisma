@@ -106,6 +106,9 @@ model User {
   password_reset_tokens PasswordResetToken[]
   activity_logs       UserActivityLog[]
   alerts              Alert[]
+  assigned_alerts     Alert[]                    @relation("AlertAssignee")
+  notifications       Notification[]
+  notification_preference UserNotificationPreference?
   folders             Folder[]
   stakeholders        ProjectStakeholder[]
   qualification_reviews DocumentQualificationReview[]
@@ -465,7 +468,87 @@ model Alert {
   dedup_key          String?
   is_validated       Boolean  @default(false)
 
+  // Phase 4 (Lot 1) : cycle de vie stratégique additif. Les anciens champs
+  // (message/isRead/is_validated) restent la compatibilité historique.
+  status           String    @default("DETECTED")
+  title            String?
+  assigned_to_id   String?
+  assigned_to      User?     @relation("AlertAssignee", fields: [assigned_to_id], references: [id])
+  acknowledged_at  DateTime?
+  acknowledged_by  String?
+  resolved_at      DateTime?
+  resolved_by      String?
+  dismissed_reason String?
+  updatedAt        DateTime  @default(now()) @updatedAt
+
+  notifications Notification[]
+  deliveries    DeliveryHistory[]
+
   @@index([projectId, dedup_key])
+  @@index([projectId, status])
+  @@index([assigned_to_id])
+}
+
+// Phase 4 (Lot 1) : notification interne destinée à un utilisateur.
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertId   String?
+  alert     Alert?   @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  projectId String?
+  title     String
+  body      String?
+  type      String   @default("INFO")
+  severity  String?
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([alertId])
+}
+
+// Phase 4 (Lot 1) : préférences de diffusion par utilisateur (1 ligne / utilisateur).
+model UserNotificationPreference {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppEnabled  Boolean  @default(true)
+  emailEnabled  Boolean  @default(true)
+  emailTypes    Json?
+  minSeverity   String   @default("INFO")
+  frequency     String   @default("IMMEDIATE")
+  projectIds    Json?
+  quietStart    String?
+  quietEnd      String?
+  digestEnabled Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Phase 4 (Lot 1) : historique traçable de chaque tentative de diffusion.
+// « Envoyé SMTP » ne signifie jamais « livré » : status = SENT_TO_PROVIDER au mieux.
+model DeliveryHistory {
+  id            String   @id @default(uuid())
+  alertId       String?
+  alert         Alert?   @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  projectId     String?
+  channel       String
+  recipient     String?
+  recipient_id  String?
+  status        String
+  attempts      Int      @default(1)
+  error_message String?
+  provider_ref  String?
+  dedup_key     String?
+  sent_at       DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([alertId])
+  @@index([dedup_key])
 }
 
 model Report {
