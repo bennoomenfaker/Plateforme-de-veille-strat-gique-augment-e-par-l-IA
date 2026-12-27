@@ -280,3 +280,85 @@ describe('WeakSignalService — Mission 1 Lot 2 : date de référence tracée', 
     expect(c!.dateProvenance.basis).toBe('enriched_at');
   });
 });
+
+describe('WeakSignalService — Mission 1 Lot 3 : indépendance des sources', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  it('Test D — trois sites publient le même communiqué : une seule corroboration', async () => {
+    const title = 'Communiqué officiel sur le sujet';
+    const excerpt = 'Texte intégral du communiqué repris à l’identique par trois sites.';
+    const enrichedItems = [1, 2, 3].map((i) => ({
+      processed_item_id: `synd-${i}`,
+      project_id: 'p-1',
+      topics: ['Syndiqué'],
+      entities: [],
+      enriched_at: at(i),
+    }));
+    const processedItems = [1, 2, 3].map((i) => ({
+      id: `synd-${i}`,
+      source_name: `Site ${i}`,
+      published_at: at(i),
+      article_url: `https://site${i}.example/news/communique`,
+      title,
+      content_excerpt: excerpt,
+    }));
+    // Documents originaux distincts pour franchir le seuil historique.
+    for (let i = 0; i < 8; i++) {
+      enrichedItems.push({ processed_item_id: `orig-${i}`, project_id: 'p-1', topics: ['Syndiqué'], entities: [], enriched_at: at(2 + (i % 4)) });
+      processedItems.push({ id: `orig-${i}`, source_name: `Org ${i % 2}`, published_at: at(2 + (i % 4)), article_url: `https://org${i % 2}.example/a${i}`, title: `Article original ${i}`, content_excerpt: `Contenu original distinct numéro ${i}.` } as any);
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Syndiqué');
+    expect(c).toBeDefined();
+    // 11 documents récents, mais les 3 reprises forment 1 seul cluster.
+    expect(c!.currentCount).toBe(11);
+    expect(c!.sourceIndependence.duplicateGroups).toBe(1);
+    expect(c!.sourceIndependence.duplicatedDocuments).toBe(2);
+    expect(c!.sourceIndependence.contentClusters).toBe(9);
+    expect(c!.sourceIndependence.distinctDomains).toBeGreaterThanOrEqual(5);
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/reprises du même contenu/);
+  });
+
+  it('Test E — publications originales distinctes : corroborations reconnues', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 10; i++) {
+      enrichedItems.push({ processed_item_id: `e-${i}`, project_id: 'p-1', topics: ['Indépendant'], entities: [], enriched_at: at(1 + (i % 6)) });
+      processedItems.push({
+        id: `e-${i}`,
+        source_name: `Source ${i % 4}`,
+        published_at: at(1 + (i % 6)),
+        article_url: `https://media${i % 4}.example/article-${i}`,
+        title: `Enquête originale ${i}`,
+        content_excerpt: `Reportage distinct avec angles et citations propres ${i}.`,
+      });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Indépendant');
+    expect(c).toBeDefined();
+    expect(c!.sourceIndependence.duplicateGroups).toBe(0);
+    expect(c!.sourceIndependence.duplicatedDocuments).toBe(0);
+    expect(c!.sourceIndependence.contentClusters).toBe(10);
+    expect(c!.sourceIndependence.level).toBe('CONFIRMED');
+    expect(c!.sourceIndependence.distinctDomains).toBe(4);
+  });
+
+  it('provenance inconnue : niveau UNKNOWN explicite, jamais confirmé par défaut', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 10; i++) {
+      enrichedItems.push({ processed_item_id: `u-${i}`, project_id: 'p-1', topics: ['Inconnu'], entities: [], enriched_at: at(1 + (i % 6)) });
+      processedItems.push({ id: `u-${i}`, source_name: `Source ${i % 3}`, published_at: at(1 + (i % 6)), article_url: null, source_url: null, title: null, content_excerpt: null });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Inconnu');
+    expect(c).toBeDefined();
+    expect(c!.sourceIndependence.level).toBe('UNKNOWN');
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/Indépendance des sources inconnue/);
+  });
+});

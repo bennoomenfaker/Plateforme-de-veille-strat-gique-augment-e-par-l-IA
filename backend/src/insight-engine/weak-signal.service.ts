@@ -51,6 +51,20 @@ export interface WeakSignalCandidate {
     fallbackRatio: number;
     lateCollectedCount: number;
   };
+  /** Indépendance des sources (Mission 1 — Lot 3). Un contenu recopié ou
+   * syndiqué ne compte jamais comme une corroboration indépendante. Les
+   * documents originaux ne sont jamais supprimés : seuls les compteurs de
+   * corroboration sont corrigés. */
+  sourceIndependence: {
+    level: 'CONFIRMED' | 'PROBABLE' | 'UNKNOWN';
+    distinctDomains: number;
+    domains: string[];
+    canonicalUrls: number;
+    contentClusters: number;
+    duplicateGroups: number;
+    duplicatedDocuments: number;
+    independentDocuments: number;
+  };
 }
 
 /** Paramètres de détection configurables par l'appelant (défauts métier
@@ -73,6 +87,63 @@ export const WEAK_SIGNAL_DEFAULTS = {
   /** Seuil de sélection inchangé (comportement historique conservé). */
   scoreThreshold: 0.3,
 } as const;
+
+/** Normalise un texte pour empreinte de contenu : minuscules, accents
+ * retirés, ponctuation/espaces compressés. Déterministe, sans dépendance. */
+export function normalizeContentFingerprintText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/** Empreinte d'un document : titre + début d'extrait normalisés. Deux
+ * reprises du même communiqué donnent la même empreinte même sur des
+ * domaines différents ; deux articles originaux distincts divergent. */
+export function contentFingerprint(title: string | null, excerpt: string | null): string {
+  const t = normalizeContentFingerprintText(title ?? '');
+  const e = normalizeContentFingerprintText((excerpt ?? '').slice(0, 600));
+  return `${t}|${e}`;
+}
+
+/** Domaine d'un document : hostname de l'URL article/source, sinon null. */
+export function documentDomain(
+  articleUrl: string | null,
+  sourceUrl: string | null,
+): string | null {
+  for (const raw of [articleUrl, sourceUrl]) {
+    if (!raw) continue;
+    try {
+      const host = new URL(raw).hostname.toLowerCase().replace(/^www\./, '');
+      if (host) return host;
+    } catch {
+      // URL non parsable : on tente la suivante, puis null (inconnue).
+    }
+  }
+  return null;
+}
+
+/** URL canonique approchée : schéma+host+chemin sans paramètres de suivi. */
+export function canonicalDocumentUrl(
+  articleUrl: string | null,
+  sourceUrl: string | null,
+): string | null {
+  for (const raw of [articleUrl, sourceUrl]) {
+    if (!raw) continue;
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      const path = u.pathname.replace(/\/+$/, '') || '/';
+      return `${u.protocol.toLowerCase()}//${host}${path}`;
+    } catch {
+      // ignore, tente la suivante
+    }
+  }
+  return null;
+}
 
 @Injectable()
 export class WeakSignalService {
@@ -119,17 +190,26 @@ export class WeakSignalService {
       : [];
     const itemSource = new Map(processedItems.map(p => [p.id, p.source_name]));
     const itemDates = new Map(
-      processedItems.map((p) => [
-        p.id,
-        {
-          publishedAt: p.published_at ? new Date(p.published_at) : null,
-          processedAt: p.processed_at ? new Date(p.processed_at) : null,
-          sourceUrl: p.source_url ?? null,
-          articleUrl: p.article_url ?? null,
-          title: p.title ?? null,
-          contentExcerpt: p.content_excerpt ?? null,
-        },
-      ]),
+      processedItems.map((p) => {
+        const sourceUrl = p.source_url ?? null;
+        const articleUrl = p.article_url ?? null;
+        const title = p.title ?? null;
+        const contentExcerpt = p.content_excerpt ?? null;
+        return [
+          p.id,
+          {
+            publishedAt: p.published_at ? new Date(p.published_at) : null,
+            processedAt: p.processed_at ? new Date(p.processed_at) : null,
+            sourceUrl,
+            articleUrl,
+            title,
+            contentExcerpt,
+            domain: documentDomain(articleUrl, sourceUrl),
+            canonicalUrl: canonicalDocumentUrl(articleUrl, sourceUrl),
+            fingerprint: contentFingerprint(title, contentExcerpt),
+          },
+        ] as const;
+      }),
     );
 
     // Résolution de la date de référence d'un document (Lot 2) :
@@ -163,6 +243,10 @@ export class WeakSignalService {
       publishedAtCount: number;
       fallbackCount: number;
       lateCollectedCount: number;
+      domains: Set<string>;
+      canonicalUrls: Set<string>;
+      fingerprints: Map<string, Set<string>>;
+      unknownProvenanceCount: number;
     };
     const entityData = new Map<string, EntityAccum>();
 
@@ -188,6 +272,10 @@ export class WeakSignalService {
           publishedAtCount: 0,
           fallbackCount: 0,
           lateCollectedCount: 0,
+          domains: new Set(),
+          canonicalUrls: new Set(),
+          fingerprints: new Map(),
+          unknownProvenanceCount: 0,
         });
       }
       const d = entityData.get(key)!;
@@ -211,6 +299,27 @@ export class WeakSignalService {
       const src = itemSource.get(processedId);
       if (src) d.sources.add(src);
       d.allItemIds.add(processedId);
+      // Indépendance (Lot 3) : seules les mentions de la fenêtre récente
+      // fondent la corroboration courante. Un même contenu (empreinte)
+      // publié sur plusieurs domaines = un seul cluster, jamais plusieurs
+      // corroborations indépendantes. Aucun document n'est supprimé.
+      const inCurrent =
+        ts >= currentStart.getTime() && ts <= now.getTime();
+      if (inCurrent) {
+        const meta = itemDates.get(processedId);
+        const fp = meta?.fingerprint ?? '';
+        const hasText = fp.replace('|', '').trim().length > 0;
+        if (meta?.domain) d.domains.add(meta.domain);
+        if (meta?.canonicalUrl) d.canonicalUrls.add(meta.canonicalUrl);
+        if (hasText) {
+          const bucket = d.fingerprints.get(fp) ?? new Set<string>();
+          bucket.add(processedId);
+          d.fingerprints.set(fp, bucket);
+        }
+        if (!meta?.domain && !meta?.canonicalUrl && !hasText) {
+          d.unknownProvenanceCount++;
+        }
+      }
     };
 
     const corpusCurrentIds = new Set<string>();
@@ -262,6 +371,34 @@ export class WeakSignalService {
       const growthRate =
         growthRatePercent === null ? null : growthRatePercent / 100;
       const sourceCount = data.sources.size;
+      // Lot 3 — clusters de contenu distincts sur la fenêtre récente.
+      const fingerprintClusters = [...data.fingerprints.values()].filter(
+        (s) => s.size > 0,
+      );
+      const duplicateGroups = fingerprintClusters.filter(
+        (s) => s.size > 1,
+      ).length;
+      const duplicatedDocuments = fingerprintClusters
+        .filter((s) => s.size > 1)
+        .reduce((acc, s) => acc + (s.size - 1), 0);
+      const clusteredDocuments = fingerprintClusters.reduce(
+        (acc, s) => acc + s.size,
+        0,
+      );
+      const independentDocuments =
+        clusteredDocuments - duplicatedDocuments +
+        Math.max(
+          0,
+          currentCount - clusteredDocuments - data.unknownProvenanceCount,
+        ) +
+        data.unknownProvenanceCount;
+      const distinctDomains = data.domains.size;
+      const independenceLevel: 'CONFIRMED' | 'PROBABLE' | 'UNKNOWN' =
+        fingerprintClusters.length > 0 && distinctDomains >= 2
+          ? 'CONFIRMED'
+          : fingerprintClusters.length > 0 || distinctDomains >= 1
+            ? 'PROBABLE'
+            : 'UNKNOWN';
       const firstSeenMs = data.firstSeen.getTime();
       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
       const mentionCount = data.allItemIds.size;
@@ -308,6 +445,16 @@ export class WeakSignalService {
         if (data.fallbackCount > 0) {
           dataLimitations.push(
             `${data.fallbackCount} mention(s) datée(s) par la date d'enrichissement (date de publication absente ou invalide), identifiées comme repli.`,
+          );
+        }
+        if (duplicateGroups > 0) {
+          dataLimitations.push(
+            `${duplicateGroups} groupe(s) de reprises du même contenu détecté(s) (${duplicatedDocuments} document(s) en double) : comptés comme une seule corroboration, documents conservés.`,
+          );
+        }
+        if (independenceLevel === 'UNKNOWN') {
+          dataLimitations.push(
+            'Indépendance des sources inconnue : ni domaine ni empreinte de contenu exploitables sur la fenêtre récente.',
           );
         }
         if (data.lateCollectedCount > 0) {
@@ -376,6 +523,16 @@ export class WeakSignalService {
                   100
                 : 0,
             lateCollectedCount: data.lateCollectedCount,
+          },
+          sourceIndependence: {
+            level: independenceLevel,
+            distinctDomains,
+            domains: [...data.domains].sort(),
+            canonicalUrls: data.canonicalUrls.size,
+            contentClusters: fingerprintClusters.length,
+            duplicateGroups,
+            duplicatedDocuments,
+            independentDocuments,
           },
         });
       }
