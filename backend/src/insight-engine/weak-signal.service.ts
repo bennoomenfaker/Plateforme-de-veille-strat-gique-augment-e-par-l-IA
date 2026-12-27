@@ -41,6 +41,16 @@ export interface WeakSignalCandidate {
     corpusDocumentsPrevious: number;
     dataLimitations: string[];
   };
+  /** Traçabilité des dates utilisées (Mission 1 — Lot 2). La date de
+   * publication réelle est préférée ; le repli (enrichissement) est toujours
+   * identifié, jamais mélangé silencieusement. */
+  dateProvenance: {
+    basis: 'published_at' | 'enriched_at';
+    publishedAtCount: number;
+    fallbackCount: number;
+    fallbackRatio: number;
+    lateCollectedCount: number;
+  };
 }
 
 /** Paramètres de détection configurables par l'appelant (défauts métier
@@ -95,10 +105,51 @@ export class WeakSignalService {
     const processedItems = allItemIds.length
       ? await this.prisma.processedItem.findMany({
           where: { id: { in: allItemIds } },
-          select: { id: true, source_name: true },
+          select: {
+            id: true,
+            source_name: true,
+            published_at: true,
+            processed_at: true,
+            source_url: true,
+            article_url: true,
+            title: true,
+            content_excerpt: true,
+          },
         })
       : [];
     const itemSource = new Map(processedItems.map(p => [p.id, p.source_name]));
+    const itemDates = new Map(
+      processedItems.map((p) => [
+        p.id,
+        {
+          publishedAt: p.published_at ? new Date(p.published_at) : null,
+          processedAt: p.processed_at ? new Date(p.processed_at) : null,
+          sourceUrl: p.source_url ?? null,
+          articleUrl: p.article_url ?? null,
+          title: p.title ?? null,
+          contentExcerpt: p.content_excerpt ?? null,
+        },
+      ]),
+    );
+
+    // Résolution de la date de référence d'un document (Lot 2) :
+    //  1. published_at si valide et non future (> now toléré à 1 jour) ;
+    //  2. sinon enriched_at, explicitement identifié comme repli.
+    // Un document ancien publié il y a longtemps mais enrichi récemment est
+    // donc compté à sa date de publication, pas à sa date de collecte.
+    const resolveReferenceDate = (
+      processedId: string,
+      enrichedAt: Date,
+    ): { date: Date; basis: 'published_at' | 'enriched_at' } => {
+      const pub = itemDates.get(processedId)?.publishedAt;
+      if (pub) {
+        const pubMs = pub.getTime();
+        if (!Number.isNaN(pubMs) && pubMs <= now.getTime() + dayMs) {
+          return { date: pub, basis: 'published_at' };
+        }
+      }
+      return { date: enrichedAt, basis: 'enriched_at' };
+    };
 
     type EntityAccum = {
       name: string;
@@ -109,10 +160,19 @@ export class WeakSignalService {
       sources: Set<string>;
       // P0.2 — identifiants réels des ProcessedItem, jamais des timestamps.
       allItemIds: Set<string>;
+      publishedAtCount: number;
+      fallbackCount: number;
+      lateCollectedCount: number;
     };
     const entityData = new Map<string, EntityAccum>();
 
-    const track = (name: string, type: 'ENTITY' | 'TOPIC', enrichedAt: Date, processedId: string) => {
+    const track = (
+      name: string,
+      type: 'ENTITY' | 'TOPIC',
+      refDate: Date,
+      basis: 'published_at' | 'enriched_at',
+      processedId: string,
+    ) => {
       // Le type fait partie de la clé : un même libellé TOPIC et ENTITY ne
       // fusionne pas et chaque signal garde son vrai type.
       const key = `${type}:${name}`;
@@ -122,16 +182,32 @@ export class WeakSignalService {
           type,
           current: 0,
           previous: 0,
-          firstSeen: enrichedAt,
+          firstSeen: refDate,
           sources: new Set(),
           allItemIds: new Set(),
+          publishedAtCount: 0,
+          fallbackCount: 0,
+          lateCollectedCount: 0,
         });
       }
       const d = entityData.get(key)!;
-      const ts = enrichedAt.getTime();
+      const ts = refDate.getTime();
       if (ts >= currentStart.getTime() && ts <= now.getTime()) d.current++;
       else if (ts >= previousStart.getTime() && ts <= previousEnd.getTime()) d.previous++;
-      if (ts < d.firstSeen.getTime()) d.firstSeen = enrichedAt;
+      if (ts < d.firstSeen.getTime()) d.firstSeen = refDate;
+      if (basis === 'published_at') d.publishedAtCount++;
+      else d.fallbackCount++;
+      // Document ancien (publié avant la fenêtre récente) enrichi/collecté
+      // récemment : il ne doit pas créer une fausse nouveauté récente.
+      const pub = itemDates.get(processedId)?.publishedAt;
+      if (
+        pub &&
+        !Number.isNaN(pub.getTime()) &&
+        pub.getTime() < currentStart.getTime() &&
+        ts >= currentStart.getTime()
+      ) {
+        d.lateCollectedCount++;
+      }
       const src = itemSource.get(processedId);
       if (src) d.sources.add(src);
       d.allItemIds.add(processedId);
@@ -141,8 +217,12 @@ export class WeakSignalService {
     const corpusPreviousIds = new Set<string>();
 
     for (const item of enrichedItems) {
-      const ts = new Date(item.enriched_at);
-      const tsMs = ts.getTime();
+      const enrichedAt = new Date(item.enriched_at);
+      const { date: refDate, basis } = resolveReferenceDate(
+        item.processed_item_id,
+        enrichedAt,
+      );
+      const tsMs = refDate.getTime();
       if (!Number.isNaN(tsMs)) {
         if (tsMs >= currentStart.getTime() && tsMs <= now.getTime()) {
           corpusCurrentIds.add(item.processed_item_id);
@@ -151,10 +231,10 @@ export class WeakSignalService {
         }
       }
       if (Array.isArray(item.topics)) {
-        for (const t of item.topics as string[]) track(t, 'TOPIC', ts, item.processed_item_id);
+        for (const t of item.topics as string[]) track(t, 'TOPIC', refDate, basis, item.processed_item_id);
       }
       if (Array.isArray(item.entities)) {
-        for (const e of item.entities as string[]) track(e, 'ENTITY', ts, item.processed_item_id);
+        for (const e of item.entities as string[]) track(e, 'ENTITY', refDate, basis, item.processed_item_id);
       }
     }
 
@@ -225,6 +305,16 @@ export class WeakSignalService {
             `Corpus récent faible (${corpusCurrentIds.size} document(s) sur la fenêtre) : détection indicative, à corroborer.`,
           );
         }
+        if (data.fallbackCount > 0) {
+          dataLimitations.push(
+            `${data.fallbackCount} mention(s) datée(s) par la date d'enrichissement (date de publication absente ou invalide), identifiées comme repli.`,
+          );
+        }
+        if (data.lateCollectedCount > 0) {
+          dataLimitations.push(
+            `${data.lateCollectedCount} document(s) ancien(s) collecté(s)/enrichi(s) récemment : comptés à leur date de publication, sans créer de fausse nouveauté.`,
+          );
+        }
         candidates.push({
           name,
           entityType,
@@ -268,6 +358,24 @@ export class WeakSignalService {
             corpusDocumentsCurrent: corpusCurrentIds.size,
             corpusDocumentsPrevious: corpusPreviousIds.size,
             dataLimitations,
+          },
+          dateProvenance: {
+            basis:
+              data.publishedAtCount >= data.fallbackCount
+                ? 'published_at'
+                : 'enriched_at',
+            publishedAtCount: data.publishedAtCount,
+            fallbackCount: data.fallbackCount,
+            fallbackRatio:
+              data.publishedAtCount + data.fallbackCount > 0
+                ? Math.round(
+                    (data.fallbackCount /
+                      (data.publishedAtCount + data.fallbackCount)) *
+                      100,
+                  ) /
+                  100
+                : 0,
+            lateCollectedCount: data.lateCollectedCount,
           },
         });
       }

@@ -207,3 +207,76 @@ describe('WeakSignalService — Mission 1 Lot 1 : normalisation temporelle', () 
     expect(c!.temporal.dataLimitations.join(' ')).toMatch(/nouvelle apparition/i);
   });
 });
+
+describe('WeakSignalService — Mission 1 Lot 2 : date de référence tracée', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  it('préfère published_at à enriched_at et identifie le repli', async () => {
+    const enrichedItems = [
+      // Publié il y a 3 j, enrichi il y a 40 j : compté en fenêtre récente.
+      { processed_item_id: 'd1', project_id: 'p-1', topics: ['Dates'], entities: [], enriched_at: at(40) },
+      // Sans published_at : repli enriched_at (il y a 2 j), explicitement compté.
+      { processed_item_id: 'd2', project_id: 'p-1', topics: ['Dates'], entities: [], enriched_at: at(2) },
+      // Publié il y a 20 j (référence), enrichi il y a 1 j : compté en référence.
+      { processed_item_id: 'd3', project_id: 'p-1', topics: ['Dates'], entities: [], enriched_at: at(1) },
+    ];
+    const processedItems = [
+      { id: 'd1', source_name: 'S1', published_at: at(3) },
+      { id: 'd2', source_name: 'S2', published_at: null },
+      { id: 'd3', source_name: 'S3', published_at: at(20) },
+    ];
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Dates');
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(2);
+    expect(c!.previousCount).toBe(1);
+    expect(c!.dateProvenance.publishedAtCount).toBe(2);
+    expect(c!.dateProvenance.fallbackCount).toBe(1);
+    expect(c!.dateProvenance.basis).toBe('published_at');
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/date d'enrichissement/);
+  });
+
+  it('un document ancien publié hors fenêtre ne crée pas de fausse nouveauté récente', async () => {
+    const enrichedItems = [
+      { processed_item_id: 'old-1', project_id: 'p-1', topics: ['Ancien'], entities: [], enriched_at: at(1) },
+    ];
+    const processedItems = [
+      // Publié il y a 80 j mais enrichi hier : ne doit pas compter en fenêtre récente.
+      { id: 'old-1', source_name: 'S1', published_at: at(80) },
+    ];
+    // Documents réellement récents et distincts pour franchir le seuil
+    // historique de sélection sans modifier les pondérations.
+    for (let i = 0; i < 10; i++) {
+      enrichedItems.push({ processed_item_id: `new-${i}`, project_id: 'p-1', topics: ['Ancien'], entities: [], enriched_at: at(1 + (i % 5)) });
+      processedItems.push({ id: `new-${i}`, source_name: `S${(i % 3) + 1}`, published_at: at(1 + (i % 5)) });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Ancien');
+    // Seul new-1 est récent ; la nouveauté est calculée depuis la vraie
+    // première publication (80 j), pas depuis l'enrichissement d'hier.
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(10);
+    expect(c!.firstSeenDays).toBeGreaterThanOrEqual(80);
+    expect(c!.subScores.novelty).toBeLessThan(0.2);
+  });
+
+  it('ignore une published_at invalide ou future lointaine (repli tracé)', async () => {
+    const enrichedItems = [
+      { processed_item_id: 'f1', project_id: 'p-1', topics: ['Futur'], entities: [], enriched_at: at(2) },
+    ];
+    const processedItems = [
+      { id: 'f1', source_name: 'S1', published_at: at(-30) },
+    ];
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Futur');
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(1);
+    expect(c!.dateProvenance.fallbackCount).toBe(1);
+    expect(c!.dateProvenance.basis).toBe('enriched_at');
+  });
+});
