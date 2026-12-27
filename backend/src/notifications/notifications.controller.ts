@@ -10,12 +10,18 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
+import { DashboardService } from './dashboard.service';
+import { OrgAccessService } from '../common/org-access.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly dashboards: DashboardService,
+    private readonly orgAccess: OrgAccessService,
+  ) {}
 
   // GET /notifications → ma liste (filtres type/severity/projectId/unread)
   @Get()
@@ -71,5 +77,31 @@ export class NotificationsController {
     } catch (e: any) {
       throw new BadRequestException(e?.message ?? 'Préférences invalides');
     }
+  }
+
+  // Phase 4 Lot 6 : dashboard projet par rôle (données réelles agrégées)
+  @Get('dashboard/project/:projectId')
+  async projectDashboard(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('since') since?: string,
+  ) {
+    const access: any = await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    const role = this.dashboards.deriveRole({
+      orgRole: access.orgRole ?? null,
+      projectOwnerId: access.project?.owner_user_id ?? null,
+      userId: req.user.userId,
+    });
+    const sinceDate = since ? new Date(since) : undefined;
+    if (sinceDate && Number.isNaN(sinceDate.getTime())) {
+      throw new BadRequestException('Paramètre since invalide (date ISO attendue)');
+    }
+    return this.dashboards.getProjectDashboard(projectId, role, sinceDate);
+  }
+
+  // Phase 4 Lot 6 : vue d'ensemble de l'utilisateur connecté
+  @Get('dashboard/me')
+  async myOverview(@Request() req: any) {
+    return this.dashboards.getUserOverview(req.user.userId);
   }
 }

@@ -4,6 +4,8 @@ import { getJwtSecret } from '../auth/jwt-secret';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { DashboardService } from './dashboard.service';
+import { OrgAccessService } from '../common/org-access.service';
 
 @Module({
   imports: [
@@ -13,7 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
     }),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, PrismaService],
+  providers: [NotificationsService, DashboardService, OrgAccessService, PrismaService],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}
