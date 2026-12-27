@@ -1,51 +1,127 @@
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import Layout from '../../components/layout/Layout';
-import { alertsService } from '../../services/api';
+import { alertsService, notificationsService, formatApiError } from '../../services/api';
+
+const SEVERITY_COLORS: Record<string, string> = {
+  CRITICAL: '#f87171',
+  HIGH: '#fb923c',
+  WARNING: '#fbbf24',
+  MEDIUM: '#fbbf24',
+  LOW: '#60a5fa',
+  INFO: '#9ca3af',
+};
+
+const cardStyle: React.CSSProperties = {
+  background: '#161b27',
+  border: '1px solid #1e2535',
+  borderRadius: '1rem',
+};
 
 export default function AlertesPage() {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<'alerts' | 'notifications' | 'preferences'>('alerts');
+  const [selected, setSelected] = useState<any | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [dismissReason, setDismissReason] = useState('');
+  const [prefForm, setPrefForm] = useState<any | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['my-alerts'],
-    queryFn: () => alertsService.getMyAlerts().then(r => r.data),
+    queryFn: () => alertsService.getMyAlerts().then((r) => r.data),
   });
+
+  const { data: notifData } = useQuery({
+    queryKey: ['my-notifications'],
+    queryFn: () => notificationsService.list({ limit: 50 }).then((r) => r.data),
+    enabled: tab === 'notifications',
+  });
+
+  const { data: prefs } = useQuery({
+    queryKey: ['my-notification-preferences'],
+    queryFn: () => notificationsService.getPreferences().then((r) => r.data),
+    enabled: tab === 'preferences',
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ['alert-detail', selected?.projectId, selected?.id],
+    queryFn: () => alertsService.getDetail(selected.projectId, selected.id).then((r) => r.data),
+    enabled: !!selected?.projectId && !!selected?.id,
+  });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['my-alerts'] });
+    queryClient.invalidateQueries({ queryKey: ['alerts-unread'] });
+    queryClient.invalidateQueries({ queryKey: ['my-notifications'] });
+    queryClient.invalidateQueries({ queryKey: ['notifications-unread'] });
+    queryClient.invalidateQueries({ queryKey: ['alert-detail'] });
+  };
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => alertsService.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['my-alerts'] });
-      queryClient.invalidateQueries({ queryKey: ['alerts-unread'] });
-    },
+    onSuccess: invalidate,
+    onError: (e) => setErrorMsg(formatApiError(e, 'Erreur lors du marquage comme lu.')),
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => alertsService.markAllAsRead(),
+    onSuccess: invalidate,
+    onError: (e) => setErrorMsg(formatApiError(e, 'Erreur.')),
+  });
+
+  const notifReadMutation = useMutation({
+    mutationFn: (id: string) => notificationsService.markRead(id),
+    onSuccess: invalidate,
+    onError: (e) => setErrorMsg(formatApiError(e, 'Erreur lors du marquage comme lu.')),
+  });
+
+  const transitionMutation = useMutation({
+    mutationFn: (vars: { action: string; reason?: string }) =>
+      alertsService.transition(selected.projectId, selected.id, vars),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['my-alerts'] });
-      queryClient.invalidateQueries({ queryKey: ['alerts-unread'] });
+      setErrorMsg('');
+      setDismissReason('');
+      invalidate();
     },
+    onError: (e) => setErrorMsg(formatApiError(e, 'Transition refusée par le backend.')),
+  });
+
+  const savePrefsMutation = useMutation({
+    mutationFn: () => notificationsService.updatePreferences(prefForm),
+    onSuccess: () => {
+      setErrorMsg('');
+      queryClient.invalidateQueries({ queryKey: ['my-notification-preferences'] });
+    },
+    onError: (e) => setErrorMsg(formatApiError(e, 'Préférences invalides.')),
   });
 
   const alerts = data?.data ?? [];
   const unread = alerts.filter((a: any) => !a.isRead).length;
+  const notifications = notifData?.data ?? [];
 
-  const alertType = (msg: string) => {
-    if (msg.includes('Score élevé') || msg.includes('high_score')) return { color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)', label: 'Score élevé' };
-    if (msg.includes('contredit') || msg.includes('contradicted')) return { color: '#f87171', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.2)', label: 'Hypothèse contredite' };
-    if (msg.includes('pertinent') || msg.includes('relevant')) return { color: '#a78bfa', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)', label: 'Contenu pertinent' };
-    return { color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.2)', label: 'Alerte' };
-  };
+  const cleanMsg = (msg: string) => (msg ?? '').replace(/\s*\[.*?\]/g, '').trim();
 
-  const cleanMsg = (msg: string) => msg.replace(/\s*\[.*?\]/g, '').trim();
+  const badge = (text: string, color: string) => (
+    <span
+      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+      style={{ background: 'rgba(255,255,255,0.04)', color, border: `1px solid ${color}55` }}
+    >
+      {text}
+    </span>
+  );
+
+  const prefsToShow = prefForm ?? prefs;
 
   return (
     <Layout>
-      <div className="p-4 sm:p-8 max-w-4xl mx-auto">
-        <div className="flex items-end justify-between mb-8">
+      <div className="p-4 sm:p-8 max-w-5xl mx-auto">
+        <div className="flex items-end justify-between mb-6 flex-wrap gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>Notifications</p>
-            <h1 className="text-2xl font-bold text-white">Alertes</h1>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A371FF' }}>
+              Diffusion stratégique
+            </p>
+            <h1 className="text-2xl font-bold text-white">Centre d’alertes</h1>
             <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
               {unread > 0 ? `${unread} alerte(s) non lue(s)` : 'Toutes les alertes sont lues'}
             </p>
@@ -55,79 +131,270 @@ export default function AlertesPage() {
               onClick={() => markAllMutation.mutate()}
               disabled={markAllMutation.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }}>
+              style={{ background: 'rgba(163,113,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(163,113,255,0.35)' }}
+            >
               Tout marquer comme lu
             </button>
           )}
         </div>
 
-        <div className="rounded-2xl overflow-hidden" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
-          {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement...</div>
-          ) : alerts.length === 0 ? (
-            <div className="py-20 text-center">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
-                style={{ background: 'rgba(59,130,246,0.1)' }}>
-                <svg className="w-6 h-6" style={{ color: '#3b82f6' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
+        {errorMsg && (
+          <p className="text-xs p-3 rounded-xl mb-4" style={{ background: 'rgba(248,113,113,0.1)', color: '#f87171', border: '1px solid rgba(248,113,113,0.3)' }}>
+            {errorMsg}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-1 p-1 rounded-xl mb-6 w-fit" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+          {([
+            ['alerts', `Alertes (${alerts.length})`],
+            ['notifications', `Notifications (${notifications.length})`],
+            ['preferences', 'Préférences'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className="px-3.5 py-2 rounded-lg text-xs font-semibold transition"
+              style={tab === key ? { background: 'linear-gradient(135deg,#A371FF,#150A33)', color: '#fff' } : { color: '#9ca3af' }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'alerts' && (
+          <div className="rounded-2xl overflow-hidden" style={cardStyle}>
+            {isLoading ? (
+              <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement…</div>
+            ) : alerts.length === 0 ? (
+              <div className="py-20 text-center">
+                <p className="font-semibold text-white mb-1">Aucune alerte</p>
+                <p className="text-sm" style={{ color: '#6b7280' }}>
+                  Les alertes apparaissent après collecte et analyse (signaux faibles, risques, hypothèses).
+                </p>
               </div>
-              <p className="font-semibold text-white mb-1">Aucune alerte</p>
-              <p className="text-sm" style={{ color: '#6b7280' }}>Les alertes apparaissent automatiquement lors de la collecte</p>
-            </div>
-          ) : (
-            alerts.map((alert: any, i: number) => {
-              const type = alertType(alert.message);
-              return (
-                <div key={alert.id}
-                  className="flex items-start gap-4 px-6 py-4 transition"
+            ) : (
+              alerts.map((alert: any, i: number) => (
+                <div
+                  key={alert.id}
+                  className="flex items-start gap-4 px-6 py-4 transition cursor-pointer"
                   style={{
                     borderBottom: i < alerts.length - 1 ? '1px solid #1e2535' : 'none',
-                    background: alert.isRead ? 'transparent' : 'rgba(59,130,246,0.03)',
-                  }}>
-                  <div className="w-2 h-2 rounded-full mt-2 shrink-0"
-                    style={{ background: alert.isRead ? '#374151' : type.color }} />
+                    background: alert.isRead ? 'transparent' : 'rgba(163,113,255,0.04)',
+                  }}
+                  onClick={() => setSelected(alert)}
+                >
+                  <div className="w-2 h-2 rounded-full mt-2 shrink-0" style={{ background: alert.isRead ? '#374151' : SEVERITY_COLORS[alert.severity ?? 'INFO'] ?? '#60a5fa' }} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                        style={{ background: type.bg, color: type.color, border: `1px solid ${type.border}` }}>
-                        {type.label}
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full"
-                        style={{ background: '#0f1117', color: '#9ca3af', border: '1px solid #1e2535' }}
-                        title="Ces alertes reposent sur des indicateurs documentaires, pas sur les évaluations QCV validées.">
-                        Indicateur non QCV
-                      </span>
+                      {alert.severity && badge(alert.severity, SEVERITY_COLORS[alert.severity] ?? '#9ca3af')}
+                      {alert.alert_type && badge(alert.alert_type, '#C8AAFF')}
+                      {alert.status && badge(alert.status, '#93c5fd')}
                       {alert.project?.nom && (
-                        <Link to={`/projects/${alert.projectId}`}
-                          className="text-[10px] font-medium hover:underline"
-                          style={{ color: '#6b7280' }}>
+                        <Link to={`/projects/${alert.projectId}`} className="text-[10px] font-medium hover:underline" style={{ color: '#6b7280' }} onClick={(e) => e.stopPropagation()}>
                           {alert.project.nom}
                         </Link>
                       )}
                     </div>
-                    <p className="text-sm text-white">{cleanMsg(alert.message)}</p>
+                    <p className="text-sm text-white">{alert.title ?? cleanMsg(alert.message)}</p>
                     <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
-                      {new Date(alert.createdAt).toLocaleDateString('fr-FR', {
-                        day: '2-digit', month: 'long', year: 'numeric',
-                        hour: '2-digit', minute: '2-digit',
-                      })}
+                      {new Date(alert.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {' '}· cliquez pour le détail et les actions
                     </p>
                   </div>
                   {!alert.isRead && (
                     <button
-                      onClick={() => markReadMutation.mutate(alert.id)}
+                      onClick={(e) => { e.stopPropagation(); markReadMutation.mutate(alert.id); }}
                       className="text-xs px-3 py-1.5 rounded-lg shrink-0 transition"
-                      style={{ background: '#1e2535', color: '#6b7280', border: '1px solid #2d3748' }}>
+                      style={{ background: '#1e2535', color: '#6b7280', border: '1px solid #2d3748' }}
+                    >
                       Lu
                     </button>
                   )}
                 </div>
-              );
-            })
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'notifications' && (
+          <div className="rounded-2xl overflow-hidden" style={cardStyle}>
+            {!notifData ? (
+              <div className="py-16 text-center text-sm" style={{ color: '#6b7280' }}>Chargement…</div>
+            ) : notifications.length === 0 ? (
+              <div className="py-20 text-center">
+                <p className="font-semibold text-white mb-1">Aucune notification</p>
+                <p className="text-sm" style={{ color: '#6b7280' }}>Les notifications suivent vos préférences de diffusion.</p>
+              </div>
+            ) : (
+              notifications.map((n: any, i: number) => (
+                <div key={n.id} className="flex items-start gap-4 px-6 py-4" style={{ borderBottom: i < notifications.length - 1 ? '1px solid #1e2535' : 'none', background: n.isRead ? 'transparent' : 'rgba(163,113,255,0.04)' }}>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      {n.severity && badge(n.severity, SEVERITY_COLORS[n.severity] ?? '#9ca3af')}
+                      {badge(n.type, '#C8AAFF')}
+                    </div>
+                    <p className="text-sm text-white">{n.title}</p>
+                    {n.body && <p className="text-xs mt-1" style={{ color: '#9ca3af' }}>{n.body}</p>}
+                    <p className="text-xs mt-1" style={{ color: '#4b5568' }}>{new Date(n.createdAt).toLocaleDateString('fr-FR')}</p>
+                  </div>
+                  {!n.isRead && (
+                    <button onClick={() => notifReadMutation.mutate(n.id)} className="text-xs px-3 py-1.5 rounded-lg shrink-0" style={{ background: '#1e2535', color: '#6b7280', border: '1px solid #2d3748' }}>
+                      Lu
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'preferences' && (
+          <div className="p-5 space-y-4" style={cardStyle}>
+            <div>
+              <h2 className="text-sm font-bold text-white">Mes préférences de diffusion</h2>
+              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+                Ces réglages filtrent les notifications internes et les e-mails. Les synthèses ne sont envoyées
+                que si « digest » est activé avec la fréquence correspondante.
+              </p>
+            </div>
+            {!prefsToShow ? (
+              <p className="text-xs" style={{ color: '#6b7280' }}>Chargement…</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  ['inAppEnabled', 'Notifications internes'],
+                  ['emailEnabled', 'E-mails'],
+                  ['digestEnabled', 'Synthèses (digest)'],
+                ].map(([key, label]) => (
+                  <label key={key} className="flex items-center justify-between p-3 rounded-xl text-xs text-white" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                    {label}
+                    <input
+                      type="checkbox"
+                      checked={!!prefsToShow[key]}
+                      onChange={(e) => setPrefForm({ ...prefsToShow, [key]: e.target.checked })}
+                    />
+                  </label>
+                ))}
+                <label className="p-3 rounded-xl text-xs text-white space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                  Sévérité minimale
+                  <select
+                    className="w-full mt-1 p-2 rounded-lg text-xs"
+                    style={{ background: '#161b27', border: '1px solid #1e2535', color: '#fff' }}
+                    value={prefsToShow.minSeverity ?? 'INFO'}
+                    onChange={(e) => setPrefForm({ ...prefsToShow, minSeverity: e.target.value })}
+                  >
+                    {['INFO', 'LOW', 'WARNING', 'HIGH', 'CRITICAL'].map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+                <label className="p-3 rounded-xl text-xs text-white space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                  Fréquence des synthèses
+                  <select
+                    className="w-full mt-1 p-2 rounded-lg text-xs"
+                    style={{ background: '#161b27', border: '1px solid #1e2535', color: '#fff' }}
+                    value={prefsToShow.frequency ?? 'IMMEDIATE'}
+                    onChange={(e) => setPrefForm({ ...prefsToShow, frequency: e.target.value })}
+                  >
+                    <option value="IMMEDIATE">Immédiat</option>
+                    <option value="DAILY">Quotidien</option>
+                    <option value="WEEKLY">Hebdomadaire</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={!prefForm || savePrefsMutation.isPending}
+                  onClick={() => savePrefsMutation.mutate()}
+                  className="sm:col-span-2 text-sm font-semibold px-4 py-2.5 rounded-xl"
+                  style={{ background: 'linear-gradient(135deg,#A371FF,#150A33)', color: '#fff', opacity: prefForm ? 1 : 0.5 }}
+                >
+                  {savePrefsMutation.isPending ? 'Enregistrement…' : 'Enregistrer mes préférences'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {selected && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" style={{ background: 'rgba(9,4,24,0.75)' }} onClick={() => setSelected(null)}>
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6" style={{ background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem' }} onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-white">{selected.title ?? cleanMsg(selected.message)}</h2>
+                  <p className="text-xs mt-1" style={{ color: '#6b7280' }}>
+                    {selected.alert_type ?? 'Alerte'} · {selected.severity ?? 'INFO'} · statut {selected.status ?? 'DETECTED'}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setSelected(null)} className="text-xs px-3 py-1.5 rounded-lg" style={{ background: '#1e2535', color: '#9ca3af', border: '1px solid #2d3748' }}>
+                  Fermer
+                </button>
+              </div>
+
+              {detailQuery.isLoading ? (
+                <p className="text-xs mt-4" style={{ color: '#6b7280' }}>Chargement du détail…</p>
+              ) : detailQuery.data ? (
+                <div className="space-y-4 mt-4">
+                  {detailQuery.data.explanation?.why && (
+                    <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>{detailQuery.data.explanation.why}</p>
+                  )}
+                  {detailQuery.data.assigned_to && (
+                    <p className="text-xs" style={{ color: '#9ca3af' }}>Responsable : {detailQuery.data.assigned_to.nom} ({detailQuery.data.assigned_to.email})</p>
+                  )}
+                  <div>
+                    <p className="text-[11px] font-bold text-white mb-2">Actions de cycle de vie</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        ['submit', 'Soumettre'], ['validate', 'Valider'], ['notify', 'Notifier'],
+                        ['acknowledge', 'Accuser réception'], ['start', 'Démarrer'], ['resolve', 'Résoudre'], ['archive', 'Archiver'],
+                      ].map(([action, label]) => (
+                        <button
+                          key={action}
+                          type="button"
+                          disabled={transitionMutation.isPending}
+                          onClick={() => transitionMutation.mutate({ action })}
+                          className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                          style={{ background: 'rgba(163,113,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(163,113,255,0.35)' }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2 mt-3">
+                      <input
+                        value={dismissReason}
+                        onChange={(e) => setDismissReason(e.target.value)}
+                        placeholder="Motif de rejet (obligatoire pour écarter)"
+                        className="flex-1 p-2 rounded-lg text-xs"
+                        style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#fff' }}
+                      />
+                      <button
+                        type="button"
+                        disabled={transitionMutation.isPending || !dismissReason.trim()}
+                        onClick={() => transitionMutation.mutate({ action: 'dismiss', reason: dismissReason })}
+                        className="text-xs px-3 py-1.5 rounded-lg font-semibold"
+                        style={{ background: 'rgba(248,113,113,0.12)', color: '#f87171', border: '1px solid rgba(248,113,113,0.35)', opacity: dismissReason.trim() ? 1 : 0.5 }}
+                      >
+                        Écarter
+                      </button>
+                    </div>
+                  </div>
+                  {!!detailQuery.data.deliveries?.length && (
+                    <div>
+                      <p className="text-[11px] font-bold text-white mb-1">Historique de diffusion</p>
+                      {detailQuery.data.deliveries.map((d: any) => (
+                        <p key={d.id} className="text-[11px]" style={{ color: '#9ca3af' }}>
+                          {new Date(d.createdAt).toLocaleDateString('fr-FR')} · {d.channel} · {d.status}{d.error_message ? ` · ${d.error_message}` : ''}
+                        </p>
+                      ))}
+                      <p className="text-[10px] italic mt-1" style={{ color: '#6b7280' }}>« Envoyé au fournisseur » ne signifie pas « lu ».</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs mt-4" style={{ color: '#f87171' }}>Détail indisponible (accès refusé ou alerte introuvable).</p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </Layout>
   );

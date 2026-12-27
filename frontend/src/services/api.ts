@@ -569,6 +569,32 @@ export const alertsService = {
     api.post(`/alertes/project/${projectId}/evaluate-strategic`),
   validateAlert: (projectId: string, alertId: string, validated: boolean) =>
     api.patch(`/alertes/project/${projectId}/${alertId}/validate`, { validated }),
+  // Phase 4 Lot 2 : cycle de vie
+  listLifecycle: (projectId: string, params?: Record<string, any>) =>
+    api.get(`/alertes/project/${projectId}/lifecycle`, { params }),
+  getDetail: (projectId: string, alertId: string) =>
+    api.get(`/alertes/project/${projectId}/${alertId}/detail`),
+  transition: (
+    projectId: string,
+    alertId: string,
+    data: { action: string; reason?: string; assigned_to_id?: string },
+  ) => api.post(`/alertes/project/${projectId}/${alertId}/transition`, data),
+  // Phase 4 Lot 4 : historique des diffusions
+  listDeliveries: (projectId: string, page = 1, limit = 20) =>
+    api.get(`/alertes/project/${projectId}/deliveries`, { params: { page, limit } }),
+};
+
+// --- 12c. NOTIFICATIONS & DASHBOARDS PHASE 4 ---
+export const notificationsService = {
+  list: (params?: Record<string, any>) => api.get('/notifications', { params }),
+  getUnreadCount: () => api.get('/notifications/unread'),
+  markRead: (id: string) => api.patch(`/notifications/${id}/read`),
+  markAllRead: () => api.patch('/notifications/read-all'),
+  getPreferences: () => api.get('/notifications/preferences'),
+  updatePreferences: (data: Record<string, any>) => api.patch('/notifications/preferences', data),
+  getProjectDashboard: (projectId: string, since?: string) =>
+    api.get(`/notifications/dashboard/project/${projectId}`, { params: since ? { since } : undefined }),
+  getMyOverview: () => api.get('/notifications/dashboard/me'),
 };
 
 // --- 12b. ANALYSE (Sprint 7) ---
