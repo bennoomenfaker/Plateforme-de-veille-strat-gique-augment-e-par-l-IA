@@ -251,7 +251,14 @@ describe('WeakSignalService — Mission 1 Lot 2 : date de référence tracée', 
     // historique de sélection sans modifier les pondérations.
     for (let i = 0; i < 10; i++) {
       enrichedItems.push({ processed_item_id: `new-${i}`, project_id: 'p-1', topics: ['Ancien'], entities: [], enriched_at: at(1 + (i % 5)) });
-      processedItems.push({ id: `new-${i}`, source_name: `S${(i % 3) + 1}`, published_at: at(1 + (i % 5)) });
+      processedItems.push({
+        id: `new-${i}`,
+        source_name: `S${(i % 3) + 1}`,
+        published_at: at(1 + (i % 5)),
+        article_url: `https://s${(i % 3) + 1}.example/ancien-${i}`,
+        title: `Article récent distinct ${i}`,
+        content_excerpt: `Contenu récent distinct ${i}.`,
+      } as any);
     }
     const { service } = buildHarness({ enrichedItems, processedItems });
     const candidates = await service.detectWeakSignals('p-1', { now: NOW });
@@ -492,5 +499,103 @@ describe('WeakSignalService — Mission 1 Lot 5 : validation humaine', () => {
       service.updateReviewStatus('p-1', 'missing', 'VALIDATED'),
     ).rejects.toThrow(/introuvable/);
     expect(prisma.weakSignal.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('WeakSignalService — Lot correctif A : indépendance dans le scoring', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  it('trois reprises du même communiqué sur deux domaines : jamais CONFIRMED', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    const sites = ['alpha.example', 'beta.example', 'alpha.example'];
+    for (let i = 0; i < 3; i++) {
+      enrichedItems.push({ processed_item_id: `r-${i}`, project_id: 'p-1', topics: ['Reprise'], entities: [], enriched_at: at(1 + i) });
+      processedItems.push({
+        id: `r-${i}`,
+        source_name: `Site ${i}`,
+        published_at: at(1 + i),
+        article_url: `https://${sites[i]}/communique`,
+        title: 'Communiqué officiel',
+        content_excerpt: 'Même texte intégral repris par tous.',
+      });
+    }
+    for (let i = 0; i < 8; i++) {
+      enrichedItems.push({ processed_item_id: `o-${i}`, project_id: 'p-1', topics: ['Reprise'], entities: [], enriched_at: at(2 + (i % 4)) });
+      processedItems.push({
+        id: `o-${i}`,
+        source_name: `Orig ${i % 2}`,
+        published_at: at(2 + (i % 4)),
+        article_url: `https://orig${i % 2}.example/a${i}`,
+        title: `Original ${i}`,
+        content_excerpt: `Angle propre ${i}.`,
+      });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Reprise');
+    expect(c).toBeDefined();
+    // 1 cluster syndiqué (3 docs) + 8 originaux = 9 clusters, 9 confirmés.
+    expect(c!.sourceIndependence.contentClusters).toBe(9);
+    expect(c!.sourceIndependence.independentDocuments).toBe(9);
+    expect(c!.sourceIndependence.level).toBe('CONFIRMED');
+    // Le score de recoupement suit les confirmés (9/5 plafonné), pas les noms.
+    expect(c!.subScores.crossSource).toBe(1);
+  });
+
+  it('un seul contenu repris partout : PROBABLE au plus, score de recoupement faible', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 12; i++) {
+      enrichedItems.push({ processed_item_id: `s-${i}`, project_id: 'p-1', topics: ['Unique'], entities: [], enriched_at: at(1 + (i % 10)) });
+      processedItems.push({
+        id: `s-${i}`,
+        source_name: `Nom différent ${i}`,
+        published_at: at(1 + (i % 10)),
+        article_url: `https://site${i % 3}.example/meme-article`,
+        title: 'Même titre',
+        content_excerpt: 'Même contenu intégral.',
+      });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Unique');
+    expect(c).toBeDefined();
+    expect(c!.sourceIndependence.contentClusters).toBe(1);
+    expect(c!.sourceIndependence.independentDocuments).toBe(1);
+    expect(c!.sourceIndependence.level).toBe('PROBABLE');
+    // 12 noms de sources distincts mais 1 seule corroboration confirmée :
+    // l'ancien calcul aurait donné 1,0 ; le corrigé donne 1/5 = 0,2.
+    expect(c!.subScores.crossSource).toBe(0.2);
+  });
+
+  it('documents de provenance inconnue : exclus des confirmés, tracés séparément', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 6; i++) {
+      enrichedItems.push({ processed_item_id: `k-${i}`, project_id: 'p-1', topics: ['Mixte'], entities: [], enriched_at: at(1 + (i % 5)) });
+      processedItems.push({
+        id: `k-${i}`,
+        source_name: `Connu ${i % 2}`,
+        published_at: at(1 + (i % 5)),
+        article_url: `https://connu${i % 2}.example/m${i}`,
+        title: `Connu ${i}`,
+        content_excerpt: `Texte connu ${i}.`,
+      });
+    }
+    for (let i = 0; i < 4; i++) {
+      enrichedItems.push({ processed_item_id: `u-${i}`, project_id: 'p-1', topics: ['Mixte'], entities: [], enriched_at: at(1 + (i % 3)) });
+      processedItems.push({ id: `u-${i}`, source_name: `Inconnu ${i}`, published_at: at(1 + (i % 3)), article_url: null, source_url: null, title: null, content_excerpt: null });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Mixte');
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(10);
+    expect(c!.sourceIndependence.independentDocuments).toBe(6);
+    expect(c!.sourceIndependence.unknownProvenanceDocuments).toBe(4);
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/provenance inconnue/);
   });
 });

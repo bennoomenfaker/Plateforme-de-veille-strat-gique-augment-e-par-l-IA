@@ -68,7 +68,13 @@ export interface WeakSignalCandidate {
     contentClusters: number;
     duplicateGroups: number;
     duplicatedDocuments: number;
+    /** Documents confirmés indépendants : un par cluster de contenu distinct
+     * disposant d'une provenance exploitable (domaine ou empreinte).
+     * Les documents de provenance inconnue ne sont jamais comptés ici. */
     independentDocuments: number;
+    /** Documents récents sans domaine ni empreinte exploitable : affichés
+     * séparément, jamais convertis en corroboration confirmée. */
+    unknownProvenanceDocuments: number;
   };
   /** Cycle de vie du signal (Mission 1 — Lot 4). Un événement ponctuel n'est
    * jamais qualifié automatiquement de tendance durable. */
@@ -435,20 +441,32 @@ export class WeakSignalService {
         (acc, s) => acc + s.size,
         0,
       );
+      // Documents confirmés indépendants : exactement un par cluster de
+      // contenu distinct (empreinte titre+extrait). Les reprises du même
+      // contenu n'ajoutent aucune corroboration. Les documents sans
+      // empreinte mais avec domaine/URL canonique comptent chacun pour un,
+      // sauf s'ils partagent la même URL canonique (même publication).
+      const unclusteredWithProvenance = Math.max(
+        0,
+        currentCount - clusteredDocuments - data.unknownProvenanceCount,
+      );
       const independentDocuments =
-        clusteredDocuments - duplicatedDocuments +
-        Math.max(
-          0,
-          currentCount - clusteredDocuments - data.unknownProvenanceCount,
-        ) +
-        data.unknownProvenanceCount;
+        fingerprintClusters.length + unclusteredWithProvenance;
+      const unknownProvenanceDocuments = data.unknownProvenanceCount;
       const distinctDomains = data.domains.size;
+      // CONFIRMED exige au moins DEUX contenus distincts corroborés sur au
+      // moins deux domaines : trois reprises du même communiqué sur deux
+      // sites ne sont jamais une corroboration confirmée.
       const independenceLevel: 'CONFIRMED' | 'PROBABLE' | 'UNKNOWN' =
-        fingerprintClusters.length > 0 && distinctDomains >= 2
+        fingerprintClusters.length >= 2 && distinctDomains >= 2
           ? 'CONFIRMED'
-          : fingerprintClusters.length > 0 || distinctDomains >= 1
+          : fingerprintClusters.length >= 1 || distinctDomains >= 1
             ? 'PROBABLE'
             : 'UNKNOWN';
+      // Base du score de recoupement : les corroborations indépendantes
+      // confirmées, jamais le nombre de noms de sources (diversité !=
+      // indépendance). Échelle historique conservée (5 = score plein).
+      const crossSourceScore = Math.min(1, independentDocuments / 5);
       const firstSeenMs = data.firstSeen.getTime();
       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
       const mentionCount = data.allItemIds.size;
@@ -519,7 +537,6 @@ export class WeakSignalService {
         growthRate === null
           ? 0
           : Math.min(1, Math.max(0, growthRate / 5));
-      const crossSourceScore = Math.min(1, sourceCount / 5);
       // Échelle historique « 10 mentions » rapportée à la fenêtre configurée :
       // identique à l'ancien calcul pour la fenêtre par défaut de 14 jours.
       const frequencyScore = Math.min(
@@ -554,6 +571,11 @@ export class WeakSignalService {
         if (duplicateGroups > 0) {
           dataLimitations.push(
             `${duplicateGroups} groupe(s) de reprises du même contenu détecté(s) (${duplicatedDocuments} document(s) en double) : comptés comme une seule corroboration, documents conservés.`,
+          );
+        }
+        if (unknownProvenanceDocuments > 0 && independenceLevel !== 'UNKNOWN') {
+          dataLimitations.push(
+            `${unknownProvenanceDocuments} document(s) récent(s) de provenance inconnue : exclus des corroborations indépendantes confirmées.`,
           );
         }
         if (independenceLevel === 'UNKNOWN') {
@@ -642,6 +664,7 @@ export class WeakSignalService {
             duplicateGroups,
             duplicatedDocuments,
             independentDocuments,
+            unknownProvenanceDocuments,
           },
           lifecycle: {
             state: lifecycleState,
