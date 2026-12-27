@@ -1,19 +1,57 @@
 @import "tailwindcss";
 
+/* Phase 4 Lot 9 — Palette VeilleAI (design system)
+   Cetacean Blue #150A33 · Lavender #A371FF · Ghost White #F8F7FC
+   Règle 60/30/10 ; dégradés réservés aux zones visuelles clés ;
+   texte sur bouton Lavender = Cetacean (contraste) ; Lavender jamais
+   en texte courant sur Ghost. Application progressive : les variables
+   --va-* ci-dessous pilotent le thème sombre existant ; les couleurs
+   inline historiques migrent lot par lot vers ces tokens. */
 :root {
-  --va-canvas: #0b0e14;
-  --va-surface: #121722;
-  --va-surface-elevated: #181f2e;
-  --va-border: #20293a;
-  --va-border-strong: #2d3a52;
-  --va-text: #f1f5f9;
-  --va-text-secondary: #94a3b8;
-  --va-text-muted: #64748b;
-  --va-accent: #3b82f6;
-  --va-accent-soft: rgba(59, 130, 246, 0.12);
+  --color-cetacean-blue: #150A33;
+  --color-lavender: #A371FF;
+  --color-ghost-white: #F8F7FC;
+  --color-cetacean-80: #443B5C;
+  --color-cetacean-60: #736C85;
+  --color-cetacean-40: #A19DAE;
+  --color-cetacean-20: #D0CED6;
+  --color-lavender-80: #B58DFF;
+  --color-lavender-60: #C8AAFF;
+  --color-lavender-40: #DAC6FF;
+  --color-lavender-20: #EDE3FF;
+  --gradient-soft: linear-gradient(135deg, #A371FF 0%, #150A33 100%);
+  --gradient-glow: radial-gradient(circle at top right, #A371FF 0%, #150A33 45%, #090418 100%);
+
+  /* Thème sombre (défaut actuel de l'application) mappé sur la palette. */
+  --va-canvas: #090418;
+  --va-surface: #150A33;
+  --va-surface-elevated: #1d123f;
+  --va-border: #443B5C;
+  --va-border-strong: #736C85;
+  --va-text: #F8F7FC;
+  --va-text-secondary: #C8AAFF;
+  --va-text-muted: #A19DAE;
+  --va-accent: #A371FF;
+  --va-accent-soft: rgba(163, 113, 255, 0.14);
   --va-success: #10b981;
   --va-warning: #f59e0b;
   --va-danger: #ef4444;
+}
+
+/* Mode clair analytique (optionnel, classe sur <html>) :
+   fond Ghost, cartes blanches, sidebar/titres/texte Cetacean, actions Lavender. */
+html.va-light {
+  color-scheme: light;
+  --va-canvas: #F8F7FC;
+  --va-surface: #ffffff;
+  --va-surface-elevated: #ffffff;
+  --va-border: #D0CED6;
+  --va-border-strong: #A19DAE;
+  --va-text: #150A33;
+  --va-text-secondary: #443B5C;
+  --va-text-muted: #736C85;
+  --va-accent: #A371FF;
+  --va-accent-soft: rgba(163, 113, 255, 0.12);
 }
 
 @layer base {
@@ -59,11 +97,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #253046;
+  background: #443B5C;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #33415c;
+  background: #736C85;
 }
 
 @keyframes fade-in {
