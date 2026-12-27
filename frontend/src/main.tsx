@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './context/AuthContext'
 import './index.css'
 import App from './App.tsx'
+import { initTheme } from './utils/theme'
 
+initTheme();
 const queryClient = new QueryClient()
 
 createRoot(document.getElementById('root')!).render(

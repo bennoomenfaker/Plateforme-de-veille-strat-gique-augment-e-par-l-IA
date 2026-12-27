@@ -118,7 +118,7 @@ export default function AlertesPage() {
       <div className="p-4 sm:p-8 max-w-5xl mx-auto">
         <div className="flex items-end justify-between mb-6 flex-wrap gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A371FF' }}>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>
               Diffusion stratégique
             </p>
             <h1 className="text-2xl font-bold text-white">Centre d’alertes</h1>
@@ -131,7 +131,7 @@ export default function AlertesPage() {
               onClick={() => markAllMutation.mutate()}
               disabled={markAllMutation.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(163,113,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(163,113,255,0.35)' }}
+              style={{ background: 'rgba(165,119,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.35)' }}
             >
               Tout marquer comme lu
             </button>
@@ -155,7 +155,7 @@ export default function AlertesPage() {
               type="button"
               onClick={() => setTab(key)}
               className="px-3.5 py-2 rounded-lg text-xs font-semibold transition"
-              style={tab === key ? { background: 'linear-gradient(135deg,#A371FF,#150A33)', color: '#fff' } : { color: '#9ca3af' }}
+              style={tab === key ? { background: 'linear-gradient(135deg,#A577FF,#150A35)', color: '#fff' } : { color: '#9ca3af' }}
             >
               {label}
             </button>
@@ -180,7 +180,7 @@ export default function AlertesPage() {
                   className="flex items-start gap-4 px-6 py-4 transition cursor-pointer"
                   style={{
                     borderBottom: i < alerts.length - 1 ? '1px solid #1e2535' : 'none',
-                    background: alert.isRead ? 'transparent' : 'rgba(163,113,255,0.04)',
+                    background: alert.isRead ? 'transparent' : 'rgba(165,119,255,0.04)',
                   }}
                   onClick={() => setSelected(alert)}
                 >
@@ -228,7 +228,7 @@ export default function AlertesPage() {
               </div>
             ) : (
               notifications.map((n: any, i: number) => (
-                <div key={n.id} className="flex items-start gap-4 px-6 py-4" style={{ borderBottom: i < notifications.length - 1 ? '1px solid #1e2535' : 'none', background: n.isRead ? 'transparent' : 'rgba(163,113,255,0.04)' }}>
+                <div key={n.id} className="flex items-start gap-4 px-6 py-4" style={{ borderBottom: i < notifications.length - 1 ? '1px solid #1e2535' : 'none', background: n.isRead ? 'transparent' : 'rgba(165,119,255,0.04)' }}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       {n.severity && badge(n.severity, SEVERITY_COLORS[n.severity] ?? '#9ca3af')}
@@ -305,7 +305,7 @@ export default function AlertesPage() {
                   disabled={!prefForm || savePrefsMutation.isPending}
                   onClick={() => savePrefsMutation.mutate()}
                   className="sm:col-span-2 text-sm font-semibold px-4 py-2.5 rounded-xl"
-                  style={{ background: 'linear-gradient(135deg,#A371FF,#150A33)', color: '#fff', opacity: prefForm ? 1 : 0.5 }}
+                  style={{ background: 'linear-gradient(135deg,#A577FF,#150A35)', color: '#fff', opacity: prefForm ? 1 : 0.5 }}
                 >
                   {savePrefsMutation.isPending ? 'Enregistrement…' : 'Enregistrer mes préférences'}
                 </button>
@@ -352,7 +352,7 @@ export default function AlertesPage() {
                           disabled={transitionMutation.isPending}
                           onClick={() => transitionMutation.mutate({ action })}
                           className="text-xs px-3 py-1.5 rounded-lg font-semibold"
-                          style={{ background: 'rgba(163,113,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(163,113,255,0.35)' }}
+                          style={{ background: 'rgba(165,119,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.35)' }}
                         >
                           {label}
                         </button>

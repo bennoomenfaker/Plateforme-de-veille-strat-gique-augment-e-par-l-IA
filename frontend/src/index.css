@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 /* Phase 4 Lot 9 — Palette VeilleAI (design system)
-   Cetacean Blue #150A33 · Lavender #A371FF · Ghost White #F8F7FC
+   Cetacean Blue #150A35 · Lavender #A577FF · Ghost White #F8F7FC
    Règle 60/30/10 ; dégradés réservés aux zones visuelles clés ;
    texte sur bouton Lavender = Cetacean (contraste) ; Lavender jamais
    en texte courant sur Ghost. Application progressive : les variables
    --va-* ci-dessous pilotent le thème sombre existant ; les couleurs
    inline historiques migrent lot par lot vers ces tokens. */
 :root {
-  --color-cetacean-blue: #150A33;
-  --color-lavender: #A371FF;
+  --color-cetacean-blue: #150A35;
+  --color-lavender: #A577FF;
   --color-ghost-white: #F8F7FC;
   --color-cetacean-80: #443B5C;
   --color-cetacean-60: #736C85;
@@ -19,20 +19,20 @@
   --color-lavender-60: #C8AAFF;
   --color-lavender-40: #DAC6FF;
   --color-lavender-20: #EDE3FF;
-  --gradient-soft: linear-gradient(135deg, #A371FF 0%, #150A33 100%);
-  --gradient-glow: radial-gradient(circle at top right, #A371FF 0%, #150A33 45%, #090418 100%);
+  --gradient-soft: linear-gradient(135deg, #A577FF 0%, #150A35 100%);
+  --gradient-glow: radial-gradient(circle at top right, #A577FF 0%, #150A35 45%, #090418 100%);
 
   /* Thème sombre (défaut actuel de l'application) mappé sur la palette. */
   --va-canvas: #090418;
-  --va-surface: #150A33;
+  --va-surface: #150A35;
   --va-surface-elevated: #1d123f;
   --va-border: #443B5C;
   --va-border-strong: #736C85;
   --va-text: #F8F7FC;
   --va-text-secondary: #C8AAFF;
   --va-text-muted: #A19DAE;
-  --va-accent: #A371FF;
-  --va-accent-soft: rgba(163, 113, 255, 0.14);
+  --va-accent: #A577FF;
+  --va-accent-soft: rgba(165, 119, 255, 0.14);
   --va-success: #10b981;
   --va-warning: #f59e0b;
   --va-danger: #ef4444;
@@ -47,11 +47,11 @@ html.va-light {
   --va-surface-elevated: #ffffff;
   --va-border: #D0CED6;
   --va-border-strong: #A19DAE;
-  --va-text: #150A33;
+  --va-text: #150A35;
   --va-text-secondary: #443B5C;
   --va-text-muted: #736C85;
-  --va-accent: #A371FF;
-  --va-accent-soft: rgba(163, 113, 255, 0.12);
+  --va-accent: #A577FF;
+  --va-accent-soft: rgba(165, 119, 255, 0.12);
 }
 
 @layer base {

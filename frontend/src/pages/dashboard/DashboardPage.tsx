@@ -255,7 +255,7 @@ Réponds en français, format concis, avec ces sections :
               <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C8AAFF' }}>
                 Vue par rôle{roleDashboard?.role ? ` — ${roleDashboard.role.replace(/_/g, ' ')}` : ''}
               </p>
-              <Link to="/alertes" className="text-[11px] font-semibold hover:underline" style={{ color: '#A371FF' }}>
+              <Link to="/alertes" className="text-[11px] font-semibold hover:underline" style={{ color: '#A577FF' }}>
                 Ouvrir le centre d’alertes →
               </Link>
             </div>
