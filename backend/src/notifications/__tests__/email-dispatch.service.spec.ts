@@ -68,6 +68,25 @@ describe('EmailDispatchService — Phase 4 Lot 4', () => {
     expect(mail.text).not.toContain('livré');
   });
 
+  it('inclut projet, hypothèse/axe, sévérité et signal faible dans HTML et texte', () => {
+    const { service } = makeService();
+    const mail = service.buildStrategicAlertEmail({
+      ...baseInput,
+      hypotheses: [{ content: 'La demande augmente', axisName: 'Marché' }],
+      severityRationale: 'Sévérité CRITICAL : criticité 20/25 (P5 × I4), seuil critique ≥ 15.',
+      whyWeakSignal: 'Pourquoi « Hydrogène » est un signal faible : score global 0.62.',
+    });
+    expect(mail.html).toContain('Hypothèse(s) concernée(s)');
+    expect(mail.html).toContain('La demande augmente (axe : Marché)');
+    expect(mail.html).toContain('Pourquoi cette sévérité');
+    expect(mail.html).toContain('Pourquoi un signal faible');
+    expect(mail.text).toContain('Hypothèse(s) concernée(s) : La demande augmente (axe : Marché)');
+    expect(mail.text).toContain('Pourquoi cette sévérité : Sévérité CRITICAL');
+    expect(mail.text).toContain('Pourquoi un signal faible : Pourquoi « Hydrogène » est un signal faible');
+    expect(mail.html).toContain('#A577FF');
+    expect(mail.html).not.toContain('#A371FF');
+  });
+
   it('envoie et trace SENT_TO_PROVIDER (jamais livré)', async () => {
     const { service, deliveries, sent } = makeService();
     const res = await service.dispatchStrategicAlert(baseInput);

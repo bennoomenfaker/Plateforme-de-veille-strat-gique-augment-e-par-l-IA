@@ -11,6 +11,9 @@ export interface StrategicAlertEmailInput {
   title: string;
   alertType?: string | null;
   severity?: string | null;
+  hypotheses?: Array<{ content: string; axisName?: string | null }>;
+  severityRationale?: string | null;
+  whyWeakSignal?: string | null;
   summary?: string | null;
   whyItMatters?: string | null;
   evidenceCount?: number | null;
@@ -60,24 +63,34 @@ export class EmailDispatchService {
       ['Sévérité', input.severity ?? '—'],
       ['Date de détection', input.detectedAt ?? new Date().toISOString()],
     ];
+    if (input.hypotheses?.length) {
+      rows.push([
+        'Hypothèse(s) concernée(s)',
+        input.hypotheses
+          .map((h) => (h.axisName ? `${h.content} (axe : ${h.axisName})` : h.content))
+          .join(' · '),
+      ]);
+    }
     if (input.evidenceCount != null) rows.push(['Preuves associées', String(input.evidenceCount)]);
     if (input.sourceCount != null) rows.push(['Sources distinctes', String(input.sourceCount)]);
     const htmlRows = rows
-      .map(([k, v]) => `<tr><td style="padding:6px 12px;color:#736C85;font-size:13px;">${esc(k)}</td><td style="padding:6px 12px;color:#150A33;font-size:13px;font-weight:600;">${esc(v)}</td></tr>`)
+      .map(([k, v]) => `<tr><td style="padding:6px 12px;color:#736C85;font-size:13px;">${esc(k)}</td><td style="padding:6px 12px;color:#150A35;font-size:13px;font-weight:600;">${esc(v)}</td></tr>`)
       .join('');
     const html = `
-      <div style="max-width:640px;margin:0 auto;font-family:system-ui,sans-serif;background:#F8F7FC;color:#150A33;border-radius:12px;overflow:hidden;border:1px solid #D0CED6;">
-        <div style="background:linear-gradient(135deg,#A371FF 0%,#150A33 100%);padding:28px;">
+      <div style="max-width:640px;margin:0 auto;font-family:system-ui,sans-serif;background:#F8F7FC;color:#150A35;border-radius:12px;overflow:hidden;border:1px solid #D0CED6;">
+        <div style="background:linear-gradient(135deg,#A577FF 0%,#150A35 100%);padding:28px;">
           <h1 style="margin:0;font-size:20px;color:#fff;">${esc(input.title)}</h1>
           <p style="margin:6px 0 0;color:#EDE3FF;font-size:13px;">Alerte stratégique VeilleAI — ${esc(input.projectName)}</p>
         </div>
         <div style="padding:28px;">
           ${input.summary ? `<p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.summary)}</p>` : ''}
-          ${input.whyItMatters ? `<h2 style="font-size:15px;color:#150A33;margin-top:20px;">Pourquoi cette alerte compte</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.whyItMatters)}</p>` : ''}
+          ${input.severityRationale ? `<h2 style="font-size:15px;color:#150A35;margin-top:20px;">Pourquoi cette sévérité</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.severityRationale)}</p>` : ''}
+          ${input.whyWeakSignal ? `<h2 style="font-size:15px;color:#150A35;margin-top:20px;">Pourquoi un signal faible</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.whyWeakSignal)}</p>` : ''}
+          ${input.whyItMatters ? `<h2 style="font-size:15px;color:#150A35;margin-top:20px;">Pourquoi cette alerte compte</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.whyItMatters)}</p>` : ''}
           <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #D0CED6;border-radius:8px;margin-top:16px;">${htmlRows}</table>
-          ${input.suggestedAction ? `<h2 style="font-size:15px;color:#150A33;margin-top:20px;">Action recommandée</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.suggestedAction)}</p>` : ''}
+          ${input.suggestedAction ? `<h2 style="font-size:15px;color:#150A35;margin-top:20px;">Action recommandée</h2><p style="font-size:14px;line-height:1.6;color:#443B5C;">${esc(input.suggestedAction)}</p>` : ''}
           <div style="text-align:center;margin:24px 0;">
-            <a href="${esc(link)}" style="display:inline-block;padding:12px 28px;background:#A371FF;color:#150A33;text-decoration:none;border-radius:8px;font-weight:700;font-size:14px;">Voir l'alerte dans VeilleAI</a>
+            <a href="${esc(link)}" style="display:inline-block;padding:12px 28px;background:#A577FF;color:#150A35;text-decoration:none;border-radius:8px;font-weight:700;font-size:14px;">Voir l'alerte dans VeilleAI</a>
           </div>
           <p style="font-size:12px;color:#736C85;">Si le bouton ne fonctionne pas : ${esc(link)}</p>
           <p style="font-size:12px;color:#736C85;">Cet e-mail a été envoyé à votre adresse uniquement. VeilleAI ne confirme pas la lecture de cet e-mail.</p>
@@ -86,9 +99,18 @@ export class EmailDispatchService {
     const textLines = [
       input.title,
       `Projet : ${input.projectName}`,
+      ...(input.hypotheses?.length
+        ? [
+            `Hypothèse(s) concernée(s) : ${input.hypotheses
+              .map((h) => (h.axisName ? `${h.content} (axe : ${h.axisName})` : h.content))
+              .join(' · ')}`,
+          ]
+        : []),
       `Type : ${input.alertType ?? '—'} · Sévérité : ${input.severity ?? '—'}`,
       `Date de détection : ${input.detectedAt ?? new Date().toISOString()}`,
       input.summary ? `\n${input.summary}` : '',
+      input.severityRationale ? `\nPourquoi cette sévérité : ${input.severityRationale}` : '',
+      input.whyWeakSignal ? `\nPourquoi un signal faible : ${input.whyWeakSignal}` : '',
       input.whyItMatters ? `\nPourquoi cette alerte compte : ${input.whyItMatters}` : '',
       input.evidenceCount != null ? `Preuves associées : ${input.evidenceCount}` : '',
       input.sourceCount != null ? `Sources distinctes : ${input.sourceCount}` : '',

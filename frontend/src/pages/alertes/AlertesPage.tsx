@@ -333,8 +333,55 @@ export default function AlertesPage() {
                 <p className="text-xs mt-4" style={{ color: '#6b7280' }}>Chargement du détail…</p>
               ) : detailQuery.data ? (
                 <div className="space-y-4 mt-4">
+                  <div className="space-y-2 rounded-xl p-3" style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.25)' }}>
+                    <p className="text-xs" style={{ color: '#d1d5db' }}>
+                      <span className="font-bold text-white">Projet : </span>
+                      {detailQuery.data.explanation?.project_name ?? detailQuery.data.project?.nom ?? 'Projet non renseigné'}
+                    </p>
+                    {!!detailQuery.data.explanation?.hypotheses?.length && (
+                      <div className="text-xs" style={{ color: '#d1d5db' }}>
+                        <p className="font-bold text-white mb-1">Hypothèse(s) concernée(s)</p>
+                        <ul className="list-disc pl-4 space-y-1">
+                          {detailQuery.data.explanation.hypotheses.map((h: any, idx: number) => (
+                            <li key={idx}>
+                              {h.content}
+                              {h.axis_name ? <span style={{ color: '#9ca3af' }}> — axe : {h.axis_name}</span> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {detailQuery.data.explanation?.severity_rationale && (
+                      <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>
+                        <span className="font-bold text-white">Pourquoi cette sévérité : </span>
+                        {detailQuery.data.explanation.severity_rationale}
+                      </p>
+                    )}
+                    {detailQuery.data.explanation?.why_weak_signal && (
+                      <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>
+                        <span className="font-bold text-white">Pourquoi un signal faible : </span>
+                        {detailQuery.data.explanation.why_weak_signal}
+                      </p>
+                    )}
+                    {(detailQuery.data.explanation?.evidence_count != null || detailQuery.data.explanation?.source_count != null) && (
+                      <p className="text-xs" style={{ color: '#9ca3af' }}>
+                        {detailQuery.data.explanation?.evidence_count != null ? `${detailQuery.data.explanation.evidence_count} preuve(s)/mention(s)` : ''}
+                        {detailQuery.data.explanation?.evidence_count != null && detailQuery.data.explanation?.source_count != null ? ' · ' : ''}
+                        {detailQuery.data.explanation?.source_count != null ? `${detailQuery.data.explanation.source_count} source(s)` : ''}
+                      </p>
+                    )}
+                  </div>
                   {detailQuery.data.explanation?.why && (
                     <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>{detailQuery.data.explanation.why}</p>
+                  )}
+                  {detailQuery.data.explanation?.evolution && (
+                    <p className="text-xs leading-relaxed" style={{ color: '#9ca3af' }}>{detailQuery.data.explanation.evolution}</p>
+                  )}
+                  {detailQuery.data.explanation?.suggested_action && (
+                    <p className="text-xs leading-relaxed" style={{ color: '#d1d5db' }}>
+                      <span className="font-bold text-white">Action recommandée : </span>
+                      {detailQuery.data.explanation.suggested_action}
+                    </p>
                   )}
                   {detailQuery.data.assigned_to && (
                     <p className="text-xs" style={{ color: '#9ca3af' }}>Responsable : {detailQuery.data.assigned_to.nom} ({detailQuery.data.assigned_to.email})</p>

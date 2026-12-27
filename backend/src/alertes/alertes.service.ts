@@ -246,6 +246,12 @@ export class AlertesService {
     projectId: string,
     targetUserId: string,
   ): Promise<{ created: number; alerts: any[] }> {
+    const projectRow: any = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { nom: true },
+    }).catch(() => null);
+    const projectName: string = projectRow?.nom ?? 'Projet';
+
     const [criticalRisks, contradictedHyps, validatedInsights, weakSignals] =
       await Promise.all([
         this.prisma.risk.findMany({
@@ -265,6 +271,11 @@ export class AlertesService {
             status: 'VALIDATED',
             category: { in: ['OPPORTUNITY', 'THREAT'] },
           },
+          include: {
+            hypothesisEvaluationLinks: {
+              include: { evaluation: { select: { hypothesis_id: true } } },
+            },
+          },
         }),
         this.prisma.weakSignal.findMany({
           where: {
@@ -274,6 +285,35 @@ export class AlertesService {
           },
         }),
       ]);
+
+    // Résolution des libellés d'hypothèses et de leurs axes depuis les seuls
+    // identifiants réellement persistés (Risk.hypothesis_ids, évaluation QCV,
+    // liens Insight→HypothesisEvaluation). Aucun lien n'est inventé : un
+    // identifiant introuvable ou absent donne simplement une liste vide.
+    const hypothesisIds = new Set<string>();
+    for (const r of criticalRisks) for (const id of r.hypothesis_ids ?? []) hypothesisIds.add(id);
+    for (const h of contradictedHyps) hypothesisIds.add(h.hypothesis_id);
+    for (const ins of validatedInsights as any[]) {
+      for (const link of ins.hypothesisEvaluationLinks ?? []) {
+        const hid = link?.evaluation?.hypothesis_id ?? link?.hypothesis_id;
+        if (hid) hypothesisIds.add(hid);
+      }
+    }
+    let hypothesisById = new Map<string, { content: string; axis_name: string | null }>();
+    if (hypothesisIds.size && typeof this.prisma.projectHypothesis?.findMany === 'function') {
+      const rows: any[] = await this.prisma.projectHypothesis.findMany({
+        where: { id: { in: [...hypothesisIds] } },
+        select: { id: true, content: true, axis: { select: { name: true } } },
+      }).catch(() => []);
+      hypothesisById = new Map(
+        rows.map((row: any) => [row.id, { content: row.content, axis_name: row.axis?.name ?? null }]),
+      );
+    }
+    const describeHypotheses = (ids: string[]) =>
+      ids
+        .map((id) => hypothesisById.get(id))
+        .filter(Boolean)
+        .map((h) => ({ content: h!.content, axis_name: h!.axis_name }));
 
     const candidates: Array<{
       dedup_key: string;
@@ -286,6 +326,7 @@ export class AlertesService {
     }> = [];
 
     for (const r of criticalRisks) {
+      const hypotheses = describeHypotheses(r.hypothesis_ids ?? []);
       candidates.push({
         dedup_key: `risk_critical:${r.id}:c${r.criticality}`,
         severity: 'CRITICAL',
@@ -294,10 +335,14 @@ export class AlertesService {
         source_entity_id: r.id,
         message: `Risque critique (${r.criticality}/25 = P${r.probability}×I${r.impact}) : ${r.title}`,
         explanation: {
+          project_name: projectName,
+          project_id: projectId,
+          hypotheses,
+          hypothesis_ids: r.hypothesis_ids,
+          severity_rationale: `Sévérité CRITICAL : criticité ${r.criticality}/25 (P${r.probability} × I${r.impact}), seuil critique ≥ 15.`,
           why: `Criticité backend ${r.criticality}/25 (seuil critique >= 15).`,
           evolution: `Statut de validation : ${r.validation_status}.`,
           evidence_count: r.evidence_ids.length,
-          hypothesis_ids: r.hypothesis_ids,
           priority: 'CRITICAL',
           suggested_action:
             r.preventive_measures ||
@@ -307,6 +352,7 @@ export class AlertesService {
     }
 
     for (const h of contradictedHyps) {
+      const hypotheses = describeHypotheses([h.hypothesis_id]);
       candidates.push({
         dedup_key: `qcv_contradicted:${h.hypothesis_id}:v${h.analysis_version}`,
         severity: 'HIGH',
@@ -315,10 +361,14 @@ export class AlertesService {
         source_entity_id: h.hypothesis_id,
         message: `Hypothèse contredite (QCV ${h.weighted_score !== null ? Number(h.weighted_score).toFixed(2) : '—'}) sur ${h.independent_evidence_count} source(s) indépendante(s)`,
         explanation: {
+          project_name: projectName,
+          project_id: projectId,
+          hypotheses,
+          hypothesis_id: h.hypothesis_id,
+          severity_rationale: `Sévérité HIGH : conclusion QCV CONTRADICTED sur ${h.independent_evidence_count} source(s) indépendante(s).`,
           why: `Conclusion QCV déterministe : CONTRADICTED (${h.status_reason ?? 'preuves majoritairement défavorables'}).`,
           evolution: `${h.against_count} preuve(s) contre vs ${h.support_count} pour.`,
           evidence_count: h.exploitable_evidence_count,
-          hypothesis_id: h.hypothesis_id,
           priority: 'HIGH',
           suggested_action:
             'Réexaminer l’hypothèse et évaluer si un risque ou un pivot stratégique est nécessaire.',
@@ -328,6 +378,14 @@ export class AlertesService {
 
     for (const ins of validatedInsights) {
       const label = ins.category === 'THREAT' ? 'Menace validée' : 'Opportunité validée';
+      const linkedIds: string[] = Array.from(
+        new Set<string>(
+          ((ins as any).hypothesisEvaluationLinks ?? [])
+            .map((link: any) => link?.evaluation?.hypothesis_id ?? link?.hypothesis_id)
+            .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0),
+        ),
+      );
+      const hypotheses = describeHypotheses(linkedIds);
       candidates.push({
         dedup_key: `strategic_validated:${ins.id}`,
         severity: ins.category === 'THREAT' ? 'HIGH' : 'WARNING',
@@ -336,6 +394,14 @@ export class AlertesService {
         source_entity_id: ins.id,
         message: `${label} : ${ins.title}`,
         explanation: {
+          project_name: projectName,
+          project_id: projectId,
+          hypotheses,
+          hypothesis_ids: linkedIds,
+          severity_rationale:
+            ins.category === 'THREAT'
+              ? 'Sévérité HIGH : menace stratégique validée humainement.'
+              : 'Sévérité WARNING : opportunité stratégique validée humainement.',
           why: `Insight stratégique validé humainement avec ${ins.evidence_count} preuve(s) vérifiée(s).`,
           evolution: ins.description,
           evidence_count: ins.evidence_count,
@@ -349,6 +415,16 @@ export class AlertesService {
     }
 
     for (const w of weakSignals) {
+      const factors: string[] = [
+        `score global ${Number(w.score).toFixed(2)} (seuil d'alerte ≥ 0.50)`,
+        `${w.source_count} sources distinctes (minimum requis : 2)`,
+        `${w.mention_count} mentions depuis le ${w.first_seen_at.toISOString().slice(0, 10)}`,
+      ];
+      if (w.novelty_score != null) factors.push(`nouveauté ${Number(w.novelty_score).toFixed(2)}`);
+      if (w.growth_score != null) factors.push(`croissance ${Number(w.growth_score).toFixed(2)}`);
+      if (w.cross_source_score != null) factors.push(`recoupement multi-sources ${Number(w.cross_source_score).toFixed(2)}`);
+      if (w.frequency_score != null) factors.push(`fréquence ${Number(w.frequency_score).toFixed(2)}`);
+      const weakWhy = `Pourquoi « ${w.entity_name} » est un signal faible : ${factors.join(' ; ')}.`;
       candidates.push({
         dedup_key: `weak_signal:${w.id}`,
         severity: 'WARNING',
@@ -357,9 +433,25 @@ export class AlertesService {
         source_entity_id: w.id,
         message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${w.source_count} sources)`,
         explanation: {
-          why: w.explanation ?? `Émergence détectée sur ${w.source_count} sources.`,
+          project_name: projectName,
+          project_id: projectId,
+          hypotheses: [],
+          severity_rationale: `Sévérité WARNING : signal faible multi-sources, score ${Number(w.score).toFixed(2)} ≥ 0.50 sur ${w.source_count} sources.`,
+          why_weak_signal: weakWhy,
+          why: w.explanation ? `${w.explanation} ${weakWhy}` : weakWhy,
           evolution: `${w.mention_count} mentions observées depuis le ${w.first_seen_at.toISOString().slice(0, 10)}.`,
           evidence_count: w.mention_count,
+          source_count: w.source_count,
+          weak_signal_factors: {
+            score: w.score,
+            novelty_score: w.novelty_score,
+            growth_score: w.growth_score,
+            cross_source_score: w.cross_source_score,
+            frequency_score: w.frequency_score,
+            source_count: w.source_count,
+            mention_count: w.mention_count,
+            first_seen_at: w.first_seen_at.toISOString(),
+          },
           priority: 'MEDIUM',
           suggested_action:
             'Approfondir la collecte sur cette entité/thématique pour confirmer ou infirmer son importance.',
@@ -393,12 +485,24 @@ export class AlertesService {
       // Phase 4 Lot 3 : notification interne best-effort (préférences appliquées).
       if (this.notifications) {
         try {
+          const explAny: any = c.explanation as any;
+          const notifParts: string[] = [`Projet : ${projectName}`];
+          if (Array.isArray(explAny?.hypotheses) && explAny.hypotheses.length) {
+            notifParts.push(
+              `Hypothèse(s) : ${explAny.hypotheses
+                .map((h: any) => (h.axis_name ? `${h.content} (axe : ${h.axis_name})` : h.content))
+                .join(' · ')}`,
+            );
+          }
+          if (typeof explAny?.severity_rationale === 'string') notifParts.push(explAny.severity_rationale);
+          if (typeof explAny?.why_weak_signal === 'string') notifParts.push(explAny.why_weak_signal);
+          if (typeof explAny?.why === 'string') notifParts.push(explAny.why);
           await this.notifications.notifyUser({
             userId: targetUserId,
             alertId: created.id,
             projectId,
             title: c.message.slice(0, 160),
-            body: typeof c.explanation?.why === 'string' ? c.explanation.why : null,
+            body: notifParts.join('\n'),
             type: c.alert_type,
             severity: c.severity,
           });
@@ -414,22 +518,30 @@ export class AlertesService {
             select: { email: true },
           });
           if (recipient?.email) {
-            const project: any = await this.prisma.project.findUnique({
-              where: { id: projectId },
-              select: { nom: true },
-            });
+            const explAny: any = c.explanation as any;
             await this.emailDispatch.dispatchStrategicAlert({
               to: recipient.email,
               recipientId: targetUserId,
-              projectName: project?.nom ?? 'Projet',
+              projectName,
               projectId,
               alertId: created.id,
               title: c.message.slice(0, 160),
               alertType: c.alert_type,
               severity: c.severity,
+              hypotheses: Array.isArray(explAny?.hypotheses)
+                ? explAny.hypotheses.map((h: any) => ({
+                    content: String(h.content ?? ''),
+                    axisName: h.axis_name ?? null,
+                  }))
+                : [],
+              severityRationale:
+                typeof explAny?.severity_rationale === 'string' ? explAny.severity_rationale : null,
+              whyWeakSignal:
+                typeof explAny?.why_weak_signal === 'string' ? explAny.why_weak_signal : null,
               summary: typeof c.explanation?.why === 'string' ? c.explanation.why : null,
               whyItMatters: typeof c.explanation?.evolution === 'string' ? c.explanation.evolution : null,
               evidenceCount: typeof c.explanation?.evidence_count === 'number' ? c.explanation.evidence_count : null,
+              sourceCount: typeof explAny?.source_count === 'number' ? explAny.source_count : null,
               suggestedAction: typeof c.explanation?.suggested_action === 'string' ? c.explanation.suggested_action : null,
               dedupKey: `email:${created.id}:${targetUserId}`,
             });
