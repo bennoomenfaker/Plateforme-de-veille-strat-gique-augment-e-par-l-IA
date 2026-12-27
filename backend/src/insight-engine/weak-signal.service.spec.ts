@@ -446,3 +446,51 @@ describe('WeakSignalService — Mission 1 Lot 4 : états, persistance, limites',
     expect(c!.hypothesisIds).toEqual(['hyp-real-1']);
   });
 });
+
+describe('WeakSignalService — Mission 1 Lot 5 : validation humaine', () => {
+  function reviewHarness(existing: any = { id: 'sig-1', review_status: 'PROPOSED' }) {
+    const prisma: any = {
+      weakSignal: {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        update: jest.fn().mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: 'sig-1', ...data }),
+        ),
+      },
+    };
+    return { service: new WeakSignalService(prisma), prisma };
+  }
+
+  it('accepte les statuts fermés et persiste la note de l’analyste', async () => {
+    const { service, prisma } = reviewHarness();
+    await expect(
+      service.updateReviewStatus('p-1', 'sig-1', 'WATCHING', 'Collecte supplémentaire requise'),
+    ).resolves.toMatchObject({ review_status: 'WATCHING' });
+    expect(prisma.weakSignal.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          review_status: 'WATCHING',
+          review_note: 'Collecte supplémentaire requise',
+        }),
+      }),
+    );
+  });
+
+  it('refuse un statut inconnu et un rejet sans justification', async () => {
+    const { service, prisma } = reviewHarness();
+    await expect(
+      service.updateReviewStatus('p-1', 'sig-1', 'INVENTED'),
+    ).rejects.toThrow(/status doit être/);
+    await expect(
+      service.updateReviewStatus('p-1', 'sig-1', 'REJECTED'),
+    ).rejects.toThrow(/justification est requise/);
+    expect(prisma.weakSignal.update).not.toHaveBeenCalled();
+  });
+
+  it('signal introuvable pour le projet : NotFound, aucune écriture', async () => {
+    const { service, prisma } = reviewHarness(null);
+    await expect(
+      service.updateReviewStatus('p-1', 'missing', 'VALIDATED'),
+    ).rejects.toThrow(/introuvable/);
+    expect(prisma.weakSignal.update).not.toHaveBeenCalled();
+  });
+});

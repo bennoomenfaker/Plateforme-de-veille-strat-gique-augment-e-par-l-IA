@@ -1115,6 +1115,11 @@ model WeakSignal {
   mention_count     Int      @default(0)
   first_seen_at     DateTime
   last_seen_at      DateTime @default(now())
+  /// Validation humaine du signal (Mission 1 Lot 5) :
+  /// PROPOSED | TO_VERIFY | VALIDATED | REJECTED | WATCHING.
+  /// Une détection automatique reste PROPOSED jusqu'à revue par un analyste.
+  review_status     String   @default("PROPOSED")
+  review_note       String?  @db.Text
   created_at        DateTime @default(now())
   updated_at        DateTime @updatedAt
 
@@ -1732,4 +1737,3 @@ model StrategicReport {
   @@unique([project_id, version])
   @@index([project_id, created_at])
 }
-

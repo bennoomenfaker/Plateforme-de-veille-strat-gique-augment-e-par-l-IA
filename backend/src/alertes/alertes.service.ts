@@ -282,6 +282,9 @@ export class AlertesService {
             project_id: projectId,
             source_count: { gte: 2 },
             score: { gte: 0.5 },
+            // Revue humaine (Mission 1 Lot 5) : un signal rejeté par
+            // l'analyste ne déclenche plus d'alerte stratégique.
+            review_status: { not: 'REJECTED' },
           },
         }),
       ]);

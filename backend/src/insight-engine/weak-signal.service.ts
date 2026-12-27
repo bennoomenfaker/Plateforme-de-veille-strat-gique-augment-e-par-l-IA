@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface WeakSignalCandidate {
@@ -779,4 +784,73 @@ export class WeakSignalService {
       orderBy: { score: 'desc' },
     });
   }
+
+  /**
+   * Validation humaine d'un signal faible (Mission 1 — Lot 5).
+   * Statuts : PROPOSED (détecté, en attente) | TO_VERIFY (à vérifier) |
+   * VALIDATED (confirmé par l'analyste) | REJECTED (rejeté, justification
+   * obligatoire) | WATCHING (à surveiller / collecte supplémentaire).
+   * Une détection automatique n'est jamais une conclusion stratégique :
+   * elle reste PROPOSED jusqu'à revue explicite.
+   */
+  async updateReviewStatus(
+    projectId: string,
+    signalId: string,
+    status: string,
+    note?: string | null,
+  ) {
+    if (!WEAK_SIGNAL_REVIEW_STATUSES.includes(status as WeakSignalReviewStatus)) {
+      throw new BadRequestException(
+        `status doit être l'un de : ${WEAK_SIGNAL_REVIEW_STATUSES.join(', ')}`,
+      );
+    }
+    const cleanNote =
+      typeof note === 'string' && note.trim()
+        ? note.trim().slice(0, 1000)
+        : null;
+    if (status === 'REJECTED' && !cleanNote) {
+      throw new BadRequestException(
+        'Une justification est requise pour rejeter un signal faible',
+      );
+    }
+    const existing = await this.prisma.weakSignal.findFirst({
+      where: { id: signalId, project_id: projectId },
+      select: { id: true, review_status: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Signal faible introuvable pour ce projet');
+    }
+    return this.prisma.weakSignal.update({
+      where: { id: existing.id },
+      data: {
+        review_status: status,
+        review_note: cleanNote,
+      },
+      select: {
+        id: true,
+        project_id: true,
+        entity_name: true,
+        entity_type: true,
+        score: true,
+        review_status: true,
+        review_note: true,
+        updated_at: true,
+      },
+    });
+  }
 }
+
+export type WeakSignalReviewStatus =
+  | 'PROPOSED'
+  | 'TO_VERIFY'
+  | 'VALIDATED'
+  | 'REJECTED'
+  | 'WATCHING';
+
+export const WEAK_SIGNAL_REVIEW_STATUSES: WeakSignalReviewStatus[] = [
+  'PROPOSED',
+  'TO_VERIFY',
+  'VALIDATED',
+  'REJECTED',
+  'WATCHING',
+];

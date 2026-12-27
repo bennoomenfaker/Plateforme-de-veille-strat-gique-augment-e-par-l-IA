@@ -243,6 +243,24 @@ export class InsightEngineController {
     return signals;
   }
 
+  /** Revue humaine d'un signal faible (Mission 1 Lot 5). Écriture protégée :
+   * un Lecteur ne peut pas valider, rejeter ni mettre en surveillance. */
+  @Patch('weak-signals/:projectId/:signalId/review')
+  async updateWeakSignalReview(
+    @Param('projectId') projectId: string,
+    @Param('signalId') signalId: string,
+    @Body() body: { status?: string; note?: string },
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.weakSignal.updateReviewStatus(
+      projectId,
+      signalId,
+      body?.status ?? '',
+      body?.note,
+    );
+  }
+
   @Get('weak-signals/:projectId')
   async getWeakSignals(
     @Param('projectId') projectId: string,

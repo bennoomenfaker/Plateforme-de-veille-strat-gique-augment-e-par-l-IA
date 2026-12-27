@@ -152,6 +152,7 @@ describe('AlertesService — diffusion idempotente des signaux faibles', () => {
         project_id: 'project-1',
         source_count: { gte: 2 },
         score: { gte: 0.5 },
+        review_status: { not: 'REJECTED' },
       },
     });
     expect(firstRun.created).toBe(1);
