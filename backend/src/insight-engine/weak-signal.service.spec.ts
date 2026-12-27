@@ -142,3 +142,68 @@ describe('WeakSignalService — P0.2 historique et typage', () => {
     expect(updateData.first_seen_at).toEqual(existing.first_seen_at);
   });
 });
+
+describe('WeakSignalService — Mission 1 Lot 1 : normalisation temporelle', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  function items(topic: string, recentCount: number, previousCount: number, previousDaysAgo: (i: number) => number) {
+    const enriched: any[] = [];
+    const processed: any[] = [];
+    for (let i = 0; i < recentCount; i++) {
+      enriched.push({ processed_item_id: `r-${i}`, project_id: 'p-1', topics: [topic], entities: [], enriched_at: at(1 + (i % 13)) });
+      processed.push({ id: `r-${i}`, source_name: `Source ${i % 3}` });
+    }
+    for (let i = 0; i < previousCount; i++) {
+      enriched.push({ processed_item_id: `p-${i}`, project_id: 'p-1', topics: [topic], entities: [], enriched_at: at(previousDaysAgo(i)) });
+      processed.push({ id: `p-${i}`, source_name: `Source ${i % 3}` });
+    }
+    return { enriched, processed };
+  }
+
+  it('Test A — croissance réelle : 30 mentions (14 j précédents) → 40 mentions (14 j récents)', async () => {
+    const { enriched, processed } = items('Sujet A', 40, 30, (i) => 15 + (i % 13));
+    const { service } = buildHarness({ enrichedItems: enriched, processedItems: processed });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Sujet A');
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(40);
+    expect(c!.previousCount).toBe(30);
+    expect(c!.growthRate).toBe(33);
+    expect(c!.temporal.currentFrequencyPerDay).toBeCloseTo(40 / 14, 4);
+    expect(c!.temporal.previousFrequencyPerDay).toBeCloseTo(30 / 14, 4);
+    expect(c!.temporal.referenceZero).toBe(false);
+  });
+
+  it('Test B — faux recul dû aux fenêtres : 30 mentions/46 j → 20 mentions/14 j = hausse de fréquence', async () => {
+    // Référence explicite de 46 jours : la fréquence passe de 0,652/j à 1,429/j (+119 %),
+    // alors que la comparaison brute des volumes conclurait à tort à une baisse.
+    const { enriched, processed } = items('Sujet B', 20, 30, (i) => 15 + (i % 45));
+    const { service } = buildHarness({ enrichedItems: enriched, processedItems: processed });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW, referenceDays: 46 });
+    const c = candidates.find((x) => x.name === 'Sujet B');
+    expect(c).toBeDefined();
+    expect(c!.currentCount).toBe(20);
+    expect(c!.previousCount).toBe(30);
+    expect(c!.temporal.previousFrequencyPerDay).toBeCloseTo(30 / 46, 4);
+    expect(c!.temporal.currentFrequencyPerDay).toBeCloseTo(20 / 14, 4);
+    expect(c!.growthRate).toBe(119);
+    expect(c!.temporal.absoluteVariationPerDay).toBeGreaterThan(0);
+  });
+
+  it('Test C — nouvelle apparition : référence à zéro, aucun taux infini, croissance non inventée', async () => {
+    const { enriched, processed } = items('Sujet C', 12, 0, () => 20);
+    const { service } = buildHarness({ enrichedItems: enriched, processedItems: processed });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Sujet C');
+    expect(c).toBeDefined();
+    expect(c!.previousCount).toBe(0);
+    expect(c!.growthRate).toBeNull();
+    expect(c!.temporal.growthRatePercent).toBeNull();
+    expect(c!.temporal.referenceZero).toBe(true);
+    expect(c!.subScores.growth).toBe(0);
+    expect(Number.isFinite(c!.score)).toBe(true);
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/nouvelle apparition/i);
+  });
+});

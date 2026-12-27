@@ -6,11 +6,15 @@ export interface WeakSignalCandidate {
   entityType: 'ENTITY' | 'TOPIC';
   currentCount: number;
   previousCount: number;
-  growthRate: number;
+  /** Variation relative de fréquence entre fenêtres, en %. null si la période
+   * de référence est à zéro (nouvelle apparition : aucun taux calculable,
+   * jamais de valeur infinie). */
+  growthRate: number | null;
   sourceCount: number;
   sourceNames: string[];
   firstSeenDays: number;
   mentionCount: number;
+  /** Score heuristique de détection [0,1]. Ce n'est PAS une probabilité. */
   score: number;
   subScores: {
     novelty: number;
@@ -18,19 +22,70 @@ export interface WeakSignalCandidate {
     crossSource: number;
     frequency: number;
   };
+  /** Métriques temporelles normalisées (Mission 1 — Lot 1).
+   * Les fréquences sont des mentions par jour observé, jamais des volumes
+   * bruts comparés entre fenêtres de durées différentes. */
+  temporal: {
+    windowDays: number;
+    referenceDays: number;
+    currentStart: string;
+    previousStart: string;
+    previousEnd: string;
+    now: string;
+    currentFrequencyPerDay: number;
+    previousFrequencyPerDay: number;
+    absoluteVariationPerDay: number;
+    growthRatePercent: number | null;
+    referenceZero: boolean;
+    corpusDocumentsCurrent: number;
+    corpusDocumentsPrevious: number;
+    dataLimitations: string[];
+  };
 }
+
+/** Paramètres de détection configurables par l'appelant (défauts métier
+ * centralisés ici, pas de constantes éparses dans le service). */
+export interface WeakSignalDetectOptions {
+  /** Fenêtre récente, en jours. Défaut 14. */
+  windowDays?: number;
+  /** Fenêtre de référence précédant la fenêtre récente, en jours.
+   * Défaut : égal à windowDays (fenêtres comparables). */
+  referenceDays?: number;
+  /** Historique total chargé pour la nouveauté/persistance, en jours. Défaut 90. */
+  lookbackDays?: number;
+  /** Horloge injectable pour les tests. Défaut : date système. */
+  now?: Date;
+}
+
+export const WEAK_SIGNAL_DEFAULTS = {
+  windowDays: 14,
+  lookbackDays: 90,
+  /** Seuil de sélection inchangé (comportement historique conservé). */
+  scoreThreshold: 0.3,
+} as const;
 
 @Injectable()
 export class WeakSignalService {
   private readonly logger = new Logger(WeakSignalService.name);
   constructor(private prisma: PrismaService) {}
 
-  async detectWeakSignals(projectId: string): Promise<WeakSignalCandidate[]> {
-    const now = new Date();
-    const currentStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    const previousStart = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
-    const previousEnd = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    const lookbackStart = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+  async detectWeakSignals(
+    projectId: string,
+    options: WeakSignalDetectOptions = {},
+  ): Promise<WeakSignalCandidate[]> {
+    const now = options.now ?? new Date();
+    const windowDays = options.windowDays ?? WEAK_SIGNAL_DEFAULTS.windowDays;
+    const referenceDays = options.referenceDays ?? windowDays;
+    const lookbackDays = options.lookbackDays ?? WEAK_SIGNAL_DEFAULTS.lookbackDays;
+    const dayMs = 24 * 60 * 60 * 1000;
+    // Fenêtres comparables : la référence précède immédiatement la fenêtre
+    // récente et a la même durée par défaut. Comparer des volumes bruts sur
+    // des durées différentes (ex. 14 j vs 46 j) conclurait à tort à un recul
+    // quand la fréquence quotidienne augmente : on compare des fréquences.
+    const currentStart = new Date(now.getTime() - windowDays * dayMs);
+    const previousEnd = new Date(now.getTime() - windowDays * dayMs);
+    const previousStart = new Date(previousEnd.getTime() - referenceDays * dayMs);
+    const lookbackStart = new Date(now.getTime() - lookbackDays * dayMs);
 
     const enrichedItems = await this.prisma.enrichedItem.findMany({
       where: { project_id: projectId, enriched_at: { gte: lookbackStart, lte: now } },
@@ -82,8 +137,19 @@ export class WeakSignalService {
       d.allItemIds.add(processedId);
     };
 
+    const corpusCurrentIds = new Set<string>();
+    const corpusPreviousIds = new Set<string>();
+
     for (const item of enrichedItems) {
       const ts = new Date(item.enriched_at);
+      const tsMs = ts.getTime();
+      if (!Number.isNaN(tsMs)) {
+        if (tsMs >= currentStart.getTime() && tsMs <= now.getTime()) {
+          corpusCurrentIds.add(item.processed_item_id);
+        } else if (tsMs >= previousStart.getTime() && tsMs <= previousEnd.getTime()) {
+          corpusPreviousIds.add(item.processed_item_id);
+        }
+      }
       if (Array.isArray(item.topics)) {
         for (const t of item.topics as string[]) track(t, 'TOPIC', ts, item.processed_item_id);
       }
@@ -93,7 +159,6 @@ export class WeakSignalService {
     }
 
     const nowMs = now.getTime();
-    const twoWeeksMs = 14 * 24 * 60 * 60 * 1000;
 
     const candidates: WeakSignalCandidate[] = [];
 
@@ -101,7 +166,21 @@ export class WeakSignalService {
       const name = data.name;
       const currentCount = data.current;
       const previousCount = data.previous;
-      const growthRate = previousCount > 0 ? (currentCount - previousCount) / previousCount : (currentCount > 0 ? 2 : 0);
+      // Normalisation temporelle : fréquences journalières sur les jours
+      // observés de chaque fenêtre, puis variation relative des fréquences.
+      //   frequence = mentions / jours_observes
+      //   variation_relative = (frequence_recente - frequence_reference)
+      //                        / frequence_reference * 100
+      const currentFrequencyPerDay = currentCount / windowDays;
+      const previousFrequencyPerDay = previousCount / referenceDays;
+      const referenceZero = previousFrequencyPerDay === 0;
+      const growthRatePercent = referenceZero
+        ? null
+        : ((currentFrequencyPerDay - previousFrequencyPerDay) /
+            previousFrequencyPerDay) *
+          100;
+      const growthRate =
+        growthRatePercent === null ? null : growthRatePercent / 100;
       const sourceCount = data.sources.size;
       const firstSeenMs = data.firstSeen.getTime();
       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
@@ -111,20 +190,50 @@ export class WeakSignalService {
 
       if (currentCount < 1) continue;
 
-      const noveltyScore = Math.min(1, Math.max(0, 1 - firstSeenDays / 90));
-      const growthScore = Math.min(1, Math.max(0, growthRate / 5));
+      const noveltyScore = Math.min(1, Math.max(0, 1 - firstSeenDays / lookbackDays));
+      // Croissance indéfinie si la référence est nulle : la composante vaut 0
+      // (inconnue, jamais inventée) et le signal est classé « nouvelle
+      // apparition » dans les métriques temporelles. Pondérations inchangées.
+      const growthScore =
+        growthRate === null
+          ? 0
+          : Math.min(1, Math.max(0, growthRate / 5));
       const crossSourceScore = Math.min(1, sourceCount / 5);
-      const frequencyScore = Math.min(1, currentCount / 10);
+      // Échelle historique « 10 mentions » rapportée à la fenêtre configurée :
+      // identique à l'ancien calcul pour la fenêtre par défaut de 14 jours.
+      const frequencyScore = Math.min(
+        1,
+        currentCount / (10 * (windowDays / WEAK_SIGNAL_DEFAULTS.windowDays)),
+      );
 
       const score = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
 
-      if (score >= 0.3) {
+      if (score >= WEAK_SIGNAL_DEFAULTS.scoreThreshold) {
+        const dataLimitations: string[] = [];
+        if (referenceZero) {
+          dataLimitations.push(
+            'Aucune mention sur la période de référence : variation relative non calculable, nouvelle apparition potentielle à confirmer par des preuves supplémentaires.',
+          );
+        }
+        if (corpusPreviousIds.size === 0) {
+          dataLimitations.push(
+            'Aucun document du corpus sur la période de référence : la comparaison temporelle est non concluante.',
+          );
+        }
+        if (corpusCurrentIds.size < 5) {
+          dataLimitations.push(
+            `Corpus récent faible (${corpusCurrentIds.size} document(s) sur la fenêtre) : détection indicative, à corroborer.`,
+          );
+        }
         candidates.push({
           name,
           entityType,
           currentCount,
           previousCount,
-          growthRate: Math.round(growthRate * 100),
+          growthRate:
+            growthRatePercent === null
+              ? null
+              : Math.round(growthRatePercent),
           sourceCount,
           sourceNames: [...data.sources],
           firstSeenDays,
@@ -135,6 +244,30 @@ export class WeakSignalService {
             growth: Math.round(growthScore * 100) / 100,
             crossSource: Math.round(crossSourceScore * 100) / 100,
             frequency: Math.round(frequencyScore * 100) / 100,
+          },
+          temporal: {
+            windowDays,
+            referenceDays,
+            currentStart: currentStart.toISOString(),
+            previousStart: previousStart.toISOString(),
+            previousEnd: previousEnd.toISOString(),
+            now: now.toISOString(),
+            currentFrequencyPerDay:
+              Math.round(currentFrequencyPerDay * 10000) / 10000,
+            previousFrequencyPerDay:
+              Math.round(previousFrequencyPerDay * 10000) / 10000,
+            absoluteVariationPerDay:
+              Math.round(
+                (currentFrequencyPerDay - previousFrequencyPerDay) * 10000,
+              ) / 10000,
+            growthRatePercent:
+              growthRatePercent === null
+                ? null
+                : Math.round(growthRatePercent * 100) / 100,
+            referenceZero,
+            corpusDocumentsCurrent: corpusCurrentIds.size,
+            corpusDocumentsPrevious: corpusPreviousIds.size,
+            dataLimitations,
           },
         });
       }
@@ -218,7 +351,11 @@ export class WeakSignalService {
     else parts.push(`Sujet "${s.name}"`);
 
     if (s.subScores.novelty > 0.5) parts.push('récemment apparu(e)');
-    if (s.subScores.growth > 0.5) parts.push(`en forte croissance (+${s.growthRate}%)`);
+    if (s.growthRate === null) {
+      parts.push('nouvelle apparition (aucune mention sur la période de référence, croissance non calculable)');
+    } else if (s.subScores.growth > 0.5) {
+      parts.push(`en forte croissance (+${s.growthRate}% en fréquence quotidienne)`);
+    }
     if (s.subScores.crossSource > 0.5) parts.push(`présent sur ${s.sourceCount} sources`);
     parts.push(`(score: ${s.score})`);
 

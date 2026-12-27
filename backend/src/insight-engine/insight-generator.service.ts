@@ -74,12 +74,16 @@ export class InsightGeneratorService {
 
     const weakSignals = await this.weakSignal.detectWeakSignals(projectId);
     for (const s of weakSignals.slice(0, 5)) {
+      const growthText =
+        s.growthRate === null
+          ? 'nouvelle apparition (aucune mention sur la période de référence)'
+          : `croissance de fréquence +${s.growthRate}%`;
       insights.push({
         type: 'WEAK_SIGNAL',
         title: `Signal faible : ${s.name}`,
         description: s.sourceNames.length > 0
-          ? `"${s.name}" émerge avec un score de ${s.score} — croissance +${s.growthRate}%, présent sur ${s.sourceCount} sources (${s.sourceNames.slice(0, 3).join(', ')}).`
-          : `"${s.name}" émerge avec un score de ${s.score} — croissance +${s.growthRate}%, ${s.sourceCount} source(s).`,
+          ? `"${s.name}" émerge avec un score heuristique de ${s.score} — ${growthText}, présent sur ${s.sourceCount} sources (${s.sourceNames.slice(0, 3).join(', ')}).`
+          : `"${s.name}" émerge avec un score heuristique de ${s.score} — ${growthText}, ${s.sourceCount} source(s).`,
         confidence: s.score,
         evidenceCount: s.mentionCount,
         metadata: { entityName: s.name, entityType: s.entityType, score: s.score, growthRate: s.growthRate, sourceCount: s.sourceCount },
