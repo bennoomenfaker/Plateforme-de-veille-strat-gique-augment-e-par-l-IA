@@ -1,13 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { analyzeMonotonicTrend, detectCusumChanges } from './time-series-analysis';
+import {
+  analyzeMonotonicTrend,
+  detectCusumChanges,
+} from './time-series-analysis';
 
 interface TopicFreq {
   name: string;
   type: 'TOPIC' | 'ENTITY';
   currentFreq: number;
   previousFreq: number;
+  currentCorpusVolume: number;
+  previousCorpusVolume: number;
+  currentShare: number | null;
+  previousShare: number | null;
   variation: number;
+  /** Variation de part de corpus, utilisée pour le classement quand calculable. */
+  normalizedVariationPercent: number | null;
   /** Variation relative en %. null si la période précédente est à zéro :
    * aucun taux n'est calculable et aucun 100 % arbitraire n'est fabriqué.
    * Le sujet est alors porté par isEmerging, pas par un faux pourcentage. */
@@ -28,7 +37,10 @@ export class TrendDetectionService {
     const previousEnd = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     const enrichedItems = await this.prisma.enrichedItem.findMany({
-      where: { project_id: projectId, enriched_at: { gte: previousStart, lte: now } },
+      where: {
+        project_id: projectId,
+        enriched_at: { gte: previousStart, lte: now },
+      },
     });
 
     const topics = new Map<
@@ -73,7 +85,11 @@ export class TrendDetectionService {
 
     for (const item of enrichedItems) {
       const isCurrent = tsInRange(item.enriched_at, currentStart, now);
-      const isPrevious = tsInRange(item.enriched_at, previousStart, previousEnd);
+      const isPrevious = tsInRange(
+        item.enriched_at,
+        previousStart,
+        previousEnd,
+      );
       if (!isCurrent && !isPrevious) continue;
 
       if (Array.isArray(item.topics)) {
@@ -102,12 +118,37 @@ export class TrendDetectionService {
       processedSources.map((p) => [p.id, p.source_name]),
     );
 
+    const currentCorpusVolume = new Set(
+      enrichedItems
+        .filter((item) => tsInRange(item.enriched_at, currentStart, now))
+        .map((item) => item.processed_item_id)
+        .filter(Boolean),
+    ).size;
+    const previousCorpusVolume = new Set(
+      enrichedItems
+        .filter((item) =>
+          tsInRange(item.enriched_at, previousStart, previousEnd),
+        )
+        .map((item) => item.processed_item_id)
+        .filter(Boolean),
+    ).size;
+
     const results: TopicFreq[] = [];
     for (const data of topics.values()) {
       const currentFreq = data.currentItemIds.size;
       const previousFreq = data.previousItemIds.size;
       if (currentFreq === 0 && previousFreq === 0) continue;
 
+      const currentShare =
+        currentCorpusVolume > 0 ? currentFreq / currentCorpusVolume : null;
+      const previousShare =
+        previousCorpusVolume > 0 ? previousFreq / previousCorpusVolume : null;
+      const normalizedVariationPercent =
+        previousShare !== null && previousShare > 0 && currentShare !== null
+          ? Math.round(
+              ((currentShare - previousShare) / previousShare) * 10000,
+            ) / 100
+          : null;
       const variation = currentFreq - previousFreq;
       const variationPercent =
         previousFreq > 0
@@ -126,7 +167,12 @@ export class TrendDetectionService {
         type: data.type,
         currentFreq,
         previousFreq,
+        currentCorpusVolume,
+        previousCorpusVolume,
+        currentShare,
+        previousShare,
         variation,
+        normalizedVariationPercent,
         variationPercent,
         sourceCount,
         isEmerging,
@@ -137,17 +183,21 @@ export class TrendDetectionService {
       (t): t is TopicFreq & { variationPercent: number } =>
         t.variationPercent !== null,
     );
+    const comparisonVariation = (t: TopicFreq) =>
+      t.normalizedVariationPercent ?? t.variationPercent ?? 0;
     const sorted = [...withVariation].sort(
-      (a, b) => b.variationPercent - a.variationPercent,
+      (a, b) => comparisonVariation(b) - comparisonVariation(a),
     );
 
     await this.saveTrendPoints(projectId, results);
 
     return {
-      trendingUp: sorted.filter((t) => t.variationPercent > 20).slice(0, 10),
+      trendingUp: sorted
+        .filter((t) => comparisonVariation(t) > 20)
+        .slice(0, 10),
       trendingDown: sorted
-        .filter((t) => t.variationPercent < -20)
-        .sort((a, b) => a.variationPercent - b.variationPercent)
+        .filter((t) => comparisonVariation(t) < -20)
+        .sort((a, b) => comparisonVariation(a) - comparisonVariation(b))
         .slice(0, 10),
       // Les émergents ont une variation null par construction (référence à
       // zéro) : ils doivent venir de tous les résultats, pas de la liste
@@ -157,7 +207,7 @@ export class TrendDetectionService {
         .sort((a, b) => b.currentFreq - a.currentFreq)
         .slice(0, 10),
       topGrowing: [...sorted]
-        .sort((a, b) => b.variationPercent - a.variationPercent)
+        .sort((a, b) => comparisonVariation(b) - comparisonVariation(a))
         .filter((t) => t.currentFreq >= 2)
         .slice(0, 5),
     };
@@ -186,7 +236,12 @@ export class TrendDetectionService {
             date: today,
           },
         },
-        update: { frequency: t.currentFreq, source_count: t.sourceCount },
+        update: {
+          frequency: t.currentFreq,
+          source_count: t.sourceCount,
+          corpus_volume: t.currentCorpusVolume,
+          normalized_frequency: t.currentShare,
+        },
         create: {
           project_id: projectId,
           entity_name: t.name,
@@ -194,6 +249,8 @@ export class TrendDetectionService {
           date: today,
           frequency: t.currentFreq,
           source_count: t.sourceCount,
+          corpus_volume: t.currentCorpusVolume,
+          normalized_frequency: t.currentShare,
         },
       }),
     );
@@ -208,8 +265,16 @@ export class TrendDetectionService {
     });
   }
 
-  async getStatisticalAnalysis(projectId: string, entityName: string, days = 180, entityType?: 'TOPIC' | 'ENTITY') {
-    const boundedDays = Math.max(1, Math.min(365, Number.isFinite(days) ? Math.floor(days) : 180));
+  async getStatisticalAnalysis(
+    projectId: string,
+    entityName: string,
+    days = 180,
+    entityType?: 'TOPIC' | 'ENTITY',
+  ) {
+    const boundedDays = Math.max(
+      1,
+      Math.min(365, Number.isFinite(days) ? Math.floor(days) : 180),
+    );
     const start = new Date(Date.now() - boundedDays * 24 * 60 * 60 * 1000);
     const rows = await this.prisma.trendPoint.findMany({
       where: {
@@ -218,15 +283,34 @@ export class TrendDetectionService {
         ...(entityType ? { entity_type: entityType } : {}),
         date: { gte: start },
       },
-      select: { date: true, frequency: true, entity_name: true, entity_type: true },
+      select: {
+        date: true,
+        frequency: true,
+        normalized_frequency: true,
+        corpus_volume: true,
+        entity_name: true,
+        entity_type: true,
+      },
       orderBy: { date: 'asc' },
     });
-    const series = rows.map((row) => ({ date: row.date, value: row.frequency }));
+    const series = rows.map((row) => ({
+      date: row.date,
+      // Repli rétrocompatible sur frequency pour les snapshots historiques.
+      value: row.normalized_frequency ?? row.frequency,
+    }));
     return {
       entityName,
       entityType: entityType ?? rows[0]?.entity_type ?? null,
       periodDays: boundedDays,
-      seriesSemantics: 'Observed TrendPoint snapshots; not necessarily one observation per calendar day.',
+      seriesSemantics:
+        'Normalized corpus share when available; legacy raw frequency otherwise. Observed TrendPoint snapshots are not necessarily one observation per calendar day.',
+      normalization: {
+        metric: 'frequency / corpus_volume',
+        legacyFallback: true,
+        snapshotsWithCorpusVolume: rows.filter(
+          (row) => row.corpus_volume !== null,
+        ).length,
+      },
       trend: analyzeMonotonicTrend(series),
       changePoints: detectCusumChanges(series),
     };

@@ -18,6 +18,7 @@ import {
   PROBABILITY_SCALE,
   type RiskThresholds,
 } from './risk-math';
+import { assessRiskConfidence, type RiskConfidence } from './risk-confidence';
 
 const VALID_VALIDATION_STATUSES: readonly RiskValidationStatus[] = [
   'PROPOSED',
@@ -93,6 +94,32 @@ export interface CreateRecommendationInput {
 @Injectable()
 export class DecisionService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async computeRiskConfidence(
+    projectId: string,
+    evidenceIds: readonly string[],
+  ): Promise<RiskConfidence> {
+    if (!evidenceIds.length) return assessRiskConfidence([]);
+    const evidences = await this.prisma.evidence.findMany({
+      where: { project_id: projectId, id: { in: [...new Set(evidenceIds)] } },
+      select: {
+        verified: true,
+        reliability_grade: true,
+        independence_key: true,
+        polarity: true,
+      },
+    });
+    return assessRiskConfidence(evidences);
+  }
+
+  private confidenceFields(confidence: RiskConfidence) {
+    return {
+      information_confidence_level: confidence.level,
+      information_confidence_rationale: confidence.rationale,
+      independent_source_count: confidence.independent_source_count,
+      confidence_rules_version: confidence.rules_version,
+    };
+  }
 
   // -------------------------------------------------------------------------
   // Validation d'isolation des relations liées (preuves / hypothèses / insights)
@@ -269,6 +296,7 @@ export class DecisionService {
     }
 
     const thresholds = await this.getProjectThresholds(projectId);
+    const confidence = await this.computeRiskConfidence(projectId, input.evidence_ids ?? []);
     const { criticality, level } = computeCriticality(
       input.probability,
       input.impact,
@@ -288,6 +316,7 @@ export class DecisionService {
           impact_justification: input.impact_justification.trim(),
           criticality,
           level,
+          ...this.confidenceFields(confidence),
           time_horizon: input.time_horizon?.trim() || null,
           consequences: input.consequences?.trim() || null,
           preventive_measures: input.preventive_measures?.trim() || null,
@@ -338,7 +367,15 @@ export class DecisionService {
         _count: { select: { recommendations: true } },
       },
     });
-    return risks;
+    return risks.map((risk) => ({
+      ...risk,
+      information_confidence: {
+        level: risk.information_confidence_level,
+        rationale: risk.information_confidence_rationale,
+        independent_source_count: risk.independent_source_count,
+        rules_version: risk.confidence_rules_version,
+      },
+    }));
   }
 
   async getRiskDetail(projectId: string, riskId: string) {
@@ -361,6 +398,8 @@ export class DecisionService {
               quote: true,
               polarity: true,
               reliability_grade: true,
+              independence_key: true,
+              verified: true,
               relevance: true,
               source_url: true,
             },
@@ -377,7 +416,16 @@ export class DecisionService {
         : [],
     ]);
 
-    return { ...risk, evidences, hypotheses };
+    const information_confidence = assessRiskConfidence(
+      evidences.map((evidence) => ({
+        verified: evidence.verified,
+        reliability_grade: evidence.reliability_grade,
+        independence_key: evidence.independence_key,
+        polarity: evidence.polarity,
+      })),
+    );
+
+    return { ...risk, evidences, hypotheses, information_confidence };
   }
 
   async updateRisk(
@@ -424,6 +472,10 @@ export class DecisionService {
     }
 
     const thresholds = await this.getProjectThresholds(projectId);
+    const confidence = await this.computeRiskConfidence(
+      projectId,
+      input.evidence_ids ?? existing.evidence_ids,
+    );
     const { criticality, level } = computeCriticality(
       nextProb,
       nextImpact,
@@ -443,6 +495,7 @@ export class DecisionService {
           impact_justification: nextImpactJust,
           criticality,
           level,
+          ...this.confidenceFields(confidence),
           time_horizon:
             input.time_horizon !== undefined
               ? input.time_horizon?.trim() || null

@@ -1169,6 +1169,12 @@ model TrendPoint {
   date        DateTime
   frequency   Int      @default(0)
   source_count Int     @default(0)
+  /// Volume total de documents observés dans la fenêtre du snapshot.
+  /// Null pour les snapshots historiques antérieurs à la normalisation.
+  corpus_volume Int?
+  /// frequency / corpus_volume, quand le volume global est connu.
+  /// Null pour les snapshots historiques ou un corpus vide.
+  normalized_frequency Float?
   created_at  DateTime @default(now())
 
   @@unique([project_id, entity_name, date])
@@ -1575,6 +1581,12 @@ model Risk {
   impact_justification      String               @db.Text
   criticality               Int
   level                     RiskLevel
+
+  /// Axe séparé de P×I, calculé à partir des preuves vérifiées liées au risque.
+  information_confidence_level String?
+  information_confidence_rationale String? @db.Text
+  independent_source_count Int?
+  confidence_rules_version String?
 
   time_horizon              String?
   consequences              String?              @db.Text
