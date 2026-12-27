@@ -564,6 +564,7 @@ enum JobStatus {
   PENDING
   RUNNING
   DONE
+  PARTIAL
   FAILED
 }
 
@@ -573,15 +574,19 @@ enum TriggerType {
 }
 
 model CollectionJob {
-  id                 String         @id @default(uuid())
-  collection_plan_id String
-  collection_plan    CollectionPlan @relation(fields: [collection_plan_id], references: [id], onDelete: Cascade)
-  status             JobStatus      @default(PENDING)
-  trigger_type       TriggerType    @default(MANUAL)
-  started_at         DateTime?
-  finished_at        DateTime?
-  logs               Json?
-  created_at         DateTime       @default(now())
+  id                    String         @id @default(uuid())
+  collection_plan_id    String
+  collection_plan       CollectionPlan @relation(fields: [collection_plan_id], references: [id], onDelete: Cascade)
+  status                JobStatus      @default(PENDING)
+  trigger_type          TriggerType    @default(MANUAL)
+  started_at            DateTime?
+  finished_at           DateTime?
+  retry_of_job_id       String?
+  retry_idempotency_key String?        @unique
+  logs                  Json?
+  created_at            DateTime       @default(now())
+
+  @@index([retry_of_job_id])
 }
 
 model RawItem {

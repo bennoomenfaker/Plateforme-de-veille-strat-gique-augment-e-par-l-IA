@@ -131,9 +131,9 @@ export class CollectionController {
     return this.collectionManager.getJobById(jobId);
   }
 
-  // ─── Lot 3 — Relancer un job échoué (sources FAILED uniquement) ──────────
-  // Crée un nouveau job persisté qui ne recollete que les sources en échec
-  // du job d'origine ; l'autorisation d'écriture est vérifiée dans le manager.
+  // ─── Lot 3 — Relancer les échecs source d'un job ─────────────────────────
+  // Le manager retourne le périmètre réel (TARGETED/FULL_PLAN), conserve le
+  // lien historique et vérifie l'autorisation d'écriture organisationnelle.
   @Post('collection-jobs/:jobId/retry')
   @UseGuards(JwtAuthGuard)
   async retryJob(@Param('jobId') jobId: string, @Request() req: any) {

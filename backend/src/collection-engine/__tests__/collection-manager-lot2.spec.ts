@@ -41,6 +41,7 @@ function planFixture(sourceOverrides: any = {}) {
       hypothesis_perimeters: [],
       axis: {
         objective: {
+          project_id: 'proj-1',
           content: '',
           project: {
             id: 'proj-1',
@@ -57,20 +58,30 @@ function planFixture(sourceOverrides: any = {}) {
 }
 
 function buildManager(prismaOverrides: any = {}) {
+  const {
+    collectionPlan: collectionPlanOverrides = {},
+    collectionJob: collectionJobOverrides = {},
+    ...otherOverrides
+  } = prismaOverrides;
   const prisma: any = {
     collectionPlan: {
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
+      ...collectionPlanOverrides,
     },
     collectionJob: {
       create: jest.fn().mockResolvedValue({ id: 'job-1' }),
       update: jest.fn().mockResolvedValue({}),
+      findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
+      ...collectionJobOverrides,
     },
     collectionPlanSource: { update: jest.fn().mockResolvedValue({}) },
     rawItem: { create: jest.fn().mockResolvedValue({}) },
-    ...prismaOverrides,
+    ...otherOverrides,
   };
   const rss = { fetchWithState: jest.fn(), fetch: jest.fn() };
+  const orgAccess = { assertProjectWrite: jest.fn().mockResolvedValue(undefined) };
   const manager = new CollectionManager(
     prisma,
     rss as any,
@@ -83,7 +94,7 @@ function buildManager(prismaOverrides: any = {}) {
         .mockResolvedValue({ items: [], provenance: null }),
     } as any,
     new KeywordFilter(),
-    { assertProjectWrite: jest.fn().mockResolvedValue(undefined) } as any,
+    orgAccess as any,
     fakeDocumentExtractor(),
     { delete: jest.fn().mockResolvedValue(undefined) } as any,
     {
@@ -92,7 +103,7 @@ function buildManager(prismaOverrides: any = {}) {
       httpsAgent: jest.fn(),
     } as any,
   );
-  return { manager, prisma, rss };
+  return { manager, prisma, rss, orgAccess };
 }
 
 function lastJobLogs(prisma: any) {
@@ -284,6 +295,38 @@ describe('CollectionManager Lot 2 — RSS 304 et suivi par source', () => {
     expect(state.last_success_at).not.toBeNull();
   });
 
+  it('erreur DB sur un item : source FAILED et aucun avancement ETag/Last-Modified/cursor', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(rssPlan({
+      sync_state: {
+        ...EMPTY_SYNC_STATE,
+        etag: '"v1"',
+        last_modified: 'LM1',
+        api_cursor: 'cursor-v1',
+      },
+    }));
+    rss.fetchWithState.mockResolvedValue({
+      items: [{ title: 'Article', url: 'https://example.test/a1', content: 'x', contentHash: 'h1' }],
+      notModified: false,
+      etag: '"v2"',
+      lastModified: 'LM2',
+    });
+    prisma.rawItem.create.mockRejectedValue(new Error('connexion DB indisponible'));
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+    const sourceLog = lastJobLogs(prisma).sources[0];
+    const state = persistedSyncState(prisma);
+
+    expect(result.status).toBe('FAILED');
+    expect(result.failed).toBe(1);
+    expect(sourceLog.status).toBe('FAILED');
+    expect(sourceLog.error).toContain('Échec de persistance');
+    expect(state.last_outcome).toBe('FAILED');
+    expect(state.etag).toBe('"v1"');
+    expect(state.last_modified).toBe('LM1');
+    expect(state.api_cursor).toBe('cursor-v1');
+  });
+
   it('RSS en échec après retry : FAILED journalisé, aucun avancement', async () => {
     const { manager, prisma, rss } = buildManager();
     prisma.collectionPlan.findUnique.mockResolvedValue(
@@ -319,7 +362,7 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
         source_label: 'RSS OK',
         source_type: 'RSS',
         source_url: 'https://example.test/ok.xml',
-        metadata: null,
+        metadata: { sync_state: { ...EMPTY_SYNC_STATE, etag: '"healthy-etag"' } },
       },
       {
         id: 'source-ko',
@@ -332,7 +375,73 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
     return plan;
   }
 
-  it('ne recollete que la source FAILED et crée un nouveau job lié à l’original', async () => {
+  function configurePlan(prisma: any, plan: any) {
+    prisma.collectionPlan.findUnique.mockImplementation(async (args: any) => {
+      const objective = args?.include?.hypothesis?.include?.axis?.include?.objective;
+      if (objective && typeof objective === 'object' && objective.include) return plan;
+      return { hypothesis: { axis: { objective: { project_id: 'proj-1' } } } };
+    });
+  }
+
+  it('termine en PARTIAL pour un mélange de source réussie et de source FAILED', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(twoSourcePlan());
+    rss.fetchWithState.mockImplementation(async (url: string) => {
+      if (url.endsWith('/ko.xml')) throw new Error('HTTP 503');
+      return { items: [], notModified: false, etag: '"ok"', lastModified: null };
+    });
+    jest.spyOn(manager as any, 'sleep').mockResolvedValue(undefined);
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+    const finalUpdate = prisma.collectionJob.update.mock.calls
+      .filter((call: any) => call[0].data.status)[
+        prisma.collectionJob.update.mock.calls.filter((call: any) => call[0].data.status).length - 1
+      ][0];
+
+    expect(result.status).toBe('PARTIAL');
+    expect(finalUpdate.data.status).toBe('PARTIAL');
+    expect(finalUpdate.data.logs.failed).toBe(1);
+    expect(finalUpdate.data.logs.sources.map((source: any) => source.status)).toEqual(['DONE', 'FAILED']);
+  });
+
+  it('termine en FAILED et compte chaque source lorsque toutes échouent', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(twoSourcePlan());
+    rss.fetchWithState.mockRejectedValue(new Error('HTTP 503'));
+    jest.spyOn(manager as any, 'sleep').mockResolvedValue(undefined);
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+
+    expect(result.status).toBe('FAILED');
+    expect(result.failed).toBe(2);
+    expect(lastJobLogs(prisma).failed).toBe(2);
+    expect(lastJobLogs(prisma).sources.every((source: any) => source.status === 'FAILED')).toBe(true);
+  });
+
+  it('préserve les sources déjà journalisées si une écriture de progression échoue', async () => {
+    const { manager, prisma, rss } = buildManager();
+    const plan = twoSourcePlan();
+    plan.sources = [plan.sources[0]];
+    prisma.collectionPlan.findUnique.mockResolvedValue(plan);
+    rss.fetchWithState.mockResolvedValue({ items: [], notModified: false, etag: null, lastModified: null });
+    let injected = false;
+    prisma.collectionJob.update.mockImplementation(async (args: any) => {
+      if (!injected && args.data.logs?.progress?.processedSources === 1) {
+        injected = true;
+        throw new Error('progress write failed');
+      }
+      return {};
+    });
+
+    await expect(manager.runCollectionPlan('plan-1', 'user-1')).rejects.toThrow('progress write failed');
+    const finalUpdate = prisma.collectionJob.update.mock.calls.at(-1)?.[0];
+    expect(finalUpdate.data.status).toBe('PARTIAL');
+    expect(finalUpdate.data.logs.error).toContain('progress write failed');
+    expect(finalUpdate.data.logs.sources).toHaveLength(1);
+    expect(finalUpdate.data.logs.sources[0].source_id).toBe('source-ok');
+  });
+
+  it('recollete la source FAILED d’un ancien job DONE et crée un job lié', async () => {
     const { manager, prisma, rss } = buildManager({
       collectionJob: {
         create: jest.fn().mockResolvedValue({ id: 'job-retry' }),
@@ -340,7 +449,7 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
         findUnique: jest.fn().mockResolvedValue({
           id: 'job-orig',
           collection_plan_id: 'plan-1',
-          status: 'FAILED',
+          status: 'DONE',
           logs: {
             sources: [
               { source_id: 'source-ok', status: 'DONE' },
@@ -400,13 +509,191 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
     );
     expect(result.collected).toBe(1);
     expect(result.job_id).toBe('job-retry');
+    expect(result.retry_scope).toBe('TARGETED');
+    expect(result.retry_source_ids).toEqual(['source-ko']);
+    expect(result.status).toBe('DONE');
     // Traçabilité : le nouveau job référence l'original dans ses logs.
     expect(lastJobLogs(prisma).retry_of_job_id).toBe('job-orig');
+    expect(lastJobLogs(prisma).retry_scope).toBe('TARGETED');
     expect(lastJobLogs(prisma).sources).toHaveLength(1);
     expect(lastJobLogs(prisma).sources[0].source_id).toBe('source-ko');
+    expect(prisma.collectionJob.create.mock.calls[0][0].data.retry_of_job_id).toBe('job-orig');
+    expect(prisma.collectionJob.create.mock.calls[0][0].data.retry_idempotency_key).toBe('collection-job-retry:job-orig');
+    // La source réussie n'est ni appelée ni mise à jour : son ETag reste intact.
+    expect(prisma.collectionPlanSource.update.mock.calls.map((call: any) => call[0].where.id)).toEqual(['source-ko']);
   });
 
-  it('refuse de relancer un job qui n’est pas FAILED', async () => {
+  it('annonce FULL_PLAN pour un job FAILED sans détail par source', async () => {
+    const { manager, prisma, rss } = buildManager({
+      collectionJob: {
+        create: jest.fn().mockResolvedValue({ id: 'job-full' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-global-failure',
+          collection_plan_id: 'plan-1',
+          status: 'FAILED',
+          logs: { error: 'journal source manquant', failed: 1 },
+        }),
+      },
+    });
+    configurePlan(prisma, twoSourcePlan());
+    rss.fetchWithState.mockResolvedValue({ items: [], notModified: false, etag: null, lastModified: null });
+
+    const result = await manager.retryFailedJob('job-global-failure', 'user-1');
+
+    expect(result.retry_scope).toBe('FULL_PLAN');
+    expect(result.retry_scope_reason).toBe('SOURCE_FAILURE_DETAILS_UNAVAILABLE');
+    expect(result.retry_source_ids).toEqual(['source-ok', 'source-ko']);
+    expect(rss.fetchWithState).toHaveBeenCalledTimes(2);
+    expect(lastJobLogs(prisma).retry_scope).toBe('FULL_PLAN');
+  });
+
+  it('reste ciblé si une source en échec a été supprimée et retourne son ID omis', async () => {
+    const { manager, prisma, rss } = buildManager({
+      collectionJob: {
+        create: jest.fn().mockResolvedValue({ id: 'job-partial-retry' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-orig', collection_plan_id: 'plan-1', status: 'PARTIAL',
+          logs: { failed: 2, sources: [
+            { source_id: 'source-ko', status: 'FAILED' },
+            { source_id: 'source-deleted', status: 'FAILED' },
+          ] },
+        }),
+      },
+    });
+    configurePlan(prisma, twoSourcePlan());
+    rss.fetchWithState.mockResolvedValue({ items: [], notModified: false, etag: null, lastModified: null });
+
+    const result = await manager.retryFailedJob('job-orig', 'user-1');
+
+    expect(result.retry_scope).toBe('TARGETED');
+    expect(result.retry_source_ids).toEqual(['source-ko']);
+    expect(result.omitted_source_ids).toEqual(['source-deleted']);
+    expect(rss.fetchWithState).toHaveBeenCalledTimes(1);
+    expect(rss.fetchWithState.mock.calls[0][0]).toBe('https://example.test/ko.xml');
+  });
+
+  it('ne bascule pas vers tout le plan si toutes les sources ciblées ont disparu', async () => {
+    const { manager, prisma } = buildManager({
+      collectionJob: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-orig', collection_plan_id: 'plan-1', status: 'FAILED',
+          logs: { sources: [{ source_id: 'source-deleted', status: 'FAILED' }] },
+        }),
+      },
+    });
+    const currentPlan = twoSourcePlan();
+    currentPlan.sources = [currentPlan.sources[0]];
+    configurePlan(prisma, currentPlan);
+
+    let response: any;
+    try {
+      await manager.retryFailedJob('job-orig', 'user-1');
+    } catch (error: any) {
+      response = error.getResponse();
+    }
+
+    expect(response).toMatchObject({
+      retry_scope: 'TARGETED',
+      retried_source_ids: [],
+      omitted_source_ids: ['source-deleted'],
+    });
+    expect(prisma.collectionJob.create).not.toHaveBeenCalled();
+  });
+
+  it('réutilise le même job si le client répète la requête après une réponse perdue', async () => {
+    const { manager, prisma, rss } = buildManager({
+      collectionJob: {
+        create: jest.fn().mockResolvedValue({ id: 'job-retry' }),
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-orig', collection_plan_id: 'plan-1', status: 'FAILED',
+          logs: { sources: [{ source_id: 'source-ko', status: 'FAILED' }] },
+        }),
+      },
+    });
+    configurePlan(prisma, twoSourcePlan());
+    rss.fetchWithState.mockResolvedValue({ items: [], notModified: false, etag: null, lastModified: null });
+
+    const firstResponse = await manager.retryFailedJob('job-orig', 'user-1');
+    prisma.collectionJob.findFirst.mockResolvedValue({
+      id: firstResponse.job_id,
+      status: firstResponse.status,
+      logs: lastJobLogs(prisma),
+    });
+    const replay = await manager.retryFailedJob('job-orig', 'user-1');
+
+    expect(replay.idempotent_replay).toBe(true);
+    expect(replay.job_id).toBe(firstResponse.job_id);
+    expect(replay.retry_scope).toBe('TARGETED');
+    expect(prisma.collectionJob.create).toHaveBeenCalledTimes(1);
+    expect(rss.fetchWithState).toHaveBeenCalledTimes(1);
+  });
+
+  it('empêche deux retries concurrents de créer ou exécuter deux jobs', async () => {
+    const original = {
+      id: 'job-orig', collection_plan_id: 'plan-1', status: 'FAILED',
+      logs: { sources: [{ source_id: 'source-ko', status: 'FAILED' }] },
+    };
+    let child: any = null;
+    let successfulInserts = 0;
+    const { manager, prisma, rss } = buildManager({
+      collectionJob: {
+        create: jest.fn(async ({ data }: any) => {
+          if (child) {
+            const uniqueError: any = new Error('unique retry key');
+            uniqueError.code = 'P2002';
+            throw uniqueError;
+          }
+          successfulInserts++;
+          child = { id: 'job-concurrent', status: 'PENDING', logs: data.logs };
+          return child;
+        }),
+        findUnique: jest.fn(async ({ where }: any) =>
+          where.retry_idempotency_key ? child : original,
+        ),
+        findFirst: jest.fn().mockResolvedValue(null),
+        update: jest.fn(async ({ where, data }: any) => {
+          if (child && where.id === child.id) {
+            if (data.status) child.status = data.status;
+            if (data.logs) child.logs = data.logs;
+          }
+          return {};
+        }),
+      },
+    });
+    configurePlan(prisma, twoSourcePlan());
+    rss.fetchWithState.mockResolvedValue({ items: [], notModified: false, etag: null, lastModified: null });
+
+    const results = await Promise.all([
+      manager.retryFailedJob('job-orig', 'user-1'),
+      manager.retryFailedJob('job-orig', 'user-1'),
+    ]);
+
+    expect(results.map((result) => result.job_id)).toEqual(['job-concurrent', 'job-concurrent']);
+    expect(successfulInserts).toBe(1);
+    expect(rss.fetchWithState).toHaveBeenCalledTimes(1);
+    expect(results.every((result) => result.retry_scope === 'TARGETED')).toBe(true);
+  });
+
+  it('vérifie l’accès organisationnel avant le statut et avant toute recherche de retry', async () => {
+    const { manager, prisma, orgAccess } = buildManager({
+      collectionJob: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-done', collection_plan_id: 'plan-1', status: 'DONE', logs: {},
+        }),
+      },
+    });
+    prisma.collectionPlan.findUnique.mockResolvedValue({
+      hypothesis: { axis: { objective: { project_id: 'tenant-project' } } },
+    });
+    orgAccess.assertProjectWrite.mockRejectedValue(new Error('forbidden tenant'));
+
+    await expect(manager.retryFailedJob('job-done', 'user-other-tenant')).rejects.toThrow('forbidden tenant');
+    expect(orgAccess.assertProjectWrite).toHaveBeenCalledWith('tenant-project', 'user-other-tenant');
+    expect(prisma.collectionJob.findFirst).not.toHaveBeenCalled();
+    expect(prisma.collectionJob.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse un job DONE sans trace d’échec', async () => {
     const { manager, prisma } = buildManager({
       collectionJob: {
         create: jest.fn(),
@@ -419,8 +706,11 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
         }),
       },
     });
+    prisma.collectionPlan.findUnique.mockResolvedValue({
+      hypothesis: { axis: { objective: { project_id: 'proj-1' } } },
+    });
     await expect(manager.retryFailedJob('job-done', 'user-1')).rejects.toThrow(
-      /FAILED/,
+      /aucun échec/,
     );
     expect(prisma.collectionJob.create).not.toHaveBeenCalled();
   });
