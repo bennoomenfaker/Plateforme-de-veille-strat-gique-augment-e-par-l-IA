@@ -114,6 +114,13 @@ export class QualificationController {
     });
   }
 
+  /** Métriques baseline calculées sur les décisions humaines persistées. */
+  @Get('qualifications/evaluation')
+  async evaluation(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.review.evaluationMetrics(projectId);
+  }
+
   /** Détail d'une décision + historique du document. */
   @Get('qualifications/:id')
   async findOne(

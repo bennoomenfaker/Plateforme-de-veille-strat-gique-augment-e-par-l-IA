@@ -292,6 +292,9 @@ export const qualificationService = {
       `/projects/${projectId}/qualifications/${qualificationId}/reject`,
       { comment },
     ),
+
+  getEvaluationMetrics: (projectId: string) =>
+    api.get(`/projects/${projectId}/qualifications/evaluation`),
 };
 
 // --- 8c. BRUIT (T-6.2 / P7) ---
