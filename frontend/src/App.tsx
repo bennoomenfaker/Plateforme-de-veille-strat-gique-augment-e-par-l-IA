@@ -36,6 +36,7 @@ import ProfilePage from './pages/profile/ProfilePage';
 import AlertesPage from './pages/alertes/AlertesPage';
 import GraphPage from './pages/graph/GraphPage';
 import HomePage from './pages/home/HomePage';
+import SettingsPage from './pages/settings/SettingsPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -80,6 +81,7 @@ export default function App() {
         <Route path="/home" element={<PrivateRoute><HomeRedirect /></PrivateRoute>} />
         <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
         <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+        <Route path="/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />
 
         {/* Projets */}
         <Route path="/projects" element={<PrivateRoute><ProjectsPage /></PrivateRoute>} />
