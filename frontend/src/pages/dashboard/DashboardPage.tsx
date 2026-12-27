@@ -10,7 +10,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import Layout from '../../components/layout/Layout';
-import api, { analyseService, insightService, alertsService, aiCopilotService } from '../../services/api';
+import api, { analyseService, insightService, alertsService, aiCopilotService, notificationsService } from '../../services/api';
 import { formatQcv } from '../../utils/qcv';
 
 type Period = '7d' | '30d' | '90d' | 'custom';
@@ -213,6 +213,13 @@ Réponds en français, format concis, avec ces sections :
     staleTime: 120_000,
   });
 
+  // Phase 4 Lot 8 : vue par rôle (agrégations backend réelles, projet effectif).
+  const { data: roleDashboard, isLoading: roleDashLoading } = useQuery({
+    queryKey: ['role-dashboard', effectiveProjectId],
+    queryFn: () => notificationsService.getProjectDashboard(effectiveProjectId).then((r) => r.data),
+    enabled: !!effectiveProjectId,
+  });
+
   return (
     <Layout>
       <div className="p-4 sm:p-8 max-w-7xl mx-auto">
@@ -241,6 +248,54 @@ Réponds en français, format concis, avec ces sections :
         </div>
 
         {/* Widget settings panel */}
+        {/* Phase 4 Lot 8 : vue par rôle (données réelles agrégées backend) */}
+        {effectiveProjectId && (
+          <div className="mb-6 rounded-2xl p-5" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C8AAFF' }}>
+                Vue par rôle{roleDashboard?.role ? ` — ${roleDashboard.role.replace(/_/g, ' ')}` : ''}
+              </p>
+              <Link to="/alertes" className="text-[11px] font-semibold hover:underline" style={{ color: '#A371FF' }}>
+                Ouvrir le centre d’alertes →
+              </Link>
+            </div>
+            {roleDashLoading ? (
+              <p className="text-xs" style={{ color: '#6b7280' }}>Chargement des indicateurs…</p>
+            ) : !roleDashboard ? (
+              <p className="text-xs italic" style={{ color: '#6b7280' }}>Indicateurs indisponibles pour ce projet.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  ['Alertes non lues', roleDashboard.alerts?.unread ?? 0],
+                  ['En attente de validation', roleDashboard.alerts?.pendingValidation ?? 0],
+                  ['Risques critiques', roleDashboard.risks?.critical ?? 0],
+                  ['Échecs de diffusion', roleDashboard.deliveries?.failed ?? 0],
+                  ...(roleDashboard.priority
+                    ? [
+                        ['Alertes HIGH', roleDashboard.priority.highAlerts ?? 0],
+                        ['Notifications (projet)', roleDashboard.notifications?.total ?? 0],
+                      ]
+                    : []),
+                  ...(roleDashboard.workload
+                    ? [
+                        ['Détectées', roleDashboard.workload.detected ?? 0],
+                        ['En cours', roleDashboard.workload.inProgress ?? 0],
+                      ]
+                    : []),
+                ].map(([label, value]: any) => (
+                  <div key={label} className="p-3 rounded-xl" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                    <p className="text-[10px]" style={{ color: '#6b7280' }}>{label}</p>
+                    <p className="text-lg font-bold mt-0.5" style={{ color: '#e5e7eb' }}>{value}</p>
+                  </div>
+                ))}
+                <p className="col-span-2 sm:col-span-4 text-[10px] italic" style={{ color: '#6b7280' }}>
+                  Compteurs calculés côté backend sur les données réelles du projet sélectionné. Zéro = aucune donnée, jamais une valeur inventée.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {showSettings && (
           <div className="mb-6 rounded-2xl p-4" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
             <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#6b7280' }}>
