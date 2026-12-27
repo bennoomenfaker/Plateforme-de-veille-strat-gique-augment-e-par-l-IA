@@ -123,10 +123,12 @@ export interface CollectionPlanKeyword {
 export interface CollectionJob {
   id: string;
   collection_plan_id: string;
-  status: 'PENDING' | 'RUNNING' | 'DONE' | 'FAILED';
+  status: 'PENDING' | 'RUNNING' | 'DONE' | 'PARTIAL' | 'FAILED';
   trigger_type: 'MANUAL' | 'SCHEDULED';
   started_at?: string;
   finished_at?: string;
+  retry_of_job_id?: string | null;
+  retry_idempotency_key?: string | null;
   logs?: any;
   created_at: string;
 }

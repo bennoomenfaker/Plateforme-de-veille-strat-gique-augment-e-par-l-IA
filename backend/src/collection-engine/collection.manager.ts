@@ -80,6 +80,24 @@ interface ConnectorFetchOutcome {
   pagination: ApiPaginationConfig | null;
 }
 
+export type CollectionJobStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'PARTIAL' | 'FAILED';
+export type RetryScope = 'TARGETED' | 'FULL_PLAN' | 'UNKNOWN';
+
+export interface CollectionJobRunResult {
+  message: string;
+  job_id: string;
+  status: CollectionJobStatus;
+  collected: number;
+  duplicates: number;
+  failed: number;
+  retry_of_job_id?: string;
+  retry_scope?: RetryScope;
+  retry_scope_reason?: string;
+  retry_source_ids?: string[];
+  omitted_source_ids?: string[];
+  idempotent_replay?: boolean;
+}
+
 @Injectable()
 export class CollectionManager {
   private readonly logger = new Logger(CollectionManager.name);
@@ -160,8 +178,13 @@ export class CollectionManager {
     planId: string,
     userId: string,
     triggerType: 'MANUAL' | 'SCHEDULED' = 'MANUAL',
-    options?: { onlySourceIds?: string[]; retryOfJobId?: string },
-  ) {
+    options?: {
+      onlySourceIds?: string[];
+      retryOfJobId?: string;
+      retryIdempotencyKey?: string;
+      retryScopeReason?: string;
+    },
+  ): Promise<CollectionJobRunResult> {
     const plan = await this.prisma.collectionPlan.findUnique({
       where: { id: planId },
       include: {
@@ -206,27 +229,61 @@ export class CollectionManager {
     const planSources = requestedSourceIds?.length
       ? plan.sources.filter((s) => requestedSourceIds.includes(s.id))
       : plan.sources;
+    const selectedSourceIds = new Set(planSources.map((source) => source.id));
+    const omittedSourceIds = requestedSourceIds?.filter(
+      (sourceId) => !selectedSourceIds.has(sourceId),
+    ) ?? [];
+    const retryScope = options?.retryOfJobId
+      ? requestedSourceIds?.length ? 'TARGETED' : 'FULL_PLAN'
+      : undefined;
     if (requestedSourceIds?.length && planSources.length === 0) {
-      throw new BadRequestException(
-        'Aucune source du job à relancer ne fait plus partie du plan',
-      );
+      throw new BadRequestException({
+        message: 'Aucune source en échec du job d’origine ne fait encore partie du plan; aucune collecte n’a été lancée.',
+        retry_scope: 'TARGETED',
+        retried_source_ids: [],
+        omitted_source_ids: omittedSourceIds,
+      });
     }
+    const retryAuditFields = options?.retryOfJobId
+      ? {
+          retry_of_job_id: options.retryOfJobId,
+          retry_scope: retryScope,
+          retry_source_ids: planSources.map((source) => source.id),
+          omitted_source_ids: omittedSourceIds,
+          ...(options.retryScopeReason
+            ? { retry_scope_reason: options.retryScopeReason }
+            : {}),
+        }
+      : {};
 
     // Budget navigateur commun à tout le run : le mode BROWSER ne doit jamais
     // être ouvert page après page sans plafond.
-    this.sourceRouter.startRun();
-
-    //  Créer le job en PENDING d'abord
-    const job = await this.prisma.collectionJob.create({
-      data: {
-        collection_plan_id: planId,
-        status: 'PENDING',
-        trigger_type: triggerType, //  trigger_type dynamique
-        ...(options?.retryOfJobId
-          ? { logs: { retry_of_job_id: options.retryOfJobId } }
-          : {}),
-      },
-    });
+    // La clé unique atomise les répétitions/concurrences du même job d’origine.
+    let job: any;
+    try {
+      job = await this.prisma.collectionJob.create({
+        data: {
+          collection_plan_id: planId,
+          status: 'PENDING',
+          trigger_type: triggerType,
+          ...(options?.retryOfJobId ? { logs: retryAuditFields } : {}),
+          ...(options?.retryOfJobId
+            ? {
+                retry_of_job_id: options.retryOfJobId,
+                retry_idempotency_key: options.retryIdempotencyKey,
+              }
+            : {}),
+        },
+      });
+    } catch (error: any) {
+      if (options?.retryIdempotencyKey && error?.code === 'P2002') {
+        const existingRetry = await this.prisma.collectionJob.findUnique({
+          where: { retry_idempotency_key: options.retryIdempotencyKey },
+        });
+        if (existingRetry) return this.buildRetryReplayResult(existingRetry);
+      }
+      throw error;
+    }
 
     await this.prisma.collectionJob.update({
       where: { id: job.id },
@@ -239,12 +296,13 @@ export class CollectionManager {
           duplicates: 0,
           failed: 0,
           sources: [],
-          ...(options?.retryOfJobId
-            ? { retry_of_job_id: options.retryOfJobId }
-            : {}),
+          ...retryAuditFields,
         },
       },
     });
+
+    // Un replay idempotent n'atteint pas ce point et ne perturbe pas le run actif.
+    this.sourceRouter.startRun();
 
     // Préparer keywords (plan + périmètres + objectifs + groupes projet).
     const contextTerms = this.buildContextKeywords(plan, project);
@@ -367,6 +425,7 @@ export class CollectionManager {
             );
             connectorError = summary;
             sourceLog.errors++;
+            failed++;
             sourceLog.status = 'FAILED';
             sourceLog.error = summary;
             // Échec : curseurs et validateurs inchangés → reprise exacte.
@@ -374,11 +433,11 @@ export class CollectionManager {
               previousSyncState,
               connectorError,
             );
-            await this.persistSyncState(source.id, source.metadata, failedState);
             sourceLog.last_failure_at = failedState.last_failure_at;
             sourceLog.consecutive_failures = failedState.consecutive_failures;
             sourceLog.sync_state = failedState;
             logs.push(sourceLog);
+            await this.persistSyncState(source.id, source.metadata, failedState);
             continue;
           }
         }
@@ -605,11 +664,38 @@ export class CollectionManager {
           }
         }
 
-        // Lot 2 : persistance de l'état de synchronisation après stockage.
+        // Un échec de stockage rend toute la source rejouable : ne pas avancer
+        // l'ETag, Last-Modified ni le curseur tant que les items ne sont pas sûrs.
+        if (sourceLog.errors > 0) {
+          const storageFailure = sanitizeSyncError(
+            `Échec de persistance de ${sourceLog.errors} item(s)`,
+          );
+          const failedState = applySyncFailure(previousSyncState, storageFailure);
+          sourceLog.status = 'FAILED';
+          sourceLog.error = storageFailure;
+          sourceLog.last_failure_at = failedState.last_failure_at;
+          sourceLog.consecutive_failures = failedState.consecutive_failures;
+          sourceLog.sync_state = failedState;
+          logs.push(sourceLog);
+          await this.persistSyncState(source.id, source.metadata, failedState);
+          await this.prisma.collectionJob.update({
+            where: { id: job.id },
+            data: {
+              logs: {
+                progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
+                collected,
+                duplicates,
+                failed,
+                sources: logs,
+                ...retryAuditFields,
+              },
+            },
+          });
+          continue;
+        }
+
         // Un 304 est un succès « rien de nouveau » ; un 200 avance les
-        // validateurs et curseurs réellement reçus. Si le stockage a
-        // échoué sur des items, l'état reste visible via `errors` mais le
-        // run connecteur est considéré réussi (les doublons sont idempotents).
+        // validateurs et curseurs réellement reçus.
         const successState = applySyncSuccess(previousSyncState, {
           outcome: syncOutcome?.notModified ? 'NOT_MODIFIED' : 'SUCCESS',
           etag: syncOutcome?.etag ?? null,
@@ -620,7 +706,35 @@ export class CollectionManager {
           itemsCount: sourceLog.items,
           advanceCursor: !(syncOutcome?.pagination?.mode === 'NONE' && false),
         });
-        await this.persistSyncState(source.id, source.metadata, successState);
+        try {
+          await this.persistSyncState(source.id, source.metadata, successState);
+        } catch (syncError: any) {
+          failed++;
+          sourceLog.errors++;
+          const syncFailure = sanitizeSyncError(syncError);
+          const failedState = applySyncFailure(previousSyncState, syncFailure);
+          sourceLog.status = 'FAILED';
+          sourceLog.error = syncFailure;
+          sourceLog.last_failure_at = failedState.last_failure_at;
+          sourceLog.consecutive_failures = failedState.consecutive_failures;
+          sourceLog.sync_state = failedState;
+          logs.push(sourceLog);
+          await this.persistSyncState(source.id, source.metadata, failedState);
+          await this.prisma.collectionJob.update({
+            where: { id: job.id },
+            data: {
+              logs: {
+                progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
+                collected,
+                duplicates,
+                failed,
+                sources: logs,
+                ...retryAuditFields,
+              },
+            },
+          });
+          continue;
+        }
         sourceLog.status = syncOutcome?.notModified ? 'NOT_MODIFIED' : 'DONE';
         sourceLog.last_success_at = successState.last_success_at;
         sourceLog.consecutive_failures = successState.consecutive_failures;
@@ -641,28 +755,31 @@ export class CollectionManager {
               duplicates,
               failed,
               sources: logs,
-              ...(options?.retryOfJobId
-                ? { retry_of_job_id: options.retryOfJobId }
-                : {}),
+              ...retryAuditFields,
             },
           },
         });
       }
 
-      // Mettre à jour le job DONE
+      // Agréger les résultats sans masquer les échecs source.
+      const hasFailures = failed > 0 || logs.some((sourceLog) => sourceLog.status === 'FAILED');
+      const hasSuccessfulSources =
+        logs.some((sourceLog) => ['DONE', 'NOT_MODIFIED'].includes(sourceLog.status)) ||
+        collected > 0 || duplicates > 0;
+      const finalStatus = hasFailures
+        ? hasSuccessfulSources ? 'PARTIAL' : 'FAILED'
+        : 'DONE';
       await this.prisma.collectionJob.update({
         where: { id: job.id },
         data: {
-          status: 'DONE',
+          status: finalStatus,
           finished_at: new Date(),
           logs: {
             collected,
             duplicates,
             failed,
             sources: logs,
-            ...(options?.retryOfJobId
-              ? { retry_of_job_id: options.retryOfJobId }
-              : {}),
+            ...retryAuditFields,
           },
         },
       });
@@ -682,19 +799,44 @@ export class CollectionManager {
       );
 
       return {
-        message: 'Collecte terminee',
+        message: retryScope === 'FULL_PLAN'
+          ? 'Relance complète du plan terminée'
+          : retryScope === 'TARGETED'
+            ? 'Relance ciblée terminée'
+            : 'Collecte terminee',
         job_id: job.id,
+        status: finalStatus,
         collected,
         duplicates,
         failed,
+        ...retryAuditFields,
       };
-    } catch (err) {
+    } catch (err: any) {
+      // P0-D1 : les erreurs globales du plan sont assainies avant persistance
+      // dans les logs de job renvoyés par HTTP (aucun secret en clair).
+      const errorMessage = describeConnectorError(err);
+      const failedCount = Math.max(failed, 1);
+      const hasSuccessfulSources =
+        logs.some((sourceLog) => ['DONE', 'NOT_MODIFIED'].includes(sourceLog.status)) ||
+        collected > 0 || duplicates > 0;
       await this.prisma.collectionJob.update({
         where: { id: job.id },
         data: {
-          status: 'FAILED',
+          status: hasSuccessfulSources ? 'PARTIAL' : 'FAILED',
           finished_at: new Date(),
-          logs: { error: describeConnectorError(err) },
+          logs: {
+            progress: {
+              totalSources: planSources.length,
+              processedSources: logs.length,
+              currentSource: null,
+            },
+            collected,
+            duplicates,
+            failed: failedCount,
+            sources: logs,
+            error: errorMessage,
+            ...retryAuditFields,
+          },
         },
       });
       throw err;
@@ -707,42 +849,77 @@ export class CollectionManager {
     });
   }
 
-  /**
-   * Lot 3 (intégration front) — relance ciblée d'un job échoué.
-   *
-   * Crée un NOUVEAU job (historique préservé, jamais d'écrasement) qui ne
-   * recollete que les sources en échec dans `logs.sources` du job d'origine
-   * (`status === 'FAILED'`). Si le job d'origine a échoué globalement sans
-   * détail par source (logs réduits à `{ error }`), toutes les sources du
-   * plan sont relancées. Les sources supprimées du plan depuis sont
-   * ignorées silencieusement par `runCollectionPlan`.
-   */
+  private buildRetryReplayResult(existingRetry: any): CollectionJobRunResult {
+    const logs = (existingRetry?.logs ?? {}) as Record<string, any>;
+    const scopeWasRecorded = logs.retry_scope === 'TARGETED' || logs.retry_scope === 'FULL_PLAN';
+    return {
+      message: 'Cette relance a déjà été enregistrée; le job existant est réutilisé sans nouvelle collecte.',
+      job_id: existingRetry.id,
+      status: existingRetry.status,
+      collected: Number(logs.collected ?? 0),
+      duplicates: Number(logs.duplicates ?? 0),
+      failed: Number(logs.failed ?? 0),
+      retry_scope: scopeWasRecorded ? logs.retry_scope : 'UNKNOWN',
+      retry_scope_reason: scopeWasRecorded
+        ? logs.retry_scope_reason
+        : 'LEGACY_SCOPE_NOT_RECORDED',
+      retry_source_ids: Array.isArray(logs.retry_source_ids) ? logs.retry_source_ids : [],
+      omitted_source_ids: Array.isArray(logs.omitted_source_ids) ? logs.omitted_source_ids : [],
+      idempotent_replay: true,
+    };
+  }
+
+  /** Crée une relance explicite, idempotente et liée au job d'origine. */
   async retryFailedJob(jobId: string, userId: string) {
     const original = await this.prisma.collectionJob.findUnique({
       where: { id: jobId },
     });
     if (!original) throw new NotFoundException('Job de collecte introuvable');
-    if (original.status !== 'FAILED') {
-      throw new BadRequestException(
-        'Seuls les jobs en échec (FAILED) peuvent être relancés',
-      );
-    }
     const planId = original.collection_plan_id;
     const projectId = await this.getPlanProjectId(planId);
+    // Vérifier les droits avant de révéler le statut ou l'historique du retry.
     await this.orgAccess.assertProjectWrite(projectId, userId);
+
+    const retryIdempotencyKey = `collection-job-retry:${jobId}`;
+    const existingRetry = await this.prisma.collectionJob.findFirst({
+      where: { retry_of_job_id: jobId },
+      orderBy: { created_at: 'desc' },
+    });
+    if (existingRetry) return this.buildRetryReplayResult(existingRetry);
 
     const originalLogs = (original.logs ?? {}) as Record<string, any>;
     const failedSourceIds = Array.isArray(originalLogs.sources)
-      ? originalLogs.sources
-          .filter((s: any) => s?.status === 'FAILED' && s?.source_id)
-          .map((s: any) => s.source_id as string)
+      ? [...new Set(originalLogs.sources
+          .filter((source: any) =>
+            (source?.status === 'FAILED' || Number(source?.errors ?? 0) > 0) &&
+            source?.source_id,
+          )
+          .map((source: any) => String(source.source_id)))]
       : [];
-    // Détail par source absent ou aucune source FAILED identifiable :
-    // relance complète du plan (même comportement que le bouton historique).
+    const hasFailureEvidence =
+      original.status === 'FAILED' ||
+      original.status === 'PARTIAL' ||
+      failedSourceIds.length > 0 ||
+      Number(originalLogs.failed ?? 0) > 0;
+    if (original.status === 'PENDING' || original.status === 'RUNNING') {
+      throw new BadRequestException('Un job en cours ne peut pas être relancé');
+    }
+    if (!hasFailureEvidence) {
+      throw new BadRequestException('Ce job ne contient aucun échec à relancer');
+    }
+
+    // Sans détails par source, on choisit explicitement le plan entier.
     const onlySourceIds = failedSourceIds.length ? failedSourceIds : undefined;
+    const retryScopeReason = onlySourceIds
+      ? undefined
+      : Array.isArray(originalLogs.sources)
+        ? 'NO_FAILED_SOURCE_IDS'
+        : 'SOURCE_FAILURE_DETAILS_UNAVAILABLE';
     return this.runCollectionPlan(planId, userId, 'MANUAL', {
       onlySourceIds,
       retryOfJobId: jobId,
+      retryIdempotencyKey,
+      retryScopeReason,
     });
   }
 

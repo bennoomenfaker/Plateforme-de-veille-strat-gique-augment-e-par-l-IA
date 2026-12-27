@@ -1,11 +1,47 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-15 (audit initial : 2026-12-06)
+> **Date de cette mise à jour** : 2026-12-27 (audit initial : 2026-12-06)
+> **Portée de la mise à jour du 2026-12-27** : synthèse récente en tête de document
+> (correctifs d'analyse des signaux faibles/tendances/anomalies, clôture du Lot 3
+> d'intégration frontend de collecte, vérification des rôles/permissions). Les
+> sections détaillées ci-dessous (§1 et suivants) restent le journal historique
+> arrêté au 2026-12-15 et n'ont pas été ré-auditées le 2026-12-27 : leurs statuts
+> et preuves anciennes ne valent que pour leur date. En cas de contradiction,
+> la synthèse du 2026-12-27 et le code/`HEAD` (`6ea94a2`) priment.
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
 > `ROADMAP_GLOBALE_VEILLEAI.md` décrit le plan ; ce document décrit où on en est.
 > **Mise à jour obligatoire** : avant/pendant/après chaque mission (voir §7 de la roadmap).
+>
+> **Synthèse 2026-12-27 (HEAD `6ea94a2`, aligné sur `origin/main`)** :
+> **(1) Correctifs d'analyse** — signaux faibles : scoring de recoupement fondé
+> sur les corroborations indépendantes confirmées (`4576ffc`), tendance
+> persistante seulement si persistance mesurée des deux côtés de la fenêtre
+> (`d6e8b0e`) ; tendances/anomalies : variation `null` quand la période
+> précédente n'a aucune mention (plus de pourcentage artificiel), taux
+> d'anomalie de volume sur jours calendaires harmonisés, sentiment comparé sur
+> fenêtres 14 j / 14 j, Dashboard : émergents affichés sans pourcentage
+> artificiel (`8bdb567`). **(2) Lot 3 frontend (collecte) clos** : le
+> configurateur de règles versionnées, la simulation, la comparaison
+> avant/après, les versions et l'historique étaient déjà câblés (`c5037f4`,
+> ancêtre de `origin/main`) ; le seul défaut réel était le bouton de relance
+> d'un job échoué, qui relançait tout le plan. Corrigé en `6ea94a2` :
+> `POST /collection-jobs/:jobId/retry` relance uniquement les sources `FAILED`
+> du job d'origine (repli : plan complet si aucune source `FAILED`
+> identifiable), historique préservé via `retry_of_job_id` dans les logs.
+> Validation Lot 3 : suite collection-engine 91 tests PASS ; TypeScript
+> backend/frontend et builds backend/frontend OK. **(3) Rôles/permissions
+> vérifiés en lecture seule** : enum Prisma `OrgRole` =
+> `PROPRIETAIRE`/`MANAGER`/`EQUIPE_VEILLE`/`LECTEUR` ; `MANAGER` écrit dans les
+> projets comme `EQUIPE_VEILLE`, avec des droits CRAAP de validation
+> supplémentaires, mais aucun droit d'administration de l'organisation
+> (réservé au `PROPRIETAIRE` actif) ; le propriétaire peut inviter/ajouter/
+> promouvoir un Manager, les codes d'adhésion ne donnent que `EQUIPE_VEILLE`
+> ou `LECTEUR` ; `LECTEUR` est en lecture seule. Tests
+> `org-access-roles.spec.ts` : 6 PASS. **Limite** : vérification par lecture de
+> code et tests unitaires, pas de validation production ni de parcours
+> navigateur de bout en bout.
 >
 > **Validation 2026-12-15 (Lot 3 — qualité, nettoyage et traçabilité)** :
 > normalisation UTC des dates de publication (`null` si absente/invalide, valeur

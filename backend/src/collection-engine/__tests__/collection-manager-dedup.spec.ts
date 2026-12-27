@@ -249,7 +249,7 @@ describe('CollectionManager — déduplication et erreurs', () => {
     expect(result).toEqual({ collected: 0, duplicates: 0, failed: 1 });
   });
 
-  it('plan : une panne DB est comptée en échec et journalisée, jamais en doublon', async () => {
+  it('plan : une panne DB marque la source FAILED et conserve l’erreur, jamais comme doublon', async () => {
     const { manager, prisma, rss } = buildManager();
     prisma.collectionPlan.findUnique.mockResolvedValue(planFixture());
     rss.fetch.mockResolvedValue([{ contentHash: 'h1', title: 'Doc' }]);
@@ -261,11 +261,11 @@ describe('CollectionManager — déduplication et erreurs', () => {
     expect(result.duplicates).toBe(0);
     expect(result.failed).toBe(1);
 
-    const doneLogs = prisma.collectionJob.update.mock.calls.find(
-      ([arg]: any) => arg.data.status === 'DONE',
+    const failedUpdate = prisma.collectionJob.update.mock.calls.find(
+      ([arg]: any) => arg.data.status === 'FAILED',
     )[0].data.logs;
-    expect(doneLogs).toMatchObject({ collected: 0, duplicates: 0, failed: 1 });
-    expect(doneLogs.sources[0].errors).toBe(1);
+    expect(failedUpdate).toMatchObject({ collected: 0, duplicates: 0, failed: 1 });
+    expect(failedUpdate.sources[0]).toMatchObject({ errors: 1, status: 'FAILED' });
   });
 });
 

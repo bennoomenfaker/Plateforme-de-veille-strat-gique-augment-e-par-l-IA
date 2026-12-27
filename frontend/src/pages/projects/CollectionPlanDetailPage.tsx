@@ -18,6 +18,7 @@ const JOB_STATUS_STYLE: Record<string, { bg: string; color: string; border: stri
   PENDING: { bg: 'rgba(251,191,36,0.1)',  color: '#fbbf24', border: 'rgba(251,191,36,0.2)',  label: 'En attente'  },
   RUNNING: { bg: 'rgba(59,130,246,0.1)',  color: '#60a5fa', border: 'rgba(59,130,246,0.2)',  label: 'En cours'    },
   DONE:    { bg: 'rgba(16,185,129,0.1)',  color: '#34d399', border: 'rgba(16,185,129,0.2)',  label: 'Terminé'     },
+  PARTIAL: { bg: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: 'rgba(245,158,11,0.25)', label: 'Partiel'     },
   FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: '#f87171', border: 'rgba(239,68,68,0.2)',   label: 'Échoué'      },
 };
 
@@ -99,6 +100,16 @@ const cardStyle = {
   border: '1px solid #1e2535',
   borderRadius: '1rem',
 };
+
+function isRetryableJob(job: CollectionJob): boolean {
+  if (job.status === 'PENDING' || job.status === 'RUNNING') return false;
+  const logs = job.logs as any;
+  const sourceFailure = Array.isArray(logs?.sources) && logs.sources.some(
+    (source: any) => source?.status === 'FAILED' || Number(source?.errors ?? 0) > 0,
+  );
+  return job.status === 'FAILED' || job.status === 'PARTIAL' ||
+    sourceFailure || Number(logs?.failed ?? 0) > 0;
+}
 
 const inputStyle: React.CSSProperties = {
   background: '#0f1117',
@@ -325,13 +336,15 @@ export default function CollectionPlanDetailPage() {
             });
           }
           // Job already done between polls
-          if (liveJob.status === 'DONE' || liveJob.status === 'FAILED') {
+          if (liveJob.status === 'DONE' || liveJob.status === 'PARTIAL' || liveJob.status === 'FAILED') {
             stopCollectionPolling();
             setRunning(false);
             setRunMsg(
-              liveJob.status === 'DONE'
-                ? `${p?.collected ?? 0} article(s) collecté(s), ${p?.duplicates ?? 0} doublon(s) ignoré(s)`
-                : 'Erreur lors de la collecte'
+              liveJob.status === 'PARTIAL'
+                ? `Collecte partielle : ${p?.collected ?? 0} article(s), ${p?.failed ?? 0} échec(s) source/item.`
+                : liveJob.status === 'DONE'
+                  ? `${p?.collected ?? 0} article(s) collecté(s), ${p?.duplicates ?? 0} doublon(s) ignoré(s)`
+                  : 'Erreur lors de la collecte'
             );
             await refetchJobs();
             await refetchRaw();
@@ -355,14 +368,16 @@ export default function CollectionPlanDetailPage() {
                   duplicates: lp.duplicates ?? 0,
                 });
               }
-              if (j.status === 'DONE' || j.status === 'FAILED') {
+              if (j.status === 'DONE' || j.status === 'PARTIAL' || j.status === 'FAILED') {
                 if (pollRef.current) clearInterval(pollRef.current);
                 stopCollectionPolling();
                 setRunning(false);
                 setRunMsg(
-                  j.status === 'DONE'
-                    ? `${lp?.collected ?? 0} article(s) collecté(s), ${lp?.duplicates ?? 0} doublon(s) ignoré(s)`
-                    : 'Erreur lors de la collecte'
+                  j.status === 'PARTIAL'
+                    ? `Collecte partielle : ${lp?.collected ?? 0} article(s), ${lp?.failed ?? 0} échec(s) source/item.`
+                    : j.status === 'DONE'
+                      ? `${lp?.collected ?? 0} article(s) collecté(s), ${lp?.duplicates ?? 0} doublon(s) ignoré(s)`
+                      : 'Erreur lors de la collecte'
                 );
                 await refetchJobs();
                 await refetchRaw();
@@ -406,16 +421,36 @@ export default function CollectionPlanDetailPage() {
     try {
       const res = await collectionPlanService.retryJob(jobId);
       const d = res.data;
+      const scopeLabel = d.retry_scope === 'FULL_PLAN'
+        ? 'ATTENTION : relance complète du plan'
+        : d.retry_scope === 'TARGETED'
+          ? 'Relance ciblée des sources en échec'
+          : 'Relance existante réutilisée; périmètre historique non enregistré';
+      const retried = Array.isArray(d.retry_source_ids) && d.retry_source_ids.length
+        ? `Sources relancées : ${d.retry_source_ids.join(', ')}.`
+        : d.retry_scope === 'FULL_PLAN' ? 'Toutes les sources du plan sont concernées.' : '';
+      const omitted = Array.isArray(d.omitted_source_ids) && d.omitted_source_ids.length
+        ? ` Sources omises (supprimées ou absentes du plan) : ${d.omitted_source_ids.join(', ')}.`
+        : '';
+      const replay = d.idempotent_replay ? 'Demande répétée : aucun nouveau job n’a été créé. ' : '';
       setRunMsg(
-        `Relance ciblée terminée : ${d.collected} article(s) collecté(s), ${d.duplicates} doublon(s) ignoré(s), ${d.failed} échec(s).`,
+        `${replay}${scopeLabel}. Job ${d.job_id} (${d.status}) : ${d.collected} article(s), ${d.duplicates} doublon(s), ${d.failed} échec(s). ${retried}${omitted}`,
       );
       await refetchJobs();
       await refetchRaw();
     } catch (e: any) {
-      setRunMsg(
-        e.response?.data?.message ||
-          'Échec de la relance ciblée. Vérifiez les sources du job d’origine puis réessayez.',
-      );
+      const payload = e.response?.data;
+      const errorMessage = typeof payload?.message === 'string'
+        ? payload.message
+        : Array.isArray(payload?.message) ? payload.message.join(', ')
+          : 'Échec de la relance. Vérifiez les sources du job d’origine puis réessayez.';
+      const omitted = Array.isArray(payload?.omitted_source_ids) && payload.omitted_source_ids.length
+        ? ` Sources omises : ${payload.omitted_source_ids.join(', ')}.`
+        : '';
+      const scopeWarning = payload?.retry_scope === 'FULL_PLAN'
+        ? ' La demande concernait tout le plan.'
+        : '';
+      setRunMsg(`${errorMessage}${scopeWarning}${omitted}`);
     } finally {
       setRunning(false);
     }
@@ -669,7 +704,7 @@ export default function CollectionPlanDetailPage() {
             </div>
             {runMsg && (
               <p className="text-xs text-right max-w-xs"
-                style={{ color: runMsg.includes('Erreur') ? '#f87171' : '#34d399' }}>
+                style={{ color: /Erreur|ATTENTION|échec/i.test(runMsg) ? '#f87171' : '#34d399' }}>
                 {runMsg}
               </p>
             )}
@@ -1260,7 +1295,12 @@ export default function CollectionPlanDetailPage() {
                           </p>
                           {logs?.collected !== undefined && (
                             <p className="text-xs mt-0.5" style={{ color: '#34d399' }}>
-                              {logs.collected} collecte(s), {logs.duplicates || 0} doublon(s)
+                              {logs.collected} collecte(s), {logs.duplicates || 0} doublon(s), {logs.failed || 0} échec(s)
+                            </p>
+                          )}
+                          {logs?.retry_of_job_id && (
+                            <p className="text-[10px] mt-0.5" style={{ color: '#fbbf24' }}>
+                              Relance du job #{String(logs.retry_of_job_id).slice(0, 8)} · {logs.retry_scope === 'FULL_PLAN' ? 'plan complet' : logs.retry_scope === 'TARGETED' ? 'ciblée' : 'périmètre non enregistré'}
                             </p>
                           )}
                           {logs?.error && (
@@ -1268,16 +1308,16 @@ export default function CollectionPlanDetailPage() {
                               {logs.error}
                             </p>
                           )}
-                          {job.status === 'FAILED' && (
+                          {isRetryableJob(job) && (
                             <button
                               type="button"
                               onClick={() => handleRetryJob(job.id)}
                               disabled={running}
                               className="mt-1.5 text-xs px-3 py-1.5 rounded-lg transition disabled:opacity-50"
                               style={{ background: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.3)' }}
-                              title="Relance uniquement les sources en échec de ce job (nouveau job persisté)"
+                              title="Relance les sources en échec; si le détail manque, le résultat signalera une relance complète. Les demandes répétées réutilisent le même job."
                             >
-                              {running ? 'Relance…' : 'Relancer les sources en échec'}
+                              {running ? 'Relance…' : 'Relancer les échecs'}
                             </button>
                           )}
                         </div>

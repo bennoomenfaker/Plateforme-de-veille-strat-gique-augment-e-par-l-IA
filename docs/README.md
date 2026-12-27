@@ -1,6 +1,6 @@
 # Documentation VeilleAI
 
-Documentation nettoyée le 2026-12-26 (commit docs suivant `ef9c107`) : le dossier ne
+Documentation nettoyée le 2026-12-26 (commit docs suivant `ef9c107`) et mise à jour le 2026-12-27 (correctifs d'analyse `4576ffc`/`d6e8b0e`/`8bdb567`, Lot 3 frontend clos `6ea94a2`, rôles vérifiés) : le dossier ne
 contient plus que les documents de référence maintenus. Les anciens rapports d'audit,
 passations et prompts datés (décembre 2026) ont été supprimés ; ils restent consultables
 dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoyage.
@@ -11,17 +11,17 @@ dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoya
 2. [`COLLECTE_TRAITEMENT.md`](./COLLECTE_TRAITEMENT.md) — collecte (RSS/Web/PDF/API, sync incrémentale, sitemap, requêtes avancées versionnées, simulation) et extraction documentaire (PDF/DOCX/XLSX/PPTX/HTML/TXT, OCR), phases 1-2 fermées au Lot 4.
 3. [`../backend/README.md`](../backend/README.md) — API NestJS : modules, pipeline, connecteurs, IA, sécurité, modèle de données.
 4. [`../frontend/README.md`](../frontend/README.md) — SPA React : routes, authentification client, composants IA, design system.
-5. [`../MODIFICATIONS_VEILLEAI.md`](../MODIFICATIONS_VEILLEAI.md) — journal daté des modifications (dont les Lots 1 à 4, 2026-12-26).
+5. [`../MODIFICATIONS_VEILLEAI.md`](../MODIFICATIONS_VEILLEAI.md) — journal daté des modifications (dont les Lots 1 à 4, 2026-12-26, et l'entrée du 2026-12-27).
 
 ## Références métier et architecture
 
 | Document | Contenu |
 |---|---|
-| [`ETAT_AVANCEMENT_VEILLEAI.md`](./ETAT_AVANCEMENT_VEILLEAI.md) | État d'avancement détaillé (source de vérité historique des statuts). |
+| [`ETAT_AVANCEMENT_VEILLEAI.md`](./ETAT_AVANCEMENT_VEILLEAI.md) | État d'avancement : synthèse récente du 2026-12-27 en tête (analyse, Lot 3, rôles), journal historique détaillé arrêté au 2026-12-15 en dessous. |
 | [`DECISIONS_ARCHITECTURE_VEILLEAI.md`](./DECISIONS_ARCHITECTURE_VEILLEAI.md) | Décisions d'architecture (ADR). |
 | [`ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md) | Architecture fonctionnelle et technique cible. |
 | [`FONCTIONNEL_VEILLEAI.md`](./FONCTIONNEL_VEILLEAI.md) | Documentation fonctionnelle (état réel, datée 2026-12-05, mise à jour Lot 3 du 2026-12-15). |
-| [`ROADMAP_GLOBALE_VEILLEAI.md`](./ROADMAP_GLOBALE_VEILLEAI.md) | Roadmap globale et planification. |
+| [`ROADMAP_GLOBALE_VEILLEAI.md`](./ROADMAP_GLOBALE_VEILLEAI.md) | Roadmap globale : point d'étape du 2026-12-27 (T-1.12 relance ciblée, T-6.5 signaux faibles) et prochaine séquence (lot réel, CRAAP, orchestration). |
 | [`METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md) | Cadre méthodologique d'analyse de l'information. |
 | [`CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md`](./CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md) | Convention d'étiquetage et d'évaluation (« le LLM propose, le backend vérifie, l'analyste valide »). |
 | [`COMPRENDRE_LES_INDICATEURS_IA.md`](./COMPRENDRE_LES_INDICATEURS_IA.md) | Signification réelle des scores LLM (pertinence, confiance, sentiment, impact). |

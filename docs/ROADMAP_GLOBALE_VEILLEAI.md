@@ -3,7 +3,10 @@
 > **Date** : 2026-12-06 (mises à jour : 2026-12-07 `T-0.7` publié, CI verte ;
 > 2026-12-08 `T-0.10` clos — scénario **A** validé, exécution `NO-GO` ;
 > 2026-12-08 **sécurité locale close** — `T-0.6` `DONE_LOCAL`, reste la production ;
-> 2026-12-09 **`T-5.7` livré en local** — API + UI de qualification, 122/122 tests)
+> 2026-12-09 **`T-5.7` livré en local** — API + UI de qualification, 122/122 tests ;
+> 2026-12-27 **correctifs d'analyse signaux faibles/tendances/anomalies
+> (`4576ffc`, `d6e8b0e`, `8bdb567`), Lot 3 frontend collecte clos avec relance
+> ciblée (`6ea94a2`), rôles/permissions vérifiés (`MANAGER` confirmé)**)
 > **Statut** : document de référence (audit + planification). **Aucune tâche de cette
 > roadmap n'est autorisée par sa seule présence ici** : chaque exécution exige une
 > autorisation explicite et une tâche nommée.
@@ -70,12 +73,12 @@ Principes non négociables (repris de `PLAN_AMELIORATION_VEILLEAI.md`) :
 | ID | Chantier | Priorité | Dépend de | État global |
 |---|---|---|---|---|
 | **CH-0** | Stabilisation, isolation multi-tenant, sauvegardes | **P0** | — | 🟡 code publié (`6f23315`), prod bloquée |
-| **CH-1** | Collecte intelligente (RSS/WEB/PDF/API/Playwright) | P1 | CH-0 | 🟡 4 connecteurs, SPA absent |
+| **CH-1** | Collecte intelligente (RSS/WEB/PDF/API/Playwright) | P1 | CH-0 | 🟡 4 connecteurs + sync incrémentale/sitemap/pagination (Lot 2), relance ciblée des sources en échec (Lot 3, `6ea94a2`) ; SPA/Playwright absent |
 | **CH-2** | Authentification et sécurité des sessions | **P0** | — | 🟡 JWT durci, stockage frontend à refaire |
 | **CH-3** | Gestion documentaire et stockage | **P0/P1** | CH-0 | 🔴 uploads non persistés en prod |
 | **CH-4** | Prétraitement et qualité des données | P1 | CH-1, CH-3 | 🟡 nettoyage de base |
 | **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur + API/UI + branchement pipeline prêts (local) ; configuration éditable et bruit à faire |
-| **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🔴 quasi absent |
+| **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🟡 bruit mesuré (T-6.2) ; signaux faibles/tendances/anomalies fiabilisés le 2026-12-27 (`4576ffc`, `d6e8b0e`, `8bdb567`) ; criticité P×I toujours absente |
 | **CH-7** | Orchestration et intelligence augmentée | P2 | CH-5, CH-6 | 🔴 manuel |
 | **CH-8** | Diffusion et aide à la décision | P2 | CH-6, CH-7 | 🟡 insights/alertes/rapports existants |
 | **CH-9** | Architecture et industrialisation | P1/P2 | transverse | 🟡 CI verte ; sauvegardes/RLS absents |
@@ -155,6 +158,7 @@ JavaScript) avec des reprises et une observabilité mesurable.
 | T-1.9 | Filtrage par mots-clés réellement par projet (fin du OR pur) | P1 | 🟡 partiel |
 | T-1.10 | Utilisation du registre de sources dans la collecte | P2 | 🟡 partiel |
 | T-1.11 | Sessions/cookies de sites (si légalement autorisé) | P3 | ⬜ todo |
+| T-1.12 | Relance ciblée d'un job `FAILED` : `POST /collection-jobs/:jobId/retry`, seules les sources `FAILED` sont rejouées (`retry_of_job_id` tracé) ; repli plan complet si non identifiables | P1 | ✅ fait le 2026-12-27 (`6ea94a2`) ; suite collection-engine 91 tests PASS |
 
 **Constat d'audit** : `playwright` et `puppeteer` ne sont **pas** dans
 `backend/package.json`. Les quatre types `RSS`/`WEB`/`PDF`/`API` sont bien présents
@@ -360,7 +364,7 @@ re-qualifier ; aucun pays n'est codé en dur.
 | T-6.2 | Taux de bruit : doublons, incomplets, pub, hors périmètre, par lot | P7 | P1 | ✅ local (API `noise-stats` + UI + validé sur lot contrôlé : `7/9`, `technical=0`) |
 | T-6.3 | Importance, nouveauté, urgence | — | P2 | ⬜ todo |
 | T-6.4 | Criticité `P × I`, matrice 5×5 | — | P2 | ⬜ todo |
-| T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel |
+| T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel — signaux faibles fiabilisés le 2026-12-27 : corroborations indépendantes confirmées (`4576ffc`), persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans passé et dénominateurs calendaires harmonisés (`8bdb567`) ; validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`) |
 | T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | ⬜ todo |
 | T-6.7 | Formules, seuils et limites documentés | — | P2 | 🟡 partiel |
 
@@ -452,6 +456,24 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 | **J5 — Rendre la qualification utilisable** | T-5.7, T-5.11, T-5.12 | Décisions persistées, branchées, configurables, écran de revue |
 | **J6 — Mesurer et décider** | T-6.2, T-5.8, T-5.9, T-7.1, T-6.6 | Bruit, CRAAP, prompts contextualisés, orchestration, criticité |
 | **J7 — Industrialiser** | CH-2, CH-3, CH-9 | Sessions sûres, stockage fiable, CI/CD, sauvegardes, RLS |
+
+### Point d'étape du 2026-12-27 (HEAD `6ea94a2`)
+
+- **Phases 1-2 (collecte → traitement → extraction/OCR) : fermées au Lot 4**
+  (`ef9c107`) — voir `COLLECTE_TRAITEMENT.md`. **Lot 3 frontend collecte clos** :
+  configurateur de règles versionnées, simulation et comparaison déjà câblés
+  (`c5037f4`) ; relance ciblée des sources `FAILED` ajoutée (`6ea94a2`, T-1.12).
+- **Analyse** : correctifs signaux faibles/tendances/anomalies ci-dessus
+  (`4576ffc`, `d6e8b0e`, `8bdb567`) ; ne pas déclarer CH-6 clos (criticité,
+  importance/nouveauté/urgence restent à faire).
+- **Rôles** : `MANAGER` confirmé (écriture projet + validation CRAAP, pas
+  d'administration d'organisation ; codes d'adhésion = `EQUIPE_VEILLE`/
+  `LECTEUR` uniquement) — preuve : `org-access-roles.spec.ts` (6 tests).
+- **Prochaine séquence recommandée** : (1) lot réel web/PDF de bout en bout
+  pour valider les correctifs d'analyse sur données non contrôlées ;
+  (2) `T-5.8` CRAAP puis `T-6.3`/`T-6.4` (scores séparés, criticité) ;
+  (3) `T-7.1` orchestration automatique traitement → enrichissement → insights ;
+  (4) production toujours sur autorisation explicite (J2 : T-0.3/T-0.9).
 
 ### Ordre détaillé
 
@@ -552,16 +574,11 @@ Cette règle s'applique à **toutes** les missions futures.
 
 ## 8. Renvois
 
-- Constat détaillé : `AUDIT_GLOBAL_VEILLEAI_2026-12-06.md`
-- Suivi et preuves : `ETAT_AVANCEMENT_VEILLEAI.md`
-- Décisions : `DECISIONS_ARCHITECTURE_VEILLEAI.md`
-- Cible technique : `ARCHITECTURE_CIBLE_VEILLEAI.md`
-- Déduplication : `AUDIT_DEDUPLICATION_MULTI_TENANT.md`, `IMPLEMENTATION_DEDUPLICATION_MULTI_TENANT.md`, `PRECONTROLES_PRODUCTION_DEDUP.md`
-- Sécurité : `PHASE0_RAPPORT_SECURISATION.md`, `AUDIT_GENERICITE_MULTI_PROJETS_MULTI_TENANT.md`
-- Science : `ROADMAP_ANALYSE_SCIENTIFIQUE_VEILLEAI.md`, `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`, `FORMULAIRES_SCIENTIFIQUES_ET_INDICATEURS.md`
-- Fonctionnel : `ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`, `AUDIT_FONCTIONNALITES_ANALYSE_VEILLEAI.md`
-- Qualification : `P3_1_*`, `P3_2_*`, `P3_3_*`
-- Prochain lot d'exécution : `PROMPT_FREEBUFF_AMELIORATION_EXISTANT.md`
-  (filtres backend, alertes `success/warning/error`, messages clairs, réglages
-  plateforme) ; passation antérieure : `PROMPT_REPRISE_KILO_CODE_FREEBUFF.md`
-- Exécution courante : `CONTEXTE_EXECUTION_P3_VEILLEAI.md`
+- Index documentaire maintenu : [`README.md`](./README.md) ; suivi et preuves :
+  `ETAT_AVANCEMENT_VEILLEAI.md` ; décisions : `DECISIONS_ARCHITECTURE_VEILLEAI.md` ;
+  cible : `ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md` ;
+  collecte/traitement : `COLLECTE_TRAITEMENT.md` ; méthodologie :
+  `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`.
+- Les anciens audits/rapports datés autrefois cités ici (sécurité, déduplication,
+  P3, prompts d'exécution) ont été supprimés lors du nettoyage du 2026-12-26 et
+  restent consultables dans l'historique Git (`git log -- docs/`).
