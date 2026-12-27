@@ -833,6 +833,8 @@ export const insightService = {
   detectTrends: (projectId: string) => api.post(`/insight-engine/trends/detect/${projectId}`),
   getTrendHistory: (projectId: string, days = 90) =>
     api.get(`/insight-engine/trends/${projectId}`, { params: { days } }),
+  getTrendStatistics: (projectId: string, entityName: string, entityType?: 'TOPIC' | 'ENTITY', days = 180) =>
+    api.get(`/insight-engine/trends/${projectId}/statistics`, { params: { entityName, entityType, days } }),
   detectWeakSignals: (projectId: string) => api.post(`/insight-engine/weak-signals/detect/${projectId}`),
   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
   getWeakSignalMatrix: (projectId: string) =>

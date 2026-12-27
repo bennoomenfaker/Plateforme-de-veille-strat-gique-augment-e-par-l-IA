@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -229,6 +230,27 @@ export class InsightEngineController {
   ) {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.trendDetection.getTrendHistory(projectId, parseInt(days));
+  }
+
+  @Get('trends/:projectId/statistics')
+  async getTrendStatistics(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('entityName') entityName?: string,
+    @Query('entityType') entityType?: string,
+    @Query('days') days = '180',
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    if (!entityName?.trim()) throw new BadRequestException('entityName is required.');
+    if (entityType && entityType !== 'TOPIC' && entityType !== 'ENTITY') {
+      throw new BadRequestException('entityType must be TOPIC or ENTITY.');
+    }
+    return this.trendDetection.getStatisticalAnalysis(
+      projectId,
+      entityName.trim(),
+      parseInt(days, 10),
+      entityType as 'TOPIC' | 'ENTITY' | undefined,
+    );
   }
 
   @Post('weak-signals/detect/:projectId')
