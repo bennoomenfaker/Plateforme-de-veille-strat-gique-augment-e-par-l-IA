@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthMailModule } from '../auth-mail/auth-mail.module';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailDispatchService } from '../notifications/email-dispatch.service';
+import { DigestService } from '../notifications/digest.service';
 import { MailService } from '../auth-mail/mail.service';
 
 @Module({
@@ -28,6 +29,7 @@ import { MailService } from '../auth-mail/mail.service';
         new EmailDispatchService(prisma, notifications, (m) => mail.sendStrategicAlert(m)),
       inject: [PrismaService, NotificationsService, MailService],
     },
+    DigestService,
     PrismaService,
   ],
   exports: [AlertesService],
