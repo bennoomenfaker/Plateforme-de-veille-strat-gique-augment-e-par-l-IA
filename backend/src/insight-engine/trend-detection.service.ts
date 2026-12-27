@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { analyzeMonotonicTrend, detectCusumChanges } from './time-series-analysis';
 
 interface TopicFreq {
   name: string;
@@ -205,6 +206,30 @@ export class TrendDetectionService {
       where: { project_id: projectId, date: { gte: start } },
       orderBy: { date: 'asc' },
     });
+  }
+
+  async getStatisticalAnalysis(projectId: string, entityName: string, days = 180, entityType?: 'TOPIC' | 'ENTITY') {
+    const boundedDays = Math.max(1, Math.min(365, Number.isFinite(days) ? Math.floor(days) : 180));
+    const start = new Date(Date.now() - boundedDays * 24 * 60 * 60 * 1000);
+    const rows = await this.prisma.trendPoint.findMany({
+      where: {
+        project_id: projectId,
+        entity_name: entityName,
+        ...(entityType ? { entity_type: entityType } : {}),
+        date: { gte: start },
+      },
+      select: { date: true, frequency: true, entity_name: true, entity_type: true },
+      orderBy: { date: 'asc' },
+    });
+    const series = rows.map((row) => ({ date: row.date, value: row.frequency }));
+    return {
+      entityName,
+      entityType: entityType ?? rows[0]?.entity_type ?? null,
+      periodDays: boundedDays,
+      seriesSemantics: 'Observed TrendPoint snapshots; not necessarily one observation per calendar day.',
+      trend: analyzeMonotonicTrend(series),
+      changePoints: detectCusumChanges(series),
+    };
   }
 }
 
