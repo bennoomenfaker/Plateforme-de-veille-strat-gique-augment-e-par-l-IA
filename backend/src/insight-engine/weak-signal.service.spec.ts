@@ -362,3 +362,87 @@ describe('WeakSignalService — Mission 1 Lot 3 : indépendance des sources', ()
     expect(c!.temporal.dataLimitations.join(' ')).toMatch(/Indépendance des sources inconnue/);
   });
 });
+
+describe('WeakSignalService — Mission 1 Lot 4 : états, persistance, limites', () => {
+  const NOW = new Date('2026-12-27T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+
+  it('Test F — événement ponctuel concentré : jamais qualifié de tendance', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    // 12 mentions sur 1 seul jour récent, aucune en référence.
+    for (let i = 0; i < 12; i++) {
+      enrichedItems.push({ processed_item_id: `f-${i}`, project_id: 'p-1', topics: ['Ponctuel'], entities: [], enriched_at: at(1) });
+      processedItems.push({ id: `f-${i}`, source_name: `S${i % 4}`, published_at: at(1) });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Ponctuel');
+    expect(c).toBeDefined();
+    expect(c!.lifecycle.activeDaysCurrent).toBe(1);
+    expect(c!.lifecycle.state).not.toBe('PERSISTENT_TREND');
+    expect(c!.lifecycle.state).toBe('ONE_OFF_EVENT');
+    expect(c!.temporal.dataLimitations.join(' ')).toMatch(/ponctuel/i);
+  });
+
+  it('tendance persistante : récurrence en référence + présence multi-semaines', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 14; i++) {
+      enrichedItems.push({ processed_item_id: `pr-${i}`, project_id: 'p-1', topics: ['Persistant'], entities: [], enriched_at: at(1 + (i % 13)) });
+      processedItems.push({ id: `pr-${i}`, source_name: `S${i % 3}`, published_at: at(1 + (i % 13)) });
+    }
+    for (let i = 0; i < 10; i++) {
+      enrichedItems.push({ processed_item_id: `pp-${i}`, project_id: 'p-1', topics: ['Persistant'], entities: [], enriched_at: at(15 + (i % 13)) });
+      processedItems.push({ id: `pp-${i}`, source_name: `S${i % 3}`, published_at: at(15 + (i % 13)) });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Persistant');
+    expect(c).toBeDefined();
+    expect(c!.lifecycle.state).toBe('PERSISTENT_TREND');
+    expect(c!.lifecycle.recurrencePrevious).toBe(true);
+    expect(c!.lifecycle.activeWeeksCurrent).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Test G — données insuffisantes : limites explicites, aucun état inventé', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 6; i++) {
+      enrichedItems.push({ processed_item_id: `g-${i}`, project_id: 'p-1', topics: ['Limité'], entities: [], enriched_at: at(1 + (i % 4)) });
+      processedItems.push({ id: `g-${i}`, source_name: null, published_at: null, article_url: null, source_url: null, title: null, content_excerpt: null });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Limité');
+    expect(c).toBeDefined();
+    const limits = c!.temporal.dataLimitations.join(' ');
+    expect(limits).toMatch(/date d'enrichissement/);
+    expect(limits).toMatch(/Indépendance des sources inconnue/);
+    expect(limits).toMatch(/Corpus récent faible|période de référence/);
+    expect(c!.sourceIndependence.level).toBe('UNKNOWN');
+    expect(c!.dateProvenance.basis).toBe('enriched_at');
+  });
+
+  it('hypothèse liée uniquement depuis EnrichedItem.hypothesis_id réel', async () => {
+    const enrichedItems: any[] = [];
+    const processedItems: any[] = [];
+    for (let i = 0; i < 10; i++) {
+      enrichedItems.push({
+        processed_item_id: `h-${i}`,
+        project_id: 'p-1',
+        hypothesis_id: i < 4 ? 'hyp-real-1' : null,
+        topics: ['Lié'],
+        entities: [],
+        enriched_at: at(1 + (i % 6)),
+      });
+      processedItems.push({ id: `h-${i}`, source_name: `S${i % 3}`, published_at: at(1 + (i % 6)) });
+    }
+    const { service } = buildHarness({ enrichedItems, processedItems });
+    const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+    const c = candidates.find((x) => x.name === 'Lié');
+    expect(c).toBeDefined();
+    expect(c!.hypothesisIds).toEqual(['hyp-real-1']);
+  });
+});

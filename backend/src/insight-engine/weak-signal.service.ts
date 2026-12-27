@@ -65,6 +65,24 @@ export interface WeakSignalCandidate {
     duplicatedDocuments: number;
     independentDocuments: number;
   };
+  /** Cycle de vie du signal (Mission 1 — Lot 4). Un événement ponctuel n'est
+   * jamais qualifié automatiquement de tendance durable. */
+  lifecycle: {
+    state:
+      | 'NEW_APPEARANCE'
+      | 'ONE_OFF_EVENT'
+      | 'EMERGING_SIGNAL'
+      | 'PERSISTENT_TREND';
+    activeDaysCurrent: number;
+    activeWeeksCurrent: number;
+    activeWeeksPrevious: number;
+    recurrencePrevious: boolean;
+    persistenceRatio: number;
+    rationale: string;
+  };
+  /** Identifiants d'hypothèses réellement liés via EnrichedItem.hypothesis_id.
+   * Vide quand aucun lien n'existe : rien n'est jamais inventé. */
+  hypothesisIds: string[];
 }
 
 /** Paramètres de détection configurables par l'appelant (défauts métier
@@ -247,6 +265,10 @@ export class WeakSignalService {
       canonicalUrls: Set<string>;
       fingerprints: Map<string, Set<string>>;
       unknownProvenanceCount: number;
+      activeDaysCurrent: Set<string>;
+      activeWeeksCurrent: Set<number>;
+      activeWeeksPrevious: Set<number>;
+      hypothesisIds: Set<string>;
     };
     const entityData = new Map<string, EntityAccum>();
 
@@ -256,6 +278,7 @@ export class WeakSignalService {
       refDate: Date,
       basis: 'published_at' | 'enriched_at',
       processedId: string,
+      hypothesisId: string | null,
     ) => {
       // Le type fait partie de la clé : un même libellé TOPIC et ENTITY ne
       // fusionne pas et chaque signal garde son vrai type.
@@ -276,6 +299,10 @@ export class WeakSignalService {
           canonicalUrls: new Set(),
           fingerprints: new Map(),
           unknownProvenanceCount: 0,
+          activeDaysCurrent: new Set(),
+          activeWeeksCurrent: new Set(),
+          activeWeeksPrevious: new Set(),
+          hypothesisIds: new Set(),
         });
       }
       const d = entityData.get(key)!;
@@ -299,6 +326,20 @@ export class WeakSignalService {
       const src = itemSource.get(processedId);
       if (src) d.sources.add(src);
       d.allItemIds.add(processedId);
+      if (hypothesisId) d.hypothesisIds.add(hypothesisId);
+      // Persistance (Lot 4) : jours/semaines actifs distincts par fenêtre,
+      // sur la date de référence résolue (publication ou repli tracé).
+      const dayKey = refDate.toISOString().slice(0, 10);
+      const weekKey = Math.floor(refDate.getTime() / (7 * 24 * 60 * 60 * 1000));
+      if (ts >= currentStart.getTime() && ts <= now.getTime()) {
+        d.activeDaysCurrent.add(dayKey);
+        d.activeWeeksCurrent.add(weekKey);
+      } else if (
+        ts >= previousStart.getTime() &&
+        ts <= previousEnd.getTime()
+      ) {
+        d.activeWeeksPrevious.add(weekKey);
+      }
       // Indépendance (Lot 3) : seules les mentions de la fenêtre récente
       // fondent la corroboration courante. Un même contenu (empreinte)
       // publié sur plusieurs domaines = un seul cluster, jamais plusieurs
@@ -339,11 +380,15 @@ export class WeakSignalService {
           corpusPreviousIds.add(item.processed_item_id);
         }
       }
+      const hypothesisId =
+        typeof (item as any).hypothesis_id === 'string'
+          ? (item as any).hypothesis_id
+          : null;
       if (Array.isArray(item.topics)) {
-        for (const t of item.topics as string[]) track(t, 'TOPIC', refDate, basis, item.processed_item_id);
+        for (const t of item.topics as string[]) track(t, 'TOPIC', refDate, basis, item.processed_item_id, hypothesisId);
       }
       if (Array.isArray(item.entities)) {
-        for (const e of item.entities as string[]) track(e, 'ENTITY', refDate, basis, item.processed_item_id);
+        for (const e of item.entities as string[]) track(e, 'ENTITY', refDate, basis, item.processed_item_id, hypothesisId);
       }
     }
 
@@ -405,6 +450,60 @@ export class WeakSignalService {
       // P0.2 — le type vient de la donnée réelle (topics vs entities).
       const entityType = data.type;
 
+      // Lot 4 — classification du cycle de vie, règles déterministes :
+      //  - référence à zéro et apparition récente : NEW_APPEARANCE ;
+      //  - mentions concentrées sur 1-2 jours sans récurrence : ONE_OFF_EVENT ;
+      //  - croissance de fréquence avec présence sur >= 2 semaines :
+      //    EMERGING_SIGNAL ;
+      //  - présence récurrente en référence ET en fenêtre récente sur
+      //    >= 2 semaines : PERSISTENT_TREND ;
+      //  - sinon : EMERGING_SIGNAL si croissance, ONE_OFF_EVENT sinon.
+      const activeDaysCurrent = data.activeDaysCurrent.size;
+      const activeWeeksCurrent = data.activeWeeksCurrent.size;
+      const activeWeeksPrevious = data.activeWeeksPrevious.size;
+      const recurrencePrevious = previousCount > 0;
+      const persistenceRatio =
+        windowDays > 0
+          ? Math.round((activeDaysCurrent / windowDays) * 100) / 100
+          : 0;
+      let lifecycleState:
+        | 'NEW_APPEARANCE'
+        | 'ONE_OFF_EVENT'
+        | 'EMERGING_SIGNAL'
+        | 'PERSISTENT_TREND';
+      let lifecycleRationale: string;
+      // La concentration ponctuelle prime sur la nouveauté : une apparition
+      // sur un seul jour sans récurrence est un événement, pas une émergence.
+      if (activeDaysCurrent <= 2 && !recurrencePrevious) {
+        lifecycleState = 'ONE_OFF_EVENT';
+        lifecycleRationale =
+          'Mentions concentrées sur un à deux jours sans récurrence en référence : événement ponctuel, non qualifié de tendance durable.';
+      } else if (referenceZero && firstSeenDays <= windowDays) {
+        lifecycleState = 'NEW_APPEARANCE';
+        lifecycleRationale =
+          'Aucune mention sur la période de référence et première apparition dans la fenêtre récente : nouvelle apparition potentielle, à corroborer avant de conclure.';
+      } else if (recurrencePrevious && activeWeeksCurrent >= 2) {
+        lifecycleState = 'PERSISTENT_TREND';
+        lifecycleRationale =
+          'Présence récurrente sur la période de référence et sur au moins deux semaines de la fenêtre récente : tendance persistante.';
+      } else if (
+        growthRate !== null &&
+        growthRate > 0 &&
+        activeWeeksCurrent >= 2
+      ) {
+        lifecycleState = 'EMERGING_SIGNAL';
+        lifecycleRationale =
+          'Fréquence quotidienne en hausse et présence sur au moins deux semaines distinctes : signal émergent.';
+      } else if (growthRate !== null && growthRate > 0) {
+        lifecycleState = 'EMERGING_SIGNAL';
+        lifecycleRationale =
+          'Fréquence quotidienne en hausse sur la fenêtre récente : signal émergent à surveiller et à corroborer.';
+      } else {
+        lifecycleState = 'ONE_OFF_EVENT';
+        lifecycleRationale =
+          "Aucune croissance de fréquence établie ni persistance multi-semaines : événement ponctuel jusqu'à preuve contraire.";
+      }
+
       if (currentCount < 1) continue;
 
       const noveltyScore = Math.min(1, Math.max(0, 1 - firstSeenDays / lookbackDays));
@@ -455,6 +554,11 @@ export class WeakSignalService {
         if (independenceLevel === 'UNKNOWN') {
           dataLimitations.push(
             'Indépendance des sources inconnue : ni domaine ni empreinte de contenu exploitables sur la fenêtre récente.',
+          );
+        }
+        if (lifecycleState === 'ONE_OFF_EVENT') {
+          dataLimitations.push(
+            'État ponctuel : mentions concentrées sans persistance établie — ne pas interpréter comme une tendance durable.',
           );
         }
         if (data.lateCollectedCount > 0) {
@@ -534,6 +638,16 @@ export class WeakSignalService {
             duplicatedDocuments,
             independentDocuments,
           },
+          lifecycle: {
+            state: lifecycleState,
+            activeDaysCurrent,
+            activeWeeksCurrent,
+            activeWeeksPrevious,
+            recurrencePrevious,
+            persistenceRatio,
+            rationale: lifecycleRationale,
+          },
+          hypothesisIds: [...data.hypothesisIds],
         });
       }
     }
@@ -622,7 +736,39 @@ export class WeakSignalService {
       parts.push(`en forte croissance (+${s.growthRate}% en fréquence quotidienne)`);
     }
     if (s.subScores.crossSource > 0.5) parts.push(`présent sur ${s.sourceCount} sources`);
-    parts.push(`(score: ${s.score})`);
+    parts.push(`(score heuristique de détection: ${s.score} — pas une probabilité)`);
+
+    // Traçabilité complète (Lot 4) : périodes, fréquences, indépendance,
+    // cycle de vie, limites. Aucun score n'est fusionné avec CRAAP/QCV.
+    const t = s.temporal;
+    parts.push(
+      `Période récente ${t.currentStart.slice(0, 10)}→${t.now.slice(0, 10)} ` +
+        `(${t.windowDays} j, ${s.currentCount} mentions, ${t.currentFrequencyPerDay}/j) ; ` +
+        `référence ${t.previousStart.slice(0, 10)}→${t.previousEnd.slice(0, 10)} ` +
+        `(${t.referenceDays} j, ${s.previousCount} mentions, ${t.previousFrequencyPerDay}/j)`,
+    );
+    if (t.growthRatePercent !== null) {
+      parts.push(`variation de fréquence ${t.growthRatePercent}%`);
+    }
+    parts.push(
+      `${s.mentionCount} document(s), ${s.sourceCount} source(s) nommée(s), ` +
+        `indépendance ${s.sourceIndependence.level} ` +
+        `(${s.sourceIndependence.distinctDomains} domaine(s), ` +
+        `${s.sourceIndependence.contentClusters} contenu(s) distinct(s), ` +
+        `${s.sourceIndependence.duplicatedDocuments} reprise(s) dédupliquée(s) en corroboration)`,
+    );
+    parts.push(
+      `état: ${s.lifecycle.state} — ${s.lifecycle.rationale}`,
+    );
+    parts.push(
+      `dates: base ${s.dateProvenance.basis} ` +
+        `(${s.dateProvenance.publishedAtCount} publication, ` +
+        `${s.dateProvenance.fallbackCount} repli enrichissement)`,
+    );
+    if (s.hypothesisIds.length) {
+      parts.push(`hypothèse(s) liée(s): ${s.hypothesisIds.join(', ')}`);
+    }
+    for (const lim of t.dataLimitations) parts.push(`limite: ${lim}`);
 
     return parts.join(' — ');
   }
