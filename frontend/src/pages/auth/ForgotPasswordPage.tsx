@@ -28,34 +28,34 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: '#0f1117' }}>
+      style={{ background: '#0B0622' }}>
       <div className="w-full max-w-md">
 
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+            style={{ background: 'var(--gradient-soft)' }}>
             <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
           </div>
           <h1 className="text-2xl font-bold text-white">Mot de passe oublié</h1>
-          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+          <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
             Entrez votre email pour recevoir un lien de réinitialisation
           </p>
         </div>
 
-        <div className="rounded-2xl p-8" style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+        <div className="rounded-2xl p-8" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
           {sent ? (
             <div className="text-center py-4">
               <div className="text-5xl mb-4">📧</div>
               <p className="text-white font-semibold mb-2">Email envoyé !</p>
-              <p className="text-sm mb-6" style={{ color: '#6b7280' }}>
+              <p className="text-sm mb-6" style={{ color: '#A19DAE' }}>
                 Si un compte existe avec cette adresse, vous recevrez un email de réinitialisation.
               </p>
               <Link to="/login"
                 className="text-sm font-semibold"
-                style={{ color: '#60a5fa' }}>
+                style={{ color: '#C8AAFF' }}>
                 ← Retour à la connexion
               </Link>
             </div>
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ color: '#9ca3af' }}>Adresse email</label>
+                  style={{ color: '#C8AAFF' }}>Adresse email</label>
                 <input
                   type="email"
                   required
@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
                   placeholder="votre@email.com"
                   className="w-full outline-none"
                   style={{
-                    background: '#0f1117', border: '1px solid #1e2535',
+                    background: '#0B0622', border: '1px solid #443B5C',
                     borderRadius: '0.75rem', color: 'white',
                     padding: '0.625rem 1rem', fontSize: '0.875rem',
                   }}
@@ -85,11 +85,11 @@ export default function ForgotPasswordPage() {
 
               <button type="submit" disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                style={{ background: 'var(--gradient-soft)' }}>
                 {loading ? 'Envoi...' : 'Envoyer le lien'}
               </button>
               <div className="text-center pt-2">
-                <Link to="/login" className="text-xs" style={{ color: '#6b7280' }}>
+                <Link to="/login" className="text-xs" style={{ color: '#A19DAE' }}>
                   ← Retour à la connexion
                 </Link>
               </div>

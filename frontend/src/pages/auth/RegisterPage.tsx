@@ -30,9 +30,9 @@ export default function RegisterPage() {
   const closeToast = useCallback(() => setToast(null), []);
 
   return (
-    <div className="min-h-screen bg-slate-950 flex">
+    <div className="min-h-screen bg-[var(--va-canvas)] flex">
       {toast && <Toast message={toast.message} type={toast.type} onClose={closeToast} />}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-600 to-indigo-700 flex-col justify-between p-12">
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[var(--va-accent)] to-[var(--va-border)] flex-col justify-between p-12">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
             <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -45,7 +45,7 @@ export default function RegisterPage() {
           <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
             Commencez votre veille stratégique dès aujourd'hui
           </h2>
-          <p className="text-blue-100 text-sm leading-relaxed">
+          <p className="text-[var(--va-text-secondary)] text-sm leading-relaxed">
             Créez votre compte individuel et accédez à la puissance de l'IA pour surveiller votre secteur.
           </p>
         </div>
@@ -62,35 +62,35 @@ export default function RegisterPage() {
         <div className="w-full max-w-sm">
           <div className="mb-8">
             <h1 className="text-2xl font-bold text-white mb-1">Créer un compte</h1>
-            <p className="text-slate-400 text-sm">Compte individuel — usage personnel</p>
+            <p className="text-[var(--va-text-muted)] text-sm">Compte individuel — usage personnel</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Nom complet</label>
+              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Nom complet</label>
               <input type="text" value={form.nom}
                 onChange={e => setForm({ ...form, nom: e.target.value })}
-                className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
+                className="w-full bg-[var(--va-surface-elevated)] border border-[var(--va-border)] text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)] placeholder-slate-500"
                 placeholder="Votre nom" required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Email</label>
+              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Email</label>
               <input type="email" value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
-                className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-500"
+                className="w-full bg-[var(--va-surface-elevated)] border border-[var(--va-border)] text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)] placeholder-slate-500"
                 placeholder="vous@exemple.com" required />
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--va-text-muted)]">
               Un email vous sera envoyé pour définir votre mot de passe.
             </p>
             <button type="submit" disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg transition text-sm disabled:opacity-50 mt-2">
+              className="w-full bg-[var(--va-accent)] hover:bg-[var(--va-accent)] text-white font-semibold py-2.5 rounded-lg transition text-sm disabled:opacity-50 mt-2">
               {loading ? 'Création...' : 'Créer mon compte'}
             </button>
           </form>
-          <p className="mt-6 text-center text-slate-400 text-sm">
+          <p className="mt-6 text-center text-[var(--va-text-muted)] text-sm">
             Déjà un compte ?{' '}
-            <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium">Se connecter</Link>
+            <Link to="/login" className="text-[var(--va-text-secondary)] hover:text-[var(--va-text-secondary)] font-medium">Se connecter</Link>
           </p>
         </div>
       </div>

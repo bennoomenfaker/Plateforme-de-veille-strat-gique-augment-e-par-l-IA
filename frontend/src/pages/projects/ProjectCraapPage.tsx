@@ -23,16 +23,16 @@ import {
 } from '../../utils/craap';
 
 const cardStyle: React.CSSProperties = {
-  background: '#161b27',
-  border: '1px solid #1e2535',
+  background: '#150A35',
+  border: '1px solid #443B5C',
   borderRadius: '1rem',
   padding: '1.25rem',
 };
 
 const SELECT_STYLE: React.CSSProperties = {
-  background: '#0f1117',
-  color: '#9ca3af',
-  border: '1px solid #1e2535',
+  background: '#0B0622',
+  color: '#C8AAFF',
+  border: '1px solid #443B5C',
 };
 
 const PAGE_LIMIT = 20;
@@ -78,7 +78,7 @@ export default function ProjectCraapPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div
           className="flex items-center gap-2 mb-6 text-xs"
-          style={{ color: '#6b7280' }}
+          style={{ color: '#A19DAE' }}
         >
           <Link to="/projects" className="hover:text-white transition">
             Projets
@@ -88,13 +88,13 @@ export default function ProjectCraapPage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: '#e5e7eb' }}>CRAAP</span>
+          <span style={{ color: '#F8F7FC' }}>CRAAP</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Évaluations CRAAP</h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
               Cinq dimensions (Currency, Relevance, Authority, Accuracy, Purpose).
               Aucun score CRAAP global n’est calculé.
             </p>
@@ -105,7 +105,7 @@ export default function ProjectCraapPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {CRAAP_EFFECTIVE_STATES.map((state) => (
             <div key={state} style={cardStyle}>
-              <p className="text-xs mb-2" style={{ color: '#6b7280' }}>
+              <p className="text-xs mb-2" style={{ color: '#A19DAE' }}>
                 {CRAAP_STATE_LABEL[state]}
               </p>
               <CraapStateBadge state={state} />
@@ -119,7 +119,7 @@ export default function ProjectCraapPage() {
         {/* Filtres */}
         <div style={{ ...cardStyle, marginBottom: '1.5rem' }}>
           <div className="flex flex-wrap items-end gap-4">
-            <label className="text-[11px]" style={{ color: '#9ca3af' }}>
+            <label className="text-[11px]" style={{ color: '#C8AAFF' }}>
               État effectif
               <select
                 value={stateFilter}
@@ -140,7 +140,7 @@ export default function ProjectCraapPage() {
               </select>
             </label>
 
-            <label className="text-[11px]" style={{ color: '#9ca3af' }}>
+            <label className="text-[11px]" style={{ color: '#C8AAFF' }}>
               Type de veille
               <select
                 value={monitoringFilter}
@@ -170,13 +170,13 @@ export default function ProjectCraapPage() {
                   setPage(1);
                 }}
                 className="text-xs px-2 py-1.5"
-                style={{ color: '#6b7280' }}
+                style={{ color: '#A19DAE' }}
               >
                 Réinitialiser
               </button>
             )}
           </div>
-          <p className="text-[11px] mt-3" style={{ color: '#4b5568' }}>
+          <p className="text-[11px] mt-3" style={{ color: '#736C85' }}>
             Seuls les documents ayant une évaluation CRAAP apparaissent. Les
             compteurs portent sur tous les documents évalués du projet.
           </p>
@@ -205,16 +205,16 @@ export default function ProjectCraapPage() {
         ) : (
           <div
             className="rounded-2xl overflow-hidden"
-            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+            style={{ background: '#150A35', border: '1px solid #443B5C' }}
             data-testid="craap-list"
           >
             <div
               className="hidden md:grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
               style={{
                 gridTemplateColumns: '2fr 1fr 1fr 120px 130px',
-                color: '#4b5568',
-                borderBottom: '1px solid #1e2535',
-                background: '#0f1117',
+                color: '#736C85',
+                borderBottom: '1px solid #443B5C',
+                background: '#0B0622',
               }}
             >
               <span>Document</span>
@@ -229,28 +229,28 @@ export default function ProjectCraapPage() {
                 key={row.id}
                 to={`/projects/${projectId}/craap/evaluations/${row.evaluationId}`}
                 className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_120px_130px] gap-2 px-5 py-4 items-center hover:bg-white/5 transition"
-                style={{ borderBottom: '1px solid #1e2535' }}
+                style={{ borderBottom: '1px solid #443B5C' }}
                 data-testid={`craap-row-${row.id}`}
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white leading-snug mb-0.5">
                     {row.title}
                   </p>
-                  <p className="text-xs" style={{ color: '#6b7280' }}>
+                  <p className="text-xs" style={{ color: '#A19DAE' }}>
                     {row.sourceName}
                   </p>
                 </div>
-                <div className="text-xs" style={{ color: '#9ca3af' }}>
+                <div className="text-xs" style={{ color: '#C8AAFF' }}>
                   {CRAAP_MONITORING_TYPE_LABEL[row.monitoringType] ??
                     row.monitoringType}
                 </div>
-                <div className="text-xs" style={{ color: '#9ca3af' }}>
+                <div className="text-xs" style={{ color: '#C8AAFF' }}>
                   {formatCraapDate(row.publishedAt)}
                 </div>
                 <div>
                   <CraapStateBadge state={row.effectiveState} />
                 </div>
-                <div className="text-xs" style={{ color: '#6b7280' }}>
+                <div className="text-xs" style={{ color: '#A19DAE' }}>
                   {formatCraapDate(row.evaluatedAt)}
                 </div>
               </Link>
@@ -264,7 +264,7 @@ export default function ProjectCraapPage() {
             className="flex flex-wrap items-center justify-between gap-3 mt-4"
             data-testid="craap-pagination"
           >
-            <p className="text-xs" style={{ color: '#6b7280' }}>
+            <p className="text-xs" style={{ color: '#A19DAE' }}>
               {total} document{total > 1 ? 's' : ''} évalué{total > 1 ? 's' : ''}
               {hasFilters ? ' (filtres appliqués)' : ''} — page {page} /{' '}
               {Math.max(totalPages, 1)}

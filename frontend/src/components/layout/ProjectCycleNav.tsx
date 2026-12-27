@@ -25,7 +25,7 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
   return (
     <div
       className="mb-6 p-1.5 rounded-2xl overflow-x-auto"
-      style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      style={{ background: '#150A35', border: '1px solid #443B5C' }}
       role="navigation"
       aria-label="Cycle de veille stratégique"
     >
@@ -44,12 +44,12 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
               style={
                 active
                   ? {
-                      background: 'linear-gradient(135deg,#3b82f6,#6366f1)',
+                      background: 'var(--gradient-soft)',
                       color: '#ffffff',
-                      boxShadow: '0 2px 8px rgba(59,130,246,0.28)',
+                      boxShadow: '0 2px 8px rgba(165,119,255,0.28)',
                     }
                   : {
-                      color: '#9ca3af',
+                      color: '#C8AAFF',
                     }
               }
             >
@@ -63,8 +63,8 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
           aria-current={pathname === `/projects/${projectId}/workflow` ? 'page' : undefined}
           className="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all"
           style={pathname === `/projects/${projectId}/workflow`
-            ? { background: 'rgba(96,165,250,0.12)', color: '#93c5fd' }
-            : { color: '#93c5fd' }}
+            ? { background: 'rgba(165,119,255,0.12)', color: '#DAC6FF' }
+            : { color: '#DAC6FF' }}
         >
           Comprendre le cycle
         </Link>

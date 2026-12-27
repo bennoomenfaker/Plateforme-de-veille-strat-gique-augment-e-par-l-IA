@@ -61,59 +61,59 @@ export default function RegisterOrgPage() {
   const closeToast = useCallback(() => setToast(null), []);
 
   const inputClass =
-    'w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 placeholder-slate-500';
+    'w-full bg-[var(--va-surface-elevated)] border border-[var(--va-border)] text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)] placeholder-slate-500';
 
   return (
-    <div className="min-h-screen bg-slate-950 flex">
+    <div className="min-h-screen bg-[var(--va-canvas)] flex">
       {toast && <Toast message={toast.message} type={toast.type} onClose={closeToast} />}
       <OrgAside mode={mode} />
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-white mb-1">Compte organisation</h1>
-            <p className="text-slate-400 text-sm">Création ou adhésion</p>
+            <p className="text-[var(--va-text-muted)] text-sm">Création ou adhésion</p>
           </div>
-          <div className="flex gap-2 mb-6 p-1 rounded-lg bg-slate-800">
-            <button type="button" onClick={() => setMode('CREATE')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'CREATE' ? 'bg-violet-600 text-white' : 'text-slate-400'}`}>Créer</button>
-            <button type="button" onClick={() => setMode('JOIN')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'JOIN' ? 'bg-violet-600 text-white' : 'text-slate-400'}`}>Rejoindre</button>
+          <div className="flex gap-2 mb-6 p-1 rounded-lg bg-[var(--va-surface-elevated)]">
+            <button type="button" onClick={() => setMode('CREATE')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'CREATE' ? 'bg-[var(--va-accent)] text-white' : 'text-[var(--va-text-muted)]'}`}>Créer</button>
+            <button type="button" onClick={() => setMode('JOIN')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'JOIN' ? 'bg-[var(--va-accent)] text-white' : 'text-[var(--va-text-muted)]'}`}>Rejoindre</button>
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Nom de l&apos;organisation</label>
+              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Nom de l&apos;organisation</label>
               <input type="text" value={form.nom_organisation} onChange={e => setForm({ ...form, nom_organisation: e.target.value })} className={inputClass} placeholder="Ma société" required />
             </div>
             {mode === 'JOIN' && (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">Votre rôle</label>
+                  <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Votre rôle</label>
                   <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as 'EQUIPE_VEILLE' | 'LECTEUR' })} className={inputClass}>
                     <option value="EQUIPE_VEILLE">Équipe de veille</option>
                     <option value="LECTEUR">Lecteur (consultation seule)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1.5">Code confidentiel</label>
+                  <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Code confidentiel</label>
                   <input type="text" value={form.join_code} onChange={e => setForm({ ...form, join_code: e.target.value.toUpperCase() })} className={inputClass} placeholder="Code fourni par le propriétaire" required />
                 </div>
               </>
             )}
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Votre nom</label>
+              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Votre nom</label>
               <input type="text" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} className={inputClass} required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Email</label>
+              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Email</label>
               <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className={inputClass} required />
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--va-text-muted)]">
               Un email vous sera envoyé pour définir votre mot de passe.
             </p>
-            <button type="submit" disabled={loading} className="w-full bg-violet-600 hover:bg-violet-500 text-white font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-2">
+            <button type="submit" disabled={loading} className="w-full bg-[var(--va-accent)] hover:bg-[var(--va-accent)] text-white font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-2">
               {loading ? 'En cours...' : mode === 'CREATE' ? "Créer l'organisation" : "Rejoindre l'organisation"}
             </button>
           </form>
-          <p className="mt-6 text-center text-slate-400 text-sm">
-            Déjà un compte ? <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium">Se connecter</Link>
+          <p className="mt-6 text-center text-[var(--va-text-muted)] text-sm">
+            Déjà un compte ? <Link to="/login" className="text-[var(--va-text-secondary)] hover:text-[var(--va-text-secondary)] font-medium">Se connecter</Link>
           </p>
         </div>
       </div>
@@ -123,7 +123,7 @@ export default function RegisterOrgPage() {
 
 function OrgAside({ mode }: { mode: Mode }) {
   return (
-    <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-violet-600 to-indigo-700 flex-col justify-between p-12">
+    <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[var(--va-accent)] to-[var(--va-border)] flex-col justify-between p-12">
       <div className="flex items-center gap-2">
         <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
           <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -136,7 +136,7 @@ function OrgAside({ mode }: { mode: Mode }) {
         <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
           {mode === 'CREATE' ? 'Créer votre organisation' : 'Rejoindre une équipe'}
         </h2>
-        <p className="text-violet-100 text-sm leading-relaxed">
+        <p className="text-[var(--va-text)] text-sm leading-relaxed">
           {mode === 'CREATE'
             ? 'Vous serez le seul propriétaire. Partagez les codes confidentiels pour inviter votre équipe.'
             : "Utilisez le nom exact de l'organisation et le code fourni par le propriétaire."}

@@ -12,6 +12,7 @@ import {
 import { MonitoringType } from '../../../generated/prisma';
 import { JwtAuthGuard } from '../../auth/jwt.guard';
 import { CraapService } from './craap.service';
+import { CraapPipelineBridgeService } from './craap-pipeline-bridge.service';
 import { CraapSignalsService } from './craap.signals.service';
 import {
   CRAAP_EFFECTIVE_STATES,
@@ -50,6 +51,7 @@ export class CraapController {
   constructor(
     private readonly craap: CraapService,
     private readonly signals: CraapSignalsService,
+    private readonly craapBridge: CraapPipelineBridgeService,
   ) {}
 
   private actor(req: any): string {
@@ -191,6 +193,22 @@ export class CraapController {
       { ...payload, projectId: p, processedItemId: item },
       this.actor(req),
     );
+  }
+
+  /**
+   * Déclenche l'évaluation déterministe CRAAP d'un document (signaux
+   * Currency/Relevance + dimensions inconnues), avec l'acteur authentifié.
+   * Idempotent : une évaluation inchangée n'est pas dupliquée.
+   */
+  @Post('documents/:processedItemId/evaluations/auto')
+  async evaluateDocument(
+    @Param('projectId') projectId: string,
+    @Param('processedItemId') processedItemId: string,
+    @Request() req: any,
+  ) {
+    const p = assertUuid(projectId, 'projectId');
+    const item = assertUuid(processedItemId, 'processedItemId');
+    return this.craapBridge.evaluateAfterQualification(p, item, this.actor(req));
   }
 
   /** Validation, rejet ou correction humaine (PROPRIETAIRE / MANAGER). */

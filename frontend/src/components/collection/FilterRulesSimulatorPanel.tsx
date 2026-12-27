@@ -38,15 +38,15 @@ const DECISION_STYLE: Record<string, { color: string; bg: string; label: string 
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#161b27',
-  border: '1px solid #1e2535',
+  background: '#150A35',
+  border: '1px solid #443B5C',
   borderRadius: '1rem',
 };
 
 const inputStyle: React.CSSProperties = {
-  background: '#0f1117',
-  border: '1px solid #1e2535',
-  color: '#f1f5f9',
+  background: '#0B0622',
+  border: '1px solid #443B5C',
+  color: '#F8F7FC',
   borderRadius: '0.5rem',
   padding: '0.5rem 0.75rem',
   fontSize: '0.8125rem',
@@ -277,7 +277,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   return (
     <div className="space-y-6">
       {rulesLoading && (
-        <p className="text-xs py-3 text-center" style={{ color: '#94a3b8' }} role="status">
+        <p className="text-xs py-3 text-center" style={{ color: '#C8AAFF' }} role="status">
           Chargement des règles du plan…
         </p>
       )}
@@ -294,15 +294,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-white">Requête avancée (style Google Alerts)</h2>
-            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>
-              Supporte <code className="text-blue-400">AND</code>, <code className="text-blue-400">OR</code>, <code className="text-blue-400">NOT</code>, <code className="text-blue-400">&quot;expression exacte&quot;</code>, <code className="text-blue-400">-exclusion</code>, <code className="text-blue-400">site:domaine.com</code>, multilingue FR/EN/AR.
+            <p className="text-xs mt-0.5" style={{ color: '#C8AAFF' }}>
+              Supporte <code className="text-[var(--va-text-secondary)]">AND</code>, <code className="text-[var(--va-text-secondary)]">OR</code>, <code className="text-[var(--va-text-secondary)]">NOT</code>, <code className="text-[var(--va-text-secondary)]">&quot;expression exacte&quot;</code>, <code className="text-[var(--va-text-secondary)]">-exclusion</code>, <code className="text-[var(--va-text-secondary)]">site:domaine.com</code>, multilingue FR/EN/AR.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowCatalog((v) => !v)}
             className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
-            style={{ borderColor: '#2d3a52', color: '#93c5fd', background: 'rgba(59,130,246,0.08)' }}
+            style={{ borderColor: '#736C85', color: '#DAC6FF', background: 'rgba(165,119,255,0.08)' }}
           >
             {showCatalog ? 'Masquer catalogue API' : 'Sources & API externes'}
           </button>
@@ -318,13 +318,13 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Champs recherchés */}
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold" style={{ color: '#94a3b8' }}>Champs analysés :</span>
+          <span className="font-semibold" style={{ color: '#C8AAFF' }}>Champs analysés :</span>
           {[
             { key: 'title', label: 'Titre' },
             { key: 'summary', label: 'Résumé' },
             { key: 'content', label: 'Contenu' },
           ].map((f) => (
-            <label key={f.key} className="flex items-center gap-1.5 text-slate-200 cursor-pointer">
+            <label key={f.key} className="flex items-center gap-1.5 text-[var(--va-text)] cursor-pointer">
               <input type="checkbox" checked={fields.includes(f.key)} onChange={() => toggleField(f.key)} />
               {f.label}
             </label>
@@ -333,8 +333,8 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Groupes de mots-clés */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="md:col-span-2 p-3 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-            <p className="text-[11px] font-semibold text-slate-300 mb-2">Activer ou désactiver les groupes</p>
+          <div className="md:col-span-2 p-3 rounded-lg" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+            <p className="text-[11px] font-semibold text-[var(--va-text)] mb-2">Activer ou désactiver les groupes</p>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {([
                 ['required', 'Obligatoires'],
@@ -345,7 +345,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                 ['exclusions', 'Exclusions'],
                 ['synonyms', 'Synonymes'],
               ] as Array<[FilterGroupName, string]>).map(([key, label]) => (
-                <label key={key} className="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                <label key={key} className="flex items-center gap-1.5 text-xs text-[var(--va-text)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={enabledGroups[key] !== false}
@@ -357,15 +357,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             </div>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Obligatoires (virgules)</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Obligatoires (virgules)</label>
             <input value={required} onChange={(e) => setRequired(e.target.value)} style={inputStyle} placeholder="solaire, photovoltaïque" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Alternatives (OR)</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Alternatives (OR)</label>
             <input value={alternatives} onChange={(e) => setAlternatives(e.target.value)} style={inputStyle} placeholder="batterie, stockage" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Contexte</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Contexte</label>
             <input value={context} onChange={(e) => setContext(e.target.value)} style={inputStyle} placeholder="transition, décarbonation" />
             <select value={contextLogic} onChange={(e) => setContextLogic(e.target.value as 'NONE' | 'OR' | 'AND')} style={{ ...inputStyle, marginTop: '0.5rem' }}>
               <option value="NONE">Informatif (n’impose pas de correspondance)</option>
@@ -374,62 +374,62 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Prioritaires</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Prioritaires</label>
             <input value={priority} onChange={(e) => setPriority(e.target.value)} style={inputStyle} placeholder="appel d'offres, décret" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Expressions exactes (virgules)</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Expressions exactes (virgules)</label>
             <input value={exactPhrases} onChange={(e) => setExactPhrases(e.target.value)} style={inputStyle} placeholder="énergie solaire, appel d'offres" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Logique des expressions exactes</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Logique des expressions exactes</label>
             <select value={exactPhrasesLogic} onChange={(e) => setExactPhrasesLogic(e.target.value as 'AND' | 'OR')} style={inputStyle}>
               <option value="OR">Au moins une expression (OR)</option>
               <option value="AND">Toutes les expressions (AND)</option>
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Langues (ISO, virgules)</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Langues (ISO, virgules)</label>
             <input value={languages} onChange={(e) => setLanguages(e.target.value)} style={inputStyle} placeholder="fr, en, ar" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Types documentaires</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Types documentaires</label>
             <input value={documentTypes} onChange={(e) => setDocumentTypes(e.target.value)} style={inputStyle} placeholder="ARTICLE, REPORT, REGULATION" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Auteurs ciblés</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Auteurs ciblés</label>
             <input value={authors} onChange={(e) => setAuthors(e.target.value)} style={inputStyle} placeholder="Nom d’auteur, autre auteur" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Éditeurs ciblés</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Éditeurs ciblés</label>
             <input value={publishers} onChange={(e) => setPublishers(e.target.value)} style={inputStyle} placeholder="Reuters, Commission européenne" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Zones géographiques</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Zones géographiques</label>
             <input value={geographies} onChange={(e) => setGeographies(e.target.value)} style={inputStyle} placeholder="Tunisie, Maghreb" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-semibold mb-1 text-slate-300">Depuis (UTC)</label>
+              <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Depuis (UTC)</label>
               <input type="date" value={dateFrom ? dateFrom.slice(0, 10) : ''} onChange={(e) => setDateFrom(e.target.value ? `${e.target.value}T00:00:00.000Z` : '')} style={inputStyle} />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold mb-1 text-slate-300">Jusqu'au (UTC)</label>
+              <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Jusqu'au (UTC)</label>
               <input type="date" value={dateTo ? dateTo.slice(0, 10) : ''} onChange={(e) => setDateTo(e.target.value ? `${e.target.value}T23:59:59.999Z` : '')} style={inputStyle} />
             </div>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Liste blanche domaines</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Liste blanche domaines</label>
             <input value={allowedDomains} onChange={(e) => setAllowedDomains(e.target.value)} style={inputStyle} placeholder="reuters.com, eur-lex.europa.eu" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold mb-1 text-slate-300">Liste noire domaines</label>
+            <label className="block text-[11px] font-semibold mb-1 text-[var(--va-text)]">Liste noire domaines</label>
             <input value={blockedDomains} onChange={(e) => setBlockedDomains(e.target.value)} style={inputStyle} placeholder="spam.example" />
           </div>
         </div>
 
         {/* Exclusions typées */}
-        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
           <p className="text-xs font-semibold text-white">Exclusions typées (STRICT / SOFT / CONTEXTUAL)</p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -461,7 +461,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                   placeholder="Contexte protecteur (virgules)"
                   style={{ ...inputStyle, minWidth: '180px', flex: 1 }}
                 />
-                <label className="flex items-center gap-1.5 text-xs text-slate-200">
+                <label className="flex items-center gap-1.5 text-xs text-[var(--va-text)]">
                   <input type="checkbox" checked={newExclusionStrict} onChange={(e) => setNewExclusionStrict(e.target.checked)} />
                   Rejeter si contexte déclencheur trouvé
                 </label>
@@ -471,7 +471,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
               type="button"
               onClick={saveExclusion}
               className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
-              style={{ background: '#2563eb', color: 'white' }}
+              style={{ background: '#A577FF', color: 'white' }}
             >
               {editingExclusionIndex === null ? 'Ajouter' : 'Enregistrer la modification'}
             </button>
@@ -497,7 +497,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         </div>
 
         {/* Synonymes / acronymes */}
-        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+        <div className="p-3 rounded-lg space-y-2" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
           <p className="text-xs font-semibold text-white">Synonymes, acronymes et variantes (FR/EN/AR)</p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -516,7 +516,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
               type="button"
               onClick={saveSynonym}
               className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
-              style={{ background: '#2563eb', color: 'white' }}
+              style={{ background: '#A577FF', color: 'white' }}
             >
               {editingSynonymIndex === null ? 'Ajouter' : 'Enregistrer la modification'}
             </button>
@@ -525,7 +525,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             <div className="flex flex-wrap gap-1.5 pt-1">
               {synonyms.map((s, i) => (
                 <span key={`${s.canonical}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
-                  style={{ background: 'rgba(59,130,246,0.14)', color: '#93c5fd' }}>
+                  style={{ background: 'rgba(165,119,255,0.14)', color: '#DAC6FF' }}>
                   <span>{s.canonical} = {s.aliases || '—'}</span>
                   <button type="button" onClick={() => { setNewSynCanon(s.canonical); setNewSynAliases(s.aliases); setEditingSynonymIndex(i); }} className="cursor-pointer underline">Modifier</button>
                   <button type="button" onClick={() => setSynonyms((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer underline">Supprimer</button>
@@ -537,11 +537,11 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Adaptation connecteurs */}
         {Array.isArray(rulesData?.connector_adaptations) && rulesData.connector_adaptations.length > 0 && (
-          <div className="p-3 rounded-lg space-y-1 text-xs" style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#94a3b8' }}>
-            <p className="font-semibold text-slate-200 mb-1">Capacités réelles des connecteurs du plan :</p>
+          <div className="p-3 rounded-lg space-y-1 text-xs" style={{ background: '#0B0622', border: '1px solid #443B5C', color: '#C8AAFF' }}>
+            <p className="font-semibold text-[var(--va-text)] mb-1">Capacités réelles des connecteurs du plan :</p>
             {rulesData.connector_adaptations.map((a: any) => (
               <p key={a.connector}>
-                <strong className="text-blue-400">{a.connector}</strong> — requête native : {a.nativeQuerySupported ? 'oui (simplifiée)' : 'non'} · post-filtrage local : {a.postFilterRequired ? 'actif' : 'non requis'}
+                <strong className="text-[var(--va-text-secondary)]">{a.connector}</strong> — requête native : {a.nativeQuerySupported ? 'oui (simplifiée)' : 'non'} · post-filtrage local : {a.postFilterRequired ? 'actif' : 'non requis'}
                 {a.warnings?.[0] ? ` · ${a.warnings[0]}` : ''}
               </p>
             ))}
@@ -554,7 +554,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             disabled={saveMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => saveMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-50"
-            style={{ background: '#2563eb', color: 'white' }}
+            style={{ background: '#A577FF', color: 'white' }}
           >
             {saveMutation.isPending ? 'Enregistrement…' : 'Enregistrer les règles'}
           </button>
@@ -572,7 +572,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             disabled={compareMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => compareMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-            style={{ background: 'rgba(59,130,246,0.1)', color: '#93c5fd', borderColor: 'rgba(59,130,246,0.3)' }}
+            style={{ background: 'rgba(165,119,255,0.1)', color: '#DAC6FF', borderColor: 'rgba(165,119,255,0.3)' }}
             title="Compare les règles enregistrées (avant) au brouillon courant (après) sur les mêmes documents"
           >
             {compareMutation.isPending ? 'Comparaison…' : 'Comparer avant / après'}
@@ -596,15 +596,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white">Catalogue vérifié des API & sources externes</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {catalogData.map((s: any) => (
-              <div key={s.id} className="p-3 rounded-lg border text-xs space-y-1" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+              <div key={s.id} className="p-3 rounded-lg border text-xs space-y-1" style={{ background: '#0B0622', borderColor: '#443B5C' }}>
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-white">{s.name}</strong>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(59,130,246,0.12)', color: '#93c5fd' }}>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(165,119,255,0.12)', color: '#DAC6FF' }}>
                     {s.recommendedConnector}
                   </span>
                 </div>
-                <p style={{ color: '#94a3b8' }}><strong>API publique officielle :</strong> {s.hasOfficialPublicApi ? 'Oui' : 'Non'} · {s.costAndQuota}</p>
-                <p style={{ color: '#cbd5e1' }}>{s.integrationNote}</p>
+                <p style={{ color: '#C8AAFF' }}><strong>API publique officielle :</strong> {s.hasOfficialPublicApi ? 'Oui' : 'Non'} · {s.costAndQuota}</p>
+                <p style={{ color: '#F8F7FC' }}>{s.integrationNote}</p>
               </div>
             ))}
           </div>
@@ -618,26 +618,26 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(16,185,129,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#34d399' }}>{simResult.counts?.KEEP ?? 0}</p>
-              <p className="text-[11px] text-slate-300">Retenus (KEEP)</p>
+              <p className="text-[11px] text-[var(--va-text)]">Retenus (KEEP)</p>
             </div>
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(245,158,11,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#fbbf24' }}>{simResult.counts?.REVIEW ?? 0}</p>
-              <p className="text-[11px] text-slate-300">À vérifier (REVIEW)</p>
+              <p className="text-[11px] text-[var(--va-text)]">À vérifier (REVIEW)</p>
             </div>
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(239,68,68,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#f87171' }}>{simResult.counts?.REJECT ?? 0}</p>
-              <p className="text-[11px] text-slate-300">Rejetés (REJECT)</p>
+              <p className="text-[11px] text-[var(--va-text)]">Rejetés (REJECT)</p>
             </div>
           </div>
 
           {Array.isArray(simResult.noise_by_source) && simResult.noise_by_source.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-slate-200 mb-2">Sources générant du bruit</p>
+              <p className="text-xs font-semibold text-[var(--va-text)] mb-2">Sources générant du bruit</p>
               <div className="space-y-1.5">
                 {simResult.noise_by_source.map((src: any) => (
-                  <div key={src.source_name} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                  <div key={src.source_name} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
                     <span className="text-white font-medium">{src.source_name}</span>
-                    <span style={{ color: '#94a3b8' }}>
+                    <span style={{ color: '#C8AAFF' }}>
                       {src.keep} KEEP · {src.review} REVIEW · {src.reject} REJECT ({Math.round(src.noise_ratio * 100)}% bruit)
                     </span>
                   </div>
@@ -650,31 +650,31 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             {(simResult.items || []).slice(0, 40).map((it: any) => {
               const st = DECISION_STYLE[it.trace?.decision] ?? DECISION_STYLE.KEEP;
               return (
-                <div key={it.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                <div key={it.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0B0622', borderColor: '#443B5C' }}>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-semibold text-white truncate">{it.title || 'Sans titre'}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ color: st.color, background: st.bg }}>
                       {st.label}
                     </span>
                   </div>
-                  <p style={{ color: '#94a3b8' }}>
+                  <p style={{ color: '#C8AAFF' }}>
                     {it.source_name} {it.trace?.matchedTerms?.length ? `· Termes : ${it.trace.matchedTerms.join(', ')}` : ''}
                   </p>
-                  <p className="mt-1" style={{ color: '#cbd5e1' }}>{(it.trace?.reasons || []).join(' · ')}</p>
+                  <p className="mt-1" style={{ color: '#F8F7FC' }}>{(it.trace?.reasons || []).join(' · ')}</p>
                   {/* Explications détaillées de la décision (trace renvoyée par le moteur) */}
                   {it.trace?.matchedGroups?.length > 0 && (
-                    <p className="mt-1" style={{ color: '#94a3b8' }}>
+                    <p className="mt-1" style={{ color: '#C8AAFF' }}>
                       Groupes déclenchés : {it.trace.matchedGroups.join(', ')}
                       {it.trace?.matchedFields?.length ? ` · Champs : ${it.trace.matchedFields.join(', ')}` : ''}
                     </p>
                   )}
                   {it.trace?.priorityTerms?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#94a3b8' }}>
+                    <p className="mt-0.5" style={{ color: '#C8AAFF' }}>
                       Termes prioritaires : {it.trace.priorityTerms.join(', ')}
                     </p>
                   )}
                   {it.trace?.contextTerms?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#94a3b8' }}>
+                    <p className="mt-0.5" style={{ color: '#C8AAFF' }}>
                       Contexte : {it.trace.contextTerms.join(', ')}
                     </p>
                   )}
@@ -695,7 +695,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                     </p>
                   )}
                   {it.trace?.rulesTriggered?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#64748b' }}>
+                    <p className="mt-0.5" style={{ color: '#A19DAE' }}>
                       Règles déclenchées : {it.trace.rulesTriggered.join(', ')}
                     </p>
                   )}
@@ -717,7 +717,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
       {compareResult && (
         <div style={cardStyle} className="p-5 space-y-4">
           <h3 className="text-sm font-bold text-white">Comparaison avant / après</h3>
-          <p className="text-xs" style={{ color: '#94a3b8' }}>
+          <p className="text-xs" style={{ color: '#C8AAFF' }}>
             Avant : règles enregistrées{compareResult.before_rules_version ? ` (v${compareResult.before_rules_version})` : ''}
             {' '}· Après : brouillon courant{compareResult.after_rules_version ? ` (v${compareResult.after_rules_version})` : ''}
             {' '}· {compareResult.comparison?.total_evaluated ?? 0} document(s) évalué(s),{' '}
@@ -726,49 +726,49 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="p-3 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#34d399' }}>{compareResult.comparison?.newly_kept ?? 0}</p>
-              <p className="text-[11px] text-slate-300">Nouveaux KEEP</p>
+              <p className="text-[11px] text-[var(--va-text)]">Nouveaux KEEP</p>
             </div>
             <div className="p-3 rounded-lg" style={{ background: 'rgba(245,158,11,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#fbbf24' }}>{compareResult.comparison?.newly_reviewed ?? 0}</p>
-              <p className="text-[11px] text-slate-300">Nouveaux REVIEW</p>
+              <p className="text-[11px] text-[var(--va-text)]">Nouveaux REVIEW</p>
             </div>
             <div className="p-3 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)' }}>
               <p className="text-xl font-bold" style={{ color: '#f87171' }}>{compareResult.comparison?.newly_rejected ?? 0}</p>
-              <p className="text-[11px] text-slate-300">Nouveaux REJECT</p>
+              <p className="text-[11px] text-[var(--va-text)]">Nouveaux REJECT</p>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-              <p className="font-semibold text-slate-200">Avant — KEEP {compareResult.comparison?.before_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.before_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.before_counts?.REJECT ?? 0}</p>
-              <p style={{ color: '#94a3b8' }}>Empreinte : {(compareResult.before_rules_hash || '').slice(0, 12)}…</p>
+            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+              <p className="font-semibold text-[var(--va-text)]">Avant — KEEP {compareResult.comparison?.before_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.before_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.before_counts?.REJECT ?? 0}</p>
+              <p style={{ color: '#C8AAFF' }}>Empreinte : {(compareResult.before_rules_hash || '').slice(0, 12)}…</p>
             </div>
-            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-              <p className="font-semibold text-slate-200">Après — KEEP {compareResult.comparison?.after_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.after_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.after_counts?.REJECT ?? 0}</p>
-              <p style={{ color: '#94a3b8' }}>Empreinte : {(compareResult.after_rules_hash || '').slice(0, 12)}…</p>
+            <div className="p-3 rounded-lg space-y-1" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+              <p className="font-semibold text-[var(--va-text)]">Après — KEEP {compareResult.comparison?.after_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.after_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.after_counts?.REJECT ?? 0}</p>
+              <p style={{ color: '#C8AAFF' }}>Empreinte : {(compareResult.after_rules_hash || '').slice(0, 12)}…</p>
             </div>
           </div>
           {Array.isArray(compareResult.comparison?.changes) && compareResult.comparison.changes.length > 0 && (
             <div className="space-y-2 max-h-80 overflow-y-auto">
-              <p className="text-xs font-semibold text-slate-200">Documents dont la décision change</p>
+              <p className="text-xs font-semibold text-[var(--va-text)]">Documents dont la décision change</p>
               {compareResult.comparison.changes.slice(0, 40).map((ch: any) => {
                 const beforeSt = DECISION_STYLE[ch.before_decision] ?? DECISION_STYLE.KEEP;
                 const afterSt = DECISION_STYLE[ch.after_decision] ?? DECISION_STYLE.KEEP;
                 return (
-                  <div key={ch.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                  <div key={ch.id} className="p-3 rounded-lg text-xs border" style={{ background: '#0B0622', borderColor: '#443B5C' }}>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="font-semibold text-white truncate">{ch.title || 'Sans titre'}</span>
                       <span className="flex items-center gap-1.5 shrink-0">
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: beforeSt.color, background: beforeSt.bg }}>{beforeSt.label}</span>
-                        <span style={{ color: '#64748b' }}>→</span>
+                        <span style={{ color: '#A19DAE' }}>→</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: afterSt.color, background: afterSt.bg }}>{afterSt.label}</span>
                       </span>
                     </div>
-                    <p style={{ color: '#94a3b8' }}>{ch.source_name || 'Source inconnue'}</p>
+                    <p style={{ color: '#C8AAFF' }}>{ch.source_name || 'Source inconnue'}</p>
                     {ch.before_reasons?.length > 0 && (
-                      <p className="mt-1" style={{ color: '#94a3b8' }}>Avant : {ch.before_reasons.join(' · ')}</p>
+                      <p className="mt-1" style={{ color: '#C8AAFF' }}>Avant : {ch.before_reasons.join(' · ')}</p>
                     )}
                     {ch.after_reasons?.length > 0 && (
-                      <p className="mt-0.5" style={{ color: '#cbd5e1' }}>Après : {ch.after_reasons.join(' · ')}</p>
+                      <p className="mt-0.5" style={{ color: '#F8F7FC' }}>Après : {ch.after_reasons.join(' · ')}</p>
                     )}
                   </div>
                 );
@@ -790,12 +790,12 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white mb-2">Versions des règles enregistrées</h3>
           <div className="space-y-1.5 max-h-56 overflow-y-auto">
             {versionsData.map((v: any) => (
-              <div key={v.version} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-                <span className="text-slate-200">
+              <div key={v.version} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+                <span className="text-[var(--va-text)]">
                   v{v.version} · {v.saved_at ? new Date(v.saved_at).toLocaleString('fr-FR') : '—'}
                   {v.saved_by ? ` · par ${v.saved_by}` : ''}
                 </span>
-                <span style={{ color: '#94a3b8' }}>empreinte {(v.rules_hash || '').slice(0, 12)}…</span>
+                <span style={{ color: '#C8AAFF' }}>empreinte {(v.rules_hash || '').slice(0, 12)}…</span>
               </div>
             ))}
           </div>
@@ -807,9 +807,9 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white mb-2">Historique des exécutions de filtrage</h3>
           <div className="space-y-1.5 max-h-56 overflow-y-auto">
             {historyData.map((h: any) => (
-              <div key={h.job_id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-                <span className="text-slate-200">{h.status} · {h.trigger_type} · {h.started_at ? new Date(h.started_at).toLocaleString('fr-FR') : '—'}</span>
-                <span style={{ color: '#94a3b8' }}>
+              <div key={h.job_id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+                <span className="text-[var(--va-text)]">{h.status} · {h.trigger_type} · {h.started_at ? new Date(h.started_at).toLocaleString('fr-FR') : '—'}</span>
+                <span style={{ color: '#C8AAFF' }}>
                   {h.collected} collectés · {h.duplicates} doublons · {h.failed} erreurs
                 </span>
               </div>

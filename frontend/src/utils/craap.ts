@@ -88,7 +88,7 @@ export const CRAAP_STATE_STYLE: Record<
   { color: string; bg: string; border: string }
 > = {
   NO_REVIEWS: {
-    color: '#9ca3af',
+    color: '#C8AAFF',
     bg: 'rgba(156,163,175,0.1)',
     border: 'rgba(156,163,175,0.25)',
   },
@@ -377,7 +377,7 @@ export function getDimensionDisplay(dimension: CraapDimension): CraapDimensionDi
     return {
       statusLabel: CRAAP_STATUS_LABEL.KNOWN,
       scoreText: score,
-      color: '#e5e7eb',
+      color: '#F8F7FC',
       isScored: true,
     };
   }
@@ -385,7 +385,7 @@ export function getDimensionDisplay(dimension: CraapDimension): CraapDimensionDi
     return {
       statusLabel: CRAAP_STATUS_LABEL.NOT_APPLICABLE,
       scoreText: 'Non applicable',
-      color: '#9ca3af',
+      color: '#C8AAFF',
       isScored: false,
     };
   }

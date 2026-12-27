@@ -20,29 +20,33 @@ export default function CraapDocumentPanel({
   isLoading,
   errorMessage,
   onRetry,
+  onEvaluate,
+  isEvaluating = false,
   projectId,
 }: {
   evaluations: CraapEvaluation[];
   isLoading: boolean;
   errorMessage: string | null;
   onRetry?: () => void;
+  onEvaluate?: () => void;
+  isEvaluating?: boolean;
   projectId: string;
 }) {
   return (
     <section
       className="mt-5 rounded-2xl p-4"
-      style={{ background: '#0f1117', border: '1px solid #1e2535' }}
+      style={{ background: '#0B0622', border: '1px solid #443B5C' }}
       data-testid="craap-document-panel"
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
           <p
             className="text-[10px] font-bold uppercase tracking-widest"
-            style={{ color: '#6b7280' }}
+            style={{ color: '#A19DAE' }}
           >
             Évaluation CRAAP
           </p>
-          <p className="text-[11px] mt-0.5" style={{ color: '#4b5568' }}>
+          <p className="text-[11px] mt-0.5" style={{ color: '#736C85' }}>
             Indicateur distinct de la Qualification et du QCV. Aucun score
             global n’est calculé.
           </p>
@@ -52,7 +56,7 @@ export default function CraapDocumentPanel({
       {isLoading ? (
         <p
           className="text-xs py-3"
-          style={{ color: '#6b7280' }}
+          style={{ color: '#A19DAE' }}
           data-testid="craap-document-loading"
         >
           Chargement de l’évaluation CRAAP…
@@ -75,9 +79,9 @@ export default function CraapDocumentPanel({
               onClick={onRetry}
               className="mt-2 px-2.5 py-1 rounded-lg"
               style={{
-                background: '#161b27',
-                color: '#60a5fa',
-                border: '1px solid #1e2535',
+                background: '#150A35',
+                color: '#C8AAFF',
+                border: '1px solid #443B5C',
               }}
             >
               Réessayer
@@ -90,16 +94,32 @@ export default function CraapDocumentPanel({
             className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full"
             style={{
               background: 'rgba(156,163,175,0.1)',
-              color: '#9ca3af',
+              color: '#C8AAFF',
               border: '1px solid rgba(156,163,175,0.25)',
             }}
           >
             Non évalué
           </span>
-          <p className="text-xs mt-2" style={{ color: '#6b7280' }}>
+          <p className="text-xs mt-2" style={{ color: '#A19DAE' }}>
             Ce document n’a aucune évaluation CRAAP. L’absence d’évaluation
             n’est pas une mauvaise évaluation.
           </p>
+          {onEvaluate && (
+            <button
+              type="button"
+              onClick={onEvaluate}
+              disabled={isEvaluating}
+              className="mt-3 text-xs font-semibold px-3 py-1.5 rounded-xl disabled:opacity-50"
+              style={{
+                background: 'var(--gradient-soft)',
+                color: '#F8F7FC',
+                border: '1px solid #443B5C',
+              }}
+              data-testid="craap-document-evaluate"
+            >
+              {isEvaluating ? 'Évaluation en cours…' : 'Lancer l’évaluation CRAAP'}
+            </button>
+          )}
         </div>
       ) : (
         (() => {
@@ -119,28 +139,40 @@ export default function CraapDocumentPanel({
                 >
                   Évalué
                 </span>
-                <span className="text-[11px]" style={{ color: '#6b7280' }}>
+                <span className="text-[11px]" style={{ color: '#A19DAE' }}>
                   Évaluée le {formatCraapDate(latest.createdAt)}
                 </span>
-                <span className="text-[11px]" style={{ color: '#6b7280' }}>
+                <span className="text-[11px]" style={{ color: '#A19DAE' }}>
                   Règles : {latest.rulesetVersion}
                 </span>
-                <span className="text-[11px]" style={{ color: '#6b7280' }}>
+                <span className="text-[11px]" style={{ color: '#A19DAE' }}>
                   Origine : {CRAAP_ORIGIN_LABEL[latest.origin] ?? latest.origin}
                 </span>
                 <Link
                   to={`/projects/${projectId}/craap/evaluations/${latest.id}`}
                   className="text-[11px] hover:underline ml-auto"
-                  style={{ color: '#60a5fa' }}
+                  style={{ color: '#C8AAFF' }}
                 >
                   Voir le détail CRAAP
                 </Link>
+                {onEvaluate && (
+                  <button
+                    type="button"
+                    onClick={onEvaluate}
+                    disabled={isEvaluating}
+                    className="text-[11px] hover:underline disabled:opacity-50"
+                    style={{ color: '#C8AAFF' }}
+                    data-testid="craap-document-reevaluate"
+                  >
+                    {isEvaluating ? 'Évaluation…' : 'Réévaluer'}
+                  </button>
+                )}
               </div>
 
               {evaluations.length > 1 && (
                 <p
                   className="text-[11px] mb-3"
-                  style={{ color: '#4b5568' }}
+                  style={{ color: '#736C85' }}
                   data-testid="craap-document-history-note"
                 >
                   {evaluations.length} évaluations historiques conservées — la

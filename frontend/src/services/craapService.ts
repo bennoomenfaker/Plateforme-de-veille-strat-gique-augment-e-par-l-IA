@@ -270,6 +270,20 @@ export const craapService = {
     };
   },
 
+  /**
+   * Déclenche l'évaluation déterministe CRAAP d'un document (signaux
+   * Currency/Relevance et dimensions inconnues). Idempotente côté serveur.
+   */
+  async evaluateDocument(
+    projectId: string,
+    processedItemId: string,
+  ): Promise<{ created: boolean; evaluationId?: string; skippedReason?: string }> {
+    const response = await api.post(
+      `/projects/${projectId}/craap/documents/${processedItemId}/evaluations/auto`,
+    );
+    return response.data ?? {};
+  },
+
   /** Signaux déterministes Currency / Relevance d'un document. */
   async getSignals(
     projectId: string,

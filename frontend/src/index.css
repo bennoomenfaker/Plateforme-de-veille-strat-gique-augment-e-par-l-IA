@@ -1,12 +1,11 @@
 @import "tailwindcss";
 
-/* Phase 4 Lot 9 — Palette VeilleAI (design system)
+/* Phase 4 Lot 9 — Palette VeilleAI (design system) — appliquée aux écrans.
    Cetacean Blue #150A35 · Lavender #A577FF · Ghost White #F8F7FC
    Règle 60/30/10 ; dégradés réservés aux zones visuelles clés ;
    texte sur bouton Lavender = Cetacean (contraste) ; Lavender jamais
-   en texte courant sur Ghost. Application progressive : les variables
-   --va-* ci-dessous pilotent le thème sombre existant ; les couleurs
-   inline historiques migrent lot par lot vers ces tokens. */
+   en texte courant sur Ghost. Les couleurs historiques (bleu, gris-bleu)
+   ont été remplacées par les tokens de cette palette. */
 :root {
   --color-cetacean-blue: #150A35;
   --color-lavender: #A577FF;
@@ -20,12 +19,13 @@
   --color-lavender-40: #DAC6FF;
   --color-lavender-20: #EDE3FF;
   --gradient-soft: linear-gradient(135deg, #A577FF 0%, #150A35 100%);
-  --gradient-glow: radial-gradient(circle at top right, #A577FF 0%, #150A35 45%, #090418 100%);
+  --gradient-glow: radial-gradient(circle at 85% 0%, rgba(165, 119, 255, 0.28) 0%, rgba(21, 10, 53, 0.55) 38%, rgba(9, 4, 24, 0) 72%);
 
   /* Thème sombre (défaut actuel de l'application) mappé sur la palette. */
   --va-canvas: #090418;
   --va-surface: #150A35;
   --va-surface-elevated: #1d123f;
+  --va-surface-sunken: #0B0622;
   --va-border: #443B5C;
   --va-border-strong: #736C85;
   --va-text: #F8F7FC;
@@ -67,6 +67,9 @@ html.va-light {
   body {
     margin: 0;
     background-color: var(--va-canvas);
+    background-image: var(--gradient-glow);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
     color: var(--va-text);
   }
 

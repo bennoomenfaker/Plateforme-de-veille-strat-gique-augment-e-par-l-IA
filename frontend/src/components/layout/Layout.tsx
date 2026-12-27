@@ -18,14 +18,14 @@ function Logo() {
   return (
     <Link to="/dashboard" className="flex items-center gap-2.5 group">
       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border"
-        style={{ background: '#182235', borderColor: '#2a3954' }}>
-        <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)', boxShadow: '0 0 0 1px var(--va-accent-soft)' }}>
+        <svg className="w-4 h-4 text-[var(--va-text-secondary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
       </div>
       <div className="leading-tight">
-        <span className="font-bold text-slate-100 text-sm tracking-tight block group-hover:text-white">VeilleAI</span>
-        <span className="text-[10px] font-medium block" style={{ color: '#64748b' }}>Veille stratégique IA</span>
+        <span className="font-bold text-[var(--va-text)] text-sm tracking-tight block group-hover:text-white">VeilleAI</span>
+        <span className="text-[10px] font-medium block" style={{ color: '#A19DAE' }}>Veille stratégique IA</span>
       </div>
     </Link>
   );
@@ -82,7 +82,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen(false)}
           aria-label="Fermer le menu"
           className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition"
-          style={{ color: '#94a3b8' }}>
+          style={{ color: '#C8AAFF' }}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -91,18 +91,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Nav principal */}
       <nav className="px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Navigation principale">
-        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#64748b' }}>Espace de travail</p>
+        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#A19DAE' }}>Espace de travail</p>
         {navItems.map(item => {
           const active = isActive(item.path);
           return (
             <Link key={item.path} to={item.path}
               aria-current={active ? 'page' : undefined}
               className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition ${
-                active ? 'text-white' : 'hover:bg-white/5 hover:text-slate-200'
+                active ? 'text-white' : 'hover:bg-white/5 hover:text-[var(--va-text)]'
               }`}
               style={active
                 ? { background: 'var(--va-accent-soft)', color: 'var(--va-text)', boxShadow: 'inset 2px 0 0 var(--va-accent)' }
-                : { color: '#94a3b8' }
+                : { color: '#C8AAFF' }
               }>
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={item.icon} />
@@ -168,7 +168,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-dvh" style={{ background: 'var(--va-canvas)' }}>
+    <div className="flex h-dvh" style={{ background: 'var(--va-canvas)', backgroundImage: 'var(--gradient-glow)', backgroundRepeat: 'no-repeat', backgroundAttachment: 'fixed' }}>
       {/* Sidebar desktop */}
       <aside className="hidden lg:flex w-60 flex-col border-r shrink-0" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
         {sidebarContent}
@@ -198,7 +198,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             aria-label="Ouvrir le menu"
             aria-expanded={mobileOpen}
             className="p-2 -ml-1 rounded-lg hover:bg-white/10 transition"
-            style={{ color: '#94a3b8' }}>
+            style={{ color: '#C8AAFF' }}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -213,7 +213,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           )}
         </header>
 
-        <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: 'var(--va-canvas)' }}>
+        <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: 'transparent' }}>
           {children}
         </main>
       </div>

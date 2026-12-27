@@ -15,7 +15,7 @@ export default function CraapEffectiveStateBanner({
 
   let title = 'Aucune review';
   let detail = "Cette évaluation n'a reçu aucune validation, rejet ou correction.";
-  let tone = '#9ca3af';
+  let tone = '#C8AAFF';
 
   if (state === 'VALIDATED') {
     if (effectiveEvaluation) {
@@ -50,15 +50,15 @@ export default function CraapEffectiveStateBanner({
     <div
       className="rounded-2xl p-4 mb-6"
       style={{
-        background: '#161b27',
-        border: '1px solid #1e2535',
+        background: '#150A35',
+        border: '1px solid #443B5C',
       }}
       data-testid="craap-effective-banner"
     >
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <span
           className="text-[10px] font-bold uppercase tracking-widest"
-          style={{ color: '#4b5568' }}
+          style={{ color: '#736C85' }}
         >
           État effectif
         </span>
@@ -67,22 +67,22 @@ export default function CraapEffectiveStateBanner({
       <p className="text-sm font-semibold mb-1" style={{ color: tone }}>
         {title}
       </p>
-      <p className="text-xs leading-relaxed" style={{ color: '#9ca3af' }}>
+      <p className="text-xs leading-relaxed" style={{ color: '#C8AAFF' }}>
         {detail}
       </p>
 
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-xs">
         <div>
-          <dt style={{ color: '#4b5568' }}>Évaluation d’origine</dt>
-          <dd style={{ color: '#d1d5db' }}>{effective.originEvaluationId ?? '—'}</dd>
+          <dt style={{ color: '#736C85' }}>Évaluation d’origine</dt>
+          <dd style={{ color: '#F8F7FC' }}>{effective.originEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#4b5568' }}>Évaluation corrigée</dt>
-          <dd style={{ color: '#d1d5db' }}>{effective.correctedEvaluationId ?? '—'}</dd>
+          <dt style={{ color: '#736C85' }}>Évaluation corrigée</dt>
+          <dd style={{ color: '#F8F7FC' }}>{effective.correctedEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#4b5568' }}>Dernière review</dt>
-          <dd style={{ color: '#d1d5db' }}>
+          <dt style={{ color: '#736C85' }}>Dernière review</dt>
+          <dd style={{ color: '#F8F7FC' }}>
             {latestReview
               ? `${latestReview.id} · ${formatCraapDate(latestReview.createdAt)}`
               : '—'}

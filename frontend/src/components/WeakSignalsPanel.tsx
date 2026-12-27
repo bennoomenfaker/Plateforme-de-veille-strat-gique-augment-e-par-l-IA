@@ -71,7 +71,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-white">Signaux faibles et tendances</h2>
-          <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>
+          <p className="text-xs mt-0.5" style={{ color: '#C8AAFF' }}>
             Score heuristique séparé (nouveauté 30% · croissance 30% · multi-sources 25% · fréquence 15%). Historique conservé.
           </p>
         </div>
@@ -80,7 +80,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
           onClick={() => detectMutation.mutate()}
           disabled={detectMutation.isPending}
           className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-60"
-          style={{ background: '#2563eb', color: 'white' }}
+          style={{ background: '#A577FF', color: 'white' }}
         >
           {detectMutation.isPending ? 'Détection en cours…' : 'Détecter signaux & tendances'}
         </button>
@@ -98,17 +98,17 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
       )}
 
       {isLoading ? (
-        <p className="text-xs py-10 text-center" style={{ color: '#64748b' }}>Chargement des signaux faibles…</p>
+        <p className="text-xs py-10 text-center" style={{ color: '#A19DAE' }}>Chargement des signaux faibles…</p>
       ) : isError ? (
         <div className="text-center py-10">
           <p className="text-xs mb-2" style={{ color: '#f87171' }}>Impossible de charger les signaux faibles.</p>
           <button onClick={() => refetch()} className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
-            style={{ color: '#60a5fa', borderColor: 'var(--va-border)' }}>Réessayer</button>
+            style={{ color: '#C8AAFF', borderColor: 'var(--va-border)' }}>Réessayer</button>
         </div>
       ) : (signals as any[]).length === 0 ? (
         <div className="rounded-xl p-10 text-center border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
-          <p className="text-sm font-medium text-slate-300">Aucun signal faible détecté</p>
-          <p className="text-xs mt-1" style={{ color: '#64748b' }}>
+          <p className="text-sm font-medium text-[var(--va-text)]">Aucun signal faible détecté</p>
+          <p className="text-xs mt-1" style={{ color: '#A19DAE' }}>
             Lancez la détection après avoir enrichi les documents du projet.
           </p>
         </div>
@@ -119,27 +119,27 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
               <div className="flex items-start justify-between gap-2 mb-1.5">
                 <div className="min-w-0">
                   <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full mr-2"
-                    style={{ background: 'rgba(56,189,248,0.12)', color: '#38bdf8' }}>
+                    style={{ background: 'rgba(56,189,248,0.12)', color: '#C8AAFF' }}>
                     {s.entity_type}
                   </span>
                   <span className="text-sm font-semibold text-white">{s.entity_name}</span>
                 </div>
-                <span className="text-base font-bold shrink-0" style={{ color: '#38bdf8' }}>
+                <span className="text-base font-bold shrink-0" style={{ color: '#C8AAFF' }}>
                   {Number(s.score ?? 0).toFixed(2)}
                 </span>
               </div>
               {s.explanation && (
-                <p className="text-xs mb-3 leading-relaxed" style={{ color: '#94a3b8' }}>{s.explanation}</p>
+                <p className="text-xs mb-3 leading-relaxed" style={{ color: '#C8AAFF' }}>{s.explanation}</p>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                 {[
-                  { label: 'Nouveauté', value: s.novelty_score ?? 0, color: '#38bdf8' },
+                  { label: 'Nouveauté', value: s.novelty_score ?? 0, color: '#C8AAFF' },
                   { label: 'Croissance', value: s.growth_score ?? 0, color: '#34d399' },
                   { label: 'Multi-sources', value: s.cross_source_score ?? 0, color: '#fbbf24' },
-                  { label: 'Fréquence', value: s.frequency_score ?? 0, color: '#60a5fa' },
+                  { label: 'Fréquence', value: s.frequency_score ?? 0, color: '#C8AAFF' },
                 ].map((metric) => (
                   <div key={metric.label}>
-                    <div className="flex justify-between text-[10px] mb-1" style={{ color: '#94a3b8' }}>
+                    <div className="flex justify-between text-[10px] mb-1" style={{ color: '#C8AAFF' }}>
                       <span>{metric.label}</span>
                       <span>{Math.round(metric.value * 100)}%</span>
                     </div>
@@ -149,7 +149,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
                   </div>
                 ))}
               </div>
-              <p className="text-[11px]" style={{ color: '#64748b' }}>
+              <p className="text-[11px]" style={{ color: '#A19DAE' }}>
                 {s.mention_count ?? 0} mention(s) · {s.source_count ?? 0} source(s) · vu du {formatDate(s.first_seen_at)} au {formatDate(s.last_seen_at)}
               </p>
             </div>
@@ -159,14 +159,14 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
 
       {latestTrends.length > 0 && (
         <div className="rounded-xl p-5 border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
-          <h3 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#64748b' }}>
+          <h3 className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: '#A19DAE' }}>
             Principales tendances suivies ({latestTrends.length})
           </h3>
           <div className="flex flex-wrap gap-2">
             {latestTrends.slice(0, 18).map((t) => (
               <span key={`${t.entity_type}:${t.entity_name}`} className="text-xs px-3 py-1 rounded-full border"
-                style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)', color: '#e2e8f0' }}>
-                {t.entity_name} · <strong style={{ color: '#60a5fa' }}>{t.frequency}</strong> occ. ({t.source_count} src)
+                style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)', color: '#F8F7FC' }}>
+                {t.entity_name} · <strong style={{ color: '#C8AAFF' }}>{t.frequency}</strong> occ. ({t.source_count} src)
               </span>
             ))}
           </div>

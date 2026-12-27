@@ -172,26 +172,26 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
   return (
     <div
       className="mt-3 pt-3"
-      style={{ borderTop: "1px solid #1e2535" }}
+      style={{ borderTop: "1px solid #443B5C" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <p
           className="text-[10px] font-bold uppercase tracking-widest"
-          style={{ color: "#6b7280" }}
+          style={{ color: "#A19DAE" }}
         >
           Étiquettes de la preuve
         </p>
-        <details className="text-[10px]" style={{ color: "#9ca3af" }}>
-          <summary className="cursor-pointer" style={{ color: "#60a5fa" }}>
+        <details className="text-[10px]" style={{ color: "#C8AAFF" }}>
+          <summary className="cursor-pointer" style={{ color: "#C8AAFF" }}>
             Consulter les définitions ({definitions.length})
           </summary>
           <div
             className="mt-2 p-2 rounded-lg max-h-40 overflow-auto space-y-1"
-            style={{ background: "#0f1117", border: "1px solid #1e2535" }}
+            style={{ background: "#0B0622", border: "1px solid #443B5C" }}
           >
             {definitions.length === 0 ? (
               <div>
-                <p className="mb-2" style={{ color: "#6b7280" }}>
+                <p className="mb-2" style={{ color: "#A19DAE" }}>
                   Aucune définition pour ce projet.
                 </p>
                 {canModify && (
@@ -201,9 +201,9 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                     disabled={seedMutation.isPending}
                     className="text-[10px] font-semibold px-2 py-1 rounded-lg"
                     style={{
-                      background: "rgba(59,130,246,0.12)",
-                      color: "#60a5fa",
-                      border: "1px solid rgba(59,130,246,0.25)",
+                      background: "rgba(165,119,255,0.12)",
+                      color: "#C8AAFF",
+                      border: "1px solid rgba(165,119,255,0.25)",
                     }}
                   >
                     {seedMutation.isPending
@@ -220,7 +220,7 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                 if (rows.length === 0) return null;
                 return (
                   <div key={dim}>
-                    <span className="font-semibold" style={{ color: "#d1d5db" }}>
+                    <span className="font-semibold" style={{ color: "#F8F7FC" }}>
                       {dim}
                     </span>{" "}
                     : {rows.map((d) => d.value).join(" · ")}
@@ -233,11 +233,11 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
       </div>
 
       {tagsQuery.isLoading ? (
-        <p className="text-[10px]" style={{ color: "#6b7280" }}>
+        <p className="text-[10px]" style={{ color: "#A19DAE" }}>
           Chargement des étiquettes…
         </p>
       ) : tags.length === 0 ? (
-        <p className="text-[10px] mb-2" style={{ color: "#4b5568" }}>
+        <p className="text-[10px] mb-2" style={{ color: "#736C85" }}>
           Aucune étiquette associée.
         </p>
       ) : (
@@ -250,15 +250,15 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                 background: tag.validated
                   ? "rgba(16,185,129,0.12)"
                   : "rgba(107,114,128,0.12)",
-                color: tag.validated ? "#34d399" : "#d1d5db",
-                border: `1px solid ${tag.validated ? "rgba(16,185,129,0.3)" : "#2d3748"}`,
+                color: tag.validated ? "#34d399" : "#F8F7FC",
+                border: `1px solid ${tag.validated ? "rgba(16,185,129,0.3)" : "#736C85"}`,
               }}
               title={`Source ${tag.source ?? "—"} · ${tag.validated ? "validée" : "non validée"}`}
             >
-              <span style={{ color: "#9ca3af" }}>{tag.dimension} :</span>
+              <span style={{ color: "#C8AAFF" }}>{tag.dimension} :</span>
               <strong>{tag.tag_value}</strong>
               {tag.source === "ANALYST" && (
-                <span style={{ color: "#60a5fa" }}>(analyste)</span>
+                <span style={{ color: "#C8AAFF" }}>(analyste)</span>
               )}
               {tag.validated ? (
                 <span title="Validée">✓ validée</span>
@@ -270,7 +270,7 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                   }
                   disabled={validationMutation.isPending}
                   className="underline"
-                  style={{ color: "#60a5fa" }}
+                  style={{ color: "#C8AAFF" }}
                 >
                   Valider
                 </button>
@@ -284,7 +284,7 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                   disabled={validationMutation.isPending}
                   className="underline"
                   title="Retirer la validation"
-                  style={{ color: "#9ca3af" }}
+                  style={{ color: "#C8AAFF" }}
                 >
                   Dévalider
                 </button>
@@ -307,7 +307,7 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
 
       {canModify && (
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-[10px]" style={{ color: "#6b7280" }}>
+        <label className="text-[10px]" style={{ color: "#A19DAE" }}>
           <span className="block mb-1">Dimension</span>
           <select
             value={dimension}
@@ -317,9 +317,9 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
             }}
             className="text-[11px] px-2 py-1.5 rounded-lg outline-none"
             style={{
-              background: "#0f1117",
-              color: "#e5e7eb",
-              border: "1px solid #1e2535",
+              background: "#0B0622",
+              color: "#F8F7FC",
+              border: "1px solid #443B5C",
             }}
           >
             {DIMENSIONS.map((dim) => (
@@ -329,16 +329,16 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
             ))}
           </select>
         </label>
-        <label className="text-[10px]" style={{ color: "#6b7280" }}>
+        <label className="text-[10px]" style={{ color: "#A19DAE" }}>
           <span className="block mb-1">Valeur (définition du projet)</span>
           <select
             value={tagValue}
             onChange={(event) => setTagValue(event.target.value)}
             className="text-[11px] px-2 py-1.5 rounded-lg outline-none"
             style={{
-              background: "#0f1117",
-              color: "#e5e7eb",
-              border: "1px solid #1e2535",
+              background: "#0B0622",
+              color: "#F8F7FC",
+              border: "1px solid #443B5C",
               minWidth: 160,
             }}
           >
@@ -367,13 +367,13 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
           style={{
             background:
               addMutation.isPending || definitions.length === 0
-                ? "#1e2535"
-                : "rgba(59,130,246,0.15)",
+                ? "#443B5C"
+                : "rgba(165,119,255,0.15)",
             color:
               addMutation.isPending || definitions.length === 0
-                ? "#4b5568"
-                : "#60a5fa",
-            border: "1px solid rgba(59,130,246,0.25)",
+                ? "#736C85"
+                : "#C8AAFF",
+            border: "1px solid rgba(165,119,255,0.25)",
           }}
         >
           {addMutation.isPending ? "Ajout…" : "+ Associer"}

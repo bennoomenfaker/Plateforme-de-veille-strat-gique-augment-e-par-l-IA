@@ -40,9 +40,9 @@ export default function SuggestionPanel({ prompt, label = 'Suggestions IA', onSe
       <button type="button" onClick={fetchSuggestions} disabled={loading || disabled}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
         style={{
-          background: loading ? 'rgba(139,92,246,0.1)' : 'rgba(139,92,246,0.15)',
-          color: loading ? '#a78bfa' : '#c4b5fd',
-          border: '1px solid rgba(139,92,246,0.25)',
+          background: loading ? 'rgba(165,119,255,0.1)' : 'rgba(165,119,255,0.15)',
+          color: loading ? '#B58DFF' : '#DAC6FF',
+          border: '1px solid rgba(165,119,255,0.25)',
           opacity: loading || disabled ? 0.5 : 1,
         }}>
         {loading ? (
@@ -61,12 +61,12 @@ export default function SuggestionPanel({ prompt, label = 'Suggestions IA', onSe
       {error && <p className="mt-1.5 text-xs" style={{ color: '#f87171' }}>{error}</p>}
 
       {open && options.length > 0 && !loading && (
-        <div className="mt-2 rounded-xl p-2" style={{ background: '#0f1117', border: '1px solid rgba(139,92,246,0.2)' }}>
+        <div className="mt-2 rounded-xl p-2" style={{ background: '#0B0622', border: '1px solid rgba(165,119,255,0.2)' }}>
           <div className="flex flex-wrap gap-1.5">
             {options.map((opt, i) => (
               <button key={i} type="button" onClick={() => { onSelect(opt); setOpen(false); setOptions([]); }}
                 className="text-xs px-2.5 py-1.5 rounded-lg text-left transition hover:scale-105"
-                style={{ background: 'rgba(139,92,246,0.12)', color: '#c4b5fd', border: '1px solid rgba(139,92,246,0.2)' }}>
+                style={{ background: 'rgba(165,119,255,0.12)', color: '#DAC6FF', border: '1px solid rgba(165,119,255,0.2)' }}>
                 {opt}
               </button>
             ))}

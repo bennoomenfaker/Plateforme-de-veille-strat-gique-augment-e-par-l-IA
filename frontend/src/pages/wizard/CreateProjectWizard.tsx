@@ -97,12 +97,12 @@ export default function CreateProjectWizard() {
   }, [step, projectId, objectives, axes, hypotheses, perimeters, plans]);
 
   const inputStyle: React.CSSProperties = {
-    background: '#0f1117', border: '1px solid #1e2535', color: 'white',
+    background: '#0B0622', border: '1px solid #443B5C', color: 'white',
     borderRadius: '0.75rem', padding: '0.625rem 1rem', fontSize: '0.875rem',
     width: '100%', outline: 'none',
   };
   const cardStyle: React.CSSProperties = {
-    background: '#161b27', border: '1px solid #1e2535', borderRadius: '1rem', padding: '1.5rem',
+    background: '#150A35', border: '1px solid #443B5C', borderRadius: '1rem', padding: '1.5rem',
   };
 
   // ── Handlers ────────────────────────────────────────────────────────────────
@@ -266,16 +266,16 @@ export default function CreateProjectWizard() {
   );
 
   const label = (text: string) => (
-    <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#9ca3af' }}>{text}</label>
+    <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#C8AAFF' }}>{text}</label>
   );
 
   return (
     <Layout>
       <div className="p-4 sm:p-8 max-w-4xl mx-auto">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#3b82f6' }}>Sprint 2</p>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Sprint 2</p>
           <h1 className="text-2xl font-bold text-white">Nouveau projet de veille</h1>
-          <p className="text-sm mt-1" style={{ color: '#6b7280' }}>Configurez votre projet étape par étape</p>
+          <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>Configurez votre projet étape par étape</p>
         </div>
 
         {/* Stepper */}
@@ -285,17 +285,17 @@ export default function CreateProjectWizard() {
               <div className="flex flex-col items-center">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
                   style={step === s.id
-                    ? { background: 'linear-gradient(135deg,#3b82f6,#6366f1)', color: 'white' }
+                    ? { background: 'var(--gradient-soft)', color: 'white' }
                     : step > s.id
                       ? { background: 'rgba(16,185,129,0.2)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)' }
-                      : { background: '#1e2535', color: '#6b7280' }
+                      : { background: '#443B5C', color: '#A19DAE' }
                   }>
                   {step > s.id ? '✓' : s.id}
                 </div>
-                <p className="text-xs mt-1 hidden md:block" style={{ color: step === s.id ? '#60a5fa' : '#6b7280' }}>{s.label}</p>
+                <p className="text-xs mt-1 hidden md:block" style={{ color: step === s.id ? '#C8AAFF' : '#A19DAE' }}>{s.label}</p>
               </div>
               {i < STEPS.length - 1 && (
-                <div className="w-6 h-0.5 mb-4" style={{ background: step > s.id ? '#34d399' : '#1e2535' }} />
+                <div className="w-6 h-0.5 mb-4" style={{ background: step > s.id ? '#34d399' : '#443B5C' }} />
               )}
             </div>
           ))}
@@ -362,13 +362,13 @@ Réponds uniquement au format JSON : { "options": ["option 1", "option 2", "opti
                 <input style={inputStyle} value={projectForm.keywords || ''}
                   onChange={e => setProjectForm({ ...projectForm, keywords: e.target.value })}
                   placeholder="Ex: Land’Or, export agroalimentaire, Afrique subsaharienne (séparés par des virgules)" />
-                <p className="text-[10px] mt-1" style={{ color: '#6b7280' }}>Séparez les mots-clés par des virgules. Ils s’affichent sur la carte projet.</p>
+                <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>Séparez les mots-clés par des virgules. Ils s’affichent sur la carte projet.</p>
               </div>
             </div>
             <div className="flex justify-end mt-6">
               <button onClick={handleCreateProject} disabled={loading}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', opacity: loading ? 0.5 : 1 }}>
+                style={{ background: 'var(--gradient-soft)', opacity: loading ? 0.5 : 1 }}>
                 {loading ? 'Création...' : 'Créer le projet →'}
               </button>
             </div>
@@ -379,13 +379,13 @@ Réponds uniquement au format JSON : { "options": ["option 1", "option 2", "opti
         {step === 2 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Objectifs stratégiques</h2>
-            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Définissez le "pourquoi" de votre veille (max 5 objectifs)</p>
+            <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>Définissez le "pourquoi" de votre veille (max 5 objectifs)</p>
             <div className="space-y-2 mb-5">
               {objectives.map((obj: any, i: number) => (
                 <div key={obj.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
-                  style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.15)' }}>
+                  style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.15)' }}>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full shrink-0"
-                    style={{ background: 'rgba(59,130,246,0.2)', color: '#60a5fa' }}>O{i + 1}</span>
+                    style={{ background: 'rgba(165,119,255,0.2)', color: '#C8AAFF' }}>O{i + 1}</span>
                   <p className="text-sm text-white flex-1">{obj.content}</p>
                   <DeleteBtn onClick={() => handleDeleteObjective(obj.id)} />
                 </div>
@@ -413,20 +413,20 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                   onKeyDown={e => e.key === 'Enter' && handleAddObjective()} />
                 <button onClick={handleAddObjective} disabled={loading}
                   className="px-4 py-2 rounded-xl text-sm font-bold text-white shrink-0"
-                  style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>+ Ajouter</button>
+                  style={{ background: 'var(--gradient-soft)' }}>+ Ajouter</button>
               </div>
               </>
             )}
             {objectives.length >= 5 && (
-              <p className="text-xs text-center py-3 px-4 rounded-xl" style={{ background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)', color: '#60a5fa' }}>
+              <p className="text-xs text-center py-3 px-4 rounded-xl" style={{ background: 'rgba(165,119,255,0.06)', border: '1px solid rgba(165,119,255,0.15)', color: '#C8AAFF' }}>
                 ✓ Vous avez créé 5 objectifs (maximum atteint)
               </p>
             )}
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next} disabled={objectives.length === 0}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: objectives.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: objectives.length === 0 ? 0.5 : 1 }}>
+                style={{ background: objectives.length > 0 ? 'var(--gradient-soft)' : '#443B5C', opacity: objectives.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -437,26 +437,26 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
         {step === 3 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Axes d'analyse</h2>
-            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Associez des axes à chaque objectif (max 5 par objectif)</p>
+            <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>Associez des axes à chaque objectif (max 5 par objectif)</p>
             <div className="space-y-4 mb-5">
               {objectives.map((obj: any, oi: number) => {
                 const objAxes = axes.filter((a: any) => a.objective_id === obj.id);
                 if (objAxes.length === 0) return null;
                 return (
                   <div key={obj.id}>
-                    <p className="text-xs font-bold mb-2 flex items-center gap-2" style={{ color: '#60a5fa' }}>
+                    <p className="text-xs font-bold mb-2 flex items-center gap-2" style={{ color: '#C8AAFF' }}>
                       <span className="text-xs font-bold px-1.5 py-0.5 rounded"
-                        style={{ background: 'rgba(59,130,246,0.2)', color: '#60a5fa' }}>O{oi + 1}</span>
+                        style={{ background: 'rgba(165,119,255,0.2)', color: '#C8AAFF' }}>O{oi + 1}</span>
                       {obj.content}
                     </p>
                     <div className="space-y-2 ml-3">
                       {objAxes.map((axe: any) => (
                         <div key={axe.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
-                          style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)' }}>
+                          style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.15)' }}>
                           <div className="flex-1">
                             <p className="text-sm font-semibold text-white">{axe.name}</p>
                             {axe.description && (
-                              <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>{axe.description}</p>
+                              <p className="text-xs mt-0.5" style={{ color: '#A19DAE' }}>{axe.description}</p>
                             )}
                           </div>
                           <DeleteBtn onClick={() => handleDeleteAxe(axe.id, axe.objective_id)} />
@@ -510,15 +510,15 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
               </div>
               <button onClick={handleAddAxe} disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                style={{ background: 'var(--gradient-soft)' }}>
                 + Ajouter l'axe
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next} disabled={axes.length === 0}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: axes.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: axes.length === 0 ? 0.5 : 1 }}>
+                style={{ background: axes.length > 0 ? 'var(--gradient-soft)' : '#443B5C', opacity: axes.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -529,7 +529,7 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
         {step === 4 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Hypothèses stratégiques</h2>
-            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Suppositions à tester par la collecte</p>
+            <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>Suppositions à tester par la collecte</p>
             <div className="space-y-2 mb-5">
               {hypotheses.map((hyp: any) => {
                 const axe = axes.find((a: any) => a.id === hyp.axis_id);
@@ -586,15 +586,15 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
               </div>
               <button onClick={handleAddHypothesis} disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                style={{ background: 'var(--gradient-soft)' }}>
                 + Ajouter l'hypothèse
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next} disabled={hypotheses.length === 0}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: hypotheses.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: hypotheses.length === 0 ? 0.5 : 1 }}>
+                style={{ background: hypotheses.length > 0 ? 'var(--gradient-soft)' : '#443B5C', opacity: hypotheses.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -605,15 +605,15 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
         {step === 5 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Périmètres</h2>
-            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Définissez les périmètres géographiques et sectoriels</p>
+            <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>Définissez les périmètres géographiques et sectoriels</p>
             <div className="space-y-2 mb-5">
               {perimeters.map((p: any) => (
                 <div key={p.id} className="flex items-center gap-3 px-4 py-3 rounded-xl"
                   style={{ background: 'rgba(251,146,60,0.08)', border: '1px solid rgba(251,146,60,0.15)' }}>
                   <span className="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
                     style={p.type === 'GEOGRAPHIC'
-                      ? { background: 'rgba(59,130,246,0.15)', color: '#60a5fa' }
-                      : { background: 'rgba(139,92,246,0.15)', color: '#a78bfa' }
+                      ? { background: 'rgba(165,119,255,0.15)', color: '#C8AAFF' }
+                      : { background: 'rgba(165,119,255,0.15)', color: '#B58DFF' }
                     }>{p.type === 'GEOGRAPHIC' ? 'GEO' : 'SEC'}</span>
                   <p className="text-sm text-white flex-1">{p.name}</p>
                   <DeleteBtn onClick={() => handleDeletePerimeter(p.id)} />
@@ -639,15 +639,15 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
               </div>
               <button onClick={handleAddPerimeter} disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                style={{ background: 'var(--gradient-soft)' }}>
                 + Ajouter le périmètre
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                style={{ background: 'var(--gradient-soft)' }}>
                 Suivant →
               </button>
             </div>
@@ -658,14 +658,14 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
         {step === 6 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Plans de collecte</h2>
-            <p className="text-xs mb-5" style={{ color: '#6b7280' }}>Configurez les questions et stratégies de collecte par hypothèse</p>
+            <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>Configurez les questions et stratégies de collecte par hypothèse</p>
             <div className="space-y-2 mb-5">
               {plans.map((plan: any) => (
                 <div key={plan.id} className="flex items-start gap-3 px-4 py-3 rounded-xl"
-                  style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.15)' }}>
+                  style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.15)' }}>
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-white mb-1">{plan.question}</p>
-                      <div className="flex gap-3 text-xs" style={{ color: '#6b7280' }}>
+                      <div className="flex gap-3 text-xs" style={{ color: '#A19DAE' }}>
                         <span>{plan.frequency}</span>
                         <span>{plan.sources?.length || 0} source(s)</span>
                         <span>{plan.keywords?.length || 0} mot(s)-clé(s)</span>
@@ -731,15 +731,15 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
               </div>
 
               {/* Sources */}
-              <div className="rounded-xl p-4" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <div className="rounded-xl p-4" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
                 {label('Sources de collecte')}
                 <div className="space-y-2 mb-3">
                   {planForm.sources.map((s: any, i: number) => (
                     <div key={i} className="flex items-center gap-2 text-xs px-3 py-2 rounded-lg"
-                      style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.15)' }}>
-                      <span className="font-bold shrink-0" style={{ color: '#60a5fa' }}>{s.source_type}</span>
+                      style={{ background: 'rgba(165,119,255,0.1)', border: '1px solid rgba(165,119,255,0.15)' }}>
+                      <span className="font-bold shrink-0" style={{ color: '#C8AAFF' }}>{s.source_type}</span>
                       <span className="text-white shrink-0">{s.source_label}</span>
-                      {s.source_url && <span className="truncate flex-1" style={{ color: '#6b7280' }}>{s.source_url}</span>}
+                      {s.source_url && <span className="truncate flex-1" style={{ color: '#A19DAE' }}>{s.source_url}</span>}
                       <button onClick={() => setPlanForm({ ...planForm, sources: planForm.sources.filter((_: any, j: number) => j !== i) })}
                         style={{ color: '#ef4444' }}>×</button>
                     </div>
@@ -793,12 +793,12 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                       setSourceForm({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY' });
                     }
                   }} className="w-full py-2 rounded-xl text-sm font-bold text-white"
-                    style={{ background: '#3b82f6' }}>+ Ajouter la source</button>
+                    style={{ background: '#A577FF' }}>+ Ajouter la source</button>
                 </div>
               </div>
 
               {/* Mots-clés */}
-              <div className="rounded-xl p-4" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+              <div className="rounded-xl p-4" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
                 {label('Mots-clés de filtrage')}
                 <div className="grid grid-cols-2 gap-4 mb-3">
                   <div>
@@ -849,21 +849,21 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                       setKwForm({ keyword: '', keyword_type: kwForm.keyword_type });
                     }
                   }} className="px-3 py-2 rounded-xl text-sm font-bold text-white"
-                    style={{ background: '#6366f1' }}>+</button>
+                    style={{ background: '#A577FF' }}>+</button>
                 </div>
               </div>
 
               <button onClick={handleCreatePlan} disabled={loading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)', opacity: loading ? 0.5 : 1 }}>
+                style={{ background: 'var(--gradient-soft)', opacity: loading ? 0.5 : 1 }}>
                 {loading ? 'Création...' : '+ Créer le plan de collecte'}
               </button>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next} disabled={plans.length === 0}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: plans.length > 0 ? 'linear-gradient(135deg,#3b82f6,#6366f1)' : '#1e2535', opacity: plans.length === 0 ? 0.5 : 1 }}>
+                style={{ background: plans.length > 0 ? 'var(--gradient-soft)' : '#443B5C', opacity: plans.length === 0 ? 0.5 : 1 }}>
                 Suivant →
               </button>
             </div>
@@ -874,16 +874,16 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
         {step === 7 && (
           <div style={cardStyle}>
             <h2 className="text-lg font-bold text-white mb-2">Parties prenantes</h2>
-            <p className="text-xs mb-6" style={{ color: '#6b7280' }}>Optionnel — peuvent être ajoutés depuis la page du projet</p>
-            <div className="rounded-xl p-4 text-center" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-              <p className="text-sm" style={{ color: '#6b7280' }}>
+            <p className="text-xs mb-6" style={{ color: '#A19DAE' }}>Optionnel — peuvent être ajoutés depuis la page du projet</p>
+            <div className="rounded-xl p-4 text-center" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+              <p className="text-sm" style={{ color: '#A19DAE' }}>
                 Les stakeholders peuvent être ajoutés depuis la page du projet après sa création.
               </p>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={next} className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>Suivant →</button>
+                style={{ background: 'var(--gradient-soft)' }}>Suivant →</button>
             </div>
           </div>
         )}
@@ -894,21 +894,21 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
             <h2 className="text-lg font-bold text-white mb-6">Révision du projet</h2>
             <div className="space-y-3">
               {[
-                { label: 'Projet',           value: projectForm.nom,                                                         color: '#60a5fa' },
-                { label: 'Type de veille',   value: MONITORING_TYPES.find(t => t.value === projectForm.monitoring_type)?.label, color: '#a5b4fc' },
+                { label: 'Projet',           value: projectForm.nom,                                                         color: '#C8AAFF' },
+                { label: 'Type de veille',   value: MONITORING_TYPES.find(t => t.value === projectForm.monitoring_type)?.label, color: '#C8AAFF' },
                 { label: 'Objectifs',        count: objectives.length,  color: '#34d399' },
-                { label: 'Axes',             count: axes.length,        color: '#a5b4fc' },
+                { label: 'Axes',             count: axes.length,        color: '#C8AAFF' },
                 { label: 'Hypothèses',       count: hypotheses.length,  color: '#fb923c' },
                 { label: 'Périmètres',       count: perimeters.length,  color: '#f472b6' },
                 { label: 'Plans de collecte',count: plans.length,       color: '#34d399' },
               ].map((item: any, i: number) => (
                 <div key={i} className="flex items-center justify-between px-4 py-3 rounded-xl"
-                  style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
+                  style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
                   <p className="text-sm font-medium text-white">{item.label}</p>
                   {item.value
                     ? <p className="text-sm font-bold" style={{ color: item.color }}>{item.value}</p>
                     : <span className="text-sm font-bold px-3 py-1 rounded-full"
-                        style={{ background: 'rgba(59,130,246,0.1)', color: item.color }}>
+                        style={{ background: 'rgba(165,119,255,0.1)', color: item.color }}>
                         {item.count} élément(s)
                       </span>
                   }
@@ -917,10 +917,10 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
             </div>
             <div className="mt-5 p-4 rounded-xl" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)' }}>
               <p className="text-sm font-semibold" style={{ color: '#34d399' }}>Projet prêt pour la collecte</p>
-              <p className="text-xs mt-1" style={{ color: '#6b7280' }}>Vous pouvez maintenant lancer la collecte depuis la page du projet.</p>
+              <p className="text-xs mt-1" style={{ color: '#A19DAE' }}>Vous pouvez maintenant lancer la collecte depuis la page du projet.</p>
             </div>
             <div className="flex justify-between mt-6">
-              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #1e2535', color: '#9ca3af' }}>← Retour</button>
+              <button onClick={prev} className="px-4 py-2 rounded-xl text-sm" style={{ border: '1px solid #443B5C', color: '#C8AAFF' }}>← Retour</button>
               <button onClick={handleFinish}
                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white"
                 style={{ background: 'linear-gradient(135deg,#10b981,#059669)' }}>

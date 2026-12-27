@@ -40,14 +40,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
   const renderField = (label: string, value: string | undefined) => {
     if (!value) return null;
-    return <p><strong style={{ color: '#c4b5fd' }}>{label} :</strong> {value}</p>;
+    return <p><strong style={{ color: '#DAC6FF' }}>{label} :</strong> {value}</p>;
   };
 
   const renderList = (label: string, items: any[] | undefined) => {
     if (!items || items.length === 0) return null;
     return (
       <div>
-        <p><strong style={{ color: '#c4b5fd' }}>{label} :</strong></p>
+        <p><strong style={{ color: '#DAC6FF' }}>{label} :</strong></p>
         <ul className="list-disc pl-4 space-y-0.5">
           {items.map((item: any, i: number) => (
             <li key={i}>{typeof item === 'string' ? item : item.content || item.name || item.question || JSON.stringify(item)}</li>
@@ -91,16 +91,16 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <div key={i} className="flex items-start gap-2 py-1.5 px-2 rounded-lg"
                 style={{ background: 'rgba(16,185,129,0.05)' }}>
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                  c.type === 'remove' ? 'text-red-400 bg-red-400/10' : 'text-blue-400 bg-blue-400/10'
+                  c.type === 'remove' ? 'text-red-400 bg-red-400/10' : 'text-[var(--va-text-secondary)] bg-[rgba(165,119,255,0.1)]'
                 }`}>
                   {c.type === 'remove' ? 'SUPPR' : c.type === 'replace' ? 'REMPL' : 'MODIF'}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold" style={{ color: '#d1d5db' }}>
+                  <p className="text-xs font-semibold" style={{ color: '#F8F7FC' }}>
                     {c.element} {c.index ? `#${c.index}` : ''}
                   </p>
                   {c.original && (
-                    <p className="text-xs line-through" style={{ color: '#6b7280' }}>{c.original}</p>
+                    <p className="text-xs line-through" style={{ color: '#A19DAE' }}>{c.original}</p>
                   )}
                   <p className="text-xs" style={{ color: '#34d399' }}>{c.correction}</p>
                   {c.raison && (
@@ -114,9 +114,9 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
         {hasSuggestions && (
           <div className="space-y-1">
-            <p className="text-xs font-semibold" style={{ color: '#a78bfa' }}>Suggestions :</p>
+            <p className="text-xs font-semibold" style={{ color: '#B58DFF' }}>Suggestions :</p>
             {r.suggestions.map((s: any, i: number) => (
-              <p key={i} className="text-xs" style={{ color: '#c4b5fd' }}>
+              <p key={i} className="text-xs" style={{ color: '#DAC6FF' }}>
                 • {typeof s === 'string' ? s : s.suggestion || s.correction || s.message || JSON.stringify(s)}
               </p>
             ))}
@@ -143,10 +143,10 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
   const buttonLabel = mode === 'generate' ? 'Générer avec IA' : mode === 'correct' ? 'Vérifier la cohérence' : 'IA Assistant';
 
   return (
-    <div className="rounded-xl" style={{ background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.15)' }}>
+    <div className="rounded-xl" style={{ background: 'rgba(165,119,255,0.06)', border: '1px solid rgba(165,119,255,0.15)' }}>
       <button type="button" onClick={() => setOpen(!open)}
         className="flex items-center justify-between w-full px-4 py-3 text-sm font-semibold"
-        style={{ color: '#c4b5fd' }}>
+        style={{ color: '#DAC6FF' }}>
         <span className="flex items-center gap-2">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -165,7 +165,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)}
                 placeholder="Décrivez le sujet de veille en quelques phrases..."
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#0f1117', border: '1px solid #1e2535', color: 'white', resize: 'none' }} />
+                style={{ background: '#0B0622', border: '1px solid #443B5C', color: 'white', resize: 'none' }} />
             </div>
           )}
 
@@ -174,14 +174,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={2} value={instruction} onChange={e => setInstruction(e.target.value)}
                 placeholder='Ex: "améliore la problématique" ou "rends les hypothèses plus simples"...'
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#0f1117', border: '1px solid #1e2535', color: 'white', resize: 'none' }} />
+                style={{ background: '#0B0622', border: '1px solid #443B5C', color: 'white', resize: 'none' }} />
             </div>
           )}
 
           <button onClick={handleSubmit} disabled={loading || (mode === 'generate' && !description) || (mode === 'chat' && !instruction)}
             className="w-full py-2 rounded-xl text-sm font-bold text-white transition"
             style={{
-              background: 'linear-gradient(135deg,#8b5cf6,#7c3aed)',
+              background: 'var(--gradient-soft)',
               opacity: loading || (mode === 'generate' && !description) || (mode === 'chat' && !instruction) ? 0.5 : 1,
             }}>
             {loading ? 'Traitement...' : buttonLabel}
@@ -190,7 +190,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
           {error && <p className="text-xs" style={{ color: '#f87171' }}>{error}</p>}
 
           {result && mode === 'generate' && hasContent(result) && (
-            <div className="space-y-2 text-xs" style={{ color: '#d1d5db' }}>
+            <div className="space-y-2 text-xs" style={{ color: '#F8F7FC' }}>
               {renderField('Nom', result.project_name)}
               {renderField('Problématique', result.problematique)}
               {renderField('Objectif', result.objectif)}
@@ -202,14 +202,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
           )}
 
           {result && mode !== 'generate' && (
-            <div className="space-y-2 text-xs" style={{ color: '#d1d5db' }}>
+            <div className="space-y-2 text-xs" style={{ color: '#F8F7FC' }}>
               {result.error ? (
                 <div className="p-3 rounded-xl" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
                   <p className="font-semibold" style={{ color: '#f87171' }}>Erreur : {result.error}</p>
                   {result.raw && (
                     <details className="mt-2">
-                      <summary className="text-xs cursor-pointer" style={{ color: '#9ca3af' }}>Voir la réponse brute</summary>
-                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: '#0f1117', color: '#9ca3af', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
+                      <summary className="text-xs cursor-pointer" style={{ color: '#C8AAFF' }}>Voir la réponse brute</summary>
+                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: '#0B0622', color: '#C8AAFF', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
                     </details>
                   )}
                 </div>

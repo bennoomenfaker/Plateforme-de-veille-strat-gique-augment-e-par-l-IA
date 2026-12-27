@@ -6,15 +6,15 @@ export function CraapLoadingState({ label = 'Chargement des données CRAAP…' }
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      style={{ background: '#150A35', border: '1px solid #443B5C' }}
       data-testid="craap-loading"
     >
       <div className="animate-pulse space-y-3 max-w-md mx-auto">
-        <div className="h-3 rounded" style={{ background: '#1e2535', width: '60%', margin: '0 auto' }} />
-        <div className="h-3 rounded" style={{ background: '#1e2535', width: '80%', margin: '0 auto' }} />
-        <div className="h-3 rounded" style={{ background: '#1e2535', width: '45%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#443B5C', width: '60%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#443B5C', width: '80%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#443B5C', width: '45%', margin: '0 auto' }} />
       </div>
-      <p className="text-xs mt-5" style={{ color: '#6b7280' }}>
+      <p className="text-xs mt-5" style={{ color: '#A19DAE' }}>
         {label}
       </p>
     </div>
@@ -31,14 +31,14 @@ export function CraapEmptyState({
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      style={{ background: '#150A35', border: '1px solid #443B5C' }}
       data-testid="craap-empty"
     >
       <p className="text-3xl mb-3">📋</p>
-      <p className="text-sm font-medium" style={{ color: '#9ca3af' }}>
+      <p className="text-sm font-medium" style={{ color: '#C8AAFF' }}>
         {title}
       </p>
-      <p className="text-xs mt-1" style={{ color: '#4b5568' }}>
+      <p className="text-xs mt-1" style={{ color: '#736C85' }}>
         {description}
       </p>
     </div>
@@ -55,7 +55,7 @@ export function CraapErrorState({
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      style={{ background: '#150A35', border: '1px solid #443B5C' }}
       data-testid="craap-error"
     >
       <p className="text-sm font-medium mb-2" style={{ color: '#f87171' }}>
@@ -67,9 +67,9 @@ export function CraapErrorState({
           onClick={onRetry}
           className="text-xs px-3 py-1.5 rounded-lg"
           style={{
-            background: '#0f1117',
-            color: '#60a5fa',
-            border: '1px solid #1e2535',
+            background: '#0B0622',
+            color: '#C8AAFF',
+            border: '1px solid #443B5C',
           }}
         >
           Réessayer

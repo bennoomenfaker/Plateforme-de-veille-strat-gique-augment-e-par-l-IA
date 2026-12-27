@@ -10,8 +10,8 @@ const NATURE_META: Record<string, { label: string; color: string; bg: string }> 
   OPPORTUNITY: { label: 'Opportunité', color: '#34d399', bg: 'rgba(16,185,129,0.12)' },
   THREAT: { label: 'Menace', color: '#f87171', bg: 'rgba(239,68,68,0.12)' },
   RISK: { label: 'Risque', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)' },
-  ADVANTAGE: { label: 'Avantage', color: '#60a5fa', bg: 'rgba(59,130,246,0.12)' },
-  NEUTRAL: { label: 'Neutre', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+  ADVANTAGE: { label: 'Avantage', color: '#C8AAFF', bg: 'rgba(165,119,255,0.12)' },
+  NEUTRAL: { label: 'Neutre', color: '#C8AAFF', bg: 'rgba(148,163,184,0.12)' },
   TO_REVIEW: { label: 'À arbitrer', color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
 };
 
@@ -26,8 +26,8 @@ const DIM_LABELS: Record<string, string> = {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#161b27',
-  border: '1px solid #1e2535',
+  background: '#150A35',
+  border: '1px solid #443B5C',
   borderRadius: '1rem',
 };
 
@@ -141,38 +141,38 @@ export default function CorpusClassificationPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-white">Rapport de déduplication (occurrences conservées)</h2>
-            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>
+            <p className="text-xs mt-0.5" style={{ color: '#C8AAFF' }}>
               Détecte SHA-256, URL canonique, contenu normalisé, syndication/republication et quasi-doublons sans supprimer aucune source.
             </p>
           </div>
         </div>
 
         {dedupLoading ? (
-          <p className="text-xs py-10 text-center" style={{ color: '#94a3b8' }}>Analyse des occurrences…</p>
+          <p className="text-xs py-10 text-center" style={{ color: '#C8AAFF' }}>Analyse des occurrences…</p>
         ) : dedupData ? (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: 'Occurrences totales', value: dedupData.total_occurrences ?? 0, color: '#cbd5e1' },
+                { label: 'Occurrences totales', value: dedupData.total_occurrences ?? 0, color: '#F8F7FC' },
                 { label: 'Documents uniques', value: dedupData.unique_documents ?? 0, color: '#34d399' },
-                { label: 'Sources indépendantes', value: dedupData.independent_sources_count ?? 0, color: '#60a5fa' },
+                { label: 'Sources indépendantes', value: dedupData.independent_sources_count ?? 0, color: '#C8AAFF' },
                 { label: 'Doublons / syndications', value: (dedupData.duplicates || []).length, color: '#fbbf24' },
               ].map((s) => (
                 <div key={s.label} style={cardStyle} className="p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>{s.label}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#C8AAFF' }}>{s.label}</p>
                   <p className="text-2xl font-bold mt-1" style={{ color: s.color }}>{s.value}</p>
                 </div>
               ))}
             </div>
 
             <div style={cardStyle} className="p-5 space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#94a3b8' }}>
+              <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#C8AAFF' }}>
                 Répartition par relation
               </p>
               <div className="flex flex-wrap gap-2 text-xs">
                 {Object.entries(dedupData.counts || {}).map(([k, v]) => (
-                  <span key={k} className="px-3 py-1 rounded-full" style={{ background: '#0f1117', border: '1px solid #1e2535', color: '#e2e8f0' }}>
-                    {k} : <strong className="text-blue-400">{String(v)}</strong>
+                  <span key={k} className="px-3 py-1 rounded-full" style={{ background: '#0B0622', border: '1px solid #443B5C', color: '#F8F7FC' }}>
+                    {k} : <strong className="text-[var(--va-text-secondary)]">{String(v)}</strong>
                   </span>
                 ))}
               </div>
@@ -180,22 +180,22 @@ export default function CorpusClassificationPanel({
 
             {(dedupData.duplicates || []).length > 0 && (
               <div style={cardStyle} className="p-5 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#94a3b8' }}>
+                <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#C8AAFF' }}>
                   Occurrences rapprochées (toutes conservées)
                 </p>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {dedupData.duplicates.map((dup: any) => (
-                    <div key={dup.id} className="p-3 rounded-lg border text-xs" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
+                    <div key={dup.id} className="p-3 rounded-lg border text-xs" style={{ background: '#0B0622', borderColor: '#443B5C' }}>
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <span className="font-semibold text-white">{dup.doc_code} · {dup.title || 'Sans titre'}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(245,158,11,0.14)', color: '#fbbf24' }}>
                           {dup.relation?.kind} · {Math.round((dup.relation?.score ?? 0) * 100)}%
                         </span>
                       </div>
-                      <p style={{ color: '#94a3b8' }}>
+                      <p style={{ color: '#C8AAFF' }}>
                         Source : {dup.source_name || 'Inconnue'} · Indépendante : {dup.relation?.independent_source ? 'Oui' : 'Non'}
                       </p>
-                      <p className="mt-1" style={{ color: '#cbd5e1' }}>{dup.relation?.reason}</p>
+                      <p className="mt-1" style={{ color: '#F8F7FC' }}>{dup.relation?.reason}</p>
                     </div>
                   ))}
                 </div>
@@ -221,7 +221,7 @@ export default function CorpusClassificationPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-white">Corpus documentaire qualifié & Classification stratégique</h2>
-          <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>
+          <p className="text-xs mt-0.5" style={{ color: '#C8AAFF' }}>
             Identifiants stables DOC/OCC, rattachements multi-axes/hypothèses et 7 dimensions séparées (CRAAP & QCV inchangés).
           </p>
         </div>
@@ -230,7 +230,7 @@ export default function CorpusClassificationPanel({
           disabled={classifyMut.isPending}
           onClick={() => classifyMut.mutate()}
           className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-50"
-          style={{ background: '#2563eb', color: 'white' }}
+          style={{ background: '#A577FF', color: 'white' }}
         >
           {classifyMut.isPending ? 'Classification…' : 'Classifier le corpus'}
         </button>
@@ -253,11 +253,11 @@ export default function CorpusClassificationPanel({
           onChange={(e) => resetPage(setSearch)(e.target.value)}
           placeholder="Rechercher dans le corpus…"
           className="text-xs px-3 py-2 rounded-lg border outline-none min-w-[200px]"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}
         />
         <select value={decision} onChange={(e) => resetPage(setDecision)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Toutes qualifications</option>
           <option value="KEEP">KEEP</option>
           <option value="REVIEW">REVIEW</option>
@@ -265,7 +265,7 @@ export default function CorpusClassificationPanel({
         </select>
         <select value={nature} onChange={(e) => resetPage(setNature)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Toutes natures</option>
           <option value="OPPORTUNITY">Opportunité</option>
           <option value="THREAT">Menace</option>
@@ -276,7 +276,7 @@ export default function CorpusClassificationPanel({
         </select>
         <select value={clsStatus} onChange={(e) => resetPage(setClsStatus)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Tous statuts</option>
           <option value="ASSIGNED">ASSIGNED</option>
           <option value="TO_REVIEW">TO_REVIEW</option>
@@ -284,7 +284,7 @@ export default function CorpusClassificationPanel({
         </select>
         <select value={language} onChange={(e) => resetPage(setLanguage)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Toutes les langues</option>
           <option value="fr">Français</option>
           <option value="en">Anglais</option>
@@ -292,33 +292,33 @@ export default function CorpusClassificationPanel({
         </select>
         <select value={axisId} onChange={(e) => resetPage(setAxisId)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Tous les axes</option>
           {(options.axes || []).map((axis: any) => <option key={axis.id} value={axis.id}>{axis.code} · {axis.name}</option>)}
         </select>
         <select value={hypothesisId} onChange={(e) => resetPage(setHypothesisId)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Toutes les hypothèses</option>
           {(options.hypotheses || []).map((hypothesis: any) => <option key={hypothesis.id} value={hypothesis.id}>{hypothesis.code} · {hypothesis.content}</option>)}
         </select>
         <select value={questionId} onChange={(e) => resetPage(setQuestionId)(e.target.value)}
           className="text-xs px-3 py-2 rounded-lg border outline-none"
-          style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+          style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
           <option value="">Toutes les questions</option>
           {(options.questions || []).map((question: any) => <option key={question.id} value={question.id}>{question.code} · {question.question}</option>)}
         </select>
-        <label className="text-[11px] text-slate-400">
+        <label className="text-[11px] text-[var(--va-text-muted)]">
           Publié depuis
           <input type="date" value={dateFrom} onChange={(e) => resetPage(setDateFrom)(e.target.value)}
             className="block text-xs px-2 py-1.5 rounded-lg border"
-            style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }} />
+            style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }} />
         </label>
-        <label className="text-[11px] text-slate-400">
+        <label className="text-[11px] text-[var(--va-text-muted)]">
           Publié jusqu’au
           <input type="date" value={dateTo} onChange={(e) => resetPage(setDateTo)(e.target.value)}
             className="block text-xs px-2 py-1.5 rounded-lg border"
-            style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }} />
+            style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }} />
         </label>
       </div>
 
@@ -330,13 +330,13 @@ export default function CorpusClassificationPanel({
       )}
 
       {corpusLoading ? (
-        <p className="text-xs py-10 text-center" style={{ color: '#94a3b8' }}>Chargement du corpus…</p>
+        <p className="text-xs py-10 text-center" style={{ color: '#C8AAFF' }}>Chargement du corpus…</p>
       ) : (
         <>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-2 max-h-[540px] overflow-y-auto">
             {rows.length === 0 ? (
-              <p className="text-xs py-8 text-center rounded-xl border" style={{ ...cardStyle, color: '#94a3b8' }}>
+              <p className="text-xs py-8 text-center rounded-xl border" style={{ ...cardStyle, color: '#C8AAFF' }}>
                 Aucun document correspondant aux filtres.
               </p>
             ) : (
@@ -349,16 +349,16 @@ export default function CorpusClassificationPanel({
                     onClick={() => setSelectedItemId(row.id)}
                     className="w-full text-left p-3.5 rounded-xl border cursor-pointer transition"
                     style={{
-                      background: '#161b27',
-                      borderColor: selectedItemId === row.id ? '#3b82f6' : '#1e2535',
+                      background: '#150A35',
+                      borderColor: selectedItemId === row.id ? '#A577FF' : '#443B5C',
                     }}
                   >
                     <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                      <span className="text-[10px] font-mono text-slate-400">{row.doc_code}</span>
+                      <span className="text-[10px] font-mono text-[var(--va-text-muted)]">{row.doc_code}</span>
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ color: nat.color, background: nat.bg }}>
                         {nat.label}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#0f1117', color: '#cbd5e1' }}>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#0B0622', color: '#F8F7FC' }}>
                         {row.qualification_decision || 'NON QUAL.'}
                       </span>
                       {row.validated && (
@@ -368,7 +368,7 @@ export default function CorpusClassificationPanel({
                       )}
                     </div>
                     <p className="text-sm font-semibold text-white line-clamp-2">{row.title || 'Sans titre'}</p>
-                    <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>
+                    <p className="text-[11px] mt-1" style={{ color: '#C8AAFF' }}>
                       {row.source_name || 'Source'} · {row.classification_status} · {row.axis_count} axe(s) · {row.hypothesis_count} hyp. · {row.figures_count} chiffre(s)
                     </p>
                   </button>
@@ -380,7 +380,7 @@ export default function CorpusClassificationPanel({
           {/* Fiche détail & validation analyste */}
           <div>
             {detailLoading ? (
-              <div style={cardStyle} className="p-8 text-center text-xs text-slate-400" role="status">
+              <div style={cardStyle} className="p-8 text-center text-xs text-[var(--va-text-muted)]" role="status">
                 Chargement du document et de sa classification…
               </div>
             ) : detailError ? (
@@ -388,30 +388,30 @@ export default function CorpusClassificationPanel({
                 {formatApiError(detailError, 'Impossible de charger le détail du document.')}
               </div>
             ) : !selectedItemId || !detailData ? (
-              <div style={cardStyle} className="p-8 text-center text-xs text-slate-400">
+              <div style={cardStyle} className="p-8 text-center text-xs text-[var(--va-text-muted)]">
                 Sélectionnez un document pour inspecter les 7 dimensions de pertinence, la pré-extraction structurée et valider sa classification stratégique.
               </div>
             ) : (
               <div style={cardStyle} className="p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-mono text-blue-400">
+                  <span className="text-xs font-mono text-[var(--va-text-secondary)]">
                     {detailData.doc_code} · {detailData.occ_code}
                   </span>
-                  <span className="text-[11px]" style={{ color: '#94a3b8' }}>
+                  <span className="text-[11px]" style={{ color: '#C8AAFF' }}>
                     Origine : {detailData.classification?.origin} · {detailData.classification?.validated ? 'Validé' : 'Proposition'}
                   </span>
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-white">{detailData.document?.title || 'Sans titre'}</h3>
-                  <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>
+                  <p className="text-[11px] mt-1" style={{ color: '#C8AAFF' }}>
                     {detailData.document?.source_name || 'Source inconnue'} · {detailData.document?.language || 'Langue inconnue'} ·
                     {' '}{detailData.document?.published_at ? new Date(detailData.document.published_at).toLocaleDateString() : 'Date inconnue'}
                     {detailData.document?.article_url && (
-                      <> · <a href={detailData.document.article_url} target="_blank" rel="noreferrer" className="text-blue-400 underline">Ouvrir la source</a></>
+                      <> · <a href={detailData.document.article_url} target="_blank" rel="noreferrer" className="text-[var(--va-text-secondary)] underline">Ouvrir la source</a></>
                     )}
                   </p>
                   {detailData.document?.qualification && (
-                    <p className="text-[11px] mt-1" style={{ color: '#cbd5e1' }}>
+                    <p className="text-[11px] mt-1" style={{ color: '#F8F7FC' }}>
                       Qualification : <strong>{detailData.document.qualification.decision}</strong>
                       {detailData.document.qualification.reasons && (
                         <> · {typeof detailData.document.qualification.reasons === 'string'
@@ -421,7 +421,7 @@ export default function CorpusClassificationPanel({
                     </p>
                   )}
                   {detailData.classification?.rationale && (
-                    <p className="text-[11px] mt-1" style={{ color: '#cbd5e1' }}>
+                    <p className="text-[11px] mt-1" style={{ color: '#F8F7FC' }}>
                       Justification : {detailData.classification.rationale}
                     </p>
                   )}
@@ -431,9 +431,9 @@ export default function CorpusClassificationPanel({
                     { label: 'Contenu brut', text: detailData.document?.content_raw },
                     { label: 'Contenu nettoyé', text: detailData.document?.content_clean },
                   ].map((content) => (
-                    <section key={content.label} className="p-3 rounded-lg border" style={{ background: '#0f1117', borderColor: '#1e2535' }}>
-                      <h4 className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#94a3b8' }}>{content.label}</h4>
-                      <p className="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto" style={{ color: '#cbd5e1' }}>
+                    <section key={content.label} className="p-3 rounded-lg border" style={{ background: '#0B0622', borderColor: '#443B5C' }}>
+                      <h4 className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#C8AAFF' }}>{content.label}</h4>
+                      <p className="text-xs whitespace-pre-wrap max-h-48 overflow-y-auto" style={{ color: '#F8F7FC' }}>
                         {content.text || 'Contenu non disponible.'}
                       </p>
                     </section>
@@ -442,14 +442,14 @@ export default function CorpusClassificationPanel({
 
                 {/* 7 dimensions séparées */}
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: '#94a3b8' }}>
+                  <p className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: '#C8AAFF' }}>
                     Évaluation sur 7 dimensions (sans fusion)
                   </p>
                   <div className="space-y-1.5">
                     {Object.entries(detailData.classification?.dimensions || {}).map(([key, val]: [string, any]) => (
-                      <div key={key} className="flex items-start justify-between gap-2 text-xs px-3 py-1.5 rounded-lg" style={{ background: '#0f1117' }}>
-                        <span className="font-semibold text-slate-200">{DIM_LABELS[key] ?? key}</span>
-                        <span className="text-right" style={{ color: val.status === 'RELEVANT' ? '#34d399' : val.status === 'PARTIAL' ? '#fbbf24' : '#94a3b8' }}>
+                      <div key={key} className="flex items-start justify-between gap-2 text-xs px-3 py-1.5 rounded-lg" style={{ background: '#0B0622' }}>
+                        <span className="font-semibold text-[var(--va-text)]">{DIM_LABELS[key] ?? key}</span>
+                        <span className="text-right" style={{ color: val.status === 'RELEVANT' ? '#34d399' : val.status === 'PARTIAL' ? '#fbbf24' : '#C8AAFF' }}>
                           {val.status}{val.score != null ? ` (${Math.round(val.score * 100)}%)` : ''} — {val.rationale}
                         </span>
                       </div>
@@ -459,16 +459,16 @@ export default function CorpusClassificationPanel({
 
                 {/* Pré-extraction structurée */}
                 {detailData.prepared_signals && (
-                  <div className="text-xs space-y-1.5 p-3 rounded-lg" style={{ background: '#0f1117', border: '1px solid #1e2535' }}>
-                    <p className="font-semibold text-slate-200">Signaux factuels pré-extraits</p>
-                    <p style={{ color: '#94a3b8' }}>
+                  <div className="text-xs space-y-1.5 p-3 rounded-lg" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+                    <p className="font-semibold text-[var(--va-text)]">Signaux factuels pré-extraits</p>
+                    <p style={{ color: '#C8AAFF' }}>
                       Chiffres : {(detailData.prepared_signals.figures || []).length} · Dates UTC : {(detailData.prepared_signals.dates || []).length} · Acronymes : {(detailData.prepared_signals.acronyms || []).slice(0, 8).join(', ') || '—'}
                     </p>
                   </div>
                 )}
 
-                <section className="space-y-3 border-t pt-3" style={{ borderColor: '#1e2535' }}>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider" style={{ color: '#94a3b8' }}>
+                <section className="space-y-3 border-t pt-3" style={{ borderColor: '#443B5C' }}>
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider" style={{ color: '#C8AAFF' }}>
                     Corriger les rattachements proposés
                   </h4>
                   {[
@@ -477,32 +477,32 @@ export default function CorpusClassificationPanel({
                     { label: 'Hypothèses', values: options.hypotheses || [], selected: draftHypothesisIds, change: setDraftHypothesisIds, text: (item: any) => `${item.code} · ${item.content}` },
                     { label: 'Questions', values: options.questions || [], selected: draftQuestionIds, change: setDraftQuestionIds, text: (item: any) => `${item.code} · ${item.question}` },
                   ].map((field) => (
-                    <label key={field.label} className="block text-[11px] text-slate-300">
+                    <label key={field.label} className="block text-[11px] text-[var(--va-text)]">
                       {field.label} (sélection multiple)
                       <select multiple value={field.selected}
                         onChange={(event) => field.change(multiSelectValues(event))}
                         className="block w-full mt-1 min-h-20 px-2 py-1 rounded-lg border"
-                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
                         {field.values.map((item: any) => <option key={item.id} value={item.id}>{field.text(item)}</option>)}
                       </select>
                     </label>
                   ))}
                   <div className="flex flex-wrap gap-3">
-                    <label className="text-[11px] text-slate-300">
+                    <label className="text-[11px] text-[var(--va-text)]">
                       Statut
                       <select value={draftStatus} onChange={(event) => setDraftStatus(event.target.value)}
                         className="block mt-1 px-2 py-1.5 rounded-lg border"
-                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
                         <option value="ASSIGNED">ASSIGNED</option>
                         <option value="TO_REVIEW">TO_REVIEW</option>
                         <option value="UNASSIGNED">UNASSIGNED</option>
                       </select>
                     </label>
-                    <label className="text-[11px] text-slate-300">
+                    <label className="text-[11px] text-[var(--va-text)]">
                       Nature stratégique
                       <select value={draftNature} onChange={(event) => setDraftNature(event.target.value)}
                         className="block mt-1 px-2 py-1.5 rounded-lg border"
-                        style={{ background: '#0f1117', borderColor: '#1e2535', color: '#f1f5f9' }}>
+                        style={{ background: '#0B0622', borderColor: '#443B5C', color: '#F8F7FC' }}>
                         {(['OPPORTUNITY', 'THREAT', 'RISK', 'ADVANTAGE', 'NEUTRAL'] as const).map((value) => (
                           <option key={value} value={value}>{NATURE_META[value].label}</option>
                         ))}
@@ -523,13 +523,13 @@ export default function CorpusClassificationPanel({
                       },
                     })}
                     className="text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-50"
-                    style={{ background: '#2563eb', color: 'white' }}>
+                    style={{ background: '#A577FF', color: 'white' }}>
                     {validateMut.isPending ? 'Enregistrement…' : 'Enregistrer et valider'}
                   </button>
                 </section>
 
                 {/* Actions validation rapide analyste */}
-                <div className="flex flex-wrap gap-2 pt-2 border-t" style={{ borderColor: '#1e2535' }}>
+                <div className="flex flex-wrap gap-2 pt-2 border-t" style={{ borderColor: '#443B5C' }}>
                   {(['OPPORTUNITY', 'THREAT', 'RISK', 'ADVANTAGE', 'NEUTRAL'] as const).map((n) => (
                     <button
                       key={n}
@@ -545,7 +545,7 @@ export default function CorpusClassificationPanel({
                       style={{
                         background: detailData.classification?.strategic_nature === n ? NATURE_META[n].bg : 'transparent',
                         color: NATURE_META[n].color,
-                        borderColor: '#2d3a52',
+                        borderColor: '#736C85',
                       }}
                     >
                       Valider {NATURE_META[n].label}
@@ -556,7 +556,7 @@ export default function CorpusClassificationPanel({
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 text-xs" style={{ color: '#94a3b8' }}>
+        <div className="flex items-center justify-between gap-3 text-xs" style={{ color: '#C8AAFF' }}>
           <span>
             {corpusData?.total ?? 0} document(s) · page {page} / {Math.max(corpusData?.total_pages ?? 1, 1)}
           </span>
@@ -564,13 +564,13 @@ export default function CorpusClassificationPanel({
             <button type="button" disabled={page <= 1}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               className="px-3 py-1.5 rounded-lg border disabled:opacity-40"
-              style={{ borderColor: '#2d3a52', color: '#e2e8f0' }}>
+              style={{ borderColor: '#736C85', color: '#F8F7FC' }}>
               Précédent
             </button>
             <button type="button" disabled={page >= (corpusData?.total_pages ?? 1)}
               onClick={() => setPage((current) => current + 1)}
               className="px-3 py-1.5 rounded-lg border disabled:opacity-40"
-              style={{ borderColor: '#2d3a52', color: '#e2e8f0' }}>
+              style={{ borderColor: '#736C85', color: '#F8F7FC' }}>
               Suivant
             </button>
           </div>

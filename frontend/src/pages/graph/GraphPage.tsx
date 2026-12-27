@@ -16,7 +16,7 @@ const hypStatusColors: Record<string, string> = {
   VALIDATED: '#10b981',
   INVALIDATED: '#ef4444',
   IN_PROGRESS: '#f59e0b',
-  OPEN: '#3b82f6',
+  OPEN: '#A577FF',
 };
 
 const wrapText: CSSProperties = {
@@ -76,9 +76,9 @@ export default function GraphPage() {
           style: {
             ...wrapText,
             width: 280,
-            background: '#1e293b',
+            background: '#150A35',
             color: 'white',
-            border: '2px solid #3b82f6',
+            border: '2px solid #A577FF',
             borderRadius: '8px',
             padding: '12px 16px',
             fontWeight: 600,
@@ -113,7 +113,7 @@ export default function GraphPage() {
             id: `e-proj-perim-${perim.id}`,
             source: `project-${project.id}`,
             target: `perim-${perim.id}`,
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
           });
         });
 
@@ -127,7 +127,7 @@ export default function GraphPage() {
             style: {
               ...wrapText,
               width: 320,
-              background: '#3b82f6',
+              background: '#A577FF',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
@@ -143,7 +143,7 @@ export default function GraphPage() {
             id: `e-proj-obj-${obj.id}`,
             source: `project-${project.id}`,
             target: `obj-${obj.id}`,
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
           });
 
           let axeY = objY + 80;
@@ -156,7 +156,7 @@ export default function GraphPage() {
               style: {
                 ...wrapText,
                 width: 260,
-                background: '#8b5cf6',
+                background: '#B58DFF',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
@@ -171,13 +171,13 @@ export default function GraphPage() {
               id: `e-obj-axe-${axe.id}`,
               source: `obj-${obj.id}`,
               target: `axe-${axe.id}`,
-              markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+              markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
             });
 
             let hypY = axeY + 60;
 
             (axe.hypotheses || []).forEach((hyp: any) => {
-              const color = hypStatusColors[hyp.statut] || '#6b7280';
+              const color = hypStatusColors[hyp.statut] || '#A19DAE';
               allNodes.push({
                 id: `hyp-${hyp.id}`,
                 position: { x: hypX, y: hypY },
@@ -201,7 +201,7 @@ export default function GraphPage() {
                 id: `e-axe-hyp-${hyp.id}`,
                 source: `axe-${axe.id}`,
                 target: `hyp-${hyp.id}`,
-                markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+                markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
               });
 
               hypY += 160;
@@ -240,7 +240,7 @@ export default function GraphPage() {
                 ? `Arborescence — ${activeProjectName}`
                 : 'Arborescence des projets'}
             </h1>
-            <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
+            <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
               Visualisation : Projet → Objectif → Axe → Hypothèse
             </p>
           </div>
@@ -250,8 +250,8 @@ export default function GraphPage() {
               disabled={!activeProjectId || scope === 'project'}
               className="text-xs font-semibold px-3 py-2 rounded-lg transition"
               style={scope === 'project'
-                ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
-                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
+                ? { background: 'rgba(165,119,255,0.18)', color: '#DAC6FF', border: '1px solid rgba(165,119,255,0.3)' }
+                : { background: '#150A35', color: '#C8AAFF', border: '1px solid #443B5C' }}
             >
               Projet consulté
             </button>
@@ -259,8 +259,8 @@ export default function GraphPage() {
               onClick={showAllProjects}
               className="text-xs font-semibold px-3 py-2 rounded-lg transition"
               style={scope === 'all'
-                ? { background: 'rgba(59,130,246,0.18)', color: '#93c5fd', border: '1px solid rgba(59,130,246,0.3)' }
-                : { background: '#161b27', color: '#9ca3af', border: '1px solid #1e2535' }}
+                ? { background: 'rgba(165,119,255,0.18)', color: '#DAC6FF', border: '1px solid rgba(165,119,255,0.3)' }
+                : { background: '#150A35', color: '#C8AAFF', border: '1px solid #443B5C' }}
             >
               Tous les projets
             </button>
@@ -270,22 +270,22 @@ export default function GraphPage() {
         {loading ? (
           <div
             className="h-[calc(100vh-250px)] rounded-xl flex items-center justify-center"
-            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+            style={{ background: '#150A35', border: '1px solid #443B5C' }}
           >
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500" />
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--va-accent)]" />
           </div>
         ) : noProjectFound ? (
           <div
             className="h-[calc(100vh-250px)] rounded-xl flex flex-col items-center justify-center gap-3"
-            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+            style={{ background: '#150A35', border: '1px solid #443B5C' }}
           >
-            <p className="text-sm" style={{ color: '#9ca3af' }}>
+            <p className="text-sm" style={{ color: '#C8AAFF' }}>
               Aucune arborescence disponible pour ce projet.
             </p>
             <button
               onClick={showAllProjects}
               className="text-xs font-semibold px-3 py-2 rounded-lg"
-              style={{ background: 'rgba(59,130,246,0.15)', color: '#60a5fa' }}
+              style={{ background: 'rgba(165,119,255,0.15)', color: '#C8AAFF' }}
             >
               Voir tous les projets
             </button>
@@ -293,7 +293,7 @@ export default function GraphPage() {
         ) : (
           <div
             className="h-[calc(100vh-250px)] rounded-xl"
-            style={{ background: '#161b27', border: '1px solid #1e2535' }}
+            style={{ background: '#150A35', border: '1px solid #443B5C' }}
           >
             <ReactFlow
               nodes={nodes}
@@ -307,7 +307,7 @@ export default function GraphPage() {
                   navigate(`/projects/${node.data.projectId}`);
               }}
             >
-              <Background color="#334155" gap={20} />
+              <Background color="#736C85" gap={20} />
               <Controls />
             </ReactFlow>
           </div>
@@ -316,36 +316,36 @@ export default function GraphPage() {
         {/* Legend */}
         <div className="flex items-center gap-6 text-sm flex-wrap mt-4">
           <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full" style={{ background: '#1e293b', border: '2px solid #3b82f6' }} />
-            <span style={{ color: '#9ca3af' }}>Projet</span>
+            <div className="h-3 w-3 rounded-full" style={{ background: '#150A35', border: '2px solid #A577FF' }} />
+            <span style={{ color: '#C8AAFF' }}>Projet</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-blue-500" />
-            <span style={{ color: '#9ca3af' }}>Objectif</span>
+            <div className="h-3 w-3 rounded-full bg-[var(--va-accent)]" />
+            <span style={{ color: '#C8AAFF' }}>Objectif</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-purple-500" />
-            <span style={{ color: '#9ca3af' }}>Axe</span>
+            <span style={{ color: '#C8AAFF' }}>Axe</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-emerald-500" />
-            <span style={{ color: '#9ca3af' }}>Hyp. validée</span>
+            <span style={{ color: '#C8AAFF' }}>Hyp. validée</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: '#9ca3af' }}>En cours</span>
+            <span style={{ color: '#C8AAFF' }}>En cours</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-red-500" />
-            <span style={{ color: '#9ca3af' }}>Invalidée</span>
+            <span style={{ color: '#C8AAFF' }}>Invalidée</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: '#9ca3af' }}>Périmètre géo.</span>
+            <span style={{ color: '#C8AAFF' }}>Périmètre géo.</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-pink-500" />
-            <span style={{ color: '#9ca3af' }}>Périmètre sectoriel</span>
+            <span style={{ color: '#C8AAFF' }}>Périmètre sectoriel</span>
           </div>
         </div>
       </div>

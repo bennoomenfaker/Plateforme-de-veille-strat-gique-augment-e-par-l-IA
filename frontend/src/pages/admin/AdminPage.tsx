@@ -94,7 +94,7 @@ export default function AdminPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-orgs'] }),
   });
 
-  const sideStyle = { background: '#161b27', border: '1px solid #1e2535' };
+  const sideStyle = { background: '#150A35', border: '1px solid #443B5C' };
 
   const tabItems: { key: Tab; label: string; icon: string }[] = [
     { key: 'dashboard', label: 'Vue globale', icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z' },
@@ -106,8 +106,8 @@ export default function AdminPage() {
 
   if (!isLoggedIn) {
     return (
-      <div className="min-h-screen flex" style={{ background: '#0f1117' }}>
-        <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12" style={{ background: 'linear-gradient(135deg,#1e1b4b,#312e81)' }}>
+      <div className="min-h-screen flex" style={{ background: '#0B0622' }}>
+        <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12" style={{ background: 'var(--gradient-soft)' }}>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.15)' }}>
               <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -118,7 +118,7 @@ export default function AdminPage() {
           </div>
           <div>
             <h2 className="text-3xl font-bold text-white mb-4">Panneau d'administration</h2>
-            <p className="text-indigo-200 text-sm">Accès réservé aux super administrateurs de la plateforme.</p>
+            <p className="text-[var(--va-text-secondary)] text-sm">Accès réservé aux super administrateurs de la plateforme.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             {['Gestion utilisateurs', 'Supervision pipeline', 'Logs activités', 'Quotas & facturation'].map(f => (
@@ -133,7 +133,7 @@ export default function AdminPage() {
           <div className="w-full max-w-sm">
             <div className="mb-8">
               <h1 className="text-2xl font-bold text-white mb-1">Connexion Admin</h1>
-              <p className="text-sm" style={{ color: '#6b7280' }}>Accès super administrateur uniquement</p>
+              <p className="text-sm" style={{ color: '#A19DAE' }}>Accès super administrateur uniquement</p>
             </div>
 
             {loginError && (
@@ -144,25 +144,25 @@ export default function AdminPage() {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: '#9ca3af' }}>Email</label>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: '#C8AAFF' }}>Email</label>
                 <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   className="w-full rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none"
-                  style={{ background: '#161b27', border: '1px solid #1e2535' }}
+                  style={{ background: '#150A35', border: '1px solid #443B5C' }}
                   placeholder="admin@veille.com"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1.5" style={{ color: '#9ca3af' }}>Mot de passe</label>
+                <label className="block text-sm font-medium mb-1.5" style={{ color: '#C8AAFF' }}>Mot de passe</label>
                 <input
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleLogin()}
                   className="w-full rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none"
-                  style={{ background: '#161b27', border: '1px solid #1e2535' }}
+                  style={{ background: '#150A35', border: '1px solid #443B5C' }}
                   placeholder="••••••••"
                 />
               </div>
@@ -170,7 +170,7 @@ export default function AdminPage() {
                 onClick={handleLogin}
                 disabled={loginLoading}
                 className="w-full py-2.5 rounded-xl text-sm font-bold text-white mt-2"
-                style={{ background: 'linear-gradient(135deg,#4f46e5,#7c3aed)', opacity: loginLoading ? 0.5 : 1 }}
+                style={{ background: 'var(--gradient-soft)', opacity: loginLoading ? 0.5 : 1 }}
               >
                 {loginLoading ? 'Connexion...' : 'Accéder au panneau'}
               </button>
@@ -179,7 +179,7 @@ export default function AdminPage() {
             <button
               onClick={() => navigate('/dashboard')}
               className="w-full mt-3 py-2 text-sm"
-              style={{ color: '#6b7280' }}
+              style={{ color: '#A19DAE' }}
             >
               Retour à l'application
             </button>
@@ -190,11 +190,11 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex h-screen" style={{ background: '#0f1117' }}>
-      <aside className="w-56 flex flex-col border-r" style={{ background: '#161b27', borderColor: '#1e2535' }}>
-        <div className="px-5 py-5 border-b" style={{ borderColor: '#1e2535' }}>
+    <div className="flex h-screen" style={{ background: '#0B0622' }}>
+      <aside className="w-56 flex flex-col border-r" style={{ background: '#150A35', borderColor: '#443B5C' }}>
+        <div className="px-5 py-5 border-b" style={{ borderColor: '#443B5C' }}>
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#4f46e5,#7c3aed)' }}>
+            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'var(--gradient-soft)' }}>
               <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
@@ -208,8 +208,8 @@ export default function AdminPage() {
             <button key={item.key} onClick={() => setTab(item.key)}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition text-left"
               style={tab === item.key
-                ? { background: 'rgba(79,70,229,0.2)', color: '#a5b4fc', borderLeft: '2px solid #6366f1' }
-                : { color: '#6b7280' }
+                ? { background: 'rgba(79,70,229,0.2)', color: '#C8AAFF', borderLeft: '2px solid #A577FF' }
+                : { color: '#A19DAE' }
               }>
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
@@ -219,10 +219,10 @@ export default function AdminPage() {
           ))}
         </nav>
 
-        <div className="px-3 py-4 border-t" style={{ borderColor: '#1e2535' }}>
+        <div className="px-3 py-4 border-t" style={{ borderColor: '#443B5C' }}>
           <button onClick={() => navigate('/dashboard')}
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium mb-1"
-            style={{ color: '#9ca3af' }}>
+            style={{ color: '#C8AAFF' }}>
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
             </svg>
@@ -242,15 +242,15 @@ export default function AdminPage() {
       <main className="flex-1 overflow-auto p-8">
         {tab === 'dashboard' && dashboard && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Administration</p>
             <h1 className="text-2xl font-bold text-white mb-8">Vue globale</h1>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
               {[
-                { label: 'Utilisateurs', value: dashboard.stats?.totalUsers, color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.2)' },
-                { label: 'Organisations', value: dashboard.stats?.totalOrgs, color: '#a78bfa', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)' },
+                { label: 'Utilisateurs', value: dashboard.stats?.totalUsers, color: '#C8AAFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)' },
+                { label: 'Organisations', value: dashboard.stats?.totalOrgs, color: '#B58DFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)' },
                 { label: 'Projets', value: dashboard.stats?.totalProjects, color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' },
                 { label: 'Items collectés', value: dashboard.stats?.totalRawItems ?? dashboard.stats?.totalRawData, color: '#fb923c', bg: 'rgba(251,146,60,0.1)', border: 'rgba(251,146,60,0.2)' },
-                { label: 'Items enrichis IA', value: dashboard.stats?.totalEnriched ?? 0, color: '#a78bfa', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)' },
+                { label: 'Items enrichis IA', value: dashboard.stats?.totalEnriched ?? 0, color: '#B58DFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)' },
               ].map(s => (
                 <div key={s.label} className="rounded-2xl p-5" style={{ background: s.bg, border: `1px solid ${s.border}` }}>
                   <p className="text-3xl font-bold mb-1" style={{ color: s.color }}>{s.value ?? 0}</p>
@@ -259,26 +259,26 @@ export default function AdminPage() {
               ))}
             </div>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
-              <div className="px-6 py-4" style={{ borderBottom: '1px solid #1e2535' }}>
+              <div className="px-6 py-4" style={{ borderBottom: '1px solid #443B5C' }}>
                 <h2 className="text-sm font-bold text-white">Utilisateurs récents</h2>
               </div>
               {dashboard.recentUsers?.map((u: any, i: number) => (
                 <div key={u.id} className="px-6 py-3.5 flex items-center justify-between"
-                  style={{ borderBottom: i < dashboard.recentUsers.length - 1 ? '1px solid #1e2535' : 'none' }}>
+                  style={{ borderBottom: i < dashboard.recentUsers.length - 1 ? '1px solid #443B5C' : 'none' }}>
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold"
-                      style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                      style={{ background: 'var(--gradient-soft)' }}>
                       {u.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <p className="text-sm font-medium text-white">{u.nom}</p>
-                      <p className="text-xs" style={{ color: '#6b7280' }}>{u.email}</p>
+                      <p className="text-xs" style={{ color: '#A19DAE' }}>{u.email}</p>
                     </div>
                   </div>
                   <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                     style={u.type_utilisateur === 'INDIVIDUEL'
-                      ? { background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }
-                      : { background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.2)' }
+                      ? { background: 'rgba(165,119,255,0.1)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.2)' }
+                      : { background: 'rgba(165,119,255,0.1)', color: '#B58DFF', border: '1px solid rgba(165,119,255,0.2)' }
                     }>
                     {u.type_utilisateur}
                   </span>
@@ -290,28 +290,28 @@ export default function AdminPage() {
 
         {tab === 'users' && users && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Administration</p>
             <h1 className="text-2xl font-bold text-white mb-8">Utilisateurs ({users.total})</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {users.data?.map((u: any, i: number) => (
                 <div key={u.id} className="px-6 py-4 flex items-center justify-between"
-                  style={{ borderBottom: i < users.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
+                  style={{ borderBottom: i < users.data.length - 1 ? '1px solid #443B5C' : 'none' }}>
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm font-bold"
-                      style={{ background: 'linear-gradient(135deg,#3b82f6,#6366f1)' }}>
+                      style={{ background: 'var(--gradient-soft)' }}>
                       {u.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{u.nom}</p>
-                      <p className="text-xs" style={{ color: '#6b7280' }}>{u.email}</p>
+                      <p className="text-xs" style={{ color: '#A19DAE' }}>{u.email}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs" style={{ color: '#4b5568' }}>{new Date(u.created_at).toLocaleDateString('fr-FR')}</span>
+                    <span className="text-xs" style={{ color: '#736C85' }}>{new Date(u.created_at).toLocaleDateString('fr-FR')}</span>
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                       style={u.type_utilisateur === 'INDIVIDUEL'
-                        ? { background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' }
-                        : { background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.2)' }
+                        ? { background: 'rgba(165,119,255,0.1)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.2)' }
+                        : { background: 'rgba(165,119,255,0.1)', color: '#B58DFF', border: '1px solid rgba(165,119,255,0.2)' }
                       }>
                       {u.type_utilisateur}
                     </span>
@@ -322,7 +322,7 @@ export default function AdminPage() {
                       }>
                       {u.statut}
                     </span>
-                    <button onClick={async () => { const n = prompt('Nouveau nom', u.nom); if (n) { await api.patch(`/admin/users/${u.id}`, { nom: n }); queryClient.invalidateQueries({ queryKey: ['admin-users'] }); } }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#60a5fa', border: '1px solid rgba(59,130,246,0.3)' }}>Modifier</button>
+                    <button onClick={async () => { const n = prompt('Nouveau nom', u.nom); if (n) { await api.patch(`/admin/users/${u.id}`, { nom: n }); queryClient.invalidateQueries({ queryKey: ['admin-users'] }); } }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.3)' }}>Modifier</button>
                     {u.statut === 'ACTIF' && <button onClick={() => suspendUserMutation.mutate(u.id)} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#fbbf24', border: '1px solid rgba(251,191,36,0.3)' }}>Suspendre</button>}
                     <button onClick={() => { if (confirm('Supprimer ?')) deleteUserMutation.mutate(u.id); }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>Supprimer</button>
                   </div>
@@ -334,20 +334,20 @@ export default function AdminPage() {
 
         {tab === 'organisations' && orgs && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Administration</p>
             <h1 className="text-2xl font-bold text-white mb-8">Organisations ({orgs.total})</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {orgs.data?.map((o: any, i: number) => (
                 <div key={o.id} className="px-6 py-4 flex items-center justify-between"
-                  style={{ borderBottom: i < orgs.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
+                  style={{ borderBottom: i < orgs.data.length - 1 ? '1px solid #443B5C' : 'none' }}>
                   <div>
                     <p className="text-sm font-semibold text-white">{o.nom}</p>
-                    <p className="text-xs mt-0.5" style={{ color: '#6b7280' }}>
+                    <p className="text-xs mt-0.5" style={{ color: '#A19DAE' }}>
                       Propriétaire : {o.owner?.nom} · {o.owner?.email}
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa' }}>
+                    <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: 'rgba(165,119,255,0.1)', color: '#C8AAFF' }}>
                       {o._count?.members ?? 0} membre(s)
                     </span>
                     <span className="text-xs px-2.5 py-1 rounded-full" style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399' }}>
@@ -362,7 +362,7 @@ export default function AdminPage() {
                         }
                       }}
                       className="text-xs px-2 py-1 rounded-lg"
-                      style={{ color: '#60a5fa', border: '1px solid rgba(59,130,246,0.3)' }}
+                      style={{ color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.3)' }}
                     >
                       Modifier
                     </button>
@@ -384,23 +384,23 @@ export default function AdminPage() {
 
         {tab === 'logs' && logs && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Administration</p>
             <h1 className="text-2xl font-bold text-white mb-8">Logs d'activités</h1>
             <div className="rounded-2xl overflow-hidden" style={sideStyle}>
               {logs.data?.map((l: any, i: number) => (
                 <div key={l.id} className="px-6 py-3.5 flex items-center justify-between"
-                  style={{ borderBottom: i < logs.data.length - 1 ? '1px solid #1e2535' : 'none' }}>
+                  style={{ borderBottom: i < logs.data.length - 1 ? '1px solid #443B5C' : 'none' }}>
                   <div className="flex items-center gap-3">
                     <span className="text-xs px-2.5 py-1 rounded-lg font-bold"
-                      style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)', fontFamily: 'monospace' }}>
+                      style={{ background: 'rgba(165,119,255,0.1)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.2)', fontFamily: 'monospace' }}>
                       {l.action}
                     </span>
                     <div>
                       <p className="text-sm text-white">{l.user?.nom}</p>
-                      <p className="text-xs" style={{ color: '#6b7280' }}>{l.user?.email}</p>
+                      <p className="text-xs" style={{ color: '#A19DAE' }}>{l.user?.email}</p>
                     </div>
                   </div>
-                  <p className="text-xs" style={{ color: '#4b5568' }}>
+                  <p className="text-xs" style={{ color: '#736C85' }}>
                     {new Date(l.created_at).toLocaleString('fr-FR')}
                   </p>
                 </div>
@@ -411,16 +411,16 @@ export default function AdminPage() {
 
         {tab === 'pipeline' && pipeline && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#6366f1' }}>Administration</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: '#A577FF' }}>Administration</p>
             <h1 className="text-2xl font-bold text-white mb-2">Pipeline de données</h1>
-            <p className="text-sm mb-8" style={{ color: '#6b7280' }}>
+            <p className="text-sm mb-8" style={{ color: '#A19DAE' }}>
               Collecte → Traitement → Enrichissement IA (pipeline moderne)
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               {[
-                { label: 'Items bruts (RawItem)', value: pipeline.pipeline?.totalRawItems ?? pipeline.pipeline?.totalRawData ?? 0, color: '#60a5fa', bg: 'rgba(59,130,246,0.1)', border: 'rgba(59,130,246,0.2)' },
+                { label: 'Items bruts (RawItem)', value: pipeline.pipeline?.totalRawItems ?? pipeline.pipeline?.totalRawData ?? 0, color: '#C8AAFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)' },
                 { label: 'Collectés (24h)', value: pipeline.pipeline?.collectedLast24h ?? 0, color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)' },
-                { label: 'Items nettoyés', value: pipeline.pipeline?.totalProcessed ?? 0, color: '#a78bfa', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.2)' },
+                { label: 'Items nettoyés', value: pipeline.pipeline?.totalProcessed ?? 0, color: '#B58DFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)' },
                 { label: 'Insights IA', value: pipeline.pipeline?.totalEnriched ?? pipeline.pipeline?.totalAnalysed ?? 0, color: '#f472b6', bg: 'rgba(244,114,182,0.1)', border: 'rgba(244,114,182,0.2)' },
                 { label: 'En attente traitement', value: pipeline.pipeline?.pendingProcessing ?? 0, color: '#fb923c', bg: 'rgba(251,146,60,0.1)', border: 'rgba(251,146,60,0.2)' },
                 { label: 'En attente enrichissement', value: pipeline.pipeline?.pendingEnrichment ?? pipeline.pipeline?.pendingAnalysis ?? 0, color: '#fbbf24', bg: 'rgba(251,191,36,0.1)', border: 'rgba(251,191,36,0.2)' },
@@ -436,12 +436,12 @@ export default function AdminPage() {
             <div className="grid grid-cols-2 gap-4">
               {[
                 { label: 'Taux de traitement', value: `${pipeline.pipeline?.completionRate ?? 0}%`, color: '#34d399' },
-                { label: "Taux d'enrichissement IA", value: `${pipeline.pipeline?.enrichmentRate ?? 0}%`, color: '#a78bfa' },
+                { label: "Taux d'enrichissement IA", value: `${pipeline.pipeline?.enrichmentRate ?? 0}%`, color: '#B58DFF' },
               ].map(s => (
                 <div key={s.label} className="rounded-2xl p-6 text-center"
-                  style={{ background: '#161b27', border: '1px solid #1e2535' }}>
+                  style={{ background: '#150A35', border: '1px solid #443B5C' }}>
                   <p className="text-3xl font-bold mb-1" style={{ color: s.color }}>{s.value}</p>
-                  <p className="text-xs" style={{ color: '#6b7280' }}>{s.label}</p>
+                  <p className="text-xs" style={{ color: '#A19DAE' }}>{s.label}</p>
                 </div>
               ))}
             </div>

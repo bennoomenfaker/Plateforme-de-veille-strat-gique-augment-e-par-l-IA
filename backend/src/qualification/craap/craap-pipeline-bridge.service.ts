@@ -128,8 +128,9 @@ export class CraapPipelineBridgeService {
   async evaluateAfterQualification(
     projectId: string,
     processedItemId: string,
+    actorUserId?: string,
   ): Promise<CraapBridgeEvaluationResult> {
-    const ownerUserId = await this.resolveOwnerUserId(projectId);
+    const ownerUserId = actorUserId?.trim() || (await this.resolveOwnerUserId(projectId));
     if (!ownerUserId) {
       this.logger.warn(
         `[CRAAP] propriétaire absent pour le projet ${projectId} : évaluation automatique ignorée (aucun acteur fictif).`,

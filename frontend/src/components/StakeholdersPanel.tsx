@@ -8,8 +8,8 @@ import { formatApiError, orgService, stakeholdersService } from '../services/api
 
 const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   DECIDEUR: { label: 'Décideur', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)' },
-  ANALYSTE: { label: 'Analyste', color: '#60a5fa', bg: 'rgba(59,130,246,0.12)' },
-  OBSERVATEUR: { label: 'Observateur', color: '#94a3b8', bg: 'rgba(148,163,184,0.12)' },
+  ANALYSTE: { label: 'Analyste', color: '#C8AAFF', bg: 'rgba(165,119,255,0.12)' },
+  OBSERVATEUR: { label: 'Observateur', color: '#C8AAFF', bg: 'rgba(148,163,184,0.12)' },
 };
 
 export default function StakeholdersPanel({
@@ -86,13 +86,13 @@ export default function StakeholdersPanel({
       >
         <div>
           <h3 className="text-sm font-semibold text-white">Parties prenantes</h3>
-          <p className="text-xs mt-0.5" style={{ color: '#64748b' }}>
+          <p className="text-xs mt-0.5" style={{ color: '#A19DAE' }}>
             Décideurs, analystes et observateurs associés au cadrage du projet
           </p>
         </div>
         <span
           className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-          style={{ background: 'var(--va-surface-elevated)', color: '#94a3b8' }}
+          style={{ background: 'var(--va-surface-elevated)', color: '#C8AAFF' }}
         >
           {(stakeholders as any[]).length}
         </span>
@@ -100,7 +100,7 @@ export default function StakeholdersPanel({
 
       <div className="p-5 space-y-4">
         {!organisationId ? (
-          <p className="text-xs" style={{ color: '#64748b' }}>
+          <p className="text-xs" style={{ color: '#A19DAE' }}>
             Les parties prenantes s’appliquent aux projets rattachés à une organisation.
           </p>
         ) : (
@@ -114,7 +114,7 @@ export default function StakeholdersPanel({
                   style={{
                     background: 'var(--va-canvas)',
                     borderColor: 'var(--va-border)',
-                    color: '#f1f5f9',
+                    color: '#F8F7FC',
                   }}
                 >
                   <option value="">
@@ -137,7 +137,7 @@ export default function StakeholdersPanel({
                   style={{
                     background: 'var(--va-canvas)',
                     borderColor: 'var(--va-border)',
-                    color: '#f1f5f9',
+                    color: '#F8F7FC',
                   }}
                 >
                   <option value="DECIDEUR">Décideur</option>
@@ -149,7 +149,7 @@ export default function StakeholdersPanel({
                   disabled={!selectedUserId || addMutation.isPending}
                   onClick={() => addMutation.mutate()}
                   className="text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer disabled:opacity-40"
-                  style={{ background: '#2563eb', color: 'white' }}
+                  style={{ background: '#A577FF', color: 'white' }}
                 >
                   {addMutation.isPending ? 'Ajout…' : 'Ajouter'}
                 </button>
@@ -168,9 +168,9 @@ export default function StakeholdersPanel({
             )}
 
             {isLoading ? (
-              <p className="text-xs" style={{ color: '#64748b' }}>Chargement…</p>
+              <p className="text-xs" style={{ color: '#A19DAE' }}>Chargement…</p>
             ) : (stakeholders as any[]).length === 0 ? (
-              <p className="text-xs" style={{ color: '#64748b' }}>
+              <p className="text-xs" style={{ color: '#A19DAE' }}>
                 Aucune partie prenante assignée pour le moment.
               </p>
             ) : (
@@ -183,7 +183,7 @@ export default function StakeholdersPanel({
                         <p className="text-sm font-medium text-white truncate">
                           {s.user?.nom ?? 'Utilisateur'}
                         </p>
-                        <p className="text-xs truncate" style={{ color: '#64748b' }}>
+                        <p className="text-xs truncate" style={{ color: '#A19DAE' }}>
                           {s.user?.email}
                         </p>
                       </div>

@@ -34,7 +34,7 @@ describe('CraapController (API REST)', () => {
       assertProjectReadAccess: jest.fn().mockResolvedValue(undefined),
     };
     signals = { computeSignals: jest.fn().mockResolvedValue({ qualificationId: null }) };
-    controller = new CraapController(craap, signals);
+    controller = new CraapController(craap, signals, { evaluateAfterQualification: jest.fn() } as any);
   });
 
   it('listEvaluations délègue au service avec l’acteur du JWT', async () => {

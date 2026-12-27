@@ -10,11 +10,12 @@
  *  - historique conservé via `supersedes_id` (aucun update/delete) ;
  *  - anti-course par verrou consultatif transactionnel pris avant la lecture.
  */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
 import { computeConfigHash, buildConfigSnapshot, buildEffectiveConfig } from './qualification-config';
 import { qualifyDocument } from './qualification.engine';
+import { CraapPipelineBridgeService } from './craap/craap-pipeline-bridge.service';
 import { computeDocumentFingerprint } from './document-fingerprint';
 import {
   DOCUMENT_SELECT,
@@ -125,7 +126,24 @@ function toQualificationDocument(row: ProcessedItemRow): QualificationDocument {
 
 @Injectable()
 export class QualificationService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(QualificationService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly craapBridge?: CraapPipelineBridgeService,
+  ) {}
+
+  /** A1 : relie la qualification manuelle/requalification au pont CRAAP (non bloquant). */
+  private async triggerCraapAfterQualification(projectId: string, processedItemId: string): Promise<void> {
+    if (!this.craapBridge) return;
+    try {
+      await this.craapBridge.evaluateAfterQualification(projectId, processedItemId);
+    } catch (error) {
+      this.logger.warn(
+        `[CRAAP] évaluation post-qualification ignorée pour ${processedItemId} : ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   /**
    * Qualifie un document pour un projet.
@@ -146,9 +164,13 @@ export class QualificationService {
     }
 
     const prepared = await this.prepare(projectId, item as unknown as ProcessedItemRow);
-    return this.prisma.$transaction((tx) =>
+    const outcome = await this.prisma.$transaction((tx) =>
       this.persistInTransaction(tx, prepared, trigger),
     );
+    if (outcome.created) {
+      await this.triggerCraapAfterQualification(projectId, processedItemId);
+    }
+    return outcome;
   }
 
   /**
@@ -527,8 +549,12 @@ export class QualificationService {
         const result = await this.prisma.$transaction((tx) =>
           this.persistInTransaction(tx, prepared, trigger),
         );
-        if (result.created) created += 1;
-        else unchanged += 1;
+        if (result.created) {
+          created += 1;
+          await this.triggerCraapAfterQualification(projectId, item.id);
+        } else {
+          unchanged += 1;
+        }
       } catch (error) {
         failed += 1;
         errors.push({

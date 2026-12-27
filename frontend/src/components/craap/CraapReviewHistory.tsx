@@ -39,19 +39,19 @@ export default function CraapReviewHistory({
   return (
     <section
       className="rounded-2xl p-4"
-      style={{ background: '#161b27', border: '1px solid #1e2535' }}
+      style={{ background: '#150A35', border: '1px solid #443B5C' }}
       data-testid="craap-review-history"
     >
       <h2 className="text-sm font-bold text-white mb-0.5">
         Historique des reviews
       </h2>
-      <p className="text-[11px] mb-4" style={{ color: '#6b7280' }}>
+      <p className="text-[11px] mb-4" style={{ color: '#A19DAE' }}>
         Ordre chronologique (date croissante, puis identifiant). Historique
         conservé sans suppression.
       </p>
 
       {sorted.length === 0 ? (
-        <p className="text-xs py-4" style={{ color: '#6b7280' }}>
+        <p className="text-xs py-4" style={{ color: '#A19DAE' }}>
           Aucune review enregistrée pour ce document.
         </p>
       ) : (
@@ -65,7 +65,7 @@ export default function CraapReviewHistory({
               <li
                 key={review.id}
                 className="rounded-xl p-3"
-                style={{ background: '#0f1117', border: '1px solid #1e2535' }}
+                style={{ background: '#0B0622', border: '1px solid #443B5C' }}
                 data-testid={`craap-review-${review.id}`}
               >
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -82,23 +82,23 @@ export default function CraapReviewHistory({
                   <span className="text-xs text-white">
                     {review.reviewerName || review.reviewerUserId}
                   </span>
-                  <span className="text-[11px] ml-auto" style={{ color: '#6b7280' }}>
+                  <span className="text-[11px] ml-auto" style={{ color: '#A19DAE' }}>
                     {formatCraapDate(review.createdAt)}
                   </span>
                 </div>
-                <p className="text-xs" style={{ color: '#d1d5db' }}>
+                <p className="text-xs" style={{ color: '#F8F7FC' }}>
                   {review.comment || 'Aucun commentaire.'}
                 </p>
-                <p className="text-[10px] mt-1.5" style={{ color: '#6b7280' }}>
+                <p className="text-[10px] mt-1.5" style={{ color: '#A19DAE' }}>
                   Évaluation d’origine : {review.craapEvaluationId}
                 </p>
                 {review.correctedEvaluationId && (
-                  <p className="text-[10px] mt-0.5" style={{ color: '#6b7280' }}>
+                  <p className="text-[10px] mt-0.5" style={{ color: '#A19DAE' }}>
                     Évaluation corrigée : {review.correctedEvaluationId}
                     {corrected ? ` (${corrected.origin})` : ''}
                   </p>
                 )}
-                <p className="text-[10px] mt-1" style={{ color: '#4b5568' }}>
+                <p className="text-[10px] mt-1" style={{ color: '#736C85' }}>
                   Clé d’idempotence : {review.idempotencyKey}
                 </p>
               </li>

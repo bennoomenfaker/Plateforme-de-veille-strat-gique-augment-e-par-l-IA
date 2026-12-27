@@ -16,7 +16,7 @@ export default function Toast({ message, type = 'error', onClose, duration = 500
   const colors = {
     error: 'bg-red-500/10 border-red-500/20 text-red-400',
     success: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
-    info: 'bg-blue-500/10 border-blue-500/20 text-blue-400',
+    info: 'bg-[var(--va-accent)]/10 border-[var(--va-accent)]/20 text-[var(--va-text-secondary)]',
   };
 
   return (
