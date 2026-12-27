@@ -10,6 +10,7 @@ import { SourcesModule } from './sources/sources.module';
 import { EtlModule } from './etl/etl.module';
 import { AnalyseModule } from './analyse/analyse.module';
 import { AlertesModule } from './alertes/alertes.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { AdminModule } from './admin/admin.module';
 import { FoldersModule } from './folders/folders.module';
 import { ObjectivesModule } from './objectives/objectives.module';
@@ -52,6 +53,7 @@ import { DecisionModule } from './decision/decision.module';
     EtlModule,
     AnalyseModule,
     AlertesModule,
+    NotificationsModule,
     AdminModule,
     FoldersModule,
     ObjectivesModule,

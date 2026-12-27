@@ -5,6 +5,7 @@ import { AlertesController } from './alertes.controller';
 import { AlertesService } from './alertes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthMailModule } from '../auth-mail/auth-mail.module';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { AuthMailModule } from '../auth-mail/auth-mail.module';
     AuthMailModule,
   ],
   controllers: [AlertesController],
-  providers: [AlertesService, PrismaService],
+  providers: [AlertesService, NotificationsService, PrismaService],
   exports: [AlertesService],
 })
 export class AlertesModule {}

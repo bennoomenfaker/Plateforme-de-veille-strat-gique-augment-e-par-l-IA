@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../auth-mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /**
  * P0.5 — seuils et indicateurs actuels des alertes, documentés explicitement.
@@ -34,6 +35,7 @@ export class AlertesService {
   constructor(
     private prisma: PrismaService,
     private mailService: MailService,
+    private notifications?: NotificationsService,
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
@@ -386,6 +388,22 @@ export class AlertesService {
         },
       });
       createdAlerts.push(created);
+      // Phase 4 Lot 3 : notification interne best-effort (préférences appliquées).
+      if (this.notifications) {
+        try {
+          await this.notifications.notifyUser({
+            userId: targetUserId,
+            alertId: created.id,
+            projectId,
+            title: c.message.slice(0, 160),
+            body: typeof c.explanation?.why === 'string' ? c.explanation.why : null,
+            type: c.alert_type,
+            severity: c.severity,
+          });
+        } catch (err) {
+          this.logger.error(`Notification alerte ${created.id} échouée: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
     }
 
     return { created: createdAlerts.length, alerts: createdAlerts };
