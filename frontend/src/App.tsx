@@ -35,6 +35,7 @@ import CreateProjectWizard from './pages/wizard/CreateProjectWizard';
 import ProfilePage from './pages/profile/ProfilePage';
 import AlertesPage from './pages/alertes/AlertesPage';
 import GraphPage from './pages/graph/GraphPage';
+import HomePage from './pages/home/HomePage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -122,7 +123,7 @@ export default function App() {
         <Route path="/analyse/:projectId" element={<PrivateRoute><AnalysePage /></PrivateRoute>} />
         <Route path="/alertes" element={<PrivateRoute><AlertesPage /></PrivateRoute>} />
 
-        <Route path="/" element={<Navigate to="/home" />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/home" />} />
       </Routes>
     </BrowserRouter>
