@@ -75,9 +75,11 @@ export class InsightGeneratorService {
     const weakSignals = await this.weakSignal.detectWeakSignals(projectId);
     for (const s of weakSignals.slice(0, 5)) {
       const growthText =
-        s.growthRate === null
+        s.growthRate === null && s.previousCount > 0
+          ? 'croissance non calculable'
+          : s.growthRate === null
           ? 'nouvelle apparition (aucune mention sur la période de référence)'
-          : `croissance de fréquence +${s.growthRate}%`;
+          : `part du corpus +${s.growthRate}%`;
       insights.push({
         type: 'WEAK_SIGNAL',
         title: `Signal faible : ${s.name}`,

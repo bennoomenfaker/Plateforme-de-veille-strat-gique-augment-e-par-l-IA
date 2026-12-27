@@ -25,6 +25,13 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
     enabled: !!projectId,
   });
 
+  const { data: matrix = [] } = useQuery({
+    queryKey: ['weak-signal-matrix', projectId],
+    queryFn: () => insightService.getWeakSignalMatrix(projectId).then((r) => r.data),
+    enabled: !!projectId,
+  });
+  const assessments = new Map<string, any>((matrix as any[]).map((m) => [m.signal_id, m]));
+
   const { data: trends = [] } = useQuery({
     queryKey: ['trend-history', projectId],
     queryFn: () => insightService.getTrendHistory(projectId, 90).then((r) => r.data),
@@ -48,6 +55,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
         text: `Détection terminée : ${signalsCount} signal(aux) faible(s) évalué(s), ${emergingCount} sujet(s) émergent(s).`,
       });
       queryClient.invalidateQueries({ queryKey: ['weak-signals', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['weak-signal-matrix', projectId] });
       queryClient.invalidateQueries({ queryKey: ['trend-history', projectId] });
     },
     onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la détection.') }),
@@ -123,11 +131,23 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
                     {s.entity_type}
                   </span>
                   <span className="text-sm font-semibold text-white">{s.entity_name}</span>
+                  {s.stale_since && (
+                    <span className="text-[10px] ml-2" style={{ color: '#fbbf24' }}>
+                      Non redétecté depuis le {formatDate(s.stale_since)}
+                    </span>
+                  )}
                 </div>
                 <span className="text-base font-bold shrink-0" style={{ color: '#C8AAFF' }}>
                   {Number(s.score ?? 0).toFixed(2)}
                 </span>
               </div>
+              {assessments.has(s.id) && (
+                <p className="text-xs mb-2" style={{ color: '#fbbf24' }}
+                  title={assessments.get(s.id).confidence.reasons.join(' ; ')}>
+                  Confiance : {assessments.get(s.id).confidence.level.replaceAll('_', ' ')} · Orientation :{' '}
+                  {assessments.get(s.id).orientation.replaceAll('_', ' ').toLowerCase()}
+                </p>
+              )}
               {s.explanation && (
                 <p className="text-xs mb-3 leading-relaxed" style={{ color: '#C8AAFF' }}>{s.explanation}</p>
               )}
@@ -135,7 +155,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
                 {[
                   { label: 'Nouveauté', value: s.novelty_score ?? 0, color: '#C8AAFF' },
                   { label: 'Croissance', value: s.growth_score ?? 0, color: '#34d399' },
-                  { label: 'Multi-sources', value: s.cross_source_score ?? 0, color: '#fbbf24' },
+                  { label: 'Sources indép.', value: s.cross_source_score ?? 0, color: '#fbbf24' },
                   { label: 'Fréquence', value: s.frequency_score ?? 0, color: '#C8AAFF' },
                 ].map((metric) => (
                   <div key={metric.label}>

@@ -835,6 +835,8 @@ export const insightService = {
     api.get(`/insight-engine/trends/${projectId}`, { params: { days } }),
   detectWeakSignals: (projectId: string) => api.post(`/insight-engine/weak-signals/detect/${projectId}`),
   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
+  getWeakSignalMatrix: (projectId: string) =>
+    api.get(`/insight-engine/weak-signals/${projectId}/matrix`),
   detectAnomalies: (projectId: string) => api.post(`/insight-engine/anomalies/detect/${projectId}`),
   // Persistance stratégique (Insight → Evidence → HypothesisEvaluation)
   generateStrategic: (projectId: string) =>

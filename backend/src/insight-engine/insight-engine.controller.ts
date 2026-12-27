@@ -14,6 +14,7 @@ import { InsightGeneratorService } from './insight-generator.service';
 import { StrategicInsightService } from './strategic-insight.service';
 import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
+import { SignalProvenanceService } from './signal-provenance.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
 import { CrossDocumentService } from './cross-document.service';
 import { WatchQuestionService } from './watch-question.service';
@@ -33,6 +34,7 @@ export class InsightEngineController {
     private readonly watchQuestion: WatchQuestionService,
     private readonly orgAccess: OrgAccessService,
     private readonly alertes: AlertesService,
+    private readonly provenance: SignalProvenanceService,
   ) {}
 
   @Post('generate/:projectId')
@@ -253,12 +255,37 @@ export class InsightEngineController {
     @Request() req: any,
   ) {
     await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    // Photographie de la confiance au moment de la décision (best effort).
+    const snapshot = await this.provenance
+      .getProvenance(projectId, signalId, req.user.userId)
+      .then((p) => ({ confidence: p.confidence.level }))
+      .catch(() => null);
     return this.weakSignal.updateReviewStatus(
       projectId,
       signalId,
       body?.status ?? '',
       body?.note,
+      req.user.userId,
+      snapshot,
     );
+  }
+
+  /** Remonte d'un signal à ses documents, preuves, sources et CRAAP. */
+  @Get('weak-signals/:projectId/:signalId/provenance')
+  async getWeakSignalProvenance(
+    @Param('projectId') projectId: string,
+    @Param('signalId') signalId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.provenance.getProvenance(projectId, signalId, req.user.userId);
+  }
+
+  /** Matrice force d'émergence × confiance informationnelle. */
+  @Get('weak-signals/:projectId/matrix')
+  async getWeakSignalMatrix(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.provenance.getMatrix(projectId, req.user.userId);
   }
 
   @Get('weak-signals/:projectId')

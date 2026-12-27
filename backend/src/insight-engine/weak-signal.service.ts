@@ -5,6 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  groupIndependentDocuments,
+  INDEPENDENCE_VERSION,
+} from '../common/independence';
+import { robustZScore, RobustZ, shareGrowth } from '../common/temporal-stats';
+
+export const SIGNAL_METHOD_VERSION = `${INDEPENDENCE_VERSION}+corpus-share-v1`;
 
 export interface WeakSignalCandidate {
   name: string;
@@ -91,6 +98,18 @@ export interface WeakSignalCandidate {
     persistenceRatio: number;
     rationale: string;
   };
+  /** Part de corpus (lot 2) : seule base du sous-score de croissance. */
+  corpusShare: {
+    current: number | null;
+    previous: number | null;
+    growth: number | null;
+    /** Informatif, hors score : dernière semaine comparée aux précédentes. */
+    robustZ: RobustZ;
+  };
+  /** Documents ayant contribué à la détection, avec leur fenêtre. */
+  documents: { processedItemId: string; window: 'CURRENT' | 'REFERENCE' | 'HISTORY' }[];
+  /** Ancien calcul conservé pour comparaison avec la version courante. */
+  legacy: { crossSource: number; score: number };
   /** Identifiants d'hypothèses réellement liés via EnrichedItem.hypothesis_id.
    * Vide quand aucun lien n'existe : rien n'est jamais inventé. */
   hypothesisIds: string[];
@@ -214,6 +233,7 @@ export class WeakSignalService {
             article_url: true,
             title: true,
             content_excerpt: true,
+            content_clean: true,
           },
         })
       : [];
@@ -233,6 +253,8 @@ export class WeakSignalService {
             articleUrl,
             title,
             contentExcerpt,
+            content: p.content_clean || contentExcerpt,
+            sourceName: p.source_name ?? null,
             domain: documentDomain(articleUrl, sourceUrl),
             canonicalUrl: canonicalDocumentUrl(articleUrl, sourceUrl),
             fingerprint: contentFingerprint(title, contentExcerpt),
@@ -269,6 +291,7 @@ export class WeakSignalService {
       sources: Set<string>;
       // P0.2 — identifiants réels des ProcessedItem, jamais des timestamps.
       allItemIds: Set<string>;
+      windows: Map<string, 'CURRENT' | 'REFERENCE' | 'HISTORY'>;
       publishedAtCount: number;
       fallbackCount: number;
       lateCollectedCount: number;
@@ -303,6 +326,7 @@ export class WeakSignalService {
           firstSeen: refDate,
           sources: new Set(),
           allItemIds: new Set(),
+          windows: new Map(),
           publishedAtCount: 0,
           fallbackCount: 0,
           lateCollectedCount: 0,
@@ -337,6 +361,14 @@ export class WeakSignalService {
       const src = itemSource.get(processedId);
       if (src) d.sources.add(src);
       d.allItemIds.add(processedId);
+      d.windows.set(
+        processedId,
+        ts >= currentStart.getTime() && ts <= now.getTime()
+          ? 'CURRENT'
+          : ts >= previousStart.getTime() && ts <= previousEnd.getTime()
+            ? 'REFERENCE'
+            : 'HISTORY',
+      );
       if (hypothesisId) d.hypothesisIds.add(hypothesisId);
       // Persistance (Lot 4) : jours/semaines actifs distincts par fenêtre,
       // sur la date de référence résolue (publication ou repli tracé).
@@ -405,6 +437,17 @@ export class WeakSignalService {
 
     const nowMs = now.getTime();
 
+    const weekMs = 7 * dayMs;
+    const weeklyCorpus = Array.from(
+      { length: Math.floor(lookbackDays / 7) },
+      () => new Set<string>(),
+    );
+    for (const item of enrichedItems) {
+      const { date } = resolveReferenceDate(item.processed_item_id, new Date(item.enriched_at));
+      const week = Math.floor((nowMs - date.getTime()) / weekMs);
+      weeklyCorpus[Math.max(0, week)]?.add(item.processed_item_id);
+    }
+
     const candidates: WeakSignalCandidate[] = [];
 
     for (const [, data] of entityData.entries()) {
@@ -424,8 +467,6 @@ export class WeakSignalService {
         : ((currentFrequencyPerDay - previousFrequencyPerDay) /
             previousFrequencyPerDay) *
           100;
-      const growthRate =
-        growthRatePercent === null ? null : growthRatePercent / 100;
       const sourceCount = data.sources.size;
       // Lot 3 — clusters de contenu distincts sur la fenêtre récente.
       const fingerprintClusters = [...data.fingerprints.values()].filter(
@@ -437,36 +478,60 @@ export class WeakSignalService {
       const duplicatedDocuments = fingerprintClusters
         .filter((s) => s.size > 1)
         .reduce((acc, s) => acc + (s.size - 1), 0);
-      const clusteredDocuments = fingerprintClusters.reduce(
-        (acc, s) => acc + s.size,
-        0,
+      // Lot 2 — croissance de la part de corpus, en documents distincts.
+      const idsIn = (window: string) =>
+        [...data.windows].filter(([, w]) => w === window).map(([id]) => id);
+      const currentDocs = idsIn('CURRENT').length;
+      const previousDocs = idsIn('REFERENCE').length;
+      const growthRate = shareGrowth(
+        currentDocs,
+        corpusCurrentIds.size,
+        previousDocs,
+        corpusPreviousIds.size,
       );
-      // Documents confirmés indépendants : exactement un par cluster de
-      // contenu distinct (empreinte titre+extrait). Les reprises du même
-      // contenu n'ajoutent aucune corroboration. Les documents sans
-      // empreinte mais avec domaine/URL canonique comptent chacun pour un,
-      // sauf s'ils partagent la même URL canonique (même publication).
-      const unclusteredWithProvenance = Math.max(
-        0,
-        currentCount - clusteredDocuments - data.unknownProvenanceCount,
+      // Semaines complètes glissantes (0 = la plus récente) ; les semaines
+      // sans collecte sont ignorées, pas comptées comme des zéros.
+      const weeklyShares = weeklyCorpus.map((corpus, week) =>
+        corpus.size
+          ? [...corpus].filter((id) => data.windows.has(id)).length / corpus.size
+          : null,
       );
-      const independentDocuments =
-        fingerprintClusters.length + unclusteredWithProvenance;
-      const unknownProvenanceDocuments = data.unknownProvenanceCount;
+      const robustZ: RobustZ =
+        weeklyShares[0] === null || weeklyShares[0] === undefined
+          ? { value: null, reason: 'INSUFFICIENT_HISTORY' }
+          : robustZScore(
+              weeklyShares[0],
+              weeklyShares.slice(1).filter((v): v is number => v !== null),
+            );
+      // Règle unique d'indépendance (common/independence) sur les documents
+      // de la fenêtre récente.
+      const currentIds = [...data.windows]
+        .filter(([, window]) => window === 'CURRENT')
+        .map(([id]) => id);
+      const independence = groupIndependentDocuments(
+        currentIds.map((id) => ({ id, ...itemDates.get(id) })),
+      );
+      const independentDocuments = independence.groupCount;
+      const unknownProvenanceDocuments = independence.unknownIds.length;
       const distinctDomains = data.domains.size;
-      // CONFIRMED exige au moins DEUX contenus distincts corroborés sur au
-      // moins deux domaines : trois reprises du même communiqué sur deux
-      // sites ne sont jamais une corroboration confirmée.
       const independenceLevel: 'CONFIRMED' | 'PROBABLE' | 'UNKNOWN' =
-        fingerprintClusters.length >= 2 && distinctDomains >= 2
+        independentDocuments >= 2 && distinctDomains >= 2
           ? 'CONFIRMED'
-          : fingerprintClusters.length >= 1 || distinctDomains >= 1
+          : independentDocuments >= 1
             ? 'PROBABLE'
             : 'UNKNOWN';
-      // Base du score de recoupement : les corroborations indépendantes
-      // confirmées, jamais le nombre de noms de sources (diversité !=
-      // indépendance). Échelle historique conservée (5 = score plein).
       const crossSourceScore = Math.min(1, independentDocuments / 5);
+      // Ancien calcul (contenus distincts, même éditeur compris).
+      const clusteredDocuments = fingerprintClusters.reduce(
+        (acc, c) => acc + c.size,
+        0,
+      );
+      const legacyCrossSource = Math.min(
+        1,
+        (fingerprintClusters.length +
+          Math.max(0, currentCount - clusteredDocuments - data.unknownProvenanceCount)) /
+          5,
+      );
       const firstSeenMs = data.firstSeen.getTime();
       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
       const mentionCount = data.allItemIds.size;
@@ -542,6 +607,11 @@ export class WeakSignalService {
         growthRate === null
           ? 0
           : Math.min(1, Math.max(0, growthRate / 5));
+      // Ancienne croissance (mentions par jour), pour la comparaison.
+      const legacyGrowthScore =
+        growthRatePercent === null
+          ? 0
+          : Math.min(1, Math.max(0, growthRatePercent / 100 / 5));
       // Échelle historique « 10 mentions » rapportée à la fenêtre configurée :
       // identique à l'ancien calcul pour la fenêtre par défaut de 14 jours.
       const frequencyScore = Math.min(
@@ -550,9 +620,27 @@ export class WeakSignalService {
       );
 
       const score = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
+      const legacyScore =
+        score +
+        (legacyCrossSource - crossSourceScore) * 0.25 +
+        (legacyGrowthScore - growthScore) * 0.3;
 
       if (score >= WEAK_SIGNAL_DEFAULTS.scoreThreshold) {
         const dataLimitations: string[] = [];
+        if (growthRate === null && previousCount > 0) {
+          dataLimitations.push(
+            `Croissance non calculable : corpus insuffisant (${corpusCurrentIds.size} document(s) récents, ${corpusPreviousIds.size} en référence).`,
+          );
+        }
+        if (robustZ.reason === 'MAD_ZERO') {
+          dataLimitations.push('Z robuste indéfini : dispersion historique nulle (MAD = 0).');
+        }
+        if (robustZ.reason === 'INSUFFICIENT_HISTORY') {
+          dataLimitations.push('Z robuste indisponible : moins de 6 semaines de référence.');
+        }
+        if (corpusPreviousIds.size === 0) {
+          dataLimitations.push('Historique trop court : la nouveauté est peu fiable.');
+        }
         if (referenceZero) {
           dataLimitations.push(
             'Aucune mention sur la période de référence : variation relative non calculable, nouvelle apparition potentielle à confirmer par des preuves supplémentaires.',
@@ -603,10 +691,13 @@ export class WeakSignalService {
           entityType,
           currentCount,
           previousCount,
-          growthRate:
-            growthRatePercent === null
-              ? null
-              : Math.round(growthRatePercent),
+          growthRate: growthRate === null ? null : Math.round(growthRate * 100),
+          corpusShare: {
+            current: corpusCurrentIds.size ? currentDocs / corpusCurrentIds.size : null,
+            previous: corpusPreviousIds.size ? previousDocs / corpusPreviousIds.size : null,
+            growth: growthRate,
+            robustZ,
+          },
           sourceCount,
           sourceNames: [...data.sources],
           firstSeenDays,
@@ -681,12 +772,20 @@ export class WeakSignalService {
             rationale: lifecycleRationale,
           },
           hypothesisIds: [...data.hypothesisIds],
+          documents: [...data.windows].map(([processedItemId, window]) => ({
+            processedItemId,
+            window,
+          })),
+          legacy: {
+            crossSource: Math.round(legacyCrossSource * 100) / 100,
+            score: Math.round(legacyScore * 100) / 100,
+          },
         });
       }
     }
 
     const sorted = candidates.sort((a, b) => b.score - a.score);
-    await this.persistWeakSignals(projectId, sorted.slice(0, 20));
+    await this.persistWeakSignals(projectId, sorted);
     return sorted;
   }
 
@@ -697,8 +796,6 @@ export class WeakSignalService {
    * Relancer la détection ne crée aucun doublon.
    */
   private async persistWeakSignals(projectId: string, signals: WeakSignalCandidate[]) {
-    if (!signals.length) return;
-
     const existing = await this.prisma.weakSignal.findMany({
       where: { project_id: projectId },
       orderBy: { created_at: 'desc' },
@@ -709,7 +806,21 @@ export class WeakSignalService {
       if (!existingByKey.has(key)) existingByKey.set(key, row);
     }
 
-    for (const s of signals) {
+    // Signaux plus détectés : conservés avec leur dernier score, mais datés
+    // comme périmés (ils ne déclenchent plus d'alerte).
+    const detected = new Set(signals.map((s) => `${s.entityType}:${s.name}`));
+    const staleIds = existing
+      .filter((row) => !row.stale_since && !detected.has(`${row.entity_type}:${row.entity_name}`))
+      .map((row) => row.id);
+    if (staleIds.length) {
+      await this.prisma.weakSignal.updateMany({
+        where: { project_id: projectId, id: { in: staleIds } },
+        data: { stale_since: new Date() },
+      });
+    }
+
+    // Création limitée aux 20 premiers ; tout signal existant est actualisé.
+    for (const [rank, s] of signals.entries()) {
       const key = `${s.entityType}:${s.name}`;
       const current = existingByKey.get(key);
       const computedFirstSeen = new Date(
@@ -726,9 +837,16 @@ export class WeakSignalService {
         source_count: s.sourceCount,
         mention_count: s.mentionCount,
         last_seen_at: new Date(),
+        independent_source_count: s.sourceIndependence.independentDocuments,
+        legacy_score: s.legacy.score,
+        method_version: SIGNAL_METHOD_VERSION,
+        stale_since: null,
       };
 
+      if (!current && rank >= 20) continue;
+      let signalId: string;
       if (current) {
+        signalId = current.id;
         await this.prisma.weakSignal.update({
           where: { id: current.id },
           data: {
@@ -753,7 +871,36 @@ export class WeakSignalService {
           },
         });
         existingByKey.set(key, created);
+        signalId = created.id;
       }
+      await this.linkDocuments(projectId, signalId, s.documents, data.last_seen_at);
+    }
+  }
+
+  /** Liens additifs : un document déjà lié n'est jamais supprimé. */
+  private async linkDocuments(
+    projectId: string,
+    signalId: string,
+    documents: WeakSignalCandidate['documents'],
+    detectedAt: Date,
+  ) {
+    for (const doc of documents) {
+      await this.prisma.weakSignalDocument.upsert({
+        where: {
+          weak_signal_id_processed_item_id: {
+            weak_signal_id: signalId,
+            processed_item_id: doc.processedItemId,
+          },
+        },
+        update: { window: doc.window, last_detected_at: detectedAt },
+        create: {
+          project_id: projectId,
+          weak_signal_id: signalId,
+          processed_item_id: doc.processedItemId,
+          window: doc.window,
+          last_detected_at: detectedAt,
+        },
+      });
     }
   }
 
@@ -763,10 +910,12 @@ export class WeakSignalService {
     else parts.push(`Sujet "${s.name}"`);
 
     if (s.subScores.novelty > 0.5) parts.push('récemment apparu(e)');
-    if (s.growthRate === null) {
+    if (s.growthRate === null && s.previousCount === 0) {
       parts.push('nouvelle apparition (aucune mention sur la période de référence, croissance non calculable)');
+    } else if (s.growthRate === null) {
+      parts.push('croissance non calculable (corpus insuffisant)');
     } else if (s.subScores.growth > 0.5) {
-      parts.push(`en forte croissance (+${s.growthRate}% en fréquence quotidienne)`);
+      parts.push(`en forte croissance (+${s.growthRate}% de part du corpus)`);
     }
     if (s.subScores.crossSource > 0.5) parts.push(`présent sur ${s.sourceCount} sources`);
     parts.push(`(score heuristique de détection: ${s.score} — pas une probabilité)`);
@@ -781,7 +930,7 @@ export class WeakSignalService {
         `(${t.referenceDays} j, ${s.previousCount} mentions, ${t.previousFrequencyPerDay}/j)`,
     );
     if (t.growthRatePercent !== null) {
-      parts.push(`variation de fréquence ${t.growthRatePercent}%`);
+      parts.push(`variation brute de fréquence ${t.growthRatePercent}% (non corrigée du volume, hors score)`);
     }
     parts.push(
       `${s.mentionCount} document(s), ${s.sourceCount} source(s) nommée(s), ` +
@@ -798,6 +947,12 @@ export class WeakSignalService {
         `(${s.dateProvenance.publishedAtCount} publication, ` +
         `${s.dateProvenance.fallbackCount} repli enrichissement)`,
     );
+    if (s.corpusShare.growth !== null) {
+      parts.push(`variation de la part du corpus ${Math.round(s.corpusShare.growth * 100)}%`);
+    }
+    if (s.corpusShare.robustZ.value !== null) {
+      parts.push(`Z robuste hebdomadaire ${s.corpusShare.robustZ.value.toFixed(2)} (indicatif)`);
+    }
     if (s.hypothesisIds.length) {
       parts.push(`hypothèse(s) liée(s): ${s.hypothesisIds.join(', ')}`);
     }
@@ -826,6 +981,8 @@ export class WeakSignalService {
     signalId: string,
     status: string,
     note?: string | null,
+    userId?: string | null,
+    snapshot?: { confidence: string } | null,
   ) {
     if (!WEAK_SIGNAL_REVIEW_STATUSES.includes(status as WeakSignalReviewStatus)) {
       throw new BadRequestException(
@@ -843,7 +1000,7 @@ export class WeakSignalService {
     }
     const existing = await this.prisma.weakSignal.findFirst({
       where: { id: signalId, project_id: projectId },
-      select: { id: true, review_status: true },
+      select: { id: true, review_status: true, score: true },
     });
     if (!existing) {
       throw new NotFoundException('Signal faible introuvable pour ce projet');
@@ -853,6 +1010,17 @@ export class WeakSignalService {
       data: {
         review_status: status,
         review_note: cleanNote,
+        // Écriture imbriquée : décision et historique sont atomiques.
+        review_history: {
+          create: {
+            previous_status: existing.review_status,
+            new_status: status,
+            note: cleanNote,
+            user_id: userId ?? null,
+            emergence_score: existing.score ?? null,
+            confidence_level: snapshot?.confidence ?? null,
+          },
+        },
       },
       select: {
         id: true,

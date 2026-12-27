@@ -13,6 +13,9 @@ import { WatchQuestionService } from './watch-question.service';
 import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { AlertesModule } from '../alertes/alertes.module';
+import { SourceRegistryModule } from '../source-registry/source-registry.module';
+import { SignalProvenanceService } from './signal-provenance.service';
+import { QualificationModule } from '../qualification/qualification.module';
 
 @Module({
   imports: [
@@ -22,6 +25,8 @@ import { AlertesModule } from '../alertes/alertes.module';
     }),
     AiEnrichmentModule,
     AlertesModule,
+    SourceRegistryModule,
+    QualificationModule,
   ],
   controllers: [InsightEngineController],
   providers: [
@@ -34,6 +39,7 @@ import { AlertesModule } from '../alertes/alertes.module';
     StrategicInsightService,
     CrossDocumentService,
     WatchQuestionService,
+    SignalProvenanceService,
   ],
   exports: [
     InsightGeneratorService,
