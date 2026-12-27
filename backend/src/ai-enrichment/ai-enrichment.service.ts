@@ -5,11 +5,15 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
+import { describeConnectorError } from '../common/sanitize-error';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { LlmProviderService } from './llm-provider.service';
 import { SourceRegistryService } from '../source-registry/source-registry.service';
+import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
+import { EvidenceTaggingBridgeService } from '../qualification/tagging/evidence-tagging-bridge.service';
 import { evaluateQcv } from './qcv-status';
 import {
   EnrichmentValidationError,
@@ -61,6 +65,8 @@ export class AiEnrichmentService implements OnModuleInit {
     private llm: LlmProviderService,
     private sources: SourceRegistryService,
     private projectContext: ProjectContextService,
+    @Optional() private readonly craapBridge?: CraapPipelineBridgeService,
+    @Optional() private readonly evidenceTaggingBridge?: EvidenceTaggingBridgeService,
   ) {}
 
   async onModuleInit() {
@@ -994,9 +1000,26 @@ export class AiEnrichmentService implements OnModuleInit {
     // recalcul à la volée. Les documents déjà traités restent exploitables.
     const paragraphIndex = getDocumentParagraphs(content, item.metadata).index;
 
+    // A2 — lecture facultative du verdict CRAAP EFFECTIF (non bloquante).
+    // Incertitude représentée explicitement ; aucun gate, aucun score fusionné.
+    let craapHint = null;
+    if (this.craapBridge) {
+      try {
+        craapHint = await this.craapBridge.getEffectiveContextHint(
+          params.projectId,
+          item.id,
+        );
+      } catch (error) {
+        this.logger.warn(
+          `[CRAAP] contexte non disponible pour ${item.id} : ${describeConnectorError(error, { projectId: params.projectId })}`,
+        );
+      }
+    }
+
     const contextText = this.projectContext.serialize(context, {
       hypothesisId: params.hypothesisId,
       questionId: planId,
+      craapHint,
     });
 
     // ── Étage 1 : faits et citations exactes ────────────────────────────────
@@ -1203,6 +1226,32 @@ export class AiEnrichmentService implements OnModuleInit {
 
     if (hypothesisId) {
       await this.saveEvidence(saved, item, parsed, nextVersion);
+
+      // B2 — étiquetage P9 automatique APRÈS persistance des Evidence.
+      // Non bloquant : aucune erreur de tagging ne peut altérer QCV, Insight
+      // ni l'EnrichedItem déjà enregistré. Aucune auto-validation.
+      if (this.evidenceTaggingBridge) {
+        try {
+          const persisted = await this.prisma.evidence.findMany({
+            where: {
+              project_id: projectId,
+              enriched_item_id: saved.id,
+              analysis_version: nextVersion,
+            },
+            select: { id: true },
+          });
+          if (persisted.length > 0) {
+            await this.evidenceTaggingBridge.tagPersistedEvidence(
+              projectId,
+              persisted.map((row) => row.id),
+            );
+          }
+        } catch (error) {
+          this.logger.warn(
+            `[P9] étiquetage automatique échoué pour ${saved.id} : ${describeConnectorError(error, { projectId })}`,
+          );
+        }
+      }
     }
 
     // E7 — véritable réaffectation : l'élément appartenait à une autre

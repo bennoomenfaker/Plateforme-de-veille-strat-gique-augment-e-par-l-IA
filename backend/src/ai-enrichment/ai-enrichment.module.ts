@@ -6,6 +6,7 @@ import { AiEnrichmentService } from './ai-enrichment.service';
 import { LlmProviderService } from './llm-provider.service';
 import { ProjectContextService } from './project-context.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { QualificationModule } from '../qualification/qualification.module';
 import { SourceRegistryModule } from '../source-registry/source-registry.module';
 
 @Module({
@@ -15,6 +16,7 @@ import { SourceRegistryModule } from '../source-registry/source-registry.module'
       signOptions: { expiresIn: '1d' },
     }),
     SourceRegistryModule,
+    QualificationModule,
   ],
   controllers: [AiEnrichmentController],
   providers: [

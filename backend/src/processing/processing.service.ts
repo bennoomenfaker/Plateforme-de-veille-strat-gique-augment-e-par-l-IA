@@ -3,8 +3,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { describeConnectorError } from '../common/sanitize-error';
 import { PrismaService } from '../prisma/prisma.service';
+import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
 import { QualificationService } from '../qualification/qualification.service';
 import {
   getDocumentParagraphs,
@@ -41,6 +44,7 @@ export class ProcessingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly qualificationService: QualificationService,
+    @Optional() private readonly craapBridge?: CraapPipelineBridgeService,
   ) {}
 
   // ─── Extraire extrait ─────────────────────────────────────────────────────
@@ -524,6 +528,21 @@ export class ProcessingService {
         claimed.id,
         baseMetadata,
       );
+
+      // A1 — calcul CRAAP V1 automatique APRÈS qualification persistée.
+      // Non bloquant : un échec du pont ne perd jamais le ProcessedItem DONE.
+      if (this.craapBridge) {
+        try {
+          await this.craapBridge.evaluateAfterQualification(
+            rawItem.project_id,
+            claimed.id,
+          );
+        } catch (error) {
+          this.logger.warn(
+            `[CRAAP] évaluation automatique échouée pour ${claimed.id} : ${describeConnectorError(error, { projectId: rawItem.project_id })}`,
+          );
+        }
+      }
 
       return { status: 'done' };
     } catch (err: any) {

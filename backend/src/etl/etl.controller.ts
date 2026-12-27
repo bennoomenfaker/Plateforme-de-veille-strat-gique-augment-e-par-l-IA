@@ -30,16 +30,10 @@ export class EtlController {
     return { message: 'Collecte terminee', ...result };
   }
 
-  @Post('collect/project/:projectId')
-  @HttpCode(HttpStatus.OK)
-  async collectByProject(
-    @Param('projectId') projectId: string,
-    @Request() req: any,
-  ) {
-    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
-    const result = await this.etlService.collectByProject(projectId);
-    return { message: 'Collecte terminee', ...result };
-  }
+  // P0-A : la collecte par projet (`POST /etl/collect/project/:id`) est
+  // exclusivement portée par CollectionController -> CollectionManager.
+  // EtlService reste utilisé pour les routes ETL historiques ci-dessous
+  // (collecte globale super-admin, collecte par source, lecture RawData).
 
   @Post('collect/:sourceId')
   @HttpCode(HttpStatus.OK)

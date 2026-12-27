@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatApiError, taggingService } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { useOrgRole } from "../hooks/useOrgRole";
+import { formatApiError, projectsService, taggingService } from "../services/api";
+import { getEvidenceTagPermissions } from "./evidenceTagPermissions";
 
 const DIMENSIONS = [
   "NATURE",
@@ -21,14 +24,36 @@ interface Props {
 /**
  * Étiquetage manuel d'une preuve (4a-1).
  *
- * Réutilise strictement l'API existante : définitions du projet, propositions
- * manuelles (source ANALYST, jamais LLM), validation analyste et retrait.
+ * P1-01 : l'ajout manuel utilise la route analyste (`addAnalystTags`) et
+ * n'envoie ni `source` ni `validated`. La validation est réservée aux rôles
+ * PROPRIETAIRE / MANAGER (option A). LECTEUR n'écrit pas : les contrôles de
+ * modification sont absents de l'interface (R3) — le backend reste l'autorité
+ * (403).
  */
 export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const { role } = useOrgRole();
   const [dimension, setDimension] = useState<string>("NATURE");
   const [tagValue, setTagValue] = useState("");
   const [message, setMessage] = useState<{ type: "error" | "success"; text: string } | null>(null);
+
+  // Miroir de la garde backend (propriétaire du projet OU rôle org
+  // PROPRIETAIRE/MANAGER). UX uniquement : le backend revérifie chaque appel.
+  const projectQuery = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: () => projectsService.getById(projectId).then((r) => r.data),
+    enabled: !!projectId,
+    staleTime: 5 * 60 * 1000,
+  });
+  const isProjectOwner =
+    !!user?.id &&
+    !!projectQuery.data?.owner_user_id &&
+    projectQuery.data.owner_user_id === user.id;
+  const { canModify, canValidate } = getEvidenceTagPermissions(
+    role,
+    isProjectOwner,
+  );
 
   const definitionsQuery = useQuery({
     queryKey: ["tag-definitions", projectId],
@@ -74,13 +99,11 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
 
   const addMutation = useMutation({
     mutationFn: () =>
-      taggingService.proposeTags(projectId, evidenceId, {
+      taggingService.addAnalystTags(projectId, evidenceId, {
         tags: [
           {
             dimension,
             tagValue: tagValue.trim(),
-            source: "ANALYST",
-            validated: false,
           },
         ],
         requireDefinition: true,
@@ -109,17 +132,27 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
       }),
   });
 
-  const validateMutation = useMutation({
-    mutationFn: (tagId: string) =>
-      taggingService.validateTag(projectId, tagId, true),
-    onSuccess: () => {
+  const validationMutation = useMutation({
+    mutationFn: (input: { tagId: string; validated: boolean }) =>
+      taggingService.validateTag(projectId, input.tagId, input.validated),
+    onSuccess: (_data, variables) => {
       invalidate();
-      setMessage({ type: "success", text: "Étiquette validée par l'analyste." });
+      setMessage({
+        type: "success",
+        text: variables.validated
+          ? "Étiquette validée par l'analyste."
+          : "Validation retirée.",
+      });
     },
-    onError: (error) =>
+    onError: (error, variables) =>
       setMessage({
         type: "error",
-        text: formatApiError(error, "Impossible de valider cette étiquette."),
+        text: formatApiError(
+          error,
+          variables.validated
+            ? "Impossible de valider cette étiquette."
+            : "Impossible de retirer la validation.",
+        ),
       }),
   });
 
@@ -161,21 +194,23 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
                 <p className="mb-2" style={{ color: "#6b7280" }}>
                   Aucune définition pour ce projet.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => seedMutation.mutate()}
-                  disabled={seedMutation.isPending}
-                  className="text-[10px] font-semibold px-2 py-1 rounded-lg"
-                  style={{
-                    background: "rgba(59,130,246,0.12)",
-                    color: "#60a5fa",
-                    border: "1px solid rgba(59,130,246,0.25)",
-                  }}
-                >
-                  {seedMutation.isPending
-                    ? "Création…"
-                    : "Créer les définitions de base"}
-                </button>
+                {canModify && (
+                  <button
+                    type="button"
+                    onClick={() => seedMutation.mutate()}
+                    disabled={seedMutation.isPending}
+                    className="text-[10px] font-semibold px-2 py-1 rounded-lg"
+                    style={{
+                      background: "rgba(59,130,246,0.12)",
+                      color: "#60a5fa",
+                      border: "1px solid rgba(59,130,246,0.25)",
+                    }}
+                  >
+                    {seedMutation.isPending
+                      ? "Création…"
+                      : "Créer les définitions de base"}
+                  </button>
+                )}
               </div>
             ) : (
               DIMENSIONS.map((dim) => {
@@ -227,31 +262,50 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
               )}
               {tag.validated ? (
                 <span title="Validée">✓ validée</span>
-              ) : (
+              ) : canValidate ? (
                 <button
                   type="button"
-                  onClick={() => validateMutation.mutate(tag.id)}
-                  disabled={validateMutation.isPending}
+                  onClick={() =>
+                    validationMutation.mutate({ tagId: tag.id, validated: true })
+                  }
+                  disabled={validationMutation.isPending}
                   className="underline"
                   style={{ color: "#60a5fa" }}
                 >
                   Valider
                 </button>
+              ) : null}
+              {tag.validated && canValidate && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    validationMutation.mutate({ tagId: tag.id, validated: false })
+                  }
+                  disabled={validationMutation.isPending}
+                  className="underline"
+                  title="Retirer la validation"
+                  style={{ color: "#9ca3af" }}
+                >
+                  Dévalider
+                </button>
               )}
-              <button
-                type="button"
-                onClick={() => deleteMutation.mutate(tag.id)}
-                disabled={deleteMutation.isPending}
-                title="Retirer l'étiquette"
-                style={{ color: "#f87171" }}
-              >
-                ×
-              </button>
+              {canModify && (
+                <button
+                  type="button"
+                  onClick={() => deleteMutation.mutate(tag.id)}
+                  disabled={deleteMutation.isPending}
+                  title="Retirer l'étiquette"
+                  style={{ color: "#f87171" }}
+                >
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>
       )}
 
+      {canModify && (
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-[10px]" style={{ color: "#6b7280" }}>
           <span className="block mb-1">Dimension</span>
@@ -340,6 +394,7 @@ export default function EvidenceTagPanel({ projectId, evidenceId }: Props) {
           </button>
         )}
       </div>
+      )}
 
       {message && (
         <p

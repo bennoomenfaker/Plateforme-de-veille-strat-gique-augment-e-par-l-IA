@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { describeConnectorError, sanitizeUrl } from '../../common/sanitize-error';
 import { WebService } from './web.service';
 import { BrowserService } from './browser.service';
 import {
@@ -258,7 +259,7 @@ export class SourceRouter {
       } catch (error: any) {
         failures += 1;
         this.logger.warn(
-          `[ROUTER] Article navigateur ignoré ${link.url} : ${error?.message ?? 'erreur'}`,
+          `[ROUTER] Article navigateur ignoré ${sanitizeUrl(link.url)} : ${describeConnectorError(error)}`,
         );
       }
     }
