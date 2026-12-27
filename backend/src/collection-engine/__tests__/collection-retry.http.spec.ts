@@ -1,6 +1,6 @@
 import { BadRequestException, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
+const request = require('supertest');
 import { CollectionController } from '../collection.controller';
 import { CollectionManager } from '../collection.manager';
 import { CollectionSimulationService } from '../collection-simulation.service';

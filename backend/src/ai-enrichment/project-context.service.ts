@@ -333,6 +333,39 @@ export class ProjectContextService {
       }
     }
 
+    // A2 — contexte CRAAP effectif, facultatif, informatif et NON normatif.
+    // Aucun score numérique ni consigne de modification de la pertinence,
+    // des poids Evidence ou de la QCV.
+    if (focus.craapHint) {
+      const hint = focus.craapHint;
+      push();
+      push('ÉVALUATION CRAAP (CONTEXTE INFORMATIF — NON NORMATIF)');
+      push(`- État effectif: ${hint.state}`);
+      if (hint.uncertainty) {
+        push(
+          '- Incertitude explicite: évaluation non résolue par une review humaine ; ne pas en déduire que le document est mauvais.',
+        );
+      }
+      if (hint.resolutionIssue) {
+        push(`- Résolution incomplète: ${truncate(hint.resolutionIssue, LIMITS.text)}`);
+      }
+      if (hint.unknownDimensions.length > 0) {
+        push(
+          `- Dimensions non établies (UNKNOWN): ${hint.unknownDimensions
+            .slice(0, 5)
+            .join(', ')}`,
+        );
+      }
+      if (hint.limitations.length > 0) {
+        for (const limitation of hint.limitations.slice(0, 3)) {
+          push(`- Limite signalée: ${truncate(limitation, LIMITS.text)}`);
+        }
+      }
+      push(
+        '- Ce contexte est uniquement informatif : il ne modifie ni la pertinence, ni les poids de preuve, ni la qualification QCV.',
+      );
+    }
+
     return lines.join('\n');
   }
 }

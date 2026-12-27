@@ -4,6 +4,7 @@ import * as https from 'https';
 import * as net from 'net';
 import { promises as dns, LookupAddress } from 'dns';
 import { assertSafeUrl, isBlockedAddress } from './url-safety';
+import { sanitizeText, sanitizeUrl } from './sanitize-error';
 
 /**
  * Collecte responsable : robots.txt, limite par hôte et backoff 429.
@@ -253,7 +254,7 @@ export class RobotsCache {
       return rules;
     } catch (error: any) {
       this.logger.warn(
-        `robots.txt illisible pour ${origin} : ${error?.message ?? 'erreur'}`,
+        `robots.txt illisible pour ${origin} : ${sanitizeText(error?.message ?? 'erreur')}`,
       );
       const deny: RobotsRules = { allow: [], disallow: ['/'] };
       this.cache.set(origin, { rules: deny, expiresAt: Date.now() + ROBOTS_DENY_TTL_MS });
@@ -388,7 +389,7 @@ export class PoliteHttp {
             ? retryAfter * 1000
             : 2 ** attempt * 1000;
           this.logger.warn(
-            `HTTP 429 sur ${url} — nouvel essai dans ${backoffMs} ms ` +
+            `HTTP 429 sur ${sanitizeUrl(url)} — nouvel essai dans ${backoffMs} ms ` +
               `(${attempt + 1}/${maxRetries})`,
           );
           await new Promise((resolve) => setTimeout(resolve, backoffMs));

@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import {
   PrismaClient,
   TagDimension,
@@ -9,6 +7,7 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TaggingService } from '../tagging.service';
 import { SYSTEM_TAG_DEFINITIONS } from '../tag-defaults';
+import { resolveTestDatabaseUrl } from './test-database-url';
 
 /**
  * T-5.10 — intégration réelle de l'étiquetage et des offsets.
@@ -22,28 +21,16 @@ import { SYSTEM_TAG_DEFINITIONS } from '../tag-defaults';
  *  - offsets de preuve cohérents et preuves historiques préservées.
  *
  * Fixtures préfixées par un identifiant unique et supprimées en `afterAll`.
+ *
+ * R1 : aucune base par défaut. `TEST_DATABASE_URL` est obligatoire et doit
+ * désigner une base jetable dédiée aux tests. Sans elle, la suite est sautée
+ * (CI sans PostgreSQL) ; si elle est définie mais pointe vers une base de
+ * développement ou non dédiée, le garde-fou refuse le démarrage avant toute
+ * initialisation Prisma.
  */
-function resolveTestDatabaseUrl(): string | null {
-  if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;
-  try {
-    const envPath = resolve(__dirname, '../../../../.env.dev');
-    const content = readFileSync(envPath, 'utf8');
-    const line = content
-      .split(/\r?\n/)
-      .find((entry) => entry.trim().startsWith('DATABASE_URL='));
-    if (!line) return null;
-    let url = line
-      .slice(line.indexOf('=') + 1)
-      .trim()
-      .replace(/^"|"$/g, '');
-    url = url.replace('@db:5432', '@127.0.0.1:5434');
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-const databaseUrl = resolveTestDatabaseUrl();
+const databaseUrl = process.env.TEST_DATABASE_URL?.trim()
+  ? resolveTestDatabaseUrl()
+  : null;
 const describeDatabase = databaseUrl ? describe : describe.skip;
 
 describeDatabase('T-5.10 — étiquetage + offsets (intégration)', () => {
@@ -177,8 +164,9 @@ describeDatabase('T-5.10 — étiquetage + offsets (intégration)', () => {
     // L'alias a été résolu vers la valeur canonique de la définition.
     expect(theme.tag_value).toBe('CONCURRENCE_LOIT');
     expect(theme.definition_id).toBeTruthy();
-    // Le LLM ne valide jamais une étiquette.
-    expect(rows.every((r) => r.source === 'LLM' && r.validated === false)).toBe(
+    // P1-01 : la proposition automatique écrit RULE et ne valide jamais.
+    // (Les `source: TagSource.LLM` du corps sont ignorés par le service.)
+    expect(rows.every((r) => r.source === 'RULE' && r.validated === false)).toBe(
       true,
     );
 
@@ -246,8 +234,10 @@ describeDatabase('T-5.10 — étiquetage + offsets (intégration)', () => {
       true,
     );
     expect(validated.validated).toBe(true);
-    // Le CHECK base interdit source=LLM + validated=true → devient ANALYST.
-    expect(validated.source).toBe('ANALYST');
+    // P1-01 : l'étiquette proposée est RULE ; la validation conserve RULE.
+    // (La règle « LLM validée → ANALYST » reste dans setTagValidation mais
+    // aucun chemin HTTP ne produit plus LLM.)
+    expect(validated.source).toBe('RULE');
 
     const replay = await tagging.proposeTags(projectA, evidence.id, [
       {
@@ -260,7 +250,7 @@ describeDatabase('T-5.10 — étiquetage + offsets (intégration)', () => {
     expect(replay.skipped).toHaveLength(1);
     const after = await tagging.listTags(projectA, evidence.id);
     expect(after[0].validated).toBe(true);
-    expect(after[0].source).toBe('ANALYST');
+    expect(after[0].source).toBe('RULE');
   });
 
   it('isole les étiquettes : une preuve d’un autre projet est refusée', async () => {

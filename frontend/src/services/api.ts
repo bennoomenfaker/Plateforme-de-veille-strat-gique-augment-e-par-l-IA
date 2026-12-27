@@ -406,6 +406,11 @@ export const taggingService = {
     api.delete(`/projects/${projectId}/tag-definitions/${definitionId}`),
   listTags: (projectId: string, evidenceId: string) =>
     api.get(`/projects/${projectId}/evidences/${evidenceId}/tags`),
+  /**
+   * P1-01 : le corps ne porte ni `source` ni `validated`. La provenance est
+   * imposée par la route (proposition automatique → RULE, ajout analyste →
+   * ANALYST) et la validation n'existe que via `validateTag`.
+   */
   proposeTags: (
     projectId: string,
     evidenceId: string,
@@ -415,6 +420,16 @@ export const taggingService = {
       strict?: boolean;
     },
   ) => api.post(`/projects/${projectId}/evidences/${evidenceId}/tags`, data),
+  addAnalystTags: (
+    projectId: string,
+    evidenceId: string,
+    data: {
+      tags: Array<Record<string, unknown>>;
+      requireDefinition?: boolean;
+      strict?: boolean;
+    },
+  ) =>
+    api.post(`/projects/${projectId}/evidences/${evidenceId}/tags/analyst`, data),
   validateTag: (projectId: string, tagId: string, validated: boolean) =>
     api.patch(`/projects/${projectId}/tags/${tagId}/validation`, { validated }),
   deleteTag: (projectId: string, tagId: string) =>

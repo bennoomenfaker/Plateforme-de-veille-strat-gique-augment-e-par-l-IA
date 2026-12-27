@@ -3,8 +3,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { describeConnectorError } from '../common/sanitize-error';
 import { PrismaService } from '../prisma/prisma.service';
+import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
 import { QualificationService } from '../qualification/qualification.service';
 import {
   getDocumentParagraphs,
@@ -41,6 +44,7 @@ export class ProcessingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly qualificationService: QualificationService,
+    @Optional() private readonly craapBridge?: CraapPipelineBridgeService,
   ) {}
 
   // ─── Extraire extrait ─────────────────────────────────────────────────────
@@ -519,11 +523,27 @@ export class ProcessingService {
       // T-5.11 — qualification automatique APRÈS persistance réussie uniquement.
       // Ne lève jamais : un échec de qualification ne doit pas perdre le document
       // déjà traité (voir `qualifyPersistedItem`).
-      await this.qualifyPersistedItem(
+      const qualified = await this.qualifyPersistedItem(
         rawItem.project_id,
         claimed.id,
         baseMetadata,
       );
+
+      // A1 — calcul CRAAP V1 automatique APRÈS qualification persistée.
+      // Un échec de qualification n'entraîne pas d'évaluation CRAAP sur un
+      // document non qualifié ; le pont reste non bloquant pour le DONE.
+      if (qualified && this.craapBridge) {
+        try {
+          await this.craapBridge.evaluateAfterQualification(
+            rawItem.project_id,
+            claimed.id,
+          );
+        } catch (error) {
+          this.logger.warn(
+            `[CRAAP] évaluation automatique échouée pour ${claimed.id} : ${describeConnectorError(error, { projectId: rawItem.project_id })}`,
+          );
+        }
+      }
 
       return { status: 'done' };
     } catch (err: any) {
@@ -640,7 +660,7 @@ export class ProcessingService {
     projectId: string,
     processedItemId: string,
     baseMetadata?: Record<string, unknown>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const outcome = await this.qualificationService.qualifyDocument(
         projectId,
@@ -659,6 +679,7 @@ export class ProcessingService {
         `[Qualification] ${processedItemId} (projet ${projectId}) → ` +
           `${outcome.result.decision}${outcome.created ? '' : ' (inchangé)'}`,
       );
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const errorCode = error instanceof Error ? error.name : 'UnknownError';
@@ -675,6 +696,7 @@ export class ProcessingService {
         `[Qualification] Échec pour le document ${processedItemId} ` +
           `(projet ${projectId}, étape PROCESSING→QUALIFICATION, code ${errorCode}) : ${message}`,
       );
+      return false;
     }
   }
 

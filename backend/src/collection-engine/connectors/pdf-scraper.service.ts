@@ -5,6 +5,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PoliteHttp } from '../../common/http-politeness';
+import { describeConnectorError, sanitizeUrl } from '../../common/sanitize-error';
 import {
   MAX_DOWNLOAD_BYTES,
   assertSafeRedirectTarget,
@@ -219,7 +220,7 @@ export class PdfScraperService {
       this.logger.log(`[PDF] Téléchargé : ${safeName} (${buffer.length} octets)`);
       return path.join('uploads', 'pdfs', safeName);
     } catch (error: any) {
-      this.logger.error(`[PDF] Échec ${pdfUrl} : ${error?.message ?? 'erreur'}`);
+      this.logger.error(`[PDF] Échec ${sanitizeUrl(pdfUrl)} : ${describeConnectorError(error)}`);
       try {
         if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
       } catch {

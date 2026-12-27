@@ -102,10 +102,25 @@ export interface ProjectContext {
   absent: string[];
 }
 
+/**
+ * Indice CRAAP effectif, facultatif et purement informatif (A2).
+ * Aucun score numérique n'est exposé au prompt : seulement l'état de revue,
+ * les dimensions incertaines et des limites textuelles bornées.
+ */
+export interface ProjectContextCraapHint {
+  processedItemId: string;
+  state: 'NO_REVIEWS' | 'VALIDATED' | 'REJECTED' | 'CORRECTED';
+  unknownDimensions: string[];
+  limitations: string[];
+  uncertainty: boolean;
+  resolutionIssue?: string;
+}
+
 /** Focus d'une analyse (hypothèse/question concernées par le document). */
 export interface ProjectContextFocus {
   hypothesisId?: string | null;
   questionId?: string | null;
+  craapHint?: ProjectContextCraapHint | null;
 }
 
 /** Ensemble d'identifiants autorisés, pour valider une sortie LLM. */

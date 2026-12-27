@@ -4,6 +4,7 @@ import * as crypto from 'crypto';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { PoliteHttp } from '../../common/http-politeness';
+import { describeConnectorError, sanitizeUrl } from '../../common/sanitize-error';
 import {
   MAX_DOWNLOAD_BYTES,
   assertSafeRedirectTarget,
@@ -109,8 +110,8 @@ export class RssService {
       return { items, notModified: false, etag, lastModified };
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      this.logger.error(`[RSS] Erreur sur ${url}: ${cause.message}`);
-      throw new Error(`Échec de collecte RSS (${url}): ${cause.message}`, {
+      this.logger.error(`[RSS] Erreur sur ${sanitizeUrl(url)}: ${describeConnectorError(error)}`);
+      throw new Error(`Échec de collecte RSS (${sanitizeUrl(url)}): ${describeConnectorError(error)}`, {
         cause,
       });
     }

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { RssService } from './rss.service';
 import { PoliteHttp } from '../../common/http-politeness';
+import { describeConnectorError, sanitizeUrl } from '../../common/sanitize-error';
 import {
   MAX_DOWNLOAD_BYTES,
   assertSafeRedirectTarget,
@@ -127,7 +128,7 @@ export class WebService {
     } catch (error) {
       // Ne pas confondre « aucun article trouvé » et « collecte en échec » :
       // l'erreur doit remonter pour être comptée dans CollectionJob.logs.
-      this.logger.error(`[WEB] Erreur sur ${url}: ${error.message}`);
+      this.logger.error(`[WEB] Erreur sur ${sanitizeUrl(url)}: ${describeConnectorError(error)}`);
       throw error;
     }
 
@@ -194,7 +195,7 @@ export class WebService {
         await this.sleep(500);
       } catch (error) {
         this.logger.warn(
-          `[WEB] Article ignoré ${article.url}: ${error.message}`,
+          `[WEB] Article ignoré ${sanitizeUrl(article.url)}: ${describeConnectorError(error)}`,
         );
       }
     }

@@ -76,6 +76,26 @@ export interface ProposeTagsResult {
   skipped: any[];
 }
 
+/**
+ * Provenance appliquée par le serveur. Elle dépend de la route appelée, jamais
+ * d'une propriété du corps HTTP : `proposeTags` → `RULE` (proposition
+ * automatique), `addAnalystTags` → `ANALYST` (ajout par un analyste).
+ */
+export type ProposalOrigin = 'RULE' | 'ANALYST';
+
+/** Une étiquette déjà validée ou d'origine ANALYST/RULE n'est jamais écrasée par un rejeu automatique. */
+function isProtectedTag(row: any): boolean {
+  return (
+    row?.validated === true ||
+    row?.source === TagSource.ANALYST ||
+    row?.source === TagSource.RULE
+  );
+}
+
+function isPrismaUniqueViolation(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as any).code === 'P2002');
+}
+
 @Injectable()
 export class TaggingService {
   constructor(private readonly prisma: PrismaService) {}
@@ -203,15 +223,51 @@ export class TaggingService {
   }
 
   /**
-   * Valide puis persiste un lot de propositions d'étiquettes pour une preuve.
-   * Aucune proposition invalide n'est écrite ; en mode `strict` le lot entier
-   * est refusé avant la moindre écriture.
+   * Proposition automatique (moteur, P9). Écrit **toujours** `source = RULE`
+   * et `validated = false`, quel que soit le contenu des objets reçus.
    */
   async proposeTags(
     projectId: string,
     evidenceId: string,
     proposals: TagProposal[],
     options: ProposeTagsOptions = {},
+  ): Promise<ProposeTagsResult> {
+    return this.writeProposals(projectId, evidenceId, proposals, options, 'RULE');
+  }
+
+  /**
+   * Ajout d'étiquettes par un analyste. Écrit **toujours** `source = ANALYST`
+   * et `validated = false` : ajouter n'est jamais valider.
+   */
+  async addAnalystTags(
+    projectId: string,
+    evidenceId: string,
+    proposals: TagProposal[],
+    options: ProposeTagsOptions = {},
+  ): Promise<ProposeTagsResult> {
+    return this.writeProposals(
+      projectId,
+      evidenceId,
+      proposals,
+      options,
+      'ANALYST',
+    );
+  }
+
+  /**
+   * Cœur commun : valide puis persiste un lot de propositions d'étiquettes
+   * pour une preuve. Aucune proposition invalide n'est écrite ; en mode
+   * `strict` le lot entier est refusé avant la moindre écriture.
+   *
+   * `origin` est un paramètre interne : `proposal.source` et
+   * `proposal.validated` ne sont jamais lus.
+   */
+  private async writeProposals(
+    projectId: string,
+    evidenceId: string,
+    proposals: TagProposal[],
+    options: ProposeTagsOptions,
+    origin: ProposalOrigin,
   ): Promise<ProposeTagsResult> {
     const evidence = await this.prisma.evidence.findFirst({
       where: { id: evidenceId, project_id: projectId },
@@ -251,7 +307,9 @@ export class TaggingService {
         rejected.push({ proposal, issues: validation.issues });
         continue;
       }
-      const source = proposal.source ?? TagSource.LLM;
+      // Provenance imposée par la route : la valeur du corps est ignorée.
+      const source =
+        origin === 'ANALYST' ? TagSource.ANALYST : TagSource.RULE;
       const definitionId = validation.definition?.id ?? null;
       valid.push({
         project_id: projectId,
@@ -263,8 +321,9 @@ export class TaggingService {
         confidence: proposal.confidence ?? 0,
         source,
         justification: proposal.justification ?? null,
-        // Le LLM ne peut jamais auto-valider (règle + CHECK base).
-        validated: source === TagSource.LLM ? false : proposal.validated === true,
+        // Aucune route de proposition ne produit une validation. Seul
+        // `setTagValidation` écrit `validated = true`.
+        validated: false,
         definition_id: definitionId,
       });
     }
@@ -279,45 +338,96 @@ export class TaggingService {
     const applied: any[] = [];
     const skipped: any[] = [];
 
-    for (const row of valid) {
-      const key = {
-        evidence_id_dimension_tag_value_target_id: {
-          evidence_id: row.evidence_id,
-          dimension: row.dimension,
-          tag_value: row.tag_value,
-          target_id: row.target_id,
-        },
-      };
-      const existing = await this.prisma.informationTag.findUnique({
-        where: key,
-      });
+    // Écriture groupée dans une transaction interactive : les rejeux
+    // concurrents ne peuvent plus laisser un lot partiellement écrit.
+    // En cas de collision P2002 (concurrence entre deux lots), on relit les
+    // clés naturelles hors transaction (la transaction avortée ne peut plus
+    // lire) puis on ne réessaie que les lignes non protégées.
+    let pending = [...valid];
+    for (let attempt = 0; attempt < 3 && pending.length > 0; attempt++) {
+      const batchApplied: any[] = [];
+      const batchSkipped: any[] = [];
+      try {
+        await this.prisma.$transaction(async (tx: any) => {
+          for (const row of pending) {
+            const where = {
+              evidence_id_dimension_tag_value_target_id: {
+                evidence_id: row.evidence_id,
+                dimension: row.dimension,
+                tag_value: row.tag_value,
+                target_id: row.target_id,
+              },
+            };
+            const existing = await tx.informationTag.findUnique({ where });
 
-      if (existing) {
-        const protectedTag =
-          existing.validated ||
-          existing.source === TagSource.ANALYST ||
-          existing.source === TagSource.RULE;
-        if (protectedTag && row.source === TagSource.LLM) {
-          skipped.push(existing);
-          continue;
+            if (existing) {
+              // protection ANALYST / RULE / validated : aussi bien face à un
+              // rejeu LLM que face au proposal RULE automatique P9.
+              if (
+                isProtectedTag(existing) &&
+                (row.source === TagSource.LLM || row.source === TagSource.RULE)
+              ) {
+                batchSkipped.push(existing);
+                continue;
+              }
+              batchApplied.push(
+                await tx.informationTag.update({
+                  where,
+                  data: {
+                    target_type: row.target_type,
+                    confidence: row.confidence,
+                    source: row.source,
+                    justification: row.justification,
+                    validated: existing.validated || row.validated,
+                    definition_id: row.definition_id ?? existing.definition_id,
+                  },
+                }),
+              );
+            } else {
+              batchApplied.push(
+                await tx.informationTag.create({ data: row as any }),
+              );
+            }
+          }
+        });
+        applied.push(...batchApplied);
+        skipped.push(...batchSkipped);
+        pending = [];
+      } catch (error) {
+        if (!isPrismaUniqueViolation(error) || attempt === 2) {
+          throw error;
         }
-        applied.push(
-          await this.prisma.informationTag.update({
-            where: key,
-            data: {
-              target_type: row.target_type,
-              confidence: row.confidence,
-              source: row.source,
-              justification: row.justification,
-              validated: existing.validated || row.validated,
-              definition_id: row.definition_id ?? existing.definition_id,
-            },
-          }),
+        const nowExisting = await this.prisma.informationTag.findMany({
+          where: {
+            evidence_id: evidenceId,
+            OR: pending.map((row) => ({
+              dimension: row.dimension,
+              tag_value: row.tag_value,
+              target_id: row.target_id,
+            })),
+          },
+        });
+        const existingByKey = new Map(
+          nowExisting.map((row: any) => [
+            `${row.dimension}|${row.tag_value}|${row.target_id}`,
+            row,
+          ]),
         );
-      } else {
-        applied.push(
-          await this.prisma.informationTag.create({ data: row as any }),
-        );
+        const nextPending: typeof valid = [];
+        for (const row of pending) {
+          const existing = existingByKey.get(
+            `${row.dimension}|${row.tag_value}|${row.target_id}`,
+          );
+          if (!existing) {
+            nextPending.push(row);
+          } else if (isProtectedTag(existing)) {
+            batchSkipped.push(existing);
+          } else {
+            nextPending.push(row);
+          }
+        }
+        skipped.push(...batchSkipped);
+        pending = nextPending;
       }
     }
 

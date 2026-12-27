@@ -31,6 +31,11 @@ import {
 } from './published-date';
 import { OrgAccessService } from '../common/org-access.service';
 import { PoliteHttp } from '../common/http-politeness';
+import {
+  describeConnectorError,
+  sanitizeText,
+  sanitizeUrl,
+} from '../common/sanitize-error';
 import { assertSafeRedirectTarget } from '../common/url-safety';
 import { StorageService } from '../storage/storage.service';
 import { parseStorageReference } from '../storage/storage.types';
@@ -159,7 +164,7 @@ export class CollectionManager {
           } else {
             failed++;
             this.logger.error(
-              `Echec stockage RawData (projet ${project.id}, source ${source.id}): ${err.message}`,
+              `Echec stockage RawData (projet ${project.id}, source ${source.id}): ${sanitizeText(err?.message ?? String(err))}`,
             );
           }
         }
@@ -350,7 +355,7 @@ export class CollectionManager {
           source_id: source.id,
           source: source.source_label,
           type: source.source_type,
-          url: source.source_url,
+          url: sanitizeUrl(String(source.source_url ?? '')),
           items: 0,
           errors: 0,
           status: 'PENDING',
@@ -390,7 +395,10 @@ export class CollectionManager {
           rawItems = syncOutcome.items;
         } catch (connectorErr) {
           this.logger.warn(
-            `Erreur connecteur ${sourceType}, retry dans 3s... : ${connectorErr.message}`,
+            `Erreur connecteur ${sourceType}, retry dans 3s... : ${describeConnectorError(connectorErr, {
+              source: source.source_label,
+              source_url: source.source_url,
+            })}`,
           );
           await this.sleep(3000);
           try {
@@ -409,14 +417,17 @@ export class CollectionManager {
             }
             rawItems = syncOutcome.items;
           } catch (retryErr) {
+            const summary = describeConnectorError(retryErr, {
+              source_url: source.source_url,
+            });
             this.logger.error(
-              `Echec retry source ${source.source_label}: ${retryErr.message}`,
+              `Echec retry source ${source.source_label}: ${summary}`,
             );
-            connectorError = sanitizeSyncError(retryErr);
+            connectorError = summary;
             sourceLog.errors++;
             failed++;
             sourceLog.status = 'FAILED';
-            sourceLog.error = connectorError;
+            sourceLog.error = summary;
             // Échec : curseurs et validateurs inchangés → reprise exacte.
             const failedState = applySyncFailure(
               previousSyncState,
@@ -646,7 +657,7 @@ export class CollectionManager {
               failed++;
               sourceLog.errors++;
               this.logger.error(
-                `Echec stockage item (plan ${planId}, source ${source.source_label}): ${err.message}`,
+                `Echec stockage item (plan ${planId}, source ${source.source_label}): ${sanitizeText(err?.message ?? String(err))}`,
               );
             }
             await this.removeStoredQuietly(filePath);
@@ -801,7 +812,9 @@ export class CollectionManager {
         ...retryAuditFields,
       };
     } catch (err: any) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      // P0-D1 : les erreurs globales du plan sont assainies avant persistance
+      // dans les logs de job renvoyés par HTTP (aucun secret en clair).
+      const errorMessage = describeConnectorError(err);
       const failedCount = Math.max(failed, 1);
       const hasSuccessfulSources =
         logs.some((sourceLog) => ['DONE', 'NOT_MODIFIED'].includes(sourceLog.status)) ||
@@ -1061,7 +1074,9 @@ export class CollectionManager {
       return await this.documentExtractor.extract(reference);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`[Collecte] Extraction impossible (${reference}) : ${message}`);
+      this.logger.warn(
+        `[Collecte] Extraction impossible (${sanitizeText(reference)}) : ${sanitizeText(message)}`,
+      );
       return {
         status: 'FAILED',
         reason: 'extraction_failed',

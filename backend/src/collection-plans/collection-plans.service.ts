@@ -361,7 +361,7 @@ export class CollectionPlansService {
 
     const validated = validateSourcePayload(data);
 
-    return this.prisma.collectionPlanSource.create({
+    const created = await this.prisma.collectionPlanSource.create({
       data: {
         source_type: validated.type,
         source_label: data.source_label?.trim() || validated.url || 'Document',
@@ -371,6 +371,10 @@ export class CollectionPlansService {
         collection_plan_id: planId,
       },
     });
+
+    // P0-B : `metadata.api_key` / `api_headers` restent stockés pour le
+    // connecteur, mais ne sont jamais renvoyés au client.
+    return redactSecretsDeep(created);
   }
 
   async updateSource(
@@ -421,7 +425,9 @@ export class CollectionPlansService {
       'collection_plan_source',
       sourceId,
     );
-    return updated;
+
+    // P0-B : ne jamais exposer les secrets stockés dans `metadata`.
+    return redactSecretsDeep(updated);
   }
 
   async removeSource(sourceId: string, userId: string) {
