@@ -153,7 +153,7 @@ D'après la documentation technique :
 - Simulation explicable des documents retenus, rejetés ou à vérifier (`KEEP` / `REJECT` / `REVIEW`), avec raisons détaillées par règle et mots-clés déclencheurs ; requêtes mal formées signalées (`ADVANCED_QUERY_INVALID`, décision `REVIEW`).
 - **Google Alerts** : pas d'API officielle — l'alerte est créée en mode « Flux RSS » et son URL ajoutée comme source RSS du plan (catalogue vérifié dans `external-sources.service.ts`).
 - Déduplication de collecte par source : les occurrences identiques provenant de sources distinctes conservent chacune leur provenance.
-- Suivi des **jobs de collecte** (`PENDING → RUNNING → DONE/FAILED`) avec progression temps réel et **relance des jobs en échec** depuis l'interface.
+- Suivi des **jobs de collecte** (`PENDING → RUNNING → DONE/FAILED`) avec progression temps réel et **relance ciblée des sources en échec** depuis l'historique (Lot 3 clos, `6ea94a2`) : `POST /collection-jobs/:jobId/retry` ne rejoue que les sources `FAILED` du job d'origine (`retry_of_job_id` tracé dans les logs) ; repli sur le plan complet si aucune source en échec n'est identifiable.
 - Upload manuel de documents dans un plan : **PDF, DOCX, TXT, MD, CSV, XLSX, PPTX, HTML, HTM**.
 
 ### Traitement & Enrichissement IA
@@ -170,14 +170,14 @@ D'après la documentation technique :
 ### Analyse & Insights
 - **Dashboards** : KPI, camemberts de sentiment, barres d'impact, widgets configurables (persistés en `localStorage`).
 - **Graphe ReactFlow** : arbre `Projet → Objectif → Axe → Hypothèse (+ périmètre)` et réseau d'entités.
-- **Moteur d'insights** (heuristique, sans LLM) : détection de **tendances**, **signaux faibles**, **anomalies** (pic de volume, changement de sentiment, explosion de volume) et analyse d'hypothèses.
+- **Moteur d'insights** (heuristique, sans LLM) : détection de **tendances**, **signaux faibles**, **anomalies** (pic de volume, changement de sentiment, explosion de volume) et analyse d'hypothèses. Correctifs du 2026-12-27 : scoring des signaux faibles fondé sur les corroborations indépendantes confirmées (`4576ffc`), tendance persistante seulement avec persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans période précédente, dénominateurs calendaires harmonisés et sentiment sur fenêtres 14 j/14 j (`8bdb567`) ; le Dashboard affiche les émergents sans pourcentage artificiel.
 - **Kanban des hypothèses** par statut.
 - **Alertes** (score élevé, hypothèse contredite, contenu pertinent) avec notification par email.
 - **Export** : rapport HTML téléchargeable, export CSV des données enrichies.
 
 ### Collaboration & administration
 - Utilisateurs **individuels** ou **organisations**.
-- Rôles d'organisation : **Propriétaire, Manager, Équipe veille, Lecteur** (le lecteur est en lecture seule).
+- Rôles d'organisation : **Propriétaire, Manager, Équipe veille, Lecteur** (vérifiés le 2026-12-27, `org-access-roles.spec.ts`). Le **Manager** écrit dans les projets comme l'Équipe veille, avec des droits de validation CRAAP supplémentaires, mais n'administre pas l'organisation (réservé au Propriétaire) ; il est invité/ajouté/promu par le propriétaire — les codes d'adhésion ne donnent que **Équipe veille** ou **Lecteur** (lecture seule).
 - **Invitations par email** (token), **codes de jonction** équipe / lecteur, régénérables.
 - **Espace super-administrateur** : supervision des utilisateurs, organisations, logs et du pipeline.
 
@@ -472,7 +472,7 @@ Le test E2E Lot 9 couvre l’authentification, l’accès projet et l’historiq
 
 ## 13. Documentation détaillée
 
-La documentation est nettoyée depuis le 2026-12-26 : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
+La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-27 (correctifs d'analyse, Lot 3 frontend clos, rôles) : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
 
 - **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs (sync incrémentale, sitemap, pagination API), extraction et OCR, moteurs IA, sécurité, modèle de données, API, configuration.
 - **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA (versions de règles, simulation comparée), design system et transitions UI, état & données.

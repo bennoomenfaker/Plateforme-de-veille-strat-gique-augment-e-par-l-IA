@@ -2,6 +2,14 @@
 
 Ce fichier trace les modifications réalisées sur VeilleAI (UI, démos, déploiement) afin de garder un historique lisible dans le dépôt.
 
+## 2026-12-27 — Correctifs d'analyse, Lot 3 frontend clos, rôles vérifiés + documentation
+
+- **Signaux faibles** (`4576ffc`, `d6e8b0e`) : scoring de recoupement fondé sur les corroborations indépendantes confirmées ; tendance persistante seulement avec persistance mesurée des deux côtés de la fenêtre. Validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`).
+- **Tendances/anomalies** (`8bdb567`) : variation `null` si la période précédente n'a aucune mention, taux d'anomalie de volume sur jours calendaires harmonisés, sentiment comparé sur fenêtres 14 j / 14 j ; le Dashboard affiche les émergents sans pourcentage artificiel.
+- **Lot 3 frontend (collecte) clos** (`6ea94a2`) : configurateur de règles versionnées, simulation, comparaison, versions et historique déjà câblés (`c5037f4`) ; seul défaut réel corrigé — le bouton de relance d'un job `FAILED` relançait tout le plan. Nouvel endpoint `POST /collection-jobs/:jobId/retry` : seules les sources `FAILED` sont rejouées, `retry_of_job_id` trace l'origine (repli plan complet si aucune source `FAILED` identifiable). Validation : suite collection-engine 91 tests PASS, TypeScript et builds backend/frontend OK.
+- **Rôles/permissions vérifiés (lecture seule)** : `OrgRole` = `PROPRIETAIRE`/`MANAGER`/`EQUIPE_VEILLE`/`LECTEUR`. `MANAGER` écrit dans les projets comme `EQUIPE_VEILLE`, avec validation CRAAP en plus, mais n'administre pas l'organisation (Propriétaire seul) ; invité/ajouté/promu par le propriétaire, codes d'adhésion = `EQUIPE_VEILLE`/`LECTEUR` uniquement. Tests `org-access-roles.spec.ts` : 6 PASS.
+- **Documentation (cette entrée)** : README racine/backend/frontend, index `docs/README.md`, état d'avancement (synthèse datée en tête, historique conservé) et roadmap (point d'étape 2026-12-27, T-1.12, T-6.5) mis à jour. Aucune modification de code applicatif.
+
 ## 2026-12-26 — Lots 1 à 4 (phases 1-2 fermées) + nettoyage de la documentation
 
 - **Lot 1 — requêtes avancées versionnées** (`c5ccc5e`) : opérateurs de site scopés dans l'AST, versioning des règles de filtrage, comparaison de simulations.

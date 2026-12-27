@@ -222,7 +222,7 @@ Dans `CollectionPlanDetailPage` (onglets vue d'ensemble / filtres / jobs / donn�
 
 - **Panneau de simulation des règles** (`components/collection/FilterRulesSimulatorPanel.tsx`) : versions des règles de filtrage, **comparaison avant/après** de deux simulations et **explications détaillées** des décisions `KEEP` / `REVIEW` / `REJECT` (groupes, champs, règles prioritaires/contexte, exclusions neutralisées) — service `collectionPlansService` (`getVersions`, `compare` dans `services/api.ts`).
 - **Badges d'état par source** : statut de synchronisation incrémentale (`DONE` / `NOT_MODIFIED` / `FAILED`, dernier succès, compteur d'échecs) issu de `sync_state` du Lot 2.
-- **Relance des collectes en échec** : bouton « Relancer la collecte » sur les jobs `FAILED`.
+- **Relance ciblée des collectes en échec (Lot 3 clos, `6ea94a2`)** : le bouton sur un job `FAILED` appelle `POST /collection-jobs/:jobId/retry` (`collectionService.retryJob`) et ne rejoue que les sources en échec du job d'origine — plus de relance complète du plan ; l'historique reste consultable via `retry_of_job_id`.
 - **Import de documents** : formats acceptés **PDF, DOCX, TXT, MD, CSV, XLSX, PPTX, HTML, HTM** (sélecteur et glisser-déposer), messages de statut d'extraction (succès / OCR nécessaire / erreur).
 
 ---

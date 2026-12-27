@@ -249,7 +249,7 @@ Déclenché par `POST /projects/:projectId/enrich?force=true` ou `POST /collecti
 | **Filtrage** | `filters/keyword.filter.ts`, `filters/advanced-query.ts` | Mots-clés simples (`filterInclude` / `filterExclude`, insensible à la casse) et **requêtes avancées AST** (groupes, expressions exactes, AND/OR, exclusions, synonymes) avec **versions de règles et simulation comparée** (Lots 1 et 3) ; requête mal formée → `ADVANCED_QUERY_INVALID` + décision `REVIEW`. |
 | **Sources externes** | `connectors/external-sources.service.ts` | Catalogue vérifié (pas d'API imaginaire) : **Google Alerts sans API officielle → flux RSS manuel** ajouté comme source RSS ; Google Trends non intégré ; OpenAlex / Semantic Scholar / HAL / EUR-Lex branchables via le connecteur API. |
 
-Le **retry** d'un connecteur est tenté une fois après 3 s en cas d'échec.
+Le **retry** d'un connecteur est tenté une fois après 3 s en cas d'échec. Au niveau job, `POST /collection-jobs/:jobId/retry` (Lot 3) relance uniquement les sources `FAILED` du job d'origine, sans réexécuter les sources réussies ; l'historique est préservé via `retry_of_job_id`.
 
 **État de synchronisation par source (Lot 2)** : validateurs ETag/Last-Modified et curseurs de pagination persistés dans `CollectionPlanSource.metadata.sync_state`, exposés dans `CollectionJob.logs.sources` (statut `DONE` / `NOT_MODIFIED` / `FAILED`, éléments récupérés/doublons, dernier succès/échec, échecs consécutifs). Un échec ne fait jamais avancer curseurs ni validateurs. Détail : [`docs/COLLECTE_TRAITEMENT.md`](../docs/COLLECTE_TRAITEMENT.md).
 
@@ -289,7 +289,7 @@ La plupart des contrôleurs de domaine sont protégés par `@UseGuards(JwtAuthGu
 | `/sources` | Sources héritées |
 | `/etl` | Collecte héritée (`Source → RawData`) |
 | `/collection-plans`, `/hypotheses/:id/collection-plans` | Plans de collecte, sources, mots-clés, réordonnancement |
-| `/collection-plans/:planId/run`, `/collection-jobs/:jobId`, `/projects/:projectId/raw-items` | Moteur de collecte |
+| `/collection-plans/:planId/run`, `/collection-jobs/:jobId`, `POST /collection-jobs/:jobId/retry`, `/projects/:projectId/raw-items` | Moteur de collecte ; **relance ciblée** (Lot 3, `6ea94a2`) : seuls les jobs `FAILED` sont acceptés, seules leurs sources `FAILED` sont rejouées (`retry_of_job_id` dans les logs), repli plan complet si non identifiables |
 | `/projects/:id/process`, `/projects/:id/processed-items`, `/projects/:id/processing-stats` | Traitement |
 | `/projects/:projectId/enrich`, `/projects/:projectId/enriched-items`, `/projects/:projectId/enrichment-jobs`, `/enrichment-jobs/:jobId/cancel`, `/projects/:projectId/enrichment-stats`, `/projects/:projectId/hypothesis-evaluations` | Enrichissement IA |
 | `/insight-engine` | `generate/:projectId`, `insights/:projectId`, `insights/:projectId/stats`, `insights/:id/{read,dismiss}`, `trends/detect/:projectId`, `trends/:projectId`, `weak-signals/detect/:projectId`, `weak-signals/:projectId`, `anomalies/detect/:projectId` |
@@ -342,9 +342,9 @@ Délègue au `LlmProviderService` et expose :
 
 | Service | Algorithme |
 |---|---|
-| `WeakSignalService` | Compare une fenêtre de 14 j à une fenêtre de référence (14-60 j) sur 90 j. Score pondéré de 4 sous-scores : nouveauté (0.30), croissance (0.30), multi-sources (0.25), fréquence (0.15). Retient les signaux ≥ 0.30 et persiste les 20 meilleurs. |
-| `TrendDetectionService` | Compare 30 j vs 30 j précédents par thème/entité : variation, `variationPercent`, `isEmerging`. Classe tendances montantes (>+20 %), descendantes (<-20 %), émergentes. Persiste des `TrendPoint`. |
-| `AnomalyDetectionService` | Trois détecteurs : `VOLUME_SPIKE` (volume 7 j vs moyenne 60 j, > 1.5×), `SENTIMENT_SHIFT` (part de NEGATIF 14 j vs 14-60 j, écart > 0.2), `VOLUME_EXPLOSION` (aujourd'hui > 3× hier). Sévérité LOW/MEDIUM/HIGH. |
+| `WeakSignalService` | Compare une fenêtre de 14 j à une fenêtre de référence (14-60 j) sur 90 j. Score pondéré de 4 sous-scores : nouveauté (0.30), croissance (0.30), multi-sources (0.25), fréquence (0.15). Retient les signaux ≥ 0.30 et persiste les 20 meilleurs. Correctifs 2026-12-27 : recoupement fondé sur les corroborations indépendantes confirmées (`4576ffc`), tendance persistante seulement si persistance mesurée des deux côtés (`d6e8b0e`) ; validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`). |
+| `TrendDetectionService` | Compare 30 j vs 30 j précédents par thème/entité : variation, `variationPercent`, `isEmerging`. Classe tendances montantes (>+20 %), descendantes (<-20 %), émergentes. Persiste des `TrendPoint`. Correctif 2026-12-27 (`8bdb567`) : `variationPercent = null` quand la période précédente n'a aucune mention (plus de pourcentage artificiel côté Dashboard). |
+| `AnomalyDetectionService` | Trois détecteurs : `VOLUME_SPIKE` (volume 7 j vs moyenne 60 j, > 1.5×), `SENTIMENT_SHIFT` (part de NEGATIF 14 j vs 14-60 j, écart > 0.2), `VOLUME_EXPLOSION` (aujourd'hui > 3× hier). Sévérité LOW/MEDIUM/HIGH. Correctif 2026-12-27 (`8bdb567`) : taux fondés sur des jours calendaires harmonisés, sentiment comparé sur fenêtres 14 j / 14 j. |
 | `HypothesisInsightService` | Croise les `HypothesisEvaluation` et les `EnrichedItem` récents (7 j) pour produire un commentaire confirmant/contredisant chaque hypothèse. |
 | `InsightGeneratorService` | Orchestre les quatre, persiste des `Insight` (types `TREND`, `ANOMALY`, `WEAK_SIGNAL`, `HYPOTHESIS`) et gère lecture / rejet / statistiques. |
 
@@ -363,7 +363,7 @@ Délègue au `LlmProviderService` et expose :
 - **Isolation multi-tenant** — `common/org-access.service.ts` :
   `getProjectWithAccess`, `assertProjectRead`, `assertProjectWrite`, `canWrite`, `isOwner`,
   `getOrgMemberRole`, `assertOrgOwner`. Rôles pouvant écrire : Propriétaire, Manager, Équipe veille.
-- **Rôle `OrgRole`** : `PROPRIETAIRE`, `MANAGER`, `EQUIPE_VEILLE`, `LECTEUR`.
+- **Rôle `OrgRole`** : `PROPRIETAIRE`, `MANAGER`, `EQUIPE_VEILLE`, `LECTEUR` (vérifiés le 2026-12-27 par `org-access-roles.spec.ts`, 6 tests). `MANAGER` : écriture projet comme `EQUIPE_VEILLE` + validation CRAAP, aucun droit d'administration d'organisation (`assertOrgOwner` = Propriétaire seul) ; invité/ajouté/promu par le propriétaire uniquement — les codes d'adhésion ne donnent que `EQUIPE_VEILLE` ou `LECTEUR`.
 - **Rate limiting** (`@nestjs/throttler`) : `20 req/min` global ; `login` 5/min,
   `forgot-password` 3/min, `reset-password` 5/min.
 - **bcrypt** : 10 rounds ; mot de passe aléatoire généré si absent.
