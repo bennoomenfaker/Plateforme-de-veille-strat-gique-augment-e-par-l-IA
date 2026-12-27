@@ -280,8 +280,14 @@ export class AlertesService {
         this.prisma.weakSignal.findMany({
           where: {
             project_id: projectId,
-            source_count: { gte: 2 },
+            // Sources indépendantes ; repli sur les noms de sources pour les
+            // signaux anciens jamais recalculés (valeur nulle).
+            OR: [
+              { independent_source_count: { gte: 2 } },
+              { independent_source_count: null, source_count: { gte: 2 } },
+            ],
             score: { gte: 0.5 },
+            stale_since: null,
             // Revue humaine (Mission 1 Lot 5) : un signal rejeté par
             // l'analyste ne déclenche plus d'alerte stratégique.
             review_status: { not: 'REJECTED' },
@@ -418,9 +424,13 @@ export class AlertesService {
     }
 
     for (const w of weakSignals) {
+      // Sources indépendantes ; noms de sources pour les signaux anciens.
+      const sources = w.independent_source_count ?? w.source_count;
+      // Un signal ancien n'est jamais présenté comme « indépendant ».
+      const qualifier = w.independent_source_count == null ? 'distinctes' : 'indépendantes';
       const factors: string[] = [
         `score global ${Number(w.score).toFixed(2)} (seuil d'alerte ≥ 0.50)`,
-        `${w.source_count} sources distinctes (minimum requis : 2)`,
+        `${sources} sources ${qualifier} (minimum requis : 2)`,
         `${w.mention_count} mentions depuis le ${w.first_seen_at.toISOString().slice(0, 10)}`,
       ];
       if (w.novelty_score != null) factors.push(`nouveauté ${Number(w.novelty_score).toFixed(2)}`);
@@ -434,12 +444,12 @@ export class AlertesService {
         alert_type: 'WEAK_SIGNAL',
         source_entity_type: 'WEAK_SIGNAL',
         source_entity_id: w.id,
-        message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${w.source_count} sources)`,
+        message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${sources} sources)`,
         explanation: {
           project_name: projectName,
           project_id: projectId,
           hypotheses: [],
-          severity_rationale: `Sévérité WARNING : signal faible multi-sources, score ${Number(w.score).toFixed(2)} ≥ 0.50 sur ${w.source_count} sources.`,
+          severity_rationale: `Sévérité WARNING : signal faible multi-sources, score ${Number(w.score).toFixed(2)} ≥ 0.50 sur ${sources} sources.`,
           why_weak_signal: weakWhy,
           why: w.explanation ? `${w.explanation} ${weakWhy}` : weakWhy,
           evolution: `${w.mention_count} mentions observées depuis le ${w.first_seen_at.toISOString().slice(0, 10)}.`,

@@ -9,6 +9,7 @@ function buildService(opts: {
     hypothesisEvaluation: {
       findUnique: jest.fn().mockResolvedValue(opts.evaluation),
     },
+    enrichedItem: { findMany: jest.fn().mockResolvedValue([]) },
     evidence: {
       findMany: jest.fn().mockResolvedValue(opts.evidences),
     },

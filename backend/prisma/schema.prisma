@@ -651,6 +651,8 @@ model ProcessedItem {
   raw_item  RawItem @relation(fields: [raw_item_id], references: [id], onDelete: Cascade)
   project   Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
 
+  weak_signal_links WeakSignalDocument[]
+
   @@unique([project_id, id])
   @@index([project_id])
   @@index([collection_plan_id])
@@ -1128,8 +1130,35 @@ model WeakSignal {
   created_at        DateTime @default(now())
   updated_at        DateTime @updatedAt
 
+  // Lot 1 — null pour les signaux détectés avant cette version.
+  independent_source_count Int?
+  legacy_score             Float?
+  method_version           String?
+  // Lot 2 — renseigné quand le signal n'est plus détecté.
+  stale_since              DateTime?
+  documents                WeakSignalDocument[]
+  review_history           WeakSignalReviewHistory[]
+
+  @@unique([project_id, id])
   @@index([project_id])
   @@index([project_id, score])
+}
+
+/// Lot 1 — documents ayant contribué à la détection d'un signal.
+model WeakSignalDocument {
+  id                String   @id @default(uuid())
+  project_id        String
+  weak_signal_id    String
+  processed_item_id String
+  window            String // CURRENT | REFERENCE | HISTORY
+  first_linked_at   DateTime @default(now())
+  last_detected_at  DateTime
+
+  weak_signal    WeakSignal    @relation(fields: [project_id, weak_signal_id], references: [project_id, id], onDelete: Cascade)
+  processed_item ProcessedItem @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Cascade)
+
+  @@unique([weak_signal_id, processed_item_id])
+  @@index([project_id, processed_item_id])
 }
 
 model TrendPoint {
@@ -1741,4 +1770,22 @@ model StrategicReport {
 
   @@unique([project_id, version])
   @@index([project_id, created_at])
+}
+
+/// Lot 3 — historique append-only des décisions humaines sur un signal.
+model WeakSignalReviewHistory {
+  id               String   @id @default(uuid())
+  project_id       String
+  weak_signal_id   String
+  previous_status  String
+  new_status       String
+  note             String?  @db.Text
+  user_id          String?
+  emergence_score  Float?
+  confidence_level String?
+  created_at       DateTime @default(now())
+
+  weak_signal WeakSignal @relation(fields: [project_id, weak_signal_id], references: [project_id, id], onDelete: Cascade)
+
+  @@index([project_id, weak_signal_id, created_at])
 }

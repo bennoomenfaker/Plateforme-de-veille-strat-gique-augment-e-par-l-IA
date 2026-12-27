@@ -150,8 +150,12 @@ describe('AlertesService — diffusion idempotente des signaux faibles', () => {
     expect(prisma.weakSignal.findMany).toHaveBeenCalledWith({
       where: {
         project_id: 'project-1',
-        source_count: { gte: 2 },
+        OR: [
+            { independent_source_count: { gte: 2 } },
+            { independent_source_count: null, source_count: { gte: 2 } },
+          ],
         score: { gte: 0.5 },
+          stale_since: null,
         review_status: { not: 'REJECTED' },
       },
     });

@@ -20,7 +20,9 @@ function buildHarness(params: {
       update: jest.fn().mockResolvedValue({}),
       createMany: jest.fn(),
       deleteMany: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    weakSignalDocument: { upsert: jest.fn().mockResolvedValue({}) },
   };
   return { service: new WeakSignalService(prisma), prisma };
 }
@@ -170,7 +172,9 @@ describe('WeakSignalService — Mission 1 Lot 1 : normalisation temporelle', () 
     expect(c).toBeDefined();
     expect(c!.currentCount).toBe(40);
     expect(c!.previousCount).toBe(30);
-    expect(c!.growthRate).toBe(33);
+    // Lot 2 : le corpus ne contient que ce sujet, sa part reste donc 100 %.
+    expect(c!.growthRate).toBe(0);
+    expect(c!.temporal.growthRatePercent).toBeCloseTo(33.33, 2);
     expect(c!.temporal.currentFrequencyPerDay).toBeCloseTo(40 / 14, 4);
     expect(c!.temporal.previousFrequencyPerDay).toBeCloseTo(30 / 14, 4);
     expect(c!.temporal.referenceZero).toBe(false);
@@ -188,7 +192,8 @@ describe('WeakSignalService — Mission 1 Lot 1 : normalisation temporelle', () 
     expect(c!.previousCount).toBe(30);
     expect(c!.temporal.previousFrequencyPerDay).toBeCloseTo(30 / 46, 4);
     expect(c!.temporal.currentFrequencyPerDay).toBeCloseTo(20 / 14, 4);
-    expect(c!.growthRate).toBe(119);
+    expect(c!.growthRate).toBe(0);
+    expect(c!.temporal.growthRatePercent).toBeCloseTo(119.05, 1);
     expect(c!.temporal.absoluteVariationPerDay).toBeGreaterThan(0);
   });
 
@@ -223,9 +228,9 @@ describe('WeakSignalService — Mission 1 Lot 2 : date de référence tracée', 
       { processed_item_id: 'd3', project_id: 'p-1', topics: ['Dates'], entities: [], enriched_at: at(1) },
     ];
     const processedItems = [
-      { id: 'd1', source_name: 'S1', published_at: at(3) },
-      { id: 'd2', source_name: 'S2', published_at: null },
-      { id: 'd3', source_name: 'S3', published_at: at(20) },
+      { id: 'd1', source_name: 'S1', article_url: 'https://d1.example/a', published_at: at(3) },
+      { id: 'd2', source_name: 'S2', article_url: 'https://d2.example/a', published_at: null },
+      { id: 'd3', source_name: 'S3', article_url: 'https://d3.example/a', published_at: at(20) },
     ];
     const { service } = buildHarness({ enrichedItems, processedItems });
     const candidates = await service.detectWeakSignals('p-1', { now: NOW });
@@ -537,12 +542,13 @@ describe('WeakSignalService — Lot correctif A : indépendance dans le scoring'
     const candidates = await service.detectWeakSignals('p-1', { now: NOW });
     const c = candidates.find((x) => x.name === 'Reprise');
     expect(c).toBeDefined();
-    // 1 cluster syndiqué (3 docs) + 8 originaux = 9 clusters, 9 confirmés.
+    // 9 contenus distincts, mais 3 voix : orig0, orig1 et la reprise alpha/beta.
     expect(c!.sourceIndependence.contentClusters).toBe(9);
-    expect(c!.sourceIndependence.independentDocuments).toBe(9);
+    expect(c!.sourceIndependence.independentDocuments).toBe(3);
     expect(c!.sourceIndependence.level).toBe('CONFIRMED');
-    // Le score de recoupement suit les confirmés (9/5 plafonné), pas les noms.
-    expect(c!.subScores.crossSource).toBe(1);
+    // Lot 1 : 3/5 ; l'ancien calcul (conservé) donnait 1.
+    expect(c!.subScores.crossSource).toBe(0.6);
+    expect(c!.legacy.crossSource).toBe(1);
   });
 
   it('un seul contenu repris partout : PROBABLE au plus, score de recoupement faible', async () => {
@@ -594,7 +600,7 @@ describe('WeakSignalService — Lot correctif A : indépendance dans le scoring'
     const c = candidates.find((x) => x.name === 'Mixte');
     expect(c).toBeDefined();
     expect(c!.currentCount).toBe(10);
-    expect(c!.sourceIndependence.independentDocuments).toBe(6);
+    expect(c!.sourceIndependence.independentDocuments).toBe(2);
     expect(c!.sourceIndependence.unknownProvenanceDocuments).toBe(4);
     expect(c!.temporal.dataLimitations.join(' ')).toMatch(/provenance inconnue/);
   });
@@ -653,5 +659,33 @@ describe('WeakSignalService — Lot correctif B : persistance mesurée des deux 
     expect(c).toBeDefined();
     expect(c!.previousCount).toBe(2);
     expect(c!.lifecycle.state).not.toBe('PERSISTENT_TREND');
+  });
+});
+
+describe('WeakSignalService — Lot 1 : traçabilité documentaire', () => {
+  it('lie chaque document contributeur au signal persisté', async () => {
+    const recent = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const { service, prisma } = buildHarness({
+      enrichedItems: ['d1', 'd2'].map((id) => ({
+        processed_item_id: id, project_id: 'p-1', topics: ['Lien'], entities: [], enriched_at: recent,
+      })),
+      processedItems: [{ id: 'd1', source_name: 'A' }, { id: 'd2', source_name: 'B' }],
+    });
+    await service.detectWeakSignals('p-1');
+    const linked = prisma.weakSignalDocument.upsert.mock.calls.map((c: any) => c[0].create);
+    expect(linked.map((l: any) => l.processed_item_id)).toEqual(['d1', 'd2']);
+    expect(linked.every((l: any) => l.weak_signal_id === 'new-Lien' && l.window === 'CURRENT')).toBe(true);
+  });
+});
+
+describe('WeakSignalService — Lot 3 : historique des décisions', () => {
+  it('enregistre auteur, état précédent et nouvel état dans la même écriture', async () => {
+    const { service, prisma } = buildHarness({});
+    prisma.weakSignal.findFirst = jest.fn().mockResolvedValue({ id: 's', review_status: 'PROPOSED', score: 0.6 });
+    await service.updateReviewStatus('p', 's', 'VALIDATED', ' ok ', 'user-1', { confidence: 'MOYENNE' });
+    expect(prisma.weakSignal.update.mock.calls[0][0].data.review_history.create).toEqual({
+      previous_status: 'PROPOSED', new_status: 'VALIDATED', note: 'ok', user_id: 'user-1',
+      emergence_score: 0.6, confidence_level: 'MOYENNE',
+    });
   });
 });

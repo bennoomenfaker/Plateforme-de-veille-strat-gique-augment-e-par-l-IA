@@ -15,6 +15,7 @@ import { SourceRegistryService } from '../source-registry/source-registry.servic
 import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
 import { EvidenceTaggingBridgeService } from '../qualification/tagging/evidence-tagging-bridge.service';
 import { evaluateQcv } from './qcv-status';
+import { groupIndependentDocuments } from '../common/independence';
 import {
   EnrichmentValidationError,
   PersistableEnrichmentOutput,
@@ -643,6 +644,8 @@ export class AiEnrichmentService implements OnModuleInit {
       arr.push(ev);
       byVersion.set(v, arr);
     }
+    const groupKeys = await this.documentGroupKeys(evidences);
+
     const history = [...byVersion.entries()]
       .sort(([a], [b]) => a - b)
       .map(([version, rows]) => {
@@ -651,7 +654,7 @@ export class AiEnrichmentService implements OnModuleInit {
             polarity: ev.polarity,
             weight: Number(ev.weight) || 0,
             relevance: ev.relevance,
-            independence_key: ev.independence_key,
+            independence_key: groupKeys.get(ev.enriched_item_id) ?? ev.independence_key,
             quote_hash: ev.quote_hash,
             is_official: ev.is_official,
             reliability_grade: ev.reliability_grade,
@@ -1353,6 +1356,49 @@ export class AiEnrichmentService implements OnModuleInit {
     return { accepted: rows.length, rejected };
   }
 
+  /**
+   * Clé d'indépendance par élément enrichi selon la règle commune. Calculée à
+   * la lecture : les preuves stockées ne sont pas modifiées.
+   */
+  private async documentGroupKeys(evidence: { enriched_item_id: string }[]) {
+    const keys = new Map<string, string>();
+    const ids = [...new Set(evidence.map((ev) => ev.enriched_item_id))];
+    if (!ids.length) return keys;
+    const enriched =
+      (await this.prisma.enrichedItem.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, processed_item_id: true },
+      })) ?? [];
+    const documents =
+      (await this.prisma.processedItem?.findMany({
+        where: { id: { in: enriched.map((e) => e.processed_item_id) } },
+        select: {
+          id: true,
+          article_url: true,
+          source_url: true,
+          source_name: true,
+          title: true,
+          content_clean: true,
+          content_excerpt: true,
+        },
+      })) ?? [];
+    const { groupOf } = groupIndependentDocuments(
+      documents.map((d) => ({
+        id: d.id,
+        articleUrl: d.article_url,
+        sourceUrl: d.source_url,
+        sourceName: d.source_name,
+        title: d.title,
+        content: d.content_clean || d.content_excerpt,
+      })),
+    );
+    for (const item of enriched) {
+      const group = groupOf.get(item.processed_item_id);
+      if (group) keys.set(item.id, `grp:${group}`);
+    }
+    return keys;
+  }
+
   private async updateHypothesisEvaluation(
     hypothesisId: string,
     projectId: string,
@@ -1381,6 +1427,8 @@ export class AiEnrichmentService implements OnModuleInit {
 
     const qcvConfig = await this.sources.getQcvConfig(projectId);
 
+    const documentGroups = await this.documentGroupKeys(evidence);
+
     // Le calcul est isolé dans une fonction pure (voir qcv-status.ts) afin
     // d'être testé sans base et sans créer de fausses preuves.
     const outcome = evaluateQcv(
@@ -1388,7 +1436,7 @@ export class AiEnrichmentService implements OnModuleInit {
         polarity: ev.polarity,
         weight: Number(ev.weight) || 0,
         relevance: ev.relevance,
-        independence_key: ev.independence_key,
+        independence_key: documentGroups.get(ev.enriched_item_id) ?? ev.independence_key,
         quote_hash: ev.quote_hash,
         is_official: ev.is_official,
         reliability_grade: ev.reliability_grade,
