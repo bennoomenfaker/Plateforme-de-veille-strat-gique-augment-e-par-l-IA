@@ -523,15 +523,16 @@ export class ProcessingService {
       // T-5.11 — qualification automatique APRÈS persistance réussie uniquement.
       // Ne lève jamais : un échec de qualification ne doit pas perdre le document
       // déjà traité (voir `qualifyPersistedItem`).
-      await this.qualifyPersistedItem(
+      const qualified = await this.qualifyPersistedItem(
         rawItem.project_id,
         claimed.id,
         baseMetadata,
       );
 
       // A1 — calcul CRAAP V1 automatique APRÈS qualification persistée.
-      // Non bloquant : un échec du pont ne perd jamais le ProcessedItem DONE.
-      if (this.craapBridge) {
+      // Un échec de qualification n'entraîne pas d'évaluation CRAAP sur un
+      // document non qualifié ; le pont reste non bloquant pour le DONE.
+      if (qualified && this.craapBridge) {
         try {
           await this.craapBridge.evaluateAfterQualification(
             rawItem.project_id,
@@ -659,7 +660,7 @@ export class ProcessingService {
     projectId: string,
     processedItemId: string,
     baseMetadata?: Record<string, unknown>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const outcome = await this.qualificationService.qualifyDocument(
         projectId,
@@ -678,6 +679,7 @@ export class ProcessingService {
         `[Qualification] ${processedItemId} (projet ${projectId}) → ` +
           `${outcome.result.decision}${outcome.created ? '' : ' (inchangé)'}`,
       );
+      return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const errorCode = error instanceof Error ? error.name : 'UnknownError';
@@ -694,6 +696,7 @@ export class ProcessingService {
         `[Qualification] Échec pour le document ${processedItemId} ` +
           `(projet ${projectId}, étape PROCESSING→QUALIFICATION, code ${errorCode}) : ${message}`,
       );
+      return false;
     }
   }
 

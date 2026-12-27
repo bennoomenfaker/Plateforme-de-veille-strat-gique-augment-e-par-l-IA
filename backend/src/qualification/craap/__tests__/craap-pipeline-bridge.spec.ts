@@ -4,6 +4,7 @@ import { CraapPipelineBridgeService } from '../craap-pipeline-bridge.service';
 const PROJECT_ID = '11111111-1111-4111-8111-111111111111';
 const ITEM_ID = '22222222-2222-4222-8222-222222222222';
 const OWNER_ID = '33333333-3333-4333-8333-333333333333';
+const ORG_ID = '55555555-5555-4555-8555-555555555555';
 
 function makeSignals(overrides: Record<string, any> = {}) {
   return {
@@ -54,7 +55,13 @@ describe('CraapPipelineBridgeService (A1 / A2)', () => {
 
   beforeEach(() => {
     prisma = {
-      project: { findUnique: jest.fn().mockResolvedValue({ owner_user_id: OWNER_ID }) },
+      project: {
+        findUnique: jest.fn().mockResolvedValue({
+          owner_user_id: OWNER_ID,
+          organisation_id: null,
+        }),
+      },
+      membreOrganisation: { findFirst: jest.fn() },
     };
     signals = { computeSignals: jest.fn().mockResolvedValue(makeSignals()) };
     craap = {
@@ -75,7 +82,7 @@ describe('CraapPipelineBridgeService (A1 / A2)', () => {
       expect(signals.computeSignals).toHaveBeenCalledWith(PROJECT_ID, ITEM_ID);
       expect(prisma.project.findUnique).toHaveBeenCalledWith({
         where: { id: PROJECT_ID },
-        select: { owner_user_id: true },
+        select: { owner_user_id: true, organisation_id: true },
       });
       expect(craap.createEvaluation).toHaveBeenCalledTimes(1);
       const [payload, actor] = craap.createEvaluation.mock.calls[0];
@@ -133,8 +140,33 @@ describe('CraapPipelineBridgeService (A1 / A2)', () => {
       expect(payload.limitations).toContain('Fraîcheur non établie');
     });
 
-    it('ne crée aucun acteur fictif si le propriétaire est absent', async () => {
-      prisma.project.findUnique.mockResolvedValue({ owner_user_id: null });
+    it('résout le propriétaire actif de l’organisation pour un projet organisationnel', async () => {
+      prisma.project.findUnique.mockResolvedValue({
+        owner_user_id: null,
+        organisation_id: ORG_ID,
+      });
+      prisma.membreOrganisation.findFirst.mockResolvedValue({ user_id: OWNER_ID });
+
+      const result = await bridge.evaluateAfterQualification(PROJECT_ID, ITEM_ID);
+
+      expect(prisma.membreOrganisation.findFirst).toHaveBeenCalledWith({
+        where: {
+          organisation_id: ORG_ID,
+          role: 'PROPRIETAIRE',
+          statut: 'ACTIF',
+        },
+        select: { user_id: true },
+      });
+      expect(result).toEqual({ created: true, evaluationId: 'eval-1' });
+      expect(craap.createEvaluation.mock.calls[0][1]).toBe(OWNER_ID);
+    });
+
+    it('ne crée aucun acteur fictif si ni propriétaire individuel ni propriétaire d’organisation actif', async () => {
+      prisma.project.findUnique.mockResolvedValue({
+        owner_user_id: null,
+        organisation_id: ORG_ID,
+      });
+      prisma.membreOrganisation.findFirst.mockResolvedValue(null);
       const result = await bridge.evaluateAfterQualification(PROJECT_ID, ITEM_ID);
 
       expect(result).toEqual({ created: false, skippedReason: 'OWNER_MISSING' });

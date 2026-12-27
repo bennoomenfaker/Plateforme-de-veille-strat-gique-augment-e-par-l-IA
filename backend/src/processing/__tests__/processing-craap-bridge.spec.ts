@@ -87,6 +87,26 @@ describe('A1 — ProcessingService → pont CRAAP (unitaire)', () => {
     );
   });
 
+  it('ne déclenche pas A1 si la qualification persistée a échoué', async () => {
+    const bridge = { evaluateAfterQualification: jest.fn() };
+    const qualify = jest.fn().mockRejectedValue(new Error('qualification indisponible'));
+    const { service, prisma } = buildService({ qualify, bridge });
+
+    const result = await service.processByPlan('plan-1');
+
+    expect(result).toMatchObject({ processed: 1, failed: 0 });
+    expect(bridge.evaluateAfterQualification).not.toHaveBeenCalled();
+    expect(prisma.processedItem.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          metadata: expect.objectContaining({
+            qualification: expect.objectContaining({ status: 'FAILED' }),
+          }),
+        }),
+      }),
+    );
+  });
+
   it('une erreur du pont ne bloque pas le document ni le lot', async () => {
     const bridge = {
       evaluateAfterQualification: jest

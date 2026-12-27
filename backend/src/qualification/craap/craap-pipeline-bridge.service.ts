@@ -92,13 +92,31 @@ export class CraapPipelineBridgeService {
   ) {}
 
   /** Résout le propriétaire du projet : jamais d'UUID fictif ni de contournement RBAC. */
+  /**
+   * Acteur légitime pour un projet : propriétaire individuel, ou à défaut
+   * propriétaire actif de l'organisation (POLICY-01 / RBAC existant).
+   * Aucun UUID fictif ni contournement des contrôles d'accès.
+   */
   private async resolveOwnerUserId(projectId: string): Promise<string | null> {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
-      select: { owner_user_id: true },
+      select: { owner_user_id: true, organisation_id: true },
     });
     const owner = project?.owner_user_id?.trim();
-    return owner || null;
+    if (owner) return owner;
+
+    if (project?.organisation_id) {
+      const orgOwner = await this.prisma.membreOrganisation.findFirst({
+        where: {
+          organisation_id: project.organisation_id,
+          role: 'PROPRIETAIRE',
+          statut: 'ACTIF',
+        },
+        select: { user_id: true },
+      });
+      return orgOwner?.user_id?.trim() || null;
+    }
+    return null;
   }
 
   /**
