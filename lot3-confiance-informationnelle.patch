@@ -1,0 +1,552 @@
+From d290b3dc7df95c1aabae02497b1a7f69b67c6819 Mon Sep 17 00:00:00 2001
+From: FAKER BEN NOOMEN <fakerbennoomen@gmail.com>
+Date: Sun, 27 Dec 2026 17:17:51 +0000
+Subject: [PATCH] =?UTF-8?q?feat(veille):=20lot=203=20-=20confiance=20infor?=
+ =?UTF-8?q?mationnelle,=20matrice=20et=20historique=20des=20d=C3=A9cisions?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-authored-by: Claude <noreply@anthropic.com>
+---
+ .../migration.sql                             |  17 +++
+ backend/prisma/schema.prisma                  |  19 ++++
+ .../src/common/__tests__/confidence.spec.ts   |  33 ++++++
+ backend/src/common/confidence.ts              | 101 ++++++++++++++++++
+ .../insight-engine.controller.ts              |  16 ++-
+ .../insight-engine/insight-engine.module.ts   |   2 +
+ .../signal-provenance.service.spec.ts         |   8 +-
+ .../signal-provenance.service.ts              |  64 ++++++++++-
+ .../weak-signal.service.spec.ts               |  12 +++
+ .../src/insight-engine/weak-signal.service.ts |  15 ++-
+ frontend/src/components/WeakSignalsPanel.tsx  |  15 +++
+ frontend/src/services/api.ts                  |   2 +
+ 12 files changed, 297 insertions(+), 7 deletions(-)
+ create mode 100644 backend/prisma/migrations/20261227170000_weak_signal_review_history/migration.sql
+ create mode 100644 backend/src/common/__tests__/confidence.spec.ts
+ create mode 100644 backend/src/common/confidence.ts
+
+diff --git a/backend/prisma/migrations/20261227170000_weak_signal_review_history/migration.sql b/backend/prisma/migrations/20261227170000_weak_signal_review_history/migration.sql
+new file mode 100644
+index 0000000..0a8c6f7
+--- /dev/null
++++ b/backend/prisma/migrations/20261227170000_weak_signal_review_history/migration.sql
+@@ -0,0 +1,17 @@
++-- Lot 3 : migration additive.
++CREATE TABLE "WeakSignalReviewHistory" (
++  "id" TEXT NOT NULL,
++  "project_id" TEXT NOT NULL,
++  "weak_signal_id" TEXT NOT NULL,
++  "previous_status" TEXT NOT NULL,
++  "new_status" TEXT NOT NULL,
++  "note" TEXT,
++  "user_id" TEXT,
++  "emergence_score" DOUBLE PRECISION,
++  "confidence_level" TEXT,
++  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
++  CONSTRAINT "WeakSignalReviewHistory_pkey" PRIMARY KEY ("id")
++);
++CREATE INDEX "WeakSignalReviewHistory_project_id_weak_signal_id_created_a_idx" ON "WeakSignalReviewHistory"("project_id", "weak_signal_id", "created_at");
++ALTER TABLE "WeakSignalReviewHistory" ADD CONSTRAINT "WeakSignalReviewHistory_project_id_weak_signal_id_fkey"
++  FOREIGN KEY ("project_id", "weak_signal_id") REFERENCES "WeakSignal"("project_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+diff --git a/backend/prisma/schema.prisma b/backend/prisma/schema.prisma
+index d035bef..e38e7e6 100755
+--- a/backend/prisma/schema.prisma
++++ b/backend/prisma/schema.prisma
+@@ -1137,6 +1137,7 @@ model WeakSignal {
+   // Lot 2 — renseigné quand le signal n'est plus détecté.
+   stale_since              DateTime?
+   documents                WeakSignalDocument[]
++  review_history           WeakSignalReviewHistory[]
+ 
+   @@unique([project_id, id])
+   @@index([project_id])
+@@ -1770,3 +1771,21 @@ model StrategicReport {
+   @@unique([project_id, version])
+   @@index([project_id, created_at])
+ }
++
++/// Lot 3 — historique append-only des décisions humaines sur un signal.
++model WeakSignalReviewHistory {
++  id               String   @id @default(uuid())
++  project_id       String
++  weak_signal_id   String
++  previous_status  String
++  new_status       String
++  note             String?  @db.Text
++  user_id          String?
++  emergence_score  Float?
++  confidence_level String?
++  created_at       DateTime @default(now())
++
++  weak_signal WeakSignal @relation(fields: [project_id, weak_signal_id], references: [project_id, id], onDelete: Cascade)
++
++  @@index([project_id, weak_signal_id, created_at])
++}
+diff --git a/backend/src/common/__tests__/confidence.spec.ts b/backend/src/common/__tests__/confidence.spec.ts
+new file mode 100644
+index 0000000..e97bb7b
+--- /dev/null
++++ b/backend/src/common/__tests__/confidence.spec.ts
+@@ -0,0 +1,33 @@
++import { assessConfidence, ConfidenceDocument, orientation } from '../confidence';
++
++const doc = (group: string, extra: Partial<ConfidenceDocument> = {}): ConfidenceDocument => ({
++  group, sourceGrade: 'A', accuracy: null, authority: null,
++  evidence: [{ hypothesisId: 'h', polarity: 'SUPPORT' }], ...extra,
++});
++
++describe('confiance informationnelle', () => {
++  it('source unique inconnue : faible, mais le signal fort reste à vérifier', () => {
++    const result = assessConfidence([doc('1', { sourceGrade: 'UNKNOWN', evidence: [] })]);
++    expect(result.level).toBe('FAIBLE');
++    expect(orientation(0.8, result.level)).toBe('VERIFIER_ET_CORROBORER');
++  });
++  it('dix reprises d’un même groupe ne montent pas la confiance', () => {
++    expect(assessConfidence(Array.from({ length: 10 }, () => doc('1'))).level).toBe('FAIBLE');
++  });
++  it('trois sources indépendantes de qualité avec preuves : élevée', () => {
++    expect(assessConfidence(['1', '2', '3'].map((g) => doc(g))).level).toBe('ELEVEE');
++  });
++  it('une contradiction n’est pas masquée par des sources fiables', () => {
++    const against = doc('4', { sourceGrade: 'E', evidence: [{ hypothesisId: 'h', polarity: 'CONTRADICT' }] });
++    const result = assessConfidence([...['1', '2', '3'].map((g) => doc(g)), against]);
++    expect(result.level).toBe('MOYENNE');
++    expect(result.contradictedHypotheses).toEqual(['h']);
++  });
++  it('répétition sans aucune information de qualité : faible', () => {
++    const unknown = { sourceGrade: 'UNKNOWN', evidence: [] };
++    expect(assessConfidence([doc('1', unknown), doc('2', unknown)]).level).toBe('FAIBLE');
++  });
++  it('sans document : non déterminable', () => {
++    expect(assessConfidence([]).level).toBe('NON_DETERMINABLE');
++  });
++});
+diff --git a/backend/src/common/confidence.ts b/backend/src/common/confidence.ts
+new file mode 100644
+index 0000000..3d83b1e
+--- /dev/null
++++ b/backend/src/common/confidence.ts
+@@ -0,0 +1,101 @@
++/**
++ * Confiance informationnelle (lot 3) : classement par règles, pas un score ni
++ * une probabilité. Elle ne modifie jamais la force d'émergence.
++ * Les seuils sont des choix prudents NON CALIBRÉS (lot 7).
++ */
++export const CONFIDENCE_RULES = {
++  version: 'confidence-rules-v1',
++  minIndependentForMedium: 2,
++  minIndependentForHigh: 3,
++  minHighQualityForHigh: 2,
++  highEmergence: 0.5,
++};
++
++export type ConfidenceLevel = 'NON_DETERMINABLE' | 'FAIBLE' | 'MOYENNE' | 'ELEVEE';
++export type Quality = 'HIGH' | 'ACCEPTABLE' | 'LOW' | 'UNKNOWN';
++
++export interface ConfidenceDocument {
++  group: string | null;
++  sourceGrade: string;
++  /** Scores CRAAP effectifs (0 à 2) ; null = inconnu, jamais zéro. */
++  accuracy: number | null;
++  authority: number | null;
++  evidence: { hypothesisId: string; polarity: string }[];
++}
++
++/** Une réserve (D/E ou CRAAP 0) l'emporte sur un signal favorable. */
++export function documentQuality(doc: ConfidenceDocument): Quality {
++  if (['D', 'E'].includes(doc.sourceGrade) || doc.accuracy === 0 || doc.authority === 0) return 'LOW';
++  if (['A', 'B'].includes(doc.sourceGrade) || (doc.accuracy === 2 && doc.authority === 2)) return 'HIGH';
++  if (doc.sourceGrade === 'C' || (doc.accuracy ?? 0) >= 1) return 'ACCEPTABLE';
++  return 'UNKNOWN';
++}
++
++export function assessConfidence(documents: ConfidenceDocument[], rules = CONFIDENCE_RULES) {
++  const groups = new Map<string, Set<Quality>>();
++  const polarities = new Map<string, Set<string>>();
++  let verifiedEvidence = 0;
++  for (const doc of documents) {
++    if (doc.group) {
++      const set = groups.get(doc.group) ?? new Set<Quality>();
++      set.add(documentQuality(doc));
++      groups.set(doc.group, set);
++    }
++    for (const ev of doc.evidence) {
++      verifiedEvidence++;
++      const set = polarities.get(ev.hypothesisId) ?? new Set<string>();
++      set.add(ev.polarity);
++      polarities.set(ev.hypothesisId, set);
++    }
++  }
++  const independent = groups.size;
++  const count = (...wanted: Quality[]) =>
++    [...groups.values()].filter((set) => wanted.some((q) => set.has(q))).length;
++  const highQuality = count('HIGH');
++  const usableQuality = count('HIGH', 'ACCEPTABLE');
++  const contradictedHypotheses = [...polarities]
++    .filter(([, set]) => set.has('SUPPORT') && set.has('CONTRADICT'))
++    .map(([id]) => id);
++
++  const reasons = [
++    `${independent} source(s) indépendante(s)`,
++    `${highQuality} de qualité élevée, ${usableQuality} au moins acceptable(s)`,
++    `${verifiedEvidence} preuve(s) vérifiée(s)`,
++  ];
++  if (contradictedHypotheses.length) reasons.push('preuves contradictoires : niveau plafonné à MOYENNE');
++  const unknown = documents.filter((d) => documentQuality(d) === 'UNKNOWN').length;
++  if (unknown) reasons.push(`${unknown} document(s) de qualité inconnue`);
++  const low = documents.filter((d) => documentQuality(d) === 'LOW').length;
++  if (low) reasons.push(`${low} document(s) avec réserve (source D/E ou CRAAP à 0)`);
++
++  let level: ConfidenceLevel;
++  if (!documents.length) level = 'NON_DETERMINABLE';
++  else if (independent < rules.minIndependentForMedium || (!usableQuality && !verifiedEvidence)) level = 'FAIBLE';
++  else if (
++    independent >= rules.minIndependentForHigh &&
++    highQuality >= rules.minHighQualityForHigh &&
++    verifiedEvidence > 0 &&
++    !contradictedHypotheses.length
++  ) level = 'ELEVEE';
++  else level = 'MOYENNE';
++
++  return { level, reasons, contradictedHypotheses, rulesVersion: rules.version };
++}
++
++export type Orientation =
++  | 'RELANCER_DETECTION'
++  | 'OBSERVER_OU_ECARTER_AVEC_JUSTIFICATION'
++  | 'SURVEILLER'
++  | 'VERIFIER_ET_CORROBORER'
++  | 'INVESTIGATION_PRIORITAIRE'
++  | 'SOUMETTRE_A_VALIDATION';
++
++/** Matrice émergence × confiance : une orientation, jamais une validation. */
++export function orientation(score: number, level: ConfidenceLevel, rules = CONFIDENCE_RULES): Orientation {
++  if (level === 'NON_DETERMINABLE') return 'RELANCER_DETECTION';
++  if (score < rules.highEmergence) {
++    return level === 'FAIBLE' ? 'OBSERVER_OU_ECARTER_AVEC_JUSTIFICATION' : 'SURVEILLER';
++  }
++  if (level === 'FAIBLE') return 'VERIFIER_ET_CORROBORER';
++  return level === 'MOYENNE' ? 'INVESTIGATION_PRIORITAIRE' : 'SOUMETTRE_A_VALIDATION';
++}
+diff --git a/backend/src/insight-engine/insight-engine.controller.ts b/backend/src/insight-engine/insight-engine.controller.ts
+index 2dd2a3a..8c4accf 100644
+--- a/backend/src/insight-engine/insight-engine.controller.ts
++++ b/backend/src/insight-engine/insight-engine.controller.ts
+@@ -255,11 +255,18 @@ export class InsightEngineController {
+     @Request() req: any,
+   ) {
+     await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
++    // Photographie de la confiance au moment de la décision (best effort).
++    const snapshot = await this.provenance
++      .getProvenance(projectId, signalId, req.user.userId)
++      .then((p) => ({ confidence: p.confidence.level }))
++      .catch(() => null);
+     return this.weakSignal.updateReviewStatus(
+       projectId,
+       signalId,
+       body?.status ?? '',
+       body?.note,
++      req.user.userId,
++      snapshot,
+     );
+   }
+ 
+@@ -271,7 +278,14 @@ export class InsightEngineController {
+     @Request() req: any,
+   ) {
+     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+-    return this.provenance.getProvenance(projectId, signalId);
++    return this.provenance.getProvenance(projectId, signalId, req.user.userId);
++  }
++
++  /** Matrice force d'émergence × confiance informationnelle. */
++  @Get('weak-signals/:projectId/matrix')
++  async getWeakSignalMatrix(@Param('projectId') projectId: string, @Request() req: any) {
++    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
++    return this.provenance.getMatrix(projectId, req.user.userId);
+   }
+ 
+   @Get('weak-signals/:projectId')
+diff --git a/backend/src/insight-engine/insight-engine.module.ts b/backend/src/insight-engine/insight-engine.module.ts
+index f2f35e6..bc596b5 100644
+--- a/backend/src/insight-engine/insight-engine.module.ts
++++ b/backend/src/insight-engine/insight-engine.module.ts
+@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
+ import { AlertesModule } from '../alertes/alertes.module';
+ import { SourceRegistryModule } from '../source-registry/source-registry.module';
+ import { SignalProvenanceService } from './signal-provenance.service';
++import { QualificationModule } from '../qualification/qualification.module';
+ 
+ @Module({
+   imports: [
+@@ -25,6 +26,7 @@ import { SignalProvenanceService } from './signal-provenance.service';
+     AiEnrichmentModule,
+     AlertesModule,
+     SourceRegistryModule,
++    QualificationModule,
+   ],
+   controllers: [InsightEngineController],
+   providers: [
+diff --git a/backend/src/insight-engine/signal-provenance.service.spec.ts b/backend/src/insight-engine/signal-provenance.service.spec.ts
+index adfaced..1e40dac 100644
+--- a/backend/src/insight-engine/signal-provenance.service.spec.ts
++++ b/backend/src/insight-engine/signal-provenance.service.spec.ts
+@@ -18,6 +18,7 @@ function build(signal: any) {
+       findMany: jest.fn().mockResolvedValue([{ id: 'e-a', processed_item_id: 'a', analysis_version: 2 }]),
+     },
+     craapEvaluation: { findMany: jest.fn().mockResolvedValue([]) },
++    weakSignalReviewHistory: { findMany: jest.fn().mockResolvedValue([]) },
+     evidence: {
+       findMany: jest.fn().mockResolvedValue([
+         { id: 'v2', enriched_item_id: 'e-a', analysis_version: 2, polarity: 'CONTRADICT' },
+@@ -28,23 +29,24 @@ function build(signal: any) {
+   const sources: any = {
+     resolveForUrl: jest.fn().mockResolvedValue({ grade: 'UNKNOWN', justification: null }),
+   };
+-  return { prisma, service: new SignalProvenanceService(prisma, sources) };
++  return { prisma, service: new SignalProvenanceService(prisma, sources, {} as any) };
+ }
+ 
+ describe('SignalProvenanceService', () => {
+   it('remonte aux documents de la dernière détection, sans inventer de CRAAP', async () => {
+     const { service, prisma } = build({ id: 's', last_seen_at: seen, method_version: 'independence-v2' });
+-    const result = await service.getProvenance('p', 's');
++    const result = await service.getProvenance('p', 's', 'u');
+     expect(prisma.processedItem.findMany).toHaveBeenCalledWith({
+       where: { project_id: 'p', id: { in: ['a', 'b'] } },
+     });
+     expect(result.independent_sources).toBe(1);
+     expect(result.documents[0].craap).toBeNull();
++    expect(result.confidence.level).toBe('FAIBLE');
+     expect(result.documents[0].evidence.map((e) => e.id)).toEqual(['v2']);
+     expect(result.limitations.join(' ')).toMatch(/contredisent/);
+   });
+ 
+   it('refuse un signal hors projet', async () => {
+-    await expect(build(null).service.getProvenance('p', 's')).rejects.toThrow('introuvable');
++    await expect(build(null).service.getProvenance('p', 's', 'u')).rejects.toThrow('introuvable');
+   });
+ });
+diff --git a/backend/src/insight-engine/signal-provenance.service.ts b/backend/src/insight-engine/signal-provenance.service.ts
+index a3f5800..38fe3fd 100644
+--- a/backend/src/insight-engine/signal-provenance.service.ts
++++ b/backend/src/insight-engine/signal-provenance.service.ts
+@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
+ import { SourceRegistryService } from '../source-registry/source-registry.service';
+ import { groupIndependentDocuments } from '../common/independence';
+ import { SIGNAL_METHOD_VERSION } from './weak-signal.service';
++import { CraapService } from '../qualification/craap/craap.service';
++import { assessConfidence, orientation } from '../common/confidence';
+ 
+ const CRAAP_DIMENSIONS = ['currency', 'relevance', 'authority', 'accuracy', 'purpose'] as const;
+ 
+@@ -15,9 +17,41 @@ export class SignalProvenanceService {
+   constructor(
+     private readonly prisma: PrismaService,
+     private readonly sources: SourceRegistryService,
++    private readonly craap: CraapService,
+   ) {}
+ 
+-  async getProvenance(projectId: string, signalId: string) {
++  /** Signaux actifs avec les deux axes séparés ; rien n'est persisté. */
++  async getMatrix(projectId: string, userId: string) {
++    const signals = await this.prisma.weakSignal.findMany({
++      where: { project_id: projectId, stale_since: null, review_status: { not: 'REJECTED' } },
++      orderBy: { score: 'desc' },
++      take: 50,
++    });
++    const rows = [];
++    for (const signal of signals) {
++      const { confidence, orientation: next } = await this.getProvenance(projectId, signal.id, userId);
++      rows.push({
++        signal_id: signal.id,
++        entity_name: signal.entity_name,
++        emergence_score: signal.score,
++        review_status: signal.review_status,
++        confidence,
++        orientation: next,
++      });
++    }
++    return rows;
++  }
++
++  /** Évaluation après revue humaine ; une évaluation rejetée n'est pas utilisée. */
++  private async effectiveCraap(projectId: string, documentId: string, userId: string, latest: any) {
++    if (!latest) return null;
++    const result: any = await this.craap.getEffectiveEvaluation(projectId, documentId, userId);
++    if (result.state === 'NO_REVIEWS') return { evaluation: latest, review_state: 'NO_REVIEWS' };
++    if (result.state === 'REJECTED' || !result.effectiveEvaluation) return null;
++    return { evaluation: result.effectiveEvaluation, review_state: result.state };
++  }
++
++  async getProvenance(projectId: string, signalId: string, userId: string) {
+     const signal = await this.prisma.weakSignal.findFirst({
+       where: { id: signalId, project_id: projectId },
+     });
+@@ -74,7 +108,13 @@ export class SignalProvenanceService {
+       documents.map(async (d) => {
+         const url = d.article_url || d.source_url || null;
+         const source = await this.sources.resolveForUrl(url, projectId);
+-        const evaluation: any = craap.find((c) => c.processed_item_id === d.id);
++        const effective = await this.effectiveCraap(
++          projectId,
++          d.id,
++          userId,
++          craap.find((c) => c.processed_item_id === d.id),
++        );
++        const evaluation: any = effective?.evaluation;
+         return {
+           processed_item_id: d.id,
+           title: d.title,
+@@ -87,6 +127,7 @@ export class SignalProvenanceService {
+           craap: evaluation
+             ? {
+                 evaluation_id: evaluation.id,
++                review_state: effective!.review_state,
+                 dimensions: Object.fromEntries(
+                   CRAAP_DIMENSIONS.map((dim) => [
+                     dim,
+@@ -124,7 +165,26 @@ export class SignalProvenanceService {
+       );
+     }
+ 
++    const confidence = assessConfidence(
++      rows
++        .filter((r) => r.window === 'CURRENT')
++        .map((r) => ({
++          group: r.independence_group,
++          sourceGrade: r.source_reliability.grade,
++          accuracy: (r.craap?.dimensions.accuracy as any)?.score ?? null,
++          authority: (r.craap?.dimensions.authority as any)?.score ?? null,
++          evidence: r.evidence.map((e) => ({ hypothesisId: e.hypothesis_id, polarity: e.polarity })),
++        })),
++    );
++    const review_history = await this.prisma.weakSignalReviewHistory.findMany({
++      where: { project_id: projectId, weak_signal_id: signalId },
++      orderBy: { created_at: 'asc' },
++    });
++
+     return {
++      confidence,
++      orientation: orientation(signal.score, confidence.level),
++      review_history,
+       signal_id: signal.id,
+       method_version: signal.method_version,
+       current_method_version: SIGNAL_METHOD_VERSION,
+diff --git a/backend/src/insight-engine/weak-signal.service.spec.ts b/backend/src/insight-engine/weak-signal.service.spec.ts
+index 8ccee0e..2f3954b 100644
+--- a/backend/src/insight-engine/weak-signal.service.spec.ts
++++ b/backend/src/insight-engine/weak-signal.service.spec.ts
+@@ -677,3 +677,15 @@ describe('WeakSignalService — Lot 1 : traçabilité documentaire', () => {
+     expect(linked.every((l: any) => l.weak_signal_id === 'new-Lien' && l.window === 'CURRENT')).toBe(true);
+   });
+ });
++
++describe('WeakSignalService — Lot 3 : historique des décisions', () => {
++  it('enregistre auteur, état précédent et nouvel état dans la même écriture', async () => {
++    const { service, prisma } = buildHarness({});
++    prisma.weakSignal.findFirst = jest.fn().mockResolvedValue({ id: 's', review_status: 'PROPOSED', score: 0.6 });
++    await service.updateReviewStatus('p', 's', 'VALIDATED', ' ok ', 'user-1', { confidence: 'MOYENNE' });
++    expect(prisma.weakSignal.update.mock.calls[0][0].data.review_history.create).toEqual({
++      previous_status: 'PROPOSED', new_status: 'VALIDATED', note: 'ok', user_id: 'user-1',
++      emergence_score: 0.6, confidence_level: 'MOYENNE',
++    });
++  });
++});
+diff --git a/backend/src/insight-engine/weak-signal.service.ts b/backend/src/insight-engine/weak-signal.service.ts
+index 3071ff1..f81e2a7 100644
+--- a/backend/src/insight-engine/weak-signal.service.ts
++++ b/backend/src/insight-engine/weak-signal.service.ts
+@@ -981,6 +981,8 @@ export class WeakSignalService {
+     signalId: string,
+     status: string,
+     note?: string | null,
++    userId?: string | null,
++    snapshot?: { confidence: string } | null,
+   ) {
+     if (!WEAK_SIGNAL_REVIEW_STATUSES.includes(status as WeakSignalReviewStatus)) {
+       throw new BadRequestException(
+@@ -998,7 +1000,7 @@ export class WeakSignalService {
+     }
+     const existing = await this.prisma.weakSignal.findFirst({
+       where: { id: signalId, project_id: projectId },
+-      select: { id: true, review_status: true },
++      select: { id: true, review_status: true, score: true },
+     });
+     if (!existing) {
+       throw new NotFoundException('Signal faible introuvable pour ce projet');
+@@ -1008,6 +1010,17 @@ export class WeakSignalService {
+       data: {
+         review_status: status,
+         review_note: cleanNote,
++        // Écriture imbriquée : décision et historique sont atomiques.
++        review_history: {
++          create: {
++            previous_status: existing.review_status,
++            new_status: status,
++            note: cleanNote,
++            user_id: userId ?? null,
++            emergence_score: existing.score ?? null,
++            confidence_level: snapshot?.confidence ?? null,
++          },
++        },
+       },
+       select: {
+         id: true,
+diff --git a/frontend/src/components/WeakSignalsPanel.tsx b/frontend/src/components/WeakSignalsPanel.tsx
+index 5b2fcab..1ed42a7 100644
+--- a/frontend/src/components/WeakSignalsPanel.tsx
++++ b/frontend/src/components/WeakSignalsPanel.tsx
+@@ -25,6 +25,13 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
+     enabled: !!projectId,
+   });
+ 
++  const { data: matrix = [] } = useQuery({
++    queryKey: ['weak-signal-matrix', projectId],
++    queryFn: () => insightService.getWeakSignalMatrix(projectId).then((r) => r.data),
++    enabled: !!projectId,
++  });
++  const assessments = new Map<string, any>((matrix as any[]).map((m) => [m.signal_id, m]));
++
+   const { data: trends = [] } = useQuery({
+     queryKey: ['trend-history', projectId],
+     queryFn: () => insightService.getTrendHistory(projectId, 90).then((r) => r.data),
+@@ -48,6 +55,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
+         text: `Détection terminée : ${signalsCount} signal(aux) faible(s) évalué(s), ${emergingCount} sujet(s) émergent(s).`,
+       });
+       queryClient.invalidateQueries({ queryKey: ['weak-signals', projectId] });
++      queryClient.invalidateQueries({ queryKey: ['weak-signal-matrix', projectId] });
+       queryClient.invalidateQueries({ queryKey: ['trend-history', projectId] });
+     },
+     onError: (err) => setNotice({ type: 'err', text: formatApiError(err, 'Échec de la détection.') }),
+@@ -133,6 +141,13 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
+                   {Number(s.score ?? 0).toFixed(2)}
+                 </span>
+               </div>
++              {assessments.has(s.id) && (
++                <p className="text-xs mb-2" style={{ color: '#fbbf24' }}
++                  title={assessments.get(s.id).confidence.reasons.join(' ; ')}>
++                  Confiance : {assessments.get(s.id).confidence.level.replaceAll('_', ' ')} · Orientation :{' '}
++                  {assessments.get(s.id).orientation.replaceAll('_', ' ').toLowerCase()}
++                </p>
++              )}
+               {s.explanation && (
+                 <p className="text-xs mb-3 leading-relaxed" style={{ color: '#C8AAFF' }}>{s.explanation}</p>
+               )}
+diff --git a/frontend/src/services/api.ts b/frontend/src/services/api.ts
+index 2dfbb40..88e00f6 100755
+--- a/frontend/src/services/api.ts
++++ b/frontend/src/services/api.ts
+@@ -835,6 +835,8 @@ export const insightService = {
+     api.get(`/insight-engine/trends/${projectId}`, { params: { days } }),
+   detectWeakSignals: (projectId: string) => api.post(`/insight-engine/weak-signals/detect/${projectId}`),
+   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
++  getWeakSignalMatrix: (projectId: string) =>
++    api.get(`/insight-engine/weak-signals/${projectId}/matrix`),
+   detectAnomalies: (projectId: string) => api.post(`/insight-engine/anomalies/detect/${projectId}`),
+   // Persistance stratégique (Insight → Evidence → HypothesisEvaluation)
+   generateStrategic: (projectId: string) =>
+-- 
+2.43.0
+

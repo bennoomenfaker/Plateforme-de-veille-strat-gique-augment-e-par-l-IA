@@ -1,0 +1,1053 @@
+From 2925951c2856c53b642cdc3ba43e041046a119f2 Mon Sep 17 00:00:00 2001
+From: FAKER BEN NOOMEN <fakerbennoomen@gmail.com>
+Date: Sun, 27 Dec 2026 17:07:02 +0000
+Subject: [PATCH] =?UTF-8?q?feat(veille):=20lot=201=20-=20ind=C3=A9pendance?=
+ =?UTF-8?q?=20documentaire=20unique=20et=20tra=C3=A7abilit=C3=A9=20des=20s?=
+ =?UTF-8?q?ignaux=20faibles?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-authored-by: Claude <noreply@anthropic.com>
+---
+ .../migration.sql                             |  26 ++++
+ backend/prisma/schema.prisma                  |  26 ++++
+ .../qcv-document-independence.spec.ts         |  25 ++++
+ .../ai-enrichment/ai-enrichment.service.ts    |  52 ++++++-
+ .../ai-enrichment/hypothesis-detail.spec.ts   |   1 +
+ backend/src/alertes/alertes.service.spec.ts   |   5 +-
+ backend/src/alertes/alertes.service.ts        |  17 ++-
+ .../src/common/__tests__/independence.spec.ts |  41 ++++++
+ backend/src/common/independence.ts            | 105 ++++++++++++++
+ .../strategic-insight.controller.spec.ts      |   1 +
+ .../__tests__/weak-signal-alert-flow.spec.ts  |   1 +
+ .../insight-engine.controller.ts              |  13 ++
+ .../insight-engine/insight-engine.module.ts   |   4 +
+ .../signal-provenance.service.spec.ts         |  50 +++++++
+ .../signal-provenance.service.ts              | 136 ++++++++++++++++++
+ .../weak-signal.service.spec.ts               |  28 +++-
+ .../src/insight-engine/weak-signal.service.ts | 109 +++++++++++---
+ frontend/src/components/WeakSignalsPanel.tsx  |   2 +-
+ 18 files changed, 606 insertions(+), 36 deletions(-)
+ create mode 100644 backend/prisma/migrations/20261227150000_weak_signal_provenance/migration.sql
+ create mode 100644 backend/src/ai-enrichment/__tests__/qcv-document-independence.spec.ts
+ create mode 100644 backend/src/common/__tests__/independence.spec.ts
+ create mode 100644 backend/src/common/independence.ts
+ create mode 100644 backend/src/insight-engine/signal-provenance.service.spec.ts
+ create mode 100644 backend/src/insight-engine/signal-provenance.service.ts
+
+diff --git a/backend/prisma/migrations/20261227150000_weak_signal_provenance/migration.sql b/backend/prisma/migrations/20261227150000_weak_signal_provenance/migration.sql
+new file mode 100644
+index 0000000..5a61db8
+--- /dev/null
++++ b/backend/prisma/migrations/20261227150000_weak_signal_provenance/migration.sql
+@@ -0,0 +1,26 @@
++-- Lot 1 : migration additive (aucune donnée existante modifiée).
++ALTER TABLE "WeakSignal"
++  ADD COLUMN "independent_source_count" INTEGER,
++  ADD COLUMN "legacy_score" DOUBLE PRECISION,
++  ADD COLUMN "method_version" TEXT;
++
++CREATE UNIQUE INDEX "WeakSignal_project_id_id_key" ON "WeakSignal"("project_id", "id");
++
++CREATE TABLE "WeakSignalDocument" (
++  "id" TEXT NOT NULL,
++  "project_id" TEXT NOT NULL,
++  "weak_signal_id" TEXT NOT NULL,
++  "processed_item_id" TEXT NOT NULL,
++  "window" TEXT NOT NULL,
++  "first_linked_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
++  "last_detected_at" TIMESTAMP(3) NOT NULL,
++  CONSTRAINT "WeakSignalDocument_pkey" PRIMARY KEY ("id")
++);
++
++CREATE UNIQUE INDEX "WeakSignalDocument_weak_signal_id_processed_item_id_key" ON "WeakSignalDocument"("weak_signal_id", "processed_item_id");
++CREATE INDEX "WeakSignalDocument_project_id_processed_item_id_idx" ON "WeakSignalDocument"("project_id", "processed_item_id");
++
++ALTER TABLE "WeakSignalDocument" ADD CONSTRAINT "WeakSignalDocument_project_id_weak_signal_id_fkey"
++  FOREIGN KEY ("project_id", "weak_signal_id") REFERENCES "WeakSignal"("project_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
++ALTER TABLE "WeakSignalDocument" ADD CONSTRAINT "WeakSignalDocument_project_id_processed_item_id_fkey"
++  FOREIGN KEY ("project_id", "processed_item_id") REFERENCES "ProcessedItem"("project_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+diff --git a/backend/prisma/schema.prisma b/backend/prisma/schema.prisma
+index 7ddc1d9..0c0924e 100755
+--- a/backend/prisma/schema.prisma
++++ b/backend/prisma/schema.prisma
+@@ -651,6 +651,8 @@ model ProcessedItem {
+   raw_item  RawItem @relation(fields: [raw_item_id], references: [id], onDelete: Cascade)
+   project   Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+ 
++  weak_signal_links WeakSignalDocument[]
++
+   @@unique([project_id, id])
+   @@index([project_id])
+   @@index([collection_plan_id])
+@@ -1128,10 +1130,34 @@ model WeakSignal {
+   created_at        DateTime @default(now())
+   updated_at        DateTime @updatedAt
+ 
++  // Lot 1 — null pour les signaux détectés avant cette version.
++  independent_source_count Int?
++  legacy_score             Float?
++  method_version           String?
++  documents                WeakSignalDocument[]
++
++  @@unique([project_id, id])
+   @@index([project_id])
+   @@index([project_id, score])
+ }
+ 
++/// Lot 1 — documents ayant contribué à la détection d'un signal.
++model WeakSignalDocument {
++  id                String   @id @default(uuid())
++  project_id        String
++  weak_signal_id    String
++  processed_item_id String
++  window            String // CURRENT | REFERENCE | HISTORY
++  first_linked_at   DateTime @default(now())
++  last_detected_at  DateTime
++
++  weak_signal    WeakSignal    @relation(fields: [project_id, weak_signal_id], references: [project_id, id], onDelete: Cascade)
++  processed_item ProcessedItem @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Cascade)
++
++  @@unique([weak_signal_id, processed_item_id])
++  @@index([project_id, processed_item_id])
++}
++
+ model TrendPoint {
+   id          String   @id @default(uuid())
+   project_id  String
+diff --git a/backend/src/ai-enrichment/__tests__/qcv-document-independence.spec.ts b/backend/src/ai-enrichment/__tests__/qcv-document-independence.spec.ts
+new file mode 100644
+index 0000000..a4d7789
+--- /dev/null
++++ b/backend/src/ai-enrichment/__tests__/qcv-document-independence.spec.ts
+@@ -0,0 +1,25 @@
++import { AiEnrichmentService } from '../ai-enrichment.service';
++
++describe('QCV — indépendance documentaire (lot 1)', () => {
++  it('une reprise citée différemment sur deux sites reçoit une seule clé', async () => {
++    const document = (id: string) => ({
++      id, article_url: `https://${id}.com/n`, source_url: null, source_name: id,
++      title: 'Depeche', content_clean: 'Texte commun', content_excerpt: null,
++    });
++    const prisma: any = {
++      enrichedItem: {
++        findMany: jest.fn().mockResolvedValue([
++          { id: 'e1', processed_item_id: 'a' },
++          { id: 'e2', processed_item_id: 'b' },
++        ]),
++      },
++      processedItem: { findMany: jest.fn().mockResolvedValue([document('a'), document('b')]) },
++    };
++    const context: any = { prisma };
++    const keys = await (AiEnrichmentService.prototype as any).documentGroupKeys.call(context, [
++      { enriched_item_id: 'e1' },
++      { enriched_item_id: 'e2' },
++    ]);
++    expect(keys.get('e1')).toBe(keys.get('e2'));
++  });
++});
+diff --git a/backend/src/ai-enrichment/ai-enrichment.service.ts b/backend/src/ai-enrichment/ai-enrichment.service.ts
+index 02d7ac1..169574b 100644
+--- a/backend/src/ai-enrichment/ai-enrichment.service.ts
++++ b/backend/src/ai-enrichment/ai-enrichment.service.ts
+@@ -15,6 +15,7 @@ import { SourceRegistryService } from '../source-registry/source-registry.servic
+ import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
+ import { EvidenceTaggingBridgeService } from '../qualification/tagging/evidence-tagging-bridge.service';
+ import { evaluateQcv } from './qcv-status';
++import { groupIndependentDocuments } from '../common/independence';
+ import {
+   EnrichmentValidationError,
+   PersistableEnrichmentOutput,
+@@ -643,6 +644,8 @@ export class AiEnrichmentService implements OnModuleInit {
+       arr.push(ev);
+       byVersion.set(v, arr);
+     }
++    const groupKeys = await this.documentGroupKeys(evidences);
++
+     const history = [...byVersion.entries()]
+       .sort(([a], [b]) => a - b)
+       .map(([version, rows]) => {
+@@ -651,7 +654,7 @@ export class AiEnrichmentService implements OnModuleInit {
+             polarity: ev.polarity,
+             weight: Number(ev.weight) || 0,
+             relevance: ev.relevance,
+-            independence_key: ev.independence_key,
++            independence_key: groupKeys.get(ev.enriched_item_id) ?? ev.independence_key,
+             quote_hash: ev.quote_hash,
+             is_official: ev.is_official,
+             reliability_grade: ev.reliability_grade,
+@@ -1353,6 +1356,49 @@ export class AiEnrichmentService implements OnModuleInit {
+     return { accepted: rows.length, rejected };
+   }
+ 
++  /**
++   * Clé d'indépendance par élément enrichi selon la règle commune. Calculée à
++   * la lecture : les preuves stockées ne sont pas modifiées.
++   */
++  private async documentGroupKeys(evidence: { enriched_item_id: string }[]) {
++    const keys = new Map<string, string>();
++    const ids = [...new Set(evidence.map((ev) => ev.enriched_item_id))];
++    if (!ids.length) return keys;
++    const enriched =
++      (await this.prisma.enrichedItem.findMany({
++        where: { id: { in: ids } },
++        select: { id: true, processed_item_id: true },
++      })) ?? [];
++    const documents =
++      (await this.prisma.processedItem?.findMany({
++        where: { id: { in: enriched.map((e) => e.processed_item_id) } },
++        select: {
++          id: true,
++          article_url: true,
++          source_url: true,
++          source_name: true,
++          title: true,
++          content_clean: true,
++          content_excerpt: true,
++        },
++      })) ?? [];
++    const { groupOf } = groupIndependentDocuments(
++      documents.map((d) => ({
++        id: d.id,
++        articleUrl: d.article_url,
++        sourceUrl: d.source_url,
++        sourceName: d.source_name,
++        title: d.title,
++        content: d.content_clean || d.content_excerpt,
++      })),
++    );
++    for (const item of enriched) {
++      const group = groupOf.get(item.processed_item_id);
++      if (group) keys.set(item.id, `grp:${group}`);
++    }
++    return keys;
++  }
++
+   private async updateHypothesisEvaluation(
+     hypothesisId: string,
+     projectId: string,
+@@ -1381,6 +1427,8 @@ export class AiEnrichmentService implements OnModuleInit {
+ 
+     const qcvConfig = await this.sources.getQcvConfig(projectId);
+ 
++    const documentGroups = await this.documentGroupKeys(evidence);
++
+     // Le calcul est isolé dans une fonction pure (voir qcv-status.ts) afin
+     // d'être testé sans base et sans créer de fausses preuves.
+     const outcome = evaluateQcv(
+@@ -1388,7 +1436,7 @@ export class AiEnrichmentService implements OnModuleInit {
+         polarity: ev.polarity,
+         weight: Number(ev.weight) || 0,
+         relevance: ev.relevance,
+-        independence_key: ev.independence_key,
++        independence_key: documentGroups.get(ev.enriched_item_id) ?? ev.independence_key,
+         quote_hash: ev.quote_hash,
+         is_official: ev.is_official,
+         reliability_grade: ev.reliability_grade,
+diff --git a/backend/src/ai-enrichment/hypothesis-detail.spec.ts b/backend/src/ai-enrichment/hypothesis-detail.spec.ts
+index 316e5a2..aecd442 100644
+--- a/backend/src/ai-enrichment/hypothesis-detail.spec.ts
++++ b/backend/src/ai-enrichment/hypothesis-detail.spec.ts
+@@ -9,6 +9,7 @@ function buildService(opts: {
+     hypothesisEvaluation: {
+       findUnique: jest.fn().mockResolvedValue(opts.evaluation),
+     },
++    enrichedItem: { findMany: jest.fn().mockResolvedValue([]) },
+     evidence: {
+       findMany: jest.fn().mockResolvedValue(opts.evidences),
+     },
+diff --git a/backend/src/alertes/alertes.service.spec.ts b/backend/src/alertes/alertes.service.spec.ts
+index b23879d..7827907 100644
+--- a/backend/src/alertes/alertes.service.spec.ts
++++ b/backend/src/alertes/alertes.service.spec.ts
+@@ -150,7 +150,10 @@ describe('AlertesService — diffusion idempotente des signaux faibles', () => {
+     expect(prisma.weakSignal.findMany).toHaveBeenCalledWith({
+       where: {
+         project_id: 'project-1',
+-        source_count: { gte: 2 },
++        OR: [
++            { independent_source_count: { gte: 2 } },
++            { independent_source_count: null, source_count: { gte: 2 } },
++          ],
+         score: { gte: 0.5 },
+         review_status: { not: 'REJECTED' },
+       },
+diff --git a/backend/src/alertes/alertes.service.ts b/backend/src/alertes/alertes.service.ts
+index a8eb250..895d8b2 100755
+--- a/backend/src/alertes/alertes.service.ts
++++ b/backend/src/alertes/alertes.service.ts
+@@ -280,7 +280,12 @@ export class AlertesService {
+         this.prisma.weakSignal.findMany({
+           where: {
+             project_id: projectId,
+-            source_count: { gte: 2 },
++            // Sources indépendantes ; repli sur les noms de sources pour les
++            // signaux anciens jamais recalculés (valeur nulle).
++            OR: [
++              { independent_source_count: { gte: 2 } },
++              { independent_source_count: null, source_count: { gte: 2 } },
++            ],
+             score: { gte: 0.5 },
+             // Revue humaine (Mission 1 Lot 5) : un signal rejeté par
+             // l'analyste ne déclenche plus d'alerte stratégique.
+@@ -418,9 +423,13 @@ export class AlertesService {
+     }
+ 
+     for (const w of weakSignals) {
++      // Sources indépendantes ; noms de sources pour les signaux anciens.
++      const sources = w.independent_source_count ?? w.source_count;
++      // Un signal ancien n'est jamais présenté comme « indépendant ».
++      const qualifier = w.independent_source_count == null ? 'distinctes' : 'indépendantes';
+       const factors: string[] = [
+         `score global ${Number(w.score).toFixed(2)} (seuil d'alerte ≥ 0.50)`,
+-        `${w.source_count} sources distinctes (minimum requis : 2)`,
++        `${sources} sources ${qualifier} (minimum requis : 2)`,
+         `${w.mention_count} mentions depuis le ${w.first_seen_at.toISOString().slice(0, 10)}`,
+       ];
+       if (w.novelty_score != null) factors.push(`nouveauté ${Number(w.novelty_score).toFixed(2)}`);
+@@ -434,12 +443,12 @@ export class AlertesService {
+         alert_type: 'WEAK_SIGNAL',
+         source_entity_type: 'WEAK_SIGNAL',
+         source_entity_id: w.id,
+-        message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${w.source_count} sources)`,
++        message: `Signal faible multi-sources : « ${w.entity_name} » (score ${w.score}, ${sources} sources)`,
+         explanation: {
+           project_name: projectName,
+           project_id: projectId,
+           hypotheses: [],
+-          severity_rationale: `Sévérité WARNING : signal faible multi-sources, score ${Number(w.score).toFixed(2)} ≥ 0.50 sur ${w.source_count} sources.`,
++          severity_rationale: `Sévérité WARNING : signal faible multi-sources, score ${Number(w.score).toFixed(2)} ≥ 0.50 sur ${sources} sources.`,
+           why_weak_signal: weakWhy,
+           why: w.explanation ? `${w.explanation} ${weakWhy}` : weakWhy,
+           evolution: `${w.mention_count} mentions observées depuis le ${w.first_seen_at.toISOString().slice(0, 10)}.`,
+diff --git a/backend/src/common/__tests__/independence.spec.ts b/backend/src/common/__tests__/independence.spec.ts
+new file mode 100644
+index 0000000..8f80c4f
+--- /dev/null
++++ b/backend/src/common/__tests__/independence.spec.ts
+@@ -0,0 +1,41 @@
++import { groupIndependentDocuments } from '../independence';
++
++const text = (n: number) =>
++  Array.from({ length: 80 }, (_, i) => `mot${n}x${i}`).join(' ');
++const doc = (id: string, host: string, body: number, title = `Titre ${id}`) => ({
++  id,
++  articleUrl: `https://${host}/article/${id}`,
++  title,
++  content: text(body),
++});
++const count = (docs: Parameters<typeof groupIndependentDocuments>[0]) =>
++  groupIndependentDocuments(docs).groupCount;
++
++describe('groupIndependentDocuments', () => {
++  it('une dépêche reprise sur 10 sites = 1 corroboration', () => {
++    expect(count(Array.from({ length: 10 }, (_, i) => doc(`${i}`, `s${i}.com`, 1, 'Depeche')))).toBe(1);
++  });
++  it('cinq articles d’un même site = 1 corroboration', () => {
++    expect(count([1, 2, 3, 4, 5].map((i) => doc(`${i}`, 'a.com', i)))).toBe(1);
++  });
++  it('sources réellement indépendantes comptées séparément', () => {
++    expect(count([1, 2, 3].map((i) => doc(`${i}`, `s${i}.com`, i)))).toBe(3);
++  });
++  it('une reprise légèrement modifiée reste une seule corroboration', () => {
++    const original = doc('1', 'a.com', 1);
++    const copy = { ...doc('2', 'b.com', 1), content: `${text(1)} ajout` };
++    expect(count([original, copy])).toBe(1);
++  });
++  it('provenance inconnue jamais comptée, source unique conservée', () => {
++    const result = groupIndependentDocuments([{ id: 'x', title: 't' }, doc('1', 'a.com', 1)]);
++    expect(result.groupCount).toBe(1);
++    expect(result.unknownIds).toEqual(['x']);
++  });
++  it('ne fusionne pas des URL différant par un paramètre métier', () => {
++    const g = groupIndependentDocuments([
++      { id: '1', articleUrl: 'https://a.com/n?id=1', title: 'a' },
++      { id: '2', articleUrl: 'https://a.com/n?id=2&utm_source=x', title: 'b' },
++    ]);
++    expect(g.groupCount).toBe(1); // même éditeur
++  });
++});
+diff --git a/backend/src/common/independence.ts b/backend/src/common/independence.ts
+new file mode 100644
+index 0000000..675976b
+--- /dev/null
++++ b/backend/src/common/independence.ts
+@@ -0,0 +1,105 @@
++/**
++ * Règle unique d'indépendance documentaire (lot 1), logique pure.
++ *
++ * Deux documents sont dépendants (une seule corroboration) s'ils partagent
++ * l'éditeur (domaine, à défaut nom de source), l'URL canonique, ou un contenu
++ * identique ou quasi identique (détecteur T-4.5). La relation est transitive,
++ * donc volontairement prudente : elle peut sous-estimer l'indépendance.
++ * Sans URL, il faut un nom de source et un contenu ; sinon le document est
++ * « inconnu » et n'est jamais compté.
++ * Limite : une reprise traduite ou fortement réécrite n'est pas détectée.
++ */
++import { findNearDuplicate, normalizeDuplicateText } from '../processing/near-duplicate';
++
++export const INDEPENDENCE_VERSION = 'independence-v2';
++const MAX_COMPARED_CHARS = 4000;
++
++export interface IndependenceDocument {
++  id: string;
++  articleUrl?: string | null;
++  sourceUrl?: string | null;
++  sourceName?: string | null;
++  title?: string | null;
++  content?: string | null;
++}
++
++export interface IndependenceResult {
++  /** Identifiant de groupe par document connu. */
++  groupOf: Map<string, string>;
++  groupCount: number;
++  unknownIds: string[];
++}
++
++function parseUrl(doc: IndependenceDocument): { host: string; canonical: string } | null {
++  for (const raw of [doc.articleUrl, doc.sourceUrl]) {
++    if (!raw) continue;
++    try {
++      const url = new URL(raw);
++      const host = url.hostname.toLowerCase().replace(/^www\./, '');
++      if (!host) continue;
++      // Les paramètres sont conservés (hors suivi) : ?id=1 et ?id=2 diffèrent.
++      for (const key of [...url.searchParams.keys()]) {
++        if (/^(utm_|fbclid|gclid)/i.test(key)) url.searchParams.delete(key);
++      }
++      const path = url.pathname.replace(/\/+$/, '');
++      return { host, canonical: `${host}${path}${url.search}` };
++    } catch {
++      // URL invalide : essayer la suivante.
++    }
++  }
++  return null;
++}
++
++export function groupIndependentDocuments(documents: IndependenceDocument[]): IndependenceResult {
++  const parent = new Map<string, string>();
++  const find = (key: string): string => {
++    const p = parent.get(key) ?? key;
++    if (p === key) return key;
++    const root = find(p);
++    parent.set(key, root);
++    return root;
++  };
++  const union = (a: string, b: string) => {
++    const ra = find(a);
++    const rb = find(b);
++    if (ra !== rb) parent.set(rb, ra);
++  };
++
++  const unknownIds: string[] = [];
++  const known: IndependenceDocument[] = [];
++  const firstByKey = new Map<string, string>();
++  const link = (key: string, id: string) => {
++    const first = firstByKey.get(key);
++    if (first) union(first, id);
++    else firstByKey.set(key, id);
++  };
++
++  const compared: { id: string; title: string | null; contentClean: string }[] = [];
++  for (const doc of [...documents].sort((a, b) => a.id.localeCompare(b.id))) {
++    const url = parseUrl(doc);
++    const name = normalizeDuplicateText(doc.sourceName);
++    const hasText = !!normalizeDuplicateText(`${doc.title ?? ''} ${doc.content ?? ''}`);
++    // Un nom de source seul, sans URL ni contenu, n'est pas une provenance.
++    if (!url && (!name || !hasText)) {
++      unknownIds.push(doc.id);
++      continue;
++    }
++    known.push(doc);
++    link(url ? `host:${url.host}` : `name:${name}`, doc.id);
++    if (url) link(`url:${url.canonical}`, doc.id);
++
++    const title = normalizeDuplicateText(doc.title);
++    const content = (doc.content ?? '').slice(0, MAX_COMPARED_CHARS);
++    const text = normalizeDuplicateText(content);
++    // Contenu court : seule une égalité exacte titre + texte est retenue.
++    if (title || text) link(`text:${title}|${text}`, doc.id);
++
++    const candidate = { id: doc.id, title: doc.title ?? null, contentClean: content };
++    const match = findNearDuplicate(candidate, compared);
++    if (match.of_processed_item_id) union(match.of_processed_item_id, doc.id);
++    compared.push(candidate);
++  }
++
++  const groupOf = new Map(known.map((d) => [d.id, find(d.id)]));
++  return { groupOf, groupCount: new Set(groupOf.values()).size, unknownIds };
++}
+diff --git a/backend/src/insight-engine/__tests__/strategic-insight.controller.spec.ts b/backend/src/insight-engine/__tests__/strategic-insight.controller.spec.ts
+index d5d761e..a4ac32f 100644
+--- a/backend/src/insight-engine/__tests__/strategic-insight.controller.spec.ts
++++ b/backend/src/insight-engine/__tests__/strategic-insight.controller.spec.ts
+@@ -26,6 +26,7 @@ describe('InsightEngineController — routes stratégiques', () => {
+       {} as any,
+       {} as any,
+       { evaluateStrategicAlerts: jest.fn() } as any,
++      {} as any,
+     );
+   });
+ 
+diff --git a/backend/src/insight-engine/__tests__/weak-signal-alert-flow.spec.ts b/backend/src/insight-engine/__tests__/weak-signal-alert-flow.spec.ts
+index f7ff9ed..b139e1e 100644
+--- a/backend/src/insight-engine/__tests__/weak-signal-alert-flow.spec.ts
++++ b/backend/src/insight-engine/__tests__/weak-signal-alert-flow.spec.ts
+@@ -32,6 +32,7 @@ describe('InsightEngineController — diffusion des signaux faibles', () => {
+       {} as any,
+       orgAccess as any,
+       alertes as any,
++      {} as any,
+     );
+     return { controller, weakSignal, alertes, orgAccess, order };
+   }
+diff --git a/backend/src/insight-engine/insight-engine.controller.ts b/backend/src/insight-engine/insight-engine.controller.ts
+index 5a0a061..2dd2a3a 100644
+--- a/backend/src/insight-engine/insight-engine.controller.ts
++++ b/backend/src/insight-engine/insight-engine.controller.ts
+@@ -14,6 +14,7 @@ import { InsightGeneratorService } from './insight-generator.service';
+ import { StrategicInsightService } from './strategic-insight.service';
+ import { TrendDetectionService } from './trend-detection.service';
+ import { WeakSignalService } from './weak-signal.service';
++import { SignalProvenanceService } from './signal-provenance.service';
+ import { AnomalyDetectionService } from './anomaly-detection.service';
+ import { CrossDocumentService } from './cross-document.service';
+ import { WatchQuestionService } from './watch-question.service';
+@@ -33,6 +34,7 @@ export class InsightEngineController {
+     private readonly watchQuestion: WatchQuestionService,
+     private readonly orgAccess: OrgAccessService,
+     private readonly alertes: AlertesService,
++    private readonly provenance: SignalProvenanceService,
+   ) {}
+ 
+   @Post('generate/:projectId')
+@@ -261,6 +263,17 @@ export class InsightEngineController {
+     );
+   }
+ 
++  /** Remonte d'un signal à ses documents, preuves, sources et CRAAP. */
++  @Get('weak-signals/:projectId/:signalId/provenance')
++  async getWeakSignalProvenance(
++    @Param('projectId') projectId: string,
++    @Param('signalId') signalId: string,
++    @Request() req: any,
++  ) {
++    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
++    return this.provenance.getProvenance(projectId, signalId);
++  }
++
+   @Get('weak-signals/:projectId')
+   async getWeakSignals(
+     @Param('projectId') projectId: string,
+diff --git a/backend/src/insight-engine/insight-engine.module.ts b/backend/src/insight-engine/insight-engine.module.ts
+index 4178137..f2f35e6 100644
+--- a/backend/src/insight-engine/insight-engine.module.ts
++++ b/backend/src/insight-engine/insight-engine.module.ts
+@@ -13,6 +13,8 @@ import { WatchQuestionService } from './watch-question.service';
+ import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
+ import { PrismaService } from '../prisma/prisma.service';
+ import { AlertesModule } from '../alertes/alertes.module';
++import { SourceRegistryModule } from '../source-registry/source-registry.module';
++import { SignalProvenanceService } from './signal-provenance.service';
+ 
+ @Module({
+   imports: [
+@@ -22,6 +24,7 @@ import { AlertesModule } from '../alertes/alertes.module';
+     }),
+     AiEnrichmentModule,
+     AlertesModule,
++    SourceRegistryModule,
+   ],
+   controllers: [InsightEngineController],
+   providers: [
+@@ -34,6 +37,7 @@ import { AlertesModule } from '../alertes/alertes.module';
+     StrategicInsightService,
+     CrossDocumentService,
+     WatchQuestionService,
++    SignalProvenanceService,
+   ],
+   exports: [
+     InsightGeneratorService,
+diff --git a/backend/src/insight-engine/signal-provenance.service.spec.ts b/backend/src/insight-engine/signal-provenance.service.spec.ts
+new file mode 100644
+index 0000000..adfaced
+--- /dev/null
++++ b/backend/src/insight-engine/signal-provenance.service.spec.ts
+@@ -0,0 +1,50 @@
++import { SignalProvenanceService } from './signal-provenance.service';
++
++const seen = new Date('2026-12-27T10:00:00Z');
++const link = (id: string, at = seen) => ({ processed_item_id: id, window: 'CURRENT', last_detected_at: at });
++const document = (id: string) => ({
++  id, title: 'Depeche', content_clean: 'Texte commun', content_excerpt: null,
++  article_url: `https://${id}.com/n`, source_url: null, source_name: id, published_at: seen,
++});
++
++function build(signal: any) {
++  const prisma: any = {
++    weakSignal: { findFirst: jest.fn().mockResolvedValue(signal) },
++    weakSignalDocument: {
++      findMany: jest.fn().mockResolvedValue([link('a'), link('b'), link('old', new Date(0))]),
++    },
++    processedItem: { findMany: jest.fn().mockResolvedValue([document('a'), document('b')]) },
++    enrichedItem: {
++      findMany: jest.fn().mockResolvedValue([{ id: 'e-a', processed_item_id: 'a', analysis_version: 2 }]),
++    },
++    craapEvaluation: { findMany: jest.fn().mockResolvedValue([]) },
++    evidence: {
++      findMany: jest.fn().mockResolvedValue([
++        { id: 'v2', enriched_item_id: 'e-a', analysis_version: 2, polarity: 'CONTRADICT' },
++        { id: 'v1', enriched_item_id: 'e-a', analysis_version: 1, polarity: 'SUPPORT' },
++      ]),
++    },
++  };
++  const sources: any = {
++    resolveForUrl: jest.fn().mockResolvedValue({ grade: 'UNKNOWN', justification: null }),
++  };
++  return { prisma, service: new SignalProvenanceService(prisma, sources) };
++}
++
++describe('SignalProvenanceService', () => {
++  it('remonte aux documents de la dernière détection, sans inventer de CRAAP', async () => {
++    const { service, prisma } = build({ id: 's', last_seen_at: seen, method_version: 'independence-v2' });
++    const result = await service.getProvenance('p', 's');
++    expect(prisma.processedItem.findMany).toHaveBeenCalledWith({
++      where: { project_id: 'p', id: { in: ['a', 'b'] } },
++    });
++    expect(result.independent_sources).toBe(1);
++    expect(result.documents[0].craap).toBeNull();
++    expect(result.documents[0].evidence.map((e) => e.id)).toEqual(['v2']);
++    expect(result.limitations.join(' ')).toMatch(/contredisent/);
++  });
++
++  it('refuse un signal hors projet', async () => {
++    await expect(build(null).service.getProvenance('p', 's')).rejects.toThrow('introuvable');
++  });
++});
+diff --git a/backend/src/insight-engine/signal-provenance.service.ts b/backend/src/insight-engine/signal-provenance.service.ts
+new file mode 100644
+index 0000000..476b126
+--- /dev/null
++++ b/backend/src/insight-engine/signal-provenance.service.ts
+@@ -0,0 +1,136 @@
++import { Injectable, NotFoundException } from '@nestjs/common';
++import { PrismaService } from '../prisma/prisma.service';
++import { SourceRegistryService } from '../source-registry/source-registry.service';
++import { groupIndependentDocuments, INDEPENDENCE_VERSION } from '../common/independence';
++
++const CRAAP_DIMENSIONS = ['currency', 'relevance', 'authority', 'accuracy', 'purpose'] as const;
++
++/**
++ * Lecture seule : signal → documents → preuves, source et CRAAP.
++ * Les trois évaluations restent séparées ; aucun score global n'est calculé.
++ */
++@Injectable()
++export class SignalProvenanceService {
++  constructor(
++    private readonly prisma: PrismaService,
++    private readonly sources: SourceRegistryService,
++  ) {}
++
++  async getProvenance(projectId: string, signalId: string) {
++    const signal = await this.prisma.weakSignal.findFirst({
++      where: { id: signalId, project_id: projectId },
++    });
++    if (!signal) throw new NotFoundException('Signal faible introuvable pour ce projet');
++
++    const links = await this.prisma.weakSignalDocument.findMany({
++      where: { project_id: projectId, weak_signal_id: signalId },
++    });
++    // Seuls les liens de la dernière détection décrivent le signal actuel.
++    const latest = links.filter(
++      (l) => l.last_detected_at.getTime() === signal.last_seen_at.getTime(),
++    );
++    const ids = latest.map((l) => l.processed_item_id);
++
++    const [documents, enriched, craap] = await Promise.all([
++      this.prisma.processedItem.findMany({ where: { project_id: projectId, id: { in: ids } } }),
++      this.prisma.enrichedItem.findMany({
++        where: { project_id: projectId, processed_item_id: { in: ids } },
++        select: { id: true, processed_item_id: true, analysis_version: true },
++      }),
++      this.prisma.craapEvaluation.findMany({
++        where: { project_id: projectId, processed_item_id: { in: ids } },
++        orderBy: { created_at: 'desc' },
++      }),
++    ]);
++    const enrichedById = new Map(enriched.map((e) => [e.id, e]));
++    const evidence = (
++      await this.prisma.evidence.findMany({
++        where: {
++          project_id: projectId,
++          enriched_item_id: { in: [...enrichedById.keys()] },
++          verified: true,
++        },
++      })
++    ).filter(
++      (ev) => enrichedById.get(ev.enriched_item_id)?.analysis_version === ev.analysis_version,
++    );
++
++    const windowOf = new Map(latest.map((l) => [l.processed_item_id, l.window]));
++    const independence = groupIndependentDocuments(
++      documents
++        .filter((d) => windowOf.get(d.id) === 'CURRENT')
++        .map((d) => ({
++          id: d.id,
++          articleUrl: d.article_url,
++          sourceUrl: d.source_url,
++          sourceName: d.source_name,
++          title: d.title,
++          content: d.content_clean || d.content_excerpt,
++        })),
++    );
++
++    const rows = await Promise.all(
++      documents.map(async (d) => {
++        const url = d.article_url || d.source_url || null;
++        const source = await this.sources.resolveForUrl(url, projectId);
++        const evaluation: any = craap.find((c) => c.processed_item_id === d.id);
++        return {
++          processed_item_id: d.id,
++          title: d.title,
++          url,
++          source_name: d.source_name,
++          published_at: d.published_at,
++          window: windowOf.get(d.id),
++          independence_group: independence.groupOf.get(d.id) ?? null,
++          source_reliability: { grade: source.grade, justification: source.justification },
++          craap: evaluation
++            ? {
++                evaluation_id: evaluation.id,
++                dimensions: Object.fromEntries(
++                  CRAAP_DIMENSIONS.map((dim) => [
++                    dim,
++                    {
++                      status: evaluation[`${dim}_status`],
++                      score: evaluation[`${dim}_score`],
++                      rationale: evaluation[`${dim}_rationale`],
++                      origin: evaluation[`${dim}_origin`],
++                    },
++                  ]),
++                ),
++              }
++            : null,
++          evidence: evidence
++            .filter((ev) => enrichedById.get(ev.enriched_item_id)?.processed_item_id === d.id)
++            .map((ev) => ({
++              id: ev.id,
++              hypothesis_id: ev.hypothesis_id,
++              claim: ev.claim,
++              quote: ev.quote,
++              polarity: ev.polarity,
++              reliability_grade_at_analysis: ev.reliability_grade,
++            })),
++        };
++      }),
++    );
++
++    const limitations: string[] = [];
++    if (!latest.length) {
++      limitations.push('Aucun lien documentaire : relancer la détection pour ce signal.');
++    }
++    if (evidence.some((ev) => ev.polarity === 'CONTRADICT')) {
++      limitations.push(
++        'Des preuves contredisent une hypothèse liée ; ce n’est pas forcément une contradiction du signal.',
++      );
++    }
++
++    return {
++      signal_id: signal.id,
++      method_version: signal.method_version,
++      current_method_version: INDEPENDENCE_VERSION,
++      independent_sources: independence.groupCount,
++      unknown_provenance_documents: independence.unknownIds.length,
++      documents: rows,
++      limitations,
++    };
++  }
++}
+diff --git a/backend/src/insight-engine/weak-signal.service.spec.ts b/backend/src/insight-engine/weak-signal.service.spec.ts
+index 8f2513b..f9fe2df 100644
+--- a/backend/src/insight-engine/weak-signal.service.spec.ts
++++ b/backend/src/insight-engine/weak-signal.service.spec.ts
+@@ -21,6 +21,7 @@ function buildHarness(params: {
+       createMany: jest.fn(),
+       deleteMany: jest.fn(),
+     },
++    weakSignalDocument: { upsert: jest.fn().mockResolvedValue({}) },
+   };
+   return { service: new WeakSignalService(prisma), prisma };
+ }
+@@ -537,12 +538,13 @@ describe('WeakSignalService — Lot correctif A : indépendance dans le scoring'
+     const candidates = await service.detectWeakSignals('p-1', { now: NOW });
+     const c = candidates.find((x) => x.name === 'Reprise');
+     expect(c).toBeDefined();
+-    // 1 cluster syndiqué (3 docs) + 8 originaux = 9 clusters, 9 confirmés.
++    // 9 contenus distincts, mais 3 voix : orig0, orig1 et la reprise alpha/beta.
+     expect(c!.sourceIndependence.contentClusters).toBe(9);
+-    expect(c!.sourceIndependence.independentDocuments).toBe(9);
++    expect(c!.sourceIndependence.independentDocuments).toBe(3);
+     expect(c!.sourceIndependence.level).toBe('CONFIRMED');
+-    // Le score de recoupement suit les confirmés (9/5 plafonné), pas les noms.
+-    expect(c!.subScores.crossSource).toBe(1);
++    // Lot 1 : 3/5 ; l'ancien calcul (conservé) donnait 1.
++    expect(c!.subScores.crossSource).toBe(0.6);
++    expect(c!.legacy.crossSource).toBe(1);
+   });
+ 
+   it('un seul contenu repris partout : PROBABLE au plus, score de recoupement faible', async () => {
+@@ -594,7 +596,7 @@ describe('WeakSignalService — Lot correctif A : indépendance dans le scoring'
+     const c = candidates.find((x) => x.name === 'Mixte');
+     expect(c).toBeDefined();
+     expect(c!.currentCount).toBe(10);
+-    expect(c!.sourceIndependence.independentDocuments).toBe(6);
++    expect(c!.sourceIndependence.independentDocuments).toBe(2);
+     expect(c!.sourceIndependence.unknownProvenanceDocuments).toBe(4);
+     expect(c!.temporal.dataLimitations.join(' ')).toMatch(/provenance inconnue/);
+   });
+@@ -655,3 +657,19 @@ describe('WeakSignalService — Lot correctif B : persistance mesurée des deux
+     expect(c!.lifecycle.state).not.toBe('PERSISTENT_TREND');
+   });
+ });
++
++describe('WeakSignalService — Lot 1 : traçabilité documentaire', () => {
++  it('lie chaque document contributeur au signal persisté', async () => {
++    const recent = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
++    const { service, prisma } = buildHarness({
++      enrichedItems: ['d1', 'd2'].map((id) => ({
++        processed_item_id: id, project_id: 'p-1', topics: ['Lien'], entities: [], enriched_at: recent,
++      })),
++      processedItems: [{ id: 'd1', source_name: 'A' }, { id: 'd2', source_name: 'B' }],
++    });
++    await service.detectWeakSignals('p-1');
++    const linked = prisma.weakSignalDocument.upsert.mock.calls.map((c: any) => c[0].create);
++    expect(linked.map((l: any) => l.processed_item_id)).toEqual(['d1', 'd2']);
++    expect(linked.every((l: any) => l.weak_signal_id === 'new-Lien' && l.window === 'CURRENT')).toBe(true);
++  });
++});
+diff --git a/backend/src/insight-engine/weak-signal.service.ts b/backend/src/insight-engine/weak-signal.service.ts
+index c1043e6..dbe0f5f 100644
+--- a/backend/src/insight-engine/weak-signal.service.ts
++++ b/backend/src/insight-engine/weak-signal.service.ts
+@@ -5,6 +5,10 @@ import {
+   NotFoundException,
+ } from '@nestjs/common';
+ import { PrismaService } from '../prisma/prisma.service';
++import {
++  groupIndependentDocuments,
++  INDEPENDENCE_VERSION,
++} from '../common/independence';
+ 
+ export interface WeakSignalCandidate {
+   name: string;
+@@ -91,6 +95,10 @@ export interface WeakSignalCandidate {
+     persistenceRatio: number;
+     rationale: string;
+   };
++  /** Documents ayant contribué à la détection, avec leur fenêtre. */
++  documents: { processedItemId: string; window: 'CURRENT' | 'REFERENCE' | 'HISTORY' }[];
++  /** Ancien calcul conservé pour comparaison avec la version courante. */
++  legacy: { crossSource: number; score: number };
+   /** Identifiants d'hypothèses réellement liés via EnrichedItem.hypothesis_id.
+    * Vide quand aucun lien n'existe : rien n'est jamais inventé. */
+   hypothesisIds: string[];
+@@ -214,6 +222,7 @@ export class WeakSignalService {
+             article_url: true,
+             title: true,
+             content_excerpt: true,
++            content_clean: true,
+           },
+         })
+       : [];
+@@ -233,6 +242,8 @@ export class WeakSignalService {
+             articleUrl,
+             title,
+             contentExcerpt,
++            content: p.content_clean || contentExcerpt,
++            sourceName: p.source_name ?? null,
+             domain: documentDomain(articleUrl, sourceUrl),
+             canonicalUrl: canonicalDocumentUrl(articleUrl, sourceUrl),
+             fingerprint: contentFingerprint(title, contentExcerpt),
+@@ -269,6 +280,7 @@ export class WeakSignalService {
+       sources: Set<string>;
+       // P0.2 — identifiants réels des ProcessedItem, jamais des timestamps.
+       allItemIds: Set<string>;
++      windows: Map<string, 'CURRENT' | 'REFERENCE' | 'HISTORY'>;
+       publishedAtCount: number;
+       fallbackCount: number;
+       lateCollectedCount: number;
+@@ -303,6 +315,7 @@ export class WeakSignalService {
+           firstSeen: refDate,
+           sources: new Set(),
+           allItemIds: new Set(),
++          windows: new Map(),
+           publishedAtCount: 0,
+           fallbackCount: 0,
+           lateCollectedCount: 0,
+@@ -337,6 +350,14 @@ export class WeakSignalService {
+       const src = itemSource.get(processedId);
+       if (src) d.sources.add(src);
+       d.allItemIds.add(processedId);
++      d.windows.set(
++        processedId,
++        ts >= currentStart.getTime() && ts <= now.getTime()
++          ? 'CURRENT'
++          : ts >= previousStart.getTime() && ts <= previousEnd.getTime()
++            ? 'REFERENCE'
++            : 'HISTORY',
++      );
+       if (hypothesisId) d.hypothesisIds.add(hypothesisId);
+       // Persistance (Lot 4) : jours/semaines actifs distincts par fenêtre,
+       // sur la date de référence résolue (publication ou repli tracé).
+@@ -437,36 +458,35 @@ export class WeakSignalService {
+       const duplicatedDocuments = fingerprintClusters
+         .filter((s) => s.size > 1)
+         .reduce((acc, s) => acc + (s.size - 1), 0);
+-      const clusteredDocuments = fingerprintClusters.reduce(
+-        (acc, s) => acc + s.size,
+-        0,
+-      );
+-      // Documents confirmés indépendants : exactement un par cluster de
+-      // contenu distinct (empreinte titre+extrait). Les reprises du même
+-      // contenu n'ajoutent aucune corroboration. Les documents sans
+-      // empreinte mais avec domaine/URL canonique comptent chacun pour un,
+-      // sauf s'ils partagent la même URL canonique (même publication).
+-      const unclusteredWithProvenance = Math.max(
+-        0,
+-        currentCount - clusteredDocuments - data.unknownProvenanceCount,
++      // Règle unique d'indépendance (common/independence) sur les documents
++      // de la fenêtre récente.
++      const currentIds = [...data.windows]
++        .filter(([, window]) => window === 'CURRENT')
++        .map(([id]) => id);
++      const independence = groupIndependentDocuments(
++        currentIds.map((id) => ({ id, ...itemDates.get(id) })),
+       );
+-      const independentDocuments =
+-        fingerprintClusters.length + unclusteredWithProvenance;
+-      const unknownProvenanceDocuments = data.unknownProvenanceCount;
++      const independentDocuments = independence.groupCount;
++      const unknownProvenanceDocuments = independence.unknownIds.length;
+       const distinctDomains = data.domains.size;
+-      // CONFIRMED exige au moins DEUX contenus distincts corroborés sur au
+-      // moins deux domaines : trois reprises du même communiqué sur deux
+-      // sites ne sont jamais une corroboration confirmée.
+       const independenceLevel: 'CONFIRMED' | 'PROBABLE' | 'UNKNOWN' =
+-        fingerprintClusters.length >= 2 && distinctDomains >= 2
++        independentDocuments >= 2 && distinctDomains >= 2
+           ? 'CONFIRMED'
+-          : fingerprintClusters.length >= 1 || distinctDomains >= 1
++          : independentDocuments >= 1
+             ? 'PROBABLE'
+             : 'UNKNOWN';
+-      // Base du score de recoupement : les corroborations indépendantes
+-      // confirmées, jamais le nombre de noms de sources (diversité !=
+-      // indépendance). Échelle historique conservée (5 = score plein).
+       const crossSourceScore = Math.min(1, independentDocuments / 5);
++      // Ancien calcul (contenus distincts, même éditeur compris).
++      const clusteredDocuments = fingerprintClusters.reduce(
++        (acc, c) => acc + c.size,
++        0,
++      );
++      const legacyCrossSource = Math.min(
++        1,
++        (fingerprintClusters.length +
++          Math.max(0, currentCount - clusteredDocuments - data.unknownProvenanceCount)) /
++          5,
++      );
+       const firstSeenMs = data.firstSeen.getTime();
+       const firstSeenDays = Math.round((nowMs - firstSeenMs) / (24 * 60 * 60 * 1000));
+       const mentionCount = data.allItemIds.size;
+@@ -550,6 +570,7 @@ export class WeakSignalService {
+       );
+ 
+       const score = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
++      const legacyScore = score + (legacyCrossSource - crossSourceScore) * 0.25;
+ 
+       if (score >= WEAK_SIGNAL_DEFAULTS.scoreThreshold) {
+         const dataLimitations: string[] = [];
+@@ -681,6 +702,14 @@ export class WeakSignalService {
+             rationale: lifecycleRationale,
+           },
+           hypothesisIds: [...data.hypothesisIds],
++          documents: [...data.windows].map(([processedItemId, window]) => ({
++            processedItemId,
++            window,
++          })),
++          legacy: {
++            crossSource: Math.round(legacyCrossSource * 100) / 100,
++            score: Math.round(legacyScore * 100) / 100,
++          },
+         });
+       }
+     }
+@@ -726,9 +755,14 @@ export class WeakSignalService {
+         source_count: s.sourceCount,
+         mention_count: s.mentionCount,
+         last_seen_at: new Date(),
++        independent_source_count: s.sourceIndependence.independentDocuments,
++        legacy_score: s.legacy.score,
++        method_version: INDEPENDENCE_VERSION,
+       };
+ 
++      let signalId: string;
+       if (current) {
++        signalId = current.id;
+         await this.prisma.weakSignal.update({
+           where: { id: current.id },
+           data: {
+@@ -753,7 +787,36 @@ export class WeakSignalService {
+           },
+         });
+         existingByKey.set(key, created);
++        signalId = created.id;
+       }
++      await this.linkDocuments(projectId, signalId, s.documents, data.last_seen_at);
++    }
++  }
++
++  /** Liens additifs : un document déjà lié n'est jamais supprimé. */
++  private async linkDocuments(
++    projectId: string,
++    signalId: string,
++    documents: WeakSignalCandidate['documents'],
++    detectedAt: Date,
++  ) {
++    for (const doc of documents) {
++      await this.prisma.weakSignalDocument.upsert({
++        where: {
++          weak_signal_id_processed_item_id: {
++            weak_signal_id: signalId,
++            processed_item_id: doc.processedItemId,
++          },
++        },
++        update: { window: doc.window, last_detected_at: detectedAt },
++        create: {
++          project_id: projectId,
++          weak_signal_id: signalId,
++          processed_item_id: doc.processedItemId,
++          window: doc.window,
++          last_detected_at: detectedAt,
++        },
++      });
+     }
+   }
+ 
+diff --git a/frontend/src/components/WeakSignalsPanel.tsx b/frontend/src/components/WeakSignalsPanel.tsx
+index bb8ae3c..6ff20f1 100644
+--- a/frontend/src/components/WeakSignalsPanel.tsx
++++ b/frontend/src/components/WeakSignalsPanel.tsx
+@@ -135,7 +135,7 @@ export default function WeakSignalsPanel({ projectId }: { projectId: string }) {
+                 {[
+                   { label: 'Nouveauté', value: s.novelty_score ?? 0, color: '#C8AAFF' },
+                   { label: 'Croissance', value: s.growth_score ?? 0, color: '#34d399' },
+-                  { label: 'Multi-sources', value: s.cross_source_score ?? 0, color: '#fbbf24' },
++                  { label: 'Sources indép.', value: s.cross_source_score ?? 0, color: '#fbbf24' },
+                   { label: 'Fréquence', value: s.frequency_score ?? 0, color: '#C8AAFF' },
+                 ].map((metric) => (
+                   <div key={metric.label}>
+-- 
+2.43.0
+
