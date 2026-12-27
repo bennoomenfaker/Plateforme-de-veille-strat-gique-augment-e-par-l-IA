@@ -6,6 +6,8 @@ import { AlertesService } from './alertes.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthMailModule } from '../auth-mail/auth-mail.module';
 import { NotificationsService } from '../notifications/notifications.service';
+import { EmailDispatchService } from '../notifications/email-dispatch.service';
+import { MailService } from '../auth-mail/mail.service';
 
 @Module({
   imports: [
@@ -16,7 +18,18 @@ import { NotificationsService } from '../notifications/notifications.service';
     AuthMailModule,
   ],
   controllers: [AlertesController],
-  providers: [AlertesService, NotificationsService, PrismaService],
+  providers: [
+    AlertesService,
+    NotificationsService,
+    MailService,
+    {
+      provide: EmailDispatchService,
+      useFactory: (prisma: PrismaService, notifications: NotificationsService, mail: MailService) =>
+        new EmailDispatchService(prisma, notifications, (m) => mail.sendStrategicAlert(m)),
+      inject: [PrismaService, NotificationsService, MailService],
+    },
+    PrismaService,
+  ],
   exports: [AlertesService],
 })
 export class AlertesModule {}

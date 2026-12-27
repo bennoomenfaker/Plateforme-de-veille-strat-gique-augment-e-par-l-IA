@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../auth-mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { EmailDispatchService } from '../notifications/email-dispatch.service';
 
 /**
  * P0.5 — seuils et indicateurs actuels des alertes, documentés explicitement.
@@ -36,6 +37,7 @@ export class AlertesService {
     private prisma: PrismaService,
     private mailService: MailService,
     private notifications?: NotificationsService,
+    private emailDispatch?: EmailDispatchService,
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
@@ -404,6 +406,38 @@ export class AlertesService {
           this.logger.error(`Notification alerte ${created.id} échouée: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
+      // Phase 4 Lot 4 : e-mail détaillé tracé (préférences + anti-doublon).
+      if (this.emailDispatch && this.notifications) {
+        try {
+          const recipient: any = await this.prisma.user.findUnique({
+            where: { id: targetUserId },
+            select: { email: true },
+          });
+          if (recipient?.email) {
+            const project: any = await this.prisma.project.findUnique({
+              where: { id: projectId },
+              select: { nom: true },
+            });
+            await this.emailDispatch.dispatchStrategicAlert({
+              to: recipient.email,
+              recipientId: targetUserId,
+              projectName: project?.nom ?? 'Projet',
+              projectId,
+              alertId: created.id,
+              title: c.message.slice(0, 160),
+              alertType: c.alert_type,
+              severity: c.severity,
+              summary: typeof c.explanation?.why === 'string' ? c.explanation.why : null,
+              whyItMatters: typeof c.explanation?.evolution === 'string' ? c.explanation.evolution : null,
+              evidenceCount: typeof c.explanation?.evidence_count === 'number' ? c.explanation.evidence_count : null,
+              suggestedAction: typeof c.explanation?.suggested_action === 'string' ? c.explanation.suggested_action : null,
+              dedupKey: `email:${created.id}:${targetUserId}`,
+            });
+          }
+        } catch (err) {
+          this.logger.error(`E-mail alerte ${created.id} échoué: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
     }
 
     return { created: createdAlerts.length, alerts: createdAlerts };
@@ -566,5 +600,22 @@ export class AlertesService {
       this.prisma.alert.count({ where }),
     ]);
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
+  // Phase 4 Lot 4 : historique des diffusions (délègue à EmailDispatchService).
+  async listDeliveries(projectId: string, page = 1, limit = 20) {
+    if (this.emailDispatch) return this.emailDispatch.listDeliveries(projectId, page, limit);
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const [data, total] = await Promise.all([
+      (this.prisma as any).deliveryHistory.findMany({
+        where: { projectId },
+        orderBy: { createdAt: 'desc' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      }),
+      (this.prisma as any).deliveryHistory.count({ where: { projectId } }),
+    ]);
+    return { data, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
   }
 }

@@ -168,4 +168,16 @@ export class AlertesController {
       assigned_to_id: body.assigned_to_id,
     });
   }
+
+  // Phase 4 Lot 4 : historique des diffusions d'un projet (traçabilité envois)
+  @Get('project/:projectId/deliveries')
+  async listDeliveries(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.alertesService.listDeliveries(projectId, parseInt(page), parseInt(limit));
+  }
 }

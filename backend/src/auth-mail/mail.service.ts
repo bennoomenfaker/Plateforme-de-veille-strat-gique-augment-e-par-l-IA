@@ -92,6 +92,7 @@ export class MailService {
     subject: string,
     html: string,
     retries = 3,
+    text?: string,
   ): Promise<void> {
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
@@ -100,6 +101,7 @@ export class MailService {
           to,
           subject,
           html,
+          ...(text ? { text } : {}),
         });
         this.logger.log(`Email sent to ${to} — ${subject}`);
         return;
@@ -111,6 +113,17 @@ export class MailService {
         await new Promise((r) => setTimeout(r, 2000 * attempt));
       }
     }
+  }
+
+  /**
+   * Phase 4 Lot 4 : envoi d'un e-mail stratégique déjà construit
+   * (HTML + texte) par EmailDispatchService. Réutilise le même transport
+   * et le même retry borné que les autres e-mails — aucun 2e système SMTP.
+   * Le succès signifie « accepté par le fournisseur SMTP », jamais « livré ».
+   */
+  async sendStrategicAlert(mail: { to: string; subject: string; html: string; text: string }): Promise<{ providerRef?: string }> {
+    await this.send(mail.to, mail.subject, mail.html, 3, mail.text);
+    return {};
   }
 
   private welcomeTemplate(name: string, resetLink?: string): string {
