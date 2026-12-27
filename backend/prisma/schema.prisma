@@ -1169,6 +1169,12 @@ model TrendPoint {
   date        DateTime
   frequency   Int      @default(0)
   source_count Int     @default(0)
+  /// Volume total de documents observés dans la fenêtre du snapshot.
+  /// Null pour les snapshots historiques antérieurs à la normalisation.
+  corpus_volume Int?
+  /// frequency / corpus_volume, quand le volume global est connu.
+  /// Null pour les snapshots historiques ou un corpus vide.
+  normalized_frequency Float?
   created_at  DateTime @default(now())
 
   @@unique([project_id, entity_name, date])
