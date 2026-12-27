@@ -44,6 +44,9 @@ export class DashboardService {
       notificationsCount,
       failedDeliveries,
       pendingValidation,
+      weakSignalsByReview,
+      activeTrendPoints,
+      pendingDocumentReviews,
     ] = await Promise.all([
       (this.prisma as any).alert.groupBy({
         by: ['severity'],
@@ -79,6 +82,19 @@ export class DashboardService {
         where: { projectId, status: 'FAILED' },
       }),
       (this.prisma as any).alert.count({ where: { projectId, status: 'PENDING_REVIEW' } }),
+      (this.prisma as any).weakSignal?.groupBy
+        ? (this.prisma as any).weakSignal.groupBy({
+            by: ['review_status'],
+            where: { project_id: projectId, stale_since: null },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      (this.prisma as any).trendPoint?.count
+        ? (this.prisma as any).trendPoint.count({ where: { project_id: projectId } })
+        : Promise.resolve(0),
+      (this.prisma as any).documentQualificationReview?.count
+        ? (this.prisma as any).documentQualificationReview.count({ where: { project_id: projectId } })
+        : Promise.resolve(0),
     ]);
 
     const toMap = (rows: any[], key: string) =>
@@ -102,6 +118,11 @@ export class DashboardService {
       insights: { byStatus: toMap(insightsByStatus, 'status') },
       notifications: { total: notificationsCount },
       deliveries: { failed: failedDeliveries },
+      analytical: {
+        weakSignalsByReview: toMap(weakSignalsByReview, 'review_status'),
+        activeTrendPoints,
+        documentReviewDecisions: pendingDocumentReviews,
+      },
     };
 
     // Sections par rôle : seules les sections pertinentes sont exposées.

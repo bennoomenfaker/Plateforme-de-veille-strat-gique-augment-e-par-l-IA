@@ -15,6 +15,7 @@ import api, {
   processingService,
   reportsService,
   evidenceService,
+  notificationsService,
 } from '../../services/api';
 import WeakSignalsPanel from '../../components/WeakSignalsPanel';
 import type { HypothesisImpact, AiEnrichmentStats } from '../../types';
@@ -55,6 +56,12 @@ export default function ProjectInsightDashboardPage() {
     queryKey: ['analyse-dashboard', projectId],
     queryFn:  () => analyseService.getDashboard(projectId!).then(r => r.data),
     enabled:  !!projectId,
+  });
+
+  const { data: disseminationDash } = useQuery({
+    queryKey: ['dissemination-dashboard', projectId],
+    queryFn: () => notificationsService.getProjectDashboard(projectId!).then((r) => r.data),
+    enabled: !!projectId,
   });
 
   const { data: snapshots = [], refetch: refetchSnapshots } = useQuery({
@@ -417,6 +424,20 @@ export default function ProjectInsightDashboardPage() {
               <p className="text-[10px] font-semibold" style={{ color: '#A19DAE' }}>{k.label}</p>
               <p className="text-lg font-extrabold mt-0.5" style={{ color: k.color }}>{k.val}</p>
             </Link>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-8">
+          {[
+            { label: 'Signaux à examiner', value: disseminationDash?.analytical?.weakSignalsByReview?.PROPOSED ?? 0, note: 'revue humaine', color: '#fbbf24' },
+            { label: 'Tendances historisées', value: disseminationDash?.analytical?.activeTrendPoints ?? 0, note: 'points observés', color: '#C8AAFF' },
+            { label: 'Décisions documentaires', value: disseminationDash?.analytical?.documentReviewDecisions ?? 0, note: 'historique humain', color: '#34d399' },
+          ].map((item) => (
+            <div key={item.label} className="p-4 rounded-2xl" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
+              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#A19DAE' }}>{item.label}</p>
+              <p className="text-2xl font-extrabold mt-1" style={{ color: item.color }}>{item.value}</p>
+              <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>{item.note}</p>
+            </div>
           ))}
         </div>
 
