@@ -9,7 +9,6 @@ describe('AnomalyDetectionService — correctifs fenêtre baseline et sentiment'
         count: jest.fn().mockResolvedValue(0),
         findMany: jest
           .fn()
-          .mockResolvedValueOnce([]) // baselineDays (volume spike)
           .mockResolvedValueOnce([{ sentiment: 'NEGATIF' }, { sentiment: 'NEGATIF' }, { sentiment: 'NEUTRE' }]) // current sentiment
           .mockResolvedValueOnce([{ sentiment: 'POSITIF' }, { sentiment: 'NEUTRE' }]), // previous sentiment (0% neg)
       },
@@ -21,22 +20,25 @@ describe('AnomalyDetectionService — correctifs fenêtre baseline et sentiment'
     expect(shift?.baselineValue).toBe(0);
     expect(shift?.metricValue).toBe(67);
     expect(shift?.severity).toBe('HIGH');
+    // Fenêtres égales 14 j / 14 j : la référence sentiment commence à -28 j.
+    const previousWhere = prisma.enrichedItem.findMany.mock.calls[1][0].where.enriched_at;
+    const spanDays =
+      (previousWhere.lt.getTime() - previousWhere.gte.getTime()) /
+      (24 * 60 * 60 * 1000);
+    expect(spanDays).toBe(14);
   });
 
-  it('calcule la baseline de volume uniquement sur la période précédente (lt baselineEnd)', async () => {
+  it('calcule la baseline de volume en jours calendaires harmonisés (Lot C)', async () => {
     const prisma: any = {
       enrichedItem: {
         count: jest
           .fn()
-          .mockResolvedValueOnce(21) // current 7d -> 3/jour
-          .mockResolvedValueOnce(10) // baseline 10 items sur 10 jours -> 1/jour
+          .mockResolvedValueOnce(21) // current 7d calendaires -> 3/jour
+          .mockResolvedValueOnce(53) // baseline 53 items sur 53 jours calendaires -> 1/jour
           .mockResolvedValueOnce(0) // today explosion
           .mockResolvedValueOnce(0), // yesterday explosion
         findMany: jest
           .fn()
-          .mockResolvedValueOnce(
-            Array.from({ length: 10 }, (_, i) => ({ enriched_at: daysAgo(10 + i) })),
-          )
           .mockResolvedValueOnce([]) // current sentiment
           .mockResolvedValueOnce([]), // previous sentiment
       },
@@ -45,9 +47,11 @@ describe('AnomalyDetectionService — correctifs fenêtre baseline et sentiment'
     const anomalies = await service.detectAnomalies('proj-1');
     const spike = anomalies.find((a) => a.type === 'VOLUME_SPIKE');
     expect(spike).toBeDefined();
+    // (3 - 1) / 1 * 100 = 200 % : même dénominateur calendaire des deux côtés.
     expect(spike?.deviation).toBe(200);
-    // Vérifie l'exclusion explicite de la fenêtre courante
-    expect(prisma.enrichedItem.findMany.mock.calls[0][0].where.enriched_at.lt).toBeInstanceOf(Date);
+    expect(spike?.baselineValue).toBe(7);
+    // La baseline volume ne charge plus les dates : seuls les counts parlent.
+    expect(prisma.enrichedItem.count.mock.calls[1][0].where.enriched_at.lt).toBeInstanceOf(Date);
   });
 
   it('ne lève aucune anomalie lorsqu’il n’y a aucune donnée historique', async () => {

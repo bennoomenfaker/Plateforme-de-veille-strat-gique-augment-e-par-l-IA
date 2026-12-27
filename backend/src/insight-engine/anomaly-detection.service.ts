@@ -38,22 +38,25 @@ export class AnomalyDetectionService {
     const baselineStart = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
     const baselineEnd = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    const [currentCount, baselineCount, baselineDays] = await Promise.all([
+    const [currentCount, baselineCount] = await Promise.all([
       this.prisma.enrichedItem.count({
         where: { project_id: projectId, enriched_at: { gte: currentStart, lte: now } },
       }),
       this.prisma.enrichedItem.count({
         where: { project_id: projectId, enriched_at: { gte: baselineStart, lt: baselineEnd } },
       }),
-      this.prisma.enrichedItem.findMany({
-        where: { project_id: projectId, enriched_at: { gte: baselineStart, lt: baselineEnd } },
-        select: { enriched_at: true },
-      }),
     ]);
 
-    const uniqueDays = new Set(baselineDays.map(d => d.enriched_at.toISOString().slice(0, 10))).size;
-    if (uniqueDays === 0 || baselineCount === 0) return null;
-    const dailyAvg = baselineCount / uniqueDays;
+    // Dénominateurs harmonisés : jours calendaires des deux fenêtres.
+    // L'ancien calcul divisait la baseline par ses seuls jours actifs et
+    // la période récente par 7 jours calendaires, ce qui gonflait l'écart
+    // quand la collecte avait des trous. Une interruption abaisse alors
+    // les deux fréquences de la même façon au lieu de créer un faux pic.
+    const baselineCalendarDays =
+      (baselineEnd.getTime() - baselineStart.getTime()) /
+      (24 * 60 * 60 * 1000);
+    if (baselineCount === 0 || baselineCalendarDays <= 0) return null;
+    const dailyAvg = baselineCount / baselineCalendarDays;
     const currentDaily = currentCount / 7;
 
     if (dailyAvg > 0 && currentDaily > dailyAvg * 1.5) {
@@ -61,7 +64,7 @@ export class AnomalyDetectionService {
       return {
         type: 'VOLUME_SPIKE',
         title: `Pic d'activité détecté`,
-        description: `Volume en hausse de ${deviation}% cette semaine (${currentCount} articles vs ${Math.round(dailyAvg * 7)} attendus)`,
+        description: `Volume en hausse de ${deviation}% cette semaine (${currentCount} articles vs ${Math.round(dailyAvg * 7)} attendus en moyenne journalière calendaire)`,
         severity: deviation > 200 ? 'HIGH' : deviation > 100 ? 'MEDIUM' : 'LOW',
         metricValue: currentCount,
         baselineValue: Math.round(dailyAvg * 7),
@@ -74,8 +77,11 @@ export class AnomalyDetectionService {
 
   private async detectSentimentShift(projectId: string): Promise<Anomaly | null> {
     const now = new Date();
+    // Fenêtres égales : 14 jours récents contre les 14 jours précédents.
+    // L'ancien calcul comparait 14 jours à 46 jours, ce qui lissait les
+    // bascules récentes dans une longue période de référence.
     const currentStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    const previousStart = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+    const previousStart = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000);
     const previousEnd = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     const [currentItems, previousItems] = await Promise.all([

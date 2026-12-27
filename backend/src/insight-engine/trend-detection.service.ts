@@ -7,7 +7,10 @@ interface TopicFreq {
   currentFreq: number;
   previousFreq: number;
   variation: number;
-  variationPercent: number;
+  /** Variation relative en %. null si la période précédente est à zéro :
+   * aucun taux n'est calculable et aucun 100 % arbitraire n'est fabriqué.
+   * Le sujet est alors porté par isEmerging, pas par un faux pourcentage. */
+  variationPercent: number | null;
   sourceCount: number;
   isEmerging: boolean;
 }
@@ -108,9 +111,7 @@ export class TrendDetectionService {
       const variationPercent =
         previousFreq > 0
           ? Math.round((variation / previousFreq) * 10000) / 100
-          : currentFreq > 0
-            ? 100
-            : 0;
+          : null;
       const sourceNames = new Set<string>();
       for (const pid of data.currentProcessedIds) {
         const s = sourceByProcessedId.get(pid);
@@ -131,7 +132,11 @@ export class TrendDetectionService {
       });
     }
 
-    const sorted = results.sort(
+    const withVariation = results.filter(
+      (t): t is TopicFreq & { variationPercent: number } =>
+        t.variationPercent !== null,
+    );
+    const sorted = [...withVariation].sort(
       (a, b) => b.variationPercent - a.variationPercent,
     );
 
@@ -143,8 +148,17 @@ export class TrendDetectionService {
         .filter((t) => t.variationPercent < -20)
         .sort((a, b) => a.variationPercent - b.variationPercent)
         .slice(0, 10),
-      emerging: sorted.filter((t) => t.isEmerging).slice(0, 10),
-      topGrowing: sorted.filter((t) => t.currentFreq >= 2).slice(0, 5),
+      // Les émergents ont une variation null par construction (référence à
+      // zéro) : ils doivent venir de tous les résultats, pas de la liste
+      // filtrée des seuls sujets avec variation calculable.
+      emerging: results
+        .filter((t) => t.isEmerging)
+        .sort((a, b) => b.currentFreq - a.currentFreq)
+        .slice(0, 10),
+      topGrowing: [...sorted]
+        .sort((a, b) => b.variationPercent - a.variationPercent)
+        .filter((t) => t.currentFreq >= 2)
+        .slice(0, 5),
     };
   }
 

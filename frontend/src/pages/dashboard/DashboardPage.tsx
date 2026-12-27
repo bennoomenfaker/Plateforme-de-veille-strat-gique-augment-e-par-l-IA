@@ -1072,7 +1072,9 @@ function TrendsWidget({ trends }: { trends: any }) {
               <span className="text-xs font-medium text-white truncate">{t.name}</span>
               <div className="flex items-center gap-2 shrink-0">
                 <span className={`text-[10px] font-bold ${colorUp ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {colorUp ? '▲' : '▼'} {Math.abs(t.variationPercent)}%
+                  {t.variationPercent == null
+                    ? '✦ nouveau'
+                    : `${colorUp ? '▲' : '▼'} ${Math.abs(t.variationPercent)}%`}
                 </span>
                 <span className="text-[9px]" style={{ color: '#6b7280' }}>{t.currentFreq}</span>
               </div>

@@ -73,6 +73,12 @@ describe('TrendDetectionService — correctifs typage, N+1 et baisses à zéro',
     const res = await service.detectTrends('proj-1');
     expect(res.trendingDown.some((t) => t.name === 'AncienThème' && t.variationPercent === -100)).toBe(true);
     expect(res.emerging.some((t) => t.name === 'NouveauThème')).toBe(true);
+    // Lot C : un sujet sans passé n'a pas de variation relative calculable.
+    // L'ancien code fabriquait 100 % ; le corrigé expose null et le sujet
+    // reste porté par la liste emerging, pas par trendingUp.
+    const nouveau = res.emerging.find((t) => t.name === 'NouveauThème');
+    expect(nouveau?.variationPercent).toBeNull();
+    expect(res.trendingUp.some((t) => t.name === 'NouveauThème')).toBe(false);
   });
 
   it('ignore proprement un projet vide sans transaction inutile', async () => {
