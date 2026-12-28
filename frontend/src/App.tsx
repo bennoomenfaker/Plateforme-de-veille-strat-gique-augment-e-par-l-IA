@@ -37,6 +37,7 @@ import AlertesPage from './pages/alertes/AlertesPage';
 import GraphPage from './pages/graph/GraphPage';
 import HomePage from './pages/home/HomePage';
 import SettingsPage from './pages/settings/SettingsPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -126,7 +127,10 @@ export default function App() {
         <Route path="/alertes" element={<PrivateRoute><AlertesPage /></PrivateRoute>} />
 
         <Route path="/" element={<HomePage />} />
-        <Route path="*" element={<Navigate to="/home" />} />
+        {/* CH-2A PR3 : vraie 404 (avant : redirection aveugle vers /home).
+            La page décide selon la session : connecté -> getRedirectPath(),
+            non connecté -> accueil public, chargement -> attente. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   );
