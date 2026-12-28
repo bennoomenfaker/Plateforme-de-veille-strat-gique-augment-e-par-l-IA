@@ -58,6 +58,20 @@ describe('UploadService — stockage objet et isolation', () => {
     };
   };
 
+  const textFile = (filename: string, content: string, mimetype: string) => {
+    const filePath = path.join(
+      tmpDir,
+      `${Math.random().toString(36).slice(2)}-${filename}`,
+    );
+    fs.writeFileSync(filePath, content, 'utf8');
+    return {
+      path: filePath,
+      originalname: filename,
+      size: Buffer.byteLength(content),
+      mimetype,
+    };
+  };
+
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'veille-upload-'));
 
@@ -117,6 +131,31 @@ describe('UploadService — stockage objet et isolation', () => {
       service.uploadPdf(file, 'plan-1', 'user-A'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(storage.upload).not.toHaveBeenCalled();
+    expect(fs.existsSync(file.path)).toBe(false);
+  });
+
+  it.each([
+    ['notes.md', '# Décision\n', 'text/markdown'],
+    ['notes.txt', 'Compte rendu\n', 'text/plain'],
+    ['donnees.csv', 'nom,valeur\nA,1\n', 'text/csv'],
+  ])('accepte le format texte légitime %s', async (filename, content, mimetype) => {
+    const file = textFile(filename, content, mimetype);
+    storage.upload.mockResolvedValue({
+      provider: 'minio',
+      bucket: 'veilleai-documents',
+      key: `organizations/org-A/projects/project-A/documents/doc/${filename}`,
+      size: Buffer.byteLength(content),
+      contentType: mimetype,
+      sha256: 'c'.repeat(64),
+    });
+    prisma.rawItem.create.mockResolvedValue({ id: `raw-${filename}` });
+
+    await expect(service.uploadPdf(file, 'plan-1', 'user-A')).resolves.toMatchObject({
+      duplicate: false,
+      file_type: filename.split('.').pop(),
+    });
+    expect(storage.upload).toHaveBeenCalledTimes(1);
+    expect(prisma.rawItem.create).toHaveBeenCalledTimes(1);
     expect(fs.existsSync(file.path)).toBe(false);
   });
 
