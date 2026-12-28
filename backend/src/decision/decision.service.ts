@@ -63,6 +63,7 @@ export interface CreateRiskInput {
   corrective_measures?: string;
   proposed_owner?: string;
   source_insight_id?: string;
+  source_weak_signal_id?: string;
   evidence_ids?: string[];
   hypothesis_ids?: string[];
 }
@@ -130,6 +131,7 @@ export class DecisionService {
       evidence_ids?: string[];
       hypothesis_ids?: string[];
       source_insight_id?: string;
+      source_weak_signal_id?: string;
       source_risk_id?: string;
     },
   ) {
@@ -183,6 +185,23 @@ export class DecisionService {
         );
       }
       return insight;
+    }
+
+    if (refs.source_weak_signal_id) {
+      const weakSignal = await this.prisma.weakSignal.findFirst({
+        where: { id: refs.source_weak_signal_id, project_id: projectId },
+        select: { id: true, review_status: true },
+      });
+      if (!weakSignal) {
+        throw new BadRequestException(
+          'Le signal faible référencé n’appartient pas à ce projet.',
+        );
+      }
+      if (weakSignal.review_status === 'REJECTED') {
+        throw new BadRequestException(
+          'Un signal faible rejeté par un analyste ne peut pas être lié à un risque.',
+        );
+      }
     }
 
     if (refs.source_risk_id) {
@@ -287,6 +306,7 @@ export class DecisionService {
       evidence_ids: input.evidence_ids,
       hypothesis_ids: input.hypothesis_ids,
       source_insight_id: input.source_insight_id,
+      source_weak_signal_id: input.source_weak_signal_id,
     });
     // Ne jamais transformer automatiquement une opportunité en risque.
     if (linkedInsight?.category === 'OPPORTUNITY') {
@@ -324,6 +344,7 @@ export class DecisionService {
           proposed_owner: input.proposed_owner?.trim() || null,
           validation_status: 'PROPOSED',
           source_insight_id: input.source_insight_id || null,
+          source_weak_signal_id: input.source_weak_signal_id || null,
           evidence_ids: [...new Set(input.evidence_ids ?? [])],
           hypothesis_ids: [...new Set(input.hypothesis_ids ?? [])],
           created_by_user_id: actorUserId,
@@ -384,6 +405,20 @@ export class DecisionService {
       include: {
         history: { orderBy: { created_at: 'desc' } },
         recommendations: { orderBy: { created_at: 'desc' } },
+        sourceWeakSignal: {
+          select: {
+            id: true,
+            entity_name: true,
+            entity_type: true,
+            score: true,
+            review_status: true,
+            explanation: true,
+            documents: {
+              select: { processed_item_id: true, window: true },
+              orderBy: { first_linked_at: 'asc' },
+            },
+          },
+        },
       },
     });
     if (!risk) throw new NotFoundException('Risque introuvable pour ce projet.');
@@ -439,11 +474,17 @@ export class DecisionService {
     });
     if (!existing) throw new NotFoundException('Risque introuvable pour ce projet.');
 
-    if (input.evidence_ids || input.hypothesis_ids || input.source_insight_id) {
+    if (
+      input.evidence_ids ||
+      input.hypothesis_ids ||
+      input.source_insight_id ||
+      input.source_weak_signal_id
+    ) {
       const linkedInsight = await this.validateLinkedRefs(projectId, {
         evidence_ids: input.evidence_ids,
         hypothesis_ids: input.hypothesis_ids,
         source_insight_id: input.source_insight_id,
+        source_weak_signal_id: input.source_weak_signal_id,
       });
       if (linkedInsight?.category === 'OPPORTUNITY') {
         throw new BadRequestException(
@@ -522,6 +563,10 @@ export class DecisionService {
           hypothesis_ids: input.hypothesis_ids
             ? [...new Set(input.hypothesis_ids)]
             : existing.hypothesis_ids,
+          source_weak_signal_id:
+            input.source_weak_signal_id !== undefined
+              ? input.source_weak_signal_id || null
+              : existing.source_weak_signal_id,
         },
       });
 

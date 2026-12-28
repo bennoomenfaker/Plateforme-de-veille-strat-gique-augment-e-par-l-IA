@@ -343,6 +343,9 @@ export interface WeakSignal {
   first_seen_at: string;
   last_seen_at: string;
   created_at: string;
+  review_status?: 'PROPOSED' | 'TO_VERIFY' | 'VALIDATED' | 'REJECTED' | 'WATCHING';
+  review_note?: string | null;
+  stale_since?: string | null;
 }
 
 export interface Insight {
