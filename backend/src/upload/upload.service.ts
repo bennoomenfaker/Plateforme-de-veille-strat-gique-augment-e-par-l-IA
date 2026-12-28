@@ -105,6 +105,7 @@ function isDeclaredMimeCompatible(
   }
   if (uploadType.extension === '.txt') {
     accepted.add('text/csv');
+    accepted.add('text/markdown');
     accepted.add('application/csv');
     accepted.add('application/vnd.ms-excel');
   }
