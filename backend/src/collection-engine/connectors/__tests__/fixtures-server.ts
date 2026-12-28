@@ -119,6 +119,25 @@ document.querySelector('[data-next]').addEventListener('click', function () {
 });
 `;
 
+
+// CH-1A P2 : coquilles nommées React/Vue. Le comportement est identique aux
+// SPA génériques ci-dessus ; seuls les marqueurs de framework diffèrent
+// (`data-reactroot`, `__VUE__`), ce que `detectJavascriptRendering` doit voir.
+const REACT_JS = `
+setTimeout(function () {
+  var root = document.querySelector('[data-reactroot]');
+  root.innerHTML = ${JSON.stringify(linkList(3))};
+}, 300);
+`;
+
+const VUE_JS = `
+window.__VUE__ = true;
+setTimeout(function () {
+  document.getElementById('app').innerHTML =
+    ${JSON.stringify(linkList(3))};
+}, 300);
+`;
+
 export interface FixtureServer {
   baseUrl: string;
   close: () => Promise<void>;
@@ -199,6 +218,53 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     if (path === '/paginated.js') {
       response.writeHead(200, { 'content-type': 'application/javascript' });
       response.end(PAGINATED_JS);
+      return;
+    }
+
+    if (path === '/react') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(
+        `<!doctype html><html><head><title>React</title></head><body>` +
+        `<div id="root" data-reactroot=""></div>` +
+        `<script src="/react.js"></script></body></html>`,
+      );
+      return;
+    }
+
+    if (path === '/react.js') {
+      response.writeHead(200, { 'content-type': 'application/javascript' });
+      response.end(REACT_JS);
+      return;
+    }
+
+    if (path === '/vue') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(
+        `<!doctype html><html><head><title>Vue</title></head><body>` +
+        `<div id="app"></div>` +
+        `<script src="/vue.js"></script></body></html>`,
+      );
+      return;
+    }
+
+    if (path === '/vue.js') {
+      response.writeHead(200, { 'content-type': 'application/javascript' });
+      response.end(VUE_JS);
+      return;
+    }
+
+    if (path === '/empty') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(
+        '<!doctype html><html><head><title>Vide</title></head><body>' +
+        '<div id="root"></div><script src="/empty.js"></script></body></html>',
+      );
+      return;
+    }
+
+    if (path === '/empty.js') {
+      response.writeHead(200, { 'content-type': 'application/javascript' });
+      response.end('/* aucun contenu rendu */');
       return;
     }
 

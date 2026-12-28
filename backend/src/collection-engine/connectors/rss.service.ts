@@ -38,8 +38,11 @@ export class RssService {
   private readonly logger = new Logger(RssService.name);
 
   constructor(private readonly polite: PoliteHttp) {}
-  private parser = new Parser({
+  // CH-1A P0 : le téléchargement distant passe par axios borné en taille
+  // avec agents durcis ; le parseur ne reçoit que le corps déjà contrôlé.
+  private readonly parser = new Parser({
     timeout: 15000,
+    maxRedirects: 5,
     headers: {
       'User-Agent':
         'Mozilla/5.0 (compatible; VeilleAI/2.0; +https://veilleai.com)',
@@ -54,11 +57,37 @@ export class RssService {
     },
   });
 
+  /** Parse un flux distant avec borne de taille explicite sur le corps. */
+  private async parseRemoteFeed(url: string): Promise<any> {
+    const response = await axios.get(url, {
+      timeout: 15000,
+      maxContentLength: MAX_DOWNLOAD_BYTES,
+      maxBodyLength: MAX_DOWNLOAD_BYTES,
+      maxRedirects: 5,
+      httpAgent: this.polite.httpAgent(),
+      httpsAgent: this.polite.httpsAgent(),
+      beforeRedirect: (options) =>
+        assertSafeRedirectTarget(options as any),
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (compatible; VeilleAI/2.0; +https://veilleai.com)',
+        Accept: 'application/rss+xml, application/xml, text/xml, */*',
+      },
+      responseType: 'text',
+      transformResponse: [(data: unknown) => data],
+    });
+    const xml = typeof response.data === 'string' ? response.data : '';
+    if (Buffer.byteLength(xml, 'utf8') > MAX_DOWNLOAD_BYTES) {
+      throw new Error('Flux RSS trop volumineux');
+    }
+    return this.parser.parseString(xml);
+  }
+
   /**
    * Collecte un flux RSS/Atom.
    *
    * Sans état de synchronisation, comportement historique inchangé
-   * (`parser.parseURL`). Avec un état porteur d'ETag/Last-Modified, la
+   * (`parseRemoteFeed`, borné en taille). Avec un état porteur d'ETag/Last-Modified, la
    * requête devient conditionnelle : un 304 court-circuite le parsing et
    * retourne `notModified: true` sans erreur.
    */
@@ -111,7 +140,7 @@ export class RssService {
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       this.logger.error(`[RSS] Erreur sur ${sanitizeUrl(url)}: ${describeConnectorError(error)}`);
-      throw new Error(`Échec de collecte RSS (${sanitizeUrl(url)}): ${describeConnectorError(error)}`, {
+      throw new Error(`Échec de collecte RSS (${sanitizeUrl(url)}): ${describeConnectorError(error).replace(/^Error:\s*/, '')}`, {
         cause,
       });
     }
@@ -119,17 +148,18 @@ export class RssService {
 
   async fetch(url: string): Promise<any[]> {
     try {
-      // robots.txt + limite par hôte + SSRF, puis lecture du flux.
-      const feed = await this.polite.run(url, () => this.parser.parseURL(url));
+      // robots.txt + limite par hôte + SSRF, puis lecture bornée du flux.
+      const feed = await this.polite.run(url, () => this.parseRemoteFeed(url));
       return await this.mapFeedItems(feed, url);
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      this.logger.error(`[RSS] Erreur sur ${url}: ${cause.message}`);
+      this.logger.error(`[RSS] Erreur sur ${sanitizeUrl(url)}: ${describeConnectorError(error)}`);
       // Une liste vide signifie un flux valide sans nouvel article. Une panne
       // doit remonter pour déclencher la reprise et rester visible dans le job.
-      throw new Error(`Échec de collecte RSS (${url}): ${cause.message}`, {
-        cause,
-      });
+      throw new Error(
+        `Échec de collecte RSS (${sanitizeUrl(url)}): ${describeConnectorError(error).replace(/^Error:\s*/, '')}`,
+        { cause },
+      );
     }
   }
 

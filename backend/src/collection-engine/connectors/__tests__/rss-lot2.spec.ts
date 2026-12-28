@@ -33,25 +33,27 @@ describe('RssService Lot 2 — incrémental ETag/Last-Modified', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('sans validateur : conserve le chemin historique parseURL', async () => {
+  it('sans validateur : télécharge le flux borné (CH-1A P0) puis parse', async () => {
     const service = new RssService(passthroughPolite());
-    const spy = jest
-      .spyOn((service as any).parser, 'parseURL')
-      .mockResolvedValue({ items: [] });
+    (mockedAxios.get as jest.Mock).mockResolvedValue({
+      status: 200,
+      data: FEED_XML,
+      headers: {},
+    });
 
     const result = await service.fetchWithState(
       'https://example.test/feed.xml',
       EMPTY_SYNC_STATE,
     );
 
-    expect(spy).toHaveBeenCalled();
-    expect(result).toEqual({
-      items: [],
-      notModified: false,
-      etag: null,
-      lastModified: null,
-    });
-    expect(mockedAxios.get).not.toHaveBeenCalled();
+    expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    const callArgs = (mockedAxios.get as jest.Mock).mock.calls[0][1];
+    expect(callArgs.maxContentLength).toBeGreaterThan(0);
+    expect(result.notModified).toBe(false);
+    expect(result.etag).toBeNull();
+    expect(result.lastModified).toBeNull();
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].title).toBe('Article un');
   });
 
   it('avec ETag : requête conditionnelle, 200 parsé, nouveaux validateurs retournés', async () => {

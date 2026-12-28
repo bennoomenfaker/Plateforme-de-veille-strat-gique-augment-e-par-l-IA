@@ -234,6 +234,50 @@ describe('Connecteur navigateur et routeur de sources', () => {
     }
   });
 
+  it('17. CH-1A P2 : SPA React (data-reactroot) bascule AUTO -> BROWSER', async () => {
+    const result = await router.fetchWebSource(
+      `${fixtures.baseUrl}/react`,
+      'AUTO',
+    );
+
+    expect(result.provenance.rendering).toBe('BROWSER');
+    expect(result.provenance.javascript_signals).toContain('react_root');
+    expect(result.items).toHaveLength(3);
+  });
+
+  it('18. CH-1A P2 : SPA Vue (__VUE__) bascule AUTO -> BROWSER', async () => {
+    const result = await router.fetchWebSource(
+      `${fixtures.baseUrl}/vue`,
+      'AUTO',
+    );
+
+    expect(result.provenance.rendering).toBe('BROWSER');
+    expect(result.items).toHaveLength(3);
+  });
+
+  it('19. CH-1A P2 : page vide rendue -> 0 article, aucune erreur', async () => {
+    const result = await router.fetchWebSource(
+      `${fixtures.baseUrl}/empty`,
+      'AUTO',
+    );
+
+    expect(result.items).toHaveLength(0);
+  });
+
+  it('20. CH-1A P2 : Chromium qui ne démarre pas -> erreur explicite, 0 page active', async () => {
+    const broken = new BrowserService(safety, allowAllRobots);
+    // Échec de lancement déterministe : `getBrowser` doit le convertir en
+    // ServiceUnavailable explicite sans laisser de page active.
+    (broken as any).getBrowser = async () => {
+      throw new Error('Navigateur indisponible : chromium introuvable (fixture)');
+    };
+    await expect(
+      broken.fetchHtml(`${fixtures.baseUrl}/static.html`),
+    ).rejects.toThrow(/Navigateur indisponible/);
+    expect(broken.state().activePages).toBe(0);
+    await broken.close();
+  });
+
   it('16. fermeture : navigateur arrêté, aucune page active', async () => {
     await browser.fetchHtml(`${fixtures.baseUrl}/static.html`);
     expect(browser.state().launched).toBe(true);

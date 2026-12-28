@@ -77,7 +77,11 @@ function buildManager(prismaOverrides: any = {}) {
       ...collectionJobOverrides,
     },
     collectionPlanSource: { update: jest.fn().mockResolvedValue({}) },
-    rawItem: { create: jest.fn().mockResolvedValue({}) },
+    rawItem: {
+      create: jest.fn().mockResolvedValue({}),
+      findUnique: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue({}),
+    },
     ...otherOverrides,
   };
   const rss = { fetchWithState: jest.fn(), fetch: jest.fn() };
@@ -729,3 +733,158 @@ describe('CollectionManager Lot 3 — relance ciblée des sources en échec', ()
     expect(prisma.collectionJob.create).not.toHaveBeenCalled();
   });
 });
+
+
+describe('CollectionManager CH-1A — contenu modifié et méthodes API', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function rssPlan() {
+    return {
+      id: 'plan-1',
+      frequency: 'DAILY',
+      sources: [
+        {
+          id: 'source-rss',
+          source_label: 'RSS test',
+          source_type: 'RSS',
+          source_url: 'https://example.test/feed.xml',
+          metadata: {},
+        },
+      ],
+      keywords: [],
+      hypothesis: {
+        hypothesis_perimeters: [],
+        axis: {
+          objective: {
+            project_id: 'proj-1',
+            content: '',
+            project: {
+              id: 'proj-1',
+              keywords: [],
+              perimeters: [],
+              qualification_keywords: [],
+              qualification_config: null,
+              organisation: { members: [] },
+            },
+          },
+        },
+      },
+    };
+  }
+
+  it('P0 : même GUID/URL, contenu modifié -> update de l’occurrence, updated=1, duplicates=0', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(rssPlan());
+    const crypto = require('crypto');
+    const previousSha = crypto.createHash('sha256').update('Ancien contenu de l’article.').digest('hex');
+    prisma.rawItem.findUnique.mockResolvedValue({
+      id: 'raw-1',
+      metadata: { content_sha256: previousSha, collection_job_id: 'job-old' },
+    });
+    (rss.fetchWithState as jest.Mock).mockResolvedValue({
+      items: [
+        {
+          title: 'Article corrigé',
+          url: 'https://example.test/a1',
+          content: 'Nouveau contenu corrigé de l’article.',
+          contentHash: 'hash-a1',
+          guid: 'a1',
+          publishedAt: null,
+          publishedAtRaw: null,
+        },
+      ],
+      notModified: false,
+      etag: '"v2"',
+      lastModified: null,
+    });
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+
+    expect(result.updated).toBe(1);
+    expect(result.duplicates).toBe(0);
+    expect(result.collected).toBe(0);
+    expect(prisma.rawItem.update).toHaveBeenCalledTimes(1);
+    expect(prisma.rawItem.create).not.toHaveBeenCalled();
+    const updateArg = prisma.rawItem.update.mock.calls[0][0];
+    expect(updateArg.where).toEqual({ id: 'raw-1' });
+    expect(updateArg.data.content_raw).toBe('Nouveau contenu corrigé de l’article.');
+    expect(updateArg.data.metadata.previous_content_sha256).toBe(previousSha);
+    expect(updateArg.data.metadata.previous_collection_job_id).toBe('job-old');
+    expect(updateArg.data.metadata.content_updated_at).toBeTruthy();
+    const logs = lastJobLogs(prisma);
+    expect(logs.updated).toBe(1);
+    expect(logs.sources[0].updated).toBe(1);
+  });
+
+  it('P0 : même contenu -> doublon réel, aucune mise à jour', async () => {
+    const { manager, prisma, rss } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(rssPlan());
+    const crypto = require('crypto');
+    const sameSha = crypto.createHash('sha256').update('contenu identique.').digest('hex');
+    prisma.rawItem.findUnique.mockResolvedValue({
+      id: 'raw-1',
+      metadata: { content_sha256: sameSha, collection_job_id: 'job-old' },
+    });
+    (rss.fetchWithState as jest.Mock).mockResolvedValue({
+      items: [
+        {
+          title: 'Article inchangé',
+          url: 'https://example.test/a1',
+          content: 'Contenu identique.',
+          contentHash: 'hash-a1',
+          guid: 'a1',
+          publishedAt: null,
+          publishedAtRaw: null,
+        },
+      ],
+      notModified: false,
+      etag: '"v2"',
+      lastModified: null,
+    });
+    prisma.rawItem.create.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002', meta: { target: ['project_id', 'hash'] } }),
+    );
+
+    const result = await manager.runCollectionPlan('plan-1', 'user-1');
+
+    expect(result.updated).toBe(0);
+    expect(result.duplicates).toBe(1);
+    expect(prisma.rawItem.update).not.toHaveBeenCalled();
+  });
+
+  it('P1 : méthode API arbitraire retombe sur GET, headers sensibles filtrés', async () => {
+    const { manager, prisma } = buildManager();
+    prisma.collectionPlan.findUnique.mockResolvedValue(
+      planFixture({
+        metadata: {
+          api_method: 'DELETE',
+          api_headers: {
+            'X-Ok': 'oui',
+            Host: 'evil.example',
+            'Content-Length': '999',
+            'X-Bad\r\nInjected': 'non',
+          },
+          api_pagination: { mode: 'NONE' },
+        },
+      }),
+    );
+    (mockedAxios.request as jest.Mock).mockResolvedValue({
+      data: { items: [{ id: 1, title: 'A' }] },
+    });
+
+    await manager.runCollectionPlan('plan-1', 'user-1');
+
+    expect(mockedAxios.request).toHaveBeenCalledTimes(1);
+    const cfg = (mockedAxios.request as jest.Mock).mock.calls[0][0];
+    expect(cfg.method).toBe('GET');
+    expect(cfg.headers['X-Ok']).toBe('oui');
+    expect(cfg.headers.Host).toBeUndefined();
+    expect(cfg.headers['Content-Length']).toBeUndefined();
+  });
+});
+
