@@ -106,6 +106,23 @@ export class CollectionPlansController {
     return this.collectionPlansService.removeSource(sourceId, req.user.userId);
   }
 
+  // Remplacement du secret API d'une source existante : le nouvel
+  // enveloppe chiffrée remplace l'ancienne valeur sans jamais la retourner.
+  @Put('collection-plans/:planId/sources/:sourceId/secret')
+  replaceSourceSecret(
+    @Param('planId') planId: string,
+    @Param('sourceId') sourceId: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    return this.collectionPlansService.replaceSourceSecret(
+      planId,
+      sourceId,
+      req.user.userId,
+      body,
+    );
+  }
+
   // ── Keywords ───────────────────────────────────────────────────────────────
 
   @Post('collection-plans/:planId/keywords')

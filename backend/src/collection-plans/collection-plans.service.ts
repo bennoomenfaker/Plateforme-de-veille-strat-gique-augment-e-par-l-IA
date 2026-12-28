@@ -7,6 +7,14 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
 import { redactSecretsDeep } from '../common/redact';
+import {
+  SECRET_ENVELOPE_KEY,
+  encryptApiSecret,
+  resolveSecretsCipher,
+  stripPlaintextSecrets,
+} from '../common/source-secrets';
+import { SecretsError } from '../common/secrets-cipher';
+import { randomUUID } from 'crypto';
 
 // ─── Helper validation URL ────────────────────────────────────────────────────
 function isValidUrl(url: string): boolean {
@@ -75,7 +83,40 @@ export class CollectionPlansService {
   constructor(
     private prisma: PrismaService,
     private orgAccess: OrgAccessService,
+    private readonly secretsCipherFactory: () => ReturnType<
+      typeof resolveSecretsCipher
+    > = resolveSecretsCipher,
   ) {}
+
+  /**
+   * Chiffre un secret API si le chiffrement est configuré. Sans clé
+   * (`VEILLE_SECRETS_MASTER_KEY`), le comportement historique (clair)
+   * est conservé pour ne pas bloquer les environnements existants ;
+   * l'enveloppe prend alors la place dès qu'une clé est définie.
+   */
+  private encryptSourceSecret(
+    sourceId: string,
+    payload: { apiKey?: string; apiHeaders?: Record<string, string> },
+    metadata: Record<string, any>,
+  ): Record<string, any> {
+    const cipher = this.secretsCipherFactory();
+    if (!cipher) {
+      return {
+        ...metadata,
+        ...(payload.apiKey ? { api_key: payload.apiKey } : {}),
+        ...(payload.apiHeaders ? { api_headers: payload.apiHeaders } : {}),
+      };
+    }
+    try {
+      const envelope = encryptApiSecret(cipher, sourceId, payload);
+      return { ...stripPlaintextSecrets(metadata), [SECRET_ENVELOPE_KEY]: envelope };
+    } catch (error) {
+      if (error instanceof SecretsError) {
+        throw new BadRequestException('Secret API invalide ou trop volumineux');
+      }
+      throw error;
+    }
+  }
 
   // ── Vérification accès hypothèse ─────────────────────────────────────────
   private async loadHypothesisContext(hypothesisId: string) {
@@ -368,14 +409,36 @@ export class CollectionPlansService {
     await this.checkHypothesisAccess(plan.hypothesis_id, userId, true);
 
     const validated = validateSourcePayload(data);
+    const sourceId = randomUUID();
+    let metadata = validated.metadata as Record<string, any>;
+    if (validated.type === 'API') {
+      const apiKey =
+        typeof metadata.api_key === 'string' && metadata.api_key.trim()
+          ? metadata.api_key.trim()
+          : undefined;
+      const apiHeaders =
+        metadata.api_headers &&
+        typeof metadata.api_headers === 'object' &&
+        !Array.isArray(metadata.api_headers)
+          ? (metadata.api_headers as Record<string, string>)
+          : undefined;
+      if (apiKey || apiHeaders) {
+        metadata = this.encryptSourceSecret(
+          sourceId,
+          { apiKey, apiHeaders },
+          metadata,
+        );
+      }
+    }
 
     const created = await this.prisma.collectionPlanSource.create({
       data: {
+        id: sourceId,
         source_type: validated.type,
         source_label: data.source_label?.trim() || validated.url || 'Document',
         source_url: validated.url,
         frequency: data.frequency || 'DAILY',
-        metadata: validated.metadata,
+        metadata,
         collection_plan_id: planId,
       },
     });
@@ -415,6 +478,32 @@ export class CollectionPlansService {
       source_type: data.source_type ?? source.source_type,
     };
     const validated = validateSourcePayload(merged);
+    let metadata = validated.metadata as Record<string, any>;
+    if (validated.type === 'API') {
+      const existing = (source.metadata as Record<string, any>) || {};
+      const apiKey =
+        typeof metadata.api_key === 'string' && metadata.api_key.trim()
+          ? metadata.api_key.trim()
+          : undefined;
+      const apiHeaders =
+        metadata.api_headers &&
+        typeof metadata.api_headers === 'object' &&
+        !Array.isArray(metadata.api_headers)
+          ? (metadata.api_headers as Record<string, string>)
+          : undefined;
+      if (apiKey || apiHeaders) {
+        metadata = this.encryptSourceSecret(
+          sourceId,
+          { apiKey, apiHeaders },
+          metadata,
+        );
+      } else if (existing[SECRET_ENVELOPE_KEY]) {
+        metadata = {
+          ...stripPlaintextSecrets(metadata),
+          [SECRET_ENVELOPE_KEY]: existing[SECRET_ENVELOPE_KEY],
+        };
+      }
+    }
 
     const updated = await this.prisma.collectionPlanSource.update({
       where: { id: sourceId },
@@ -423,7 +512,7 @@ export class CollectionPlansService {
         source_label: data.source_label ?? source.source_label,
         source_url: validated.url,
         frequency: data.frequency ?? source.frequency,
-        metadata: validated.metadata,
+        metadata,
       },
     });
 
@@ -435,6 +524,74 @@ export class CollectionPlansService {
     );
 
     // P0-B : ne jamais exposer les secrets stockés dans `metadata`.
+    return redactSecretsDeep(updated);
+  }
+
+  /**
+   * Remplace le secret API d'une source existante sans exposer l'ancien.
+   * Seuls les utilisateurs avec droit d'écriture sur le projet peuvent
+   * l'appeler ; la réponse ne contient que `has_api_key`.
+   */
+  async replaceSourceSecret(
+    planId: string,
+    sourceId: string,
+    userId: string,
+    data: any,
+  ) {
+    const plan = await this.prisma.collectionPlan.findUnique({
+      where: { id: planId },
+    });
+    if (!plan) throw new NotFoundException('Plan introuvable');
+    await this.checkHypothesisAccess(plan.hypothesis_id, userId, true);
+
+    const source = await this.prisma.collectionPlanSource.findUnique({
+      where: { id: sourceId },
+    });
+    if (!source) throw new NotFoundException('Source introuvable');
+    if (source.collection_plan_id !== planId) {
+      throw new ForbiddenException(
+        "Cette source n'appartient pas à ce plan de collecte",
+      );
+    }
+    if (source.source_type?.toUpperCase() !== 'API') {
+      throw new BadRequestException(
+        'Seules les sources API peuvent recevoir un secret',
+      );
+    }
+
+    const newSecret =
+      typeof data?.new_secret === 'string' ? data.new_secret.trim() : '';
+    const apiHeaders =
+      data?.api_headers &&
+      typeof data.api_headers === 'object' &&
+      !Array.isArray(data.api_headers)
+        ? (data.api_headers as Record<string, string>)
+        : undefined;
+    if (!newSecret && !apiHeaders) {
+      throw new BadRequestException(
+        'Le nouveau secret est obligatoire pour remplacer le secret actuel',
+      );
+    }
+
+    const current = (source.metadata as Record<string, any>) || {};
+    const metadata = this.encryptSourceSecret(
+      sourceId,
+      { apiKey: newSecret || undefined, apiHeaders },
+      current,
+    );
+
+    const updated = await this.prisma.collectionPlanSource.update({
+      where: { id: sourceId },
+      data: { metadata },
+    });
+
+    await this.logActivity(
+      userId,
+      'REPLACE_SOURCE_SECRET',
+      'collection_plan_source',
+      sourceId,
+    );
+
     return redactSecretsDeep(updated);
   }
 

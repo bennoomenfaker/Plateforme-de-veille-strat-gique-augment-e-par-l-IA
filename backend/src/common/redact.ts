@@ -8,7 +8,7 @@
  * `redactSecretsDeep` parcourt la réponse et remplace ces valeurs par un
  * indicateur booléen `has_api_key`, sans toucher à la base.
  */
-const REDACTED_KEYS = new Set(['api_key', 'api_headers']);
+const REDACTED_KEYS = new Set(['api_key', 'api_headers', 'api_secret_encrypted']);
 
 export function redactSecretsDeep<T>(value: T): T {
   return walk(value) as T;
@@ -18,7 +18,8 @@ function walk(node: any): any {
   if (Array.isArray(node)) return node.map(walk);
   if (!node || typeof node !== 'object') return node;
 
-  const isMetadata = 'api_key' in node || 'api_headers' in node;
+  const hasEnvelope = 'api_secret_encrypted' in node;
+  const isMetadata = 'api_key' in node || 'api_headers' in node || hasEnvelope;
   const copy: Record<string, any> = {};
 
   for (const [key, child] of Object.entries(node)) {
@@ -27,7 +28,16 @@ function walk(node: any): any {
   }
 
   if (isMetadata && !('has_api_key' in copy)) {
-    copy.has_api_key = Boolean((node as any).api_key);
+    const headers = (node as any).api_headers;
+    copy.has_api_key =
+      Boolean((node as any).api_key) ||
+      hasEnvelope ||
+      Boolean(
+        headers &&
+          typeof headers === 'object' &&
+          !Array.isArray(headers) &&
+          Object.keys(headers).length > 0,
+      );
   }
   return copy;
 }
