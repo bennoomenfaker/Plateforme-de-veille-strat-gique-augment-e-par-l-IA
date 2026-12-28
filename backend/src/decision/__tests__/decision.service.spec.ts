@@ -19,6 +19,9 @@ describe('DecisionService — règles métier et isolation projet', () => {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    weakSignal: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     risk: {
       create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'risk-1', ...data })),
       findFirst: jest.fn(),
@@ -132,6 +135,101 @@ describe('DecisionService — règles métier et isolation projet', () => {
     await expect(service.getRiskDetail(PROJECT_A, 'missing-risk')).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  // Lot 5 : un analyste peut relier explicitement un signal faible à un
+  // risque qu'il interprète. Le signal ne crée jamais le risque seul :
+  // P, I et leurs justifications restent obligatoires et contrôlés ici.
+  it('lie un signal faible du même projet au risque créé par l’analyste', async () => {
+    prisma.weakSignal.findFirst.mockResolvedValueOnce({
+      id: 'ws-1',
+      review_status: 'VALIDATED',
+    });
+
+    const created = await service.createRisk(PROJECT_A, USER_1, {
+      title: 'Risque interprété depuis un signal',
+      description: 'Signal corroboré par plusieurs documents',
+      probability: 3,
+      probability_justification: 'Signal validé et corroboré',
+      impact: 4,
+      impact_justification: 'Exposition stratégique directe',
+      source_weak_signal_id: 'ws-1',
+    });
+
+    expect(created.source_weak_signal_id).toBe('ws-1');
+    expect(created.validation_status).toBe('PROPOSED');
+    expect(prisma.weakSignal.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ws-1', project_id: PROJECT_A },
+      }),
+    );
+  });
+
+  it('refuse un signal faible appartenant à un autre projet', async () => {
+    prisma.weakSignal.findFirst.mockResolvedValueOnce(null);
+
+    await expect(
+      service.createRisk(PROJECT_A, USER_1, {
+        title: 'Risque inter-projet signal',
+        description: 'Signal absent du projet courant',
+        probability: 3,
+        probability_justification: 'Justification valable',
+        impact: 3,
+        impact_justification: 'Justification valable',
+        source_weak_signal_id: 'foreign-ws',
+      }),
+    ).rejects.toThrow(/signal faible/i);
+  });
+
+  it('refuse de lier un signal faible rejeté par un analyste', async () => {
+    prisma.weakSignal.findFirst.mockResolvedValueOnce({
+      id: 'ws-rejected',
+      review_status: 'REJECTED',
+    });
+
+    await expect(
+      service.createRisk(PROJECT_A, USER_1, {
+        title: 'Risque depuis signal rejeté',
+        description: 'Signal explicitement écarté',
+        probability: 3,
+        probability_justification: 'Justification valable',
+        impact: 3,
+        impact_justification: 'Justification valable',
+        source_weak_signal_id: 'ws-rejected',
+      }),
+    ).rejects.toThrow(/rejeté/i);
+  });
+
+  it('met à jour le signal source d’un risque existant après validation projet', async () => {
+    prisma.risk.findFirst.mockResolvedValueOnce({
+      id: 'risk-1',
+      probability: 2,
+      impact: 3,
+      probability_justification: 'Justification existante',
+      impact_justification: 'Justification existante',
+      evidence_ids: [],
+      hypothesis_ids: [],
+      source_weak_signal_id: null,
+      title: 'Risque existant',
+      description: 'Description existante',
+      origin: 'ANALYST',
+      time_horizon: null,
+      consequences: null,
+      preventive_measures: null,
+      corrective_measures: null,
+      proposed_owner: null,
+    });
+    prisma.weakSignal.findFirst.mockResolvedValueOnce({
+      id: 'ws-2',
+      review_status: 'TO_VERIFY',
+    });
+
+    const updated = await service.updateRisk(PROJECT_A, 'risk-1', USER_1, {
+      source_weak_signal_id: 'ws-2',
+      change_reason: 'Liaison Lot 5 signal -> risque',
+    });
+
+    expect(updated.source_weak_signal_id).toBe('ws-2');
   });
 
   // Lot 2 (phase analyse) — une preuve non vérifiée ne soutient aucune

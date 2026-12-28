@@ -1138,6 +1138,7 @@ model WeakSignal {
   stale_since              DateTime?
   documents                WeakSignalDocument[]
   review_history           WeakSignalReviewHistory[]
+  risks                    Risk[]
 
   @@unique([project_id, id])
   @@index([project_id])
@@ -1600,6 +1601,9 @@ model Risk {
   validation_comment        String?              @db.Text
 
   source_insight_id         String?
+  /// Signal faible à l'origine de l'interprétation humaine du risque.
+  /// Nullable : un signal ne crée jamais automatiquement un risque.
+  source_weak_signal_id     String?
   evidence_ids              String[]             @default([])
   hypothesis_ids            String[]             @default([])
   created_by_user_id        String?
@@ -1608,12 +1612,14 @@ model Risk {
   updated_at                DateTime             @updatedAt
 
   project                   Project              @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  sourceWeakSignal          WeakSignal?          @relation(fields: [project_id, source_weak_signal_id], references: [project_id, id], onDelete: SetNull)
   history                   RiskHistory[]
   recommendations           Recommendation[]
 
   @@index([project_id, level])
   @@index([project_id, validation_status])
   @@index([project_id, criticality])
+  @@index([project_id, source_weak_signal_id])
 }
 
 /// Historique append-only des évolutions d'un risque (P, I, criticité, validation).

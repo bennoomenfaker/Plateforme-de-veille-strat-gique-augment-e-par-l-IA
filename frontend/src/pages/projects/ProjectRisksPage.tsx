@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
 import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
-import api, { decisionService, formatApiError } from '../../services/api';
+import api, { decisionService, formatApiError, insightService } from '../../services/api';
 
 const LEVEL_CFG: Record<string, { label: string; bg: string; color: string; cellBg: string }> = {
   LOW: { label: 'Faible', bg: 'rgba(16,185,129,0.15)', color: '#34d399', cellBg: 'rgba(16,185,129,0.18)' },
@@ -45,6 +45,7 @@ export default function ProjectRisksPage() {
     preventive_measures: '',
     corrective_measures: '',
     proposed_owner: '',
+    source_weak_signal_id: '',
   });
 
   const { data: project } = useQuery({
@@ -71,6 +72,15 @@ export default function ProjectRisksPage() {
     enabled: !!projectId && !!selectedRiskId,
   });
 
+  const { data: weakSignals = [] } = useQuery({
+    queryKey: ['weak-signals', projectId],
+    queryFn: () => insightService.getWeakSignals(projectId!).then((r) => r.data),
+    enabled: !!projectId,
+  });
+  const linkableWeakSignals = (weakSignals as any[]).filter(
+    (s) => s.review_status !== 'REJECTED',
+  );
+
   const createMutation = useMutation({
     mutationFn: () => decisionService.createRisk(projectId!, form),
     onSuccess: (res) => {
@@ -88,6 +98,7 @@ export default function ProjectRisksPage() {
         preventive_measures: '',
         corrective_measures: '',
         proposed_owner: '',
+        source_weak_signal_id: '',
       });
       setSelectedRiskId(res.data?.id ?? null);
       queryClient.invalidateQueries({ queryKey: ['risk-matrix', projectId] });
@@ -233,6 +244,20 @@ export default function ProjectRisksPage() {
               <div>
                 <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Responsable proposé</label>
                 <input style={inputStyle} value={form.proposed_owner} onChange={(e) => setForm({ ...form, proposed_owner: e.target.value })} placeholder="Rôle ou équipe (non assigné automatiquement)" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Signal faible à l’origine (optionnel)</label>
+                <select style={inputStyle} value={form.source_weak_signal_id} onChange={(e) => setForm({ ...form, source_weak_signal_id: e.target.value })}>
+                  <option value="">Aucun signal lié — risque créé directement par l’analyste</option>
+                  {linkableWeakSignals.map((s: any) => (
+                    <option key={s.id} value={s.id}>
+                      {s.entity_name} · score {Number(s.score ?? 0).toFixed(2)} · {s.review_status ?? 'PROPOSED'}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+                  Liaison explicite pour la traçabilité. Le signal ne crée jamais un risque automatiquement : P, I et leurs justifications restent requis ci-dessus.
+                </p>
               </div>
             </div>
             {formError && <p className="text-xs" style={{ color: '#f87171' }}>{formError}</p>}
@@ -391,6 +416,20 @@ export default function ProjectRisksPage() {
                 <p className="text-[11px]" style={{ color: '#C8AAFF' }}>
                   <strong>I{riskDetail.impact} :</strong> {riskDetail.impact_justification}
                 </p>
+                {riskDetail.sourceWeakSignal && (
+                  <div className="p-3 rounded-lg" style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.25)' }}>
+                    <p className="text-[11px] font-bold" style={{ color: '#C8AAFF' }}>
+                      Signal faible à l’origine : {riskDetail.sourceWeakSignal.entity_name}
+                      <span style={{ color: '#A19DAE' }}> · score {Number(riskDetail.sourceWeakSignal.score ?? 0).toFixed(2)} · {riskDetail.sourceWeakSignal.review_status ?? 'PROPOSED'}</span>
+                    </p>
+                    {riskDetail.sourceWeakSignal.explanation && (
+                      <p className="text-[11px] mt-1" style={{ color: '#F8F7FC' }}>{riskDetail.sourceWeakSignal.explanation}</p>
+                    )}
+                    <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+                      {riskDetail.sourceWeakSignal.documents?.length ?? 0} document(s) source(s) lié(s) au signal
+                    </p>
+                  </div>
+                )}
                 {riskDetail.preventive_measures && (
                   <p className="text-[11px]" style={{ color: '#DAC6FF' }}>
                     <strong>Préventif :</strong> {riskDetail.preventive_measures}
