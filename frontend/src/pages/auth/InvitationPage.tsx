@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { passwordError, PASSWORD_HELP } from '../../utils/password';
+import PasswordStrengthMeter from '../../components/auth/PasswordStrengthMeter';
 
 export default function InvitationPage() {
   const { token } = useParams();
@@ -159,6 +160,11 @@ export default function InvitationPage() {
               </button>
             </div>
             <p className="text-xs text-[var(--va-text-muted)] mt-1.5">{PASSWORD_HELP}</p>
+            <PasswordStrengthMeter
+              password={form.mot_de_passe}
+              userInputs={[form.nom]}
+              describedById="invitation-password-strength"
+            />
           </div>
 
           <div>
