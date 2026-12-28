@@ -142,4 +142,57 @@ describe('P0-B — masquage des secrets dans les réponses de sources', () => {
     ).rejects.toThrow(/lecture seule/i);
     expect(prisma.collectionPlanSource.update).not.toHaveBeenCalled();
   });
+
+  describe('fail-closed en production (CH-2A durcissement)', () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalMasterKey = process.env.VEILLE_SECRETS_MASTER_KEY;
+
+    afterEach(() => {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalMasterKey === undefined) delete process.env.VEILLE_SECRETS_MASTER_KEY;
+      else process.env.VEILLE_SECRETS_MASTER_KEY = originalMasterKey;
+    });
+
+    it('production sans VEILLE_SECRETS_MASTER_KEY : replaceSourceSecret refuse sans écriture en clair', async () => {
+      process.env.NODE_ENV = 'production';
+      delete process.env.VEILLE_SECRETS_MASTER_KEY;
+      const prodService = new CollectionPlansService(prisma, orgAccess);
+
+      await expect(
+        prodService.replaceSourceSecret('plan-1', 'src-1', 'user-1', { new_secret: NEW_SECRET }),
+      ).rejects.toThrow(/Chiffrement des secrets API non configuré/i);
+      expect(prisma.collectionPlanSource.update).not.toHaveBeenCalled();
+    });
+
+    it('production avec clé invalide : addSource avec secret refuse sans création', async () => {
+      process.env.NODE_ENV = 'production';
+      process.env.VEILLE_SECRETS_MASTER_KEY = 'not-a-valid-key';
+      const prodService = new CollectionPlansService(prisma, orgAccess);
+
+      await expect(
+        prodService.addSource('plan-1', 'user-1', {
+          source_type: 'API',
+          source_label: 'API externe',
+          source_url: 'https://api.example.test/feed',
+          api_key: SECRET,
+        }),
+      ).rejects.toThrow(/Chiffrement des secrets API non configuré/i);
+      expect(prisma.collectionPlanSource.create).not.toHaveBeenCalled();
+    });
+
+    it('hors production sans clé : le repli développement existant reste inchangé', async () => {
+      process.env.NODE_ENV = 'test';
+      delete process.env.VEILLE_SECRETS_MASTER_KEY;
+      const devService = new CollectionPlansService(prisma, orgAccess);
+
+      const result: any = await devService.replaceSourceSecret('plan-1', 'src-1', 'user-1', {
+        new_secret: NEW_SECRET,
+      });
+
+      expect(prisma.collectionPlanSource.update).toHaveBeenCalled();
+      expect(result.metadata.has_api_key).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(NEW_SECRET);
+    });
+  });
 });

@@ -9,6 +9,7 @@ import { OrgAccessService } from '../common/org-access.service';
 import { redactSecretsDeep } from '../common/redact';
 import {
   SECRET_ENVELOPE_KEY,
+  assertSecretsCipherForWrite,
   encryptApiSecret,
   resolveSecretsCipher,
   stripPlaintextSecrets,
@@ -89,17 +90,25 @@ export class CollectionPlansService {
   ) {}
 
   /**
-   * Chiffre un secret API si le chiffrement est configuré. Sans clé
-   * (`VEILLE_SECRETS_MASTER_KEY`), le comportement historique (clair)
-   * est conservé pour ne pas bloquer les environnements existants ;
-   * l'enveloppe prend alors la place dès qu'une clé est définie.
+   * Chiffre un secret API si le chiffrement est configuré.
+   * Hors production, sans clé (`VEILLE_SECRETS_MASTER_KEY`), le comportement
+   * historique (clair) est conservé pour ne pas bloquer le développement.
+   * En production, l'écriture est refusée si le chiffreur est indisponible
+   * (fail-closed) : aucun nouveau secret n'est stocké en clair.
    */
   private encryptSourceSecret(
     sourceId: string,
     payload: { apiKey?: string; apiHeaders?: Record<string, string> },
     metadata: Record<string, any>,
   ): Record<string, any> {
-    const cipher = this.secretsCipherFactory();
+    let cipher: ReturnType<typeof resolveSecretsCipher>;
+    try {
+      cipher = assertSecretsCipherForWrite(this.secretsCipherFactory());
+    } catch {
+      throw new BadRequestException(
+        'Chiffrement des secrets API non configuré : enregistrement du secret refusé. Contactez un administrateur.',
+      );
+    }
     if (!cipher) {
       return {
         ...metadata,
