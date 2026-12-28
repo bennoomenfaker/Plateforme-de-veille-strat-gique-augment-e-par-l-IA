@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { authService, formatApiError } from '../../services/api';
 import { passwordError, PASSWORD_HELP } from '../../utils/password';
 import { AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
+import PasswordStrengthMeter from '../../components/auth/PasswordStrengthMeter';
 
 function EyeIcon({ visible }: { visible: boolean }) {
   return visible ? (
@@ -113,6 +114,7 @@ export default function ResetPasswordPage() {
                   </button>
                 </div>
                 <p id="reset-password-help" className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>{PASSWORD_HELP}</p>
+                <PasswordStrengthMeter password={form.new_password} describedById="reset-password-strength" />
               </div>
 
               <div>
