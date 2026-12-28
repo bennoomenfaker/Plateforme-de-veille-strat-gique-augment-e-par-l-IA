@@ -82,6 +82,35 @@ const UPLOAD_TYPES: Record<
 /** Dossiers accessibles à tout utilisateur authentifié (avatars). */
 const AUTHENTICATED_ONLY_DIRS = ['avatars'];
 
+/**
+ * Le MIME multipart est une indication client, jamais une preuve de contenu.
+ * Les MIME vides ou génériques restent acceptés pour les clients qui ne les
+ * renseignent pas correctement ; un MIME explicite et incompatible est rejeté.
+ */
+function isDeclaredMimeCompatible(
+  declaredMime: unknown,
+  uploadType: (typeof UPLOAD_TYPES)[string],
+): boolean {
+  const mime = String(declaredMime ?? '').split(';', 1)[0].trim().toLowerCase();
+  if (!mime || mime === 'application/octet-stream') return true;
+
+  const accepted = new Set<string>([
+    uploadType.contentType.split(';', 1)[0].toLowerCase(),
+  ]);
+  if (uploadType.extension === '.pdf') {
+    accepted.add('application/x-pdf');
+  }
+  if (uploadType.extension === '.html') {
+    accepted.add('application/xhtml+xml');
+  }
+  if (uploadType.extension === '.txt') {
+    accepted.add('text/csv');
+    accepted.add('application/csv');
+    accepted.add('application/vnd.ms-excel');
+  }
+  return accepted.has(mime);
+}
+
 @Injectable()
 export class UploadService {
   private readonly logger = new Logger(UploadService.name);
@@ -129,6 +158,13 @@ export class UploadService {
       this.removeFileQuietly(file.path);
       throw new BadRequestException(
         'Type de fichier non pris en charge (PDF, DOCX, XLSX, PPTX, HTML, TXT, MD, CSV)',
+      );
+    }
+
+    if (!isDeclaredMimeCompatible(file.mimetype, uploadType)) {
+      this.removeFileQuietly(file.path);
+      throw new BadRequestException(
+        'Le type MIME déclaré ne correspond pas à l’extension du fichier',
       );
     }
 
@@ -227,6 +263,10 @@ export class UploadService {
               sha256: stored.sha256 ?? hash,
               size: stored.size,
               content_type: stored.contentType,
+            },
+            antivirus: {
+              status: 'UNAVAILABLE',
+              reason: 'Aucun moteur antivirus configuré dans cet environnement',
             },
           } as any,
         },

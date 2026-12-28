@@ -17,6 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { UploadService } from './upload.service';
 import { StorageReferenceAuditService } from '../storage/storage-reference-audit.service';
+import { DEFAULT_MAX_OBJECT_BYTES } from '../storage/storage.config';
 
 @Controller('uploads')
 @UseGuards(JwtAuthGuard)
@@ -30,13 +31,14 @@ export class UploadController {
    * Import d'un document : PDF, DOCX ou TXT.
    * Le nom de route reste `pdf` pour ne pas casser le frontend existant ;
    * le type réel est détecté côté service, signature binaire comprise.
-   * Taille limitée avant écriture (50 Mo), un seul fichier par requête.
+   * Taille limitée avant écriture (50 MiB, choix métier documenté), un seul
+   * fichier par requête.
    */
   @Post('pdf')
   @Post('document')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+      limits: { fileSize: DEFAULT_MAX_OBJECT_BYTES, files: 1 },
     }),
   )
   async uploadPdf(

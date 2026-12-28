@@ -8,6 +8,7 @@ import { UploadService } from './upload.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
 import { StorageReferenceAuditService } from '../storage/storage-reference-audit.service';
+import { DEFAULT_MAX_OBJECT_BYTES } from '../storage/storage.config';
 
 @Module({
   imports: [
@@ -30,7 +31,7 @@ import { StorageReferenceAuditService } from '../storage/storage-reference-audit
       }),
       // Le type réel est contrôlé dans UploadService (extension + signature
       // binaire) : ne pas rejeter DOCX/TXT à cause du Content-Type client.
-      limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+      limits: { fileSize: DEFAULT_MAX_OBJECT_BYTES, files: 1 },
     }),
   ],
   controllers: [UploadController],
