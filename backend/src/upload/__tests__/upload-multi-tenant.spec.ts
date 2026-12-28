@@ -43,14 +43,18 @@ describe('UploadService — stockage objet et isolation', () => {
     },
   };
 
-  const pdfFile = (filename = 'doc.pdf', content = '%PDF-1.7 contenu') => {
+  const pdfFile = (
+    filename = 'doc.pdf',
+    content = '%PDF-1.7 contenu',
+    mimetype = 'application/pdf',
+  ) => {
     const filePath = path.join(tmpDir, `${Math.random().toString(36).slice(2)}.pdf`);
     fs.writeFileSync(filePath, content);
     return {
       path: filePath,
       originalname: filename,
       size: Buffer.byteLength(content),
-      mimetype: 'application/pdf',
+      mimetype,
     };
   };
 
@@ -106,6 +110,16 @@ describe('UploadService — stockage objet et isolation', () => {
     expect(fs.existsSync(file.path)).toBe(false);
   });
 
+  it('refuse un MIME explicitement incohérent même avec une signature PDF valide', async () => {
+    const file = pdfFile('faux-image.pdf', '%PDF-1.7 contenu', 'image/png');
+
+    await expect(
+      service.uploadPdf(file, 'plan-1', 'user-A'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(storage.upload).not.toHaveBeenCalled();
+    expect(fs.existsSync(file.path)).toBe(false);
+  });
+
   it('stocke le PDF puis crée la référence en base', async () => {
     const file = pdfFile();
     storage.upload.mockResolvedValue({
@@ -130,6 +144,10 @@ describe('UploadService — stockage objet et isolation', () => {
     expect(created.file_path).toMatch(/^minio:\/\/veilleai-documents\//);
     expect(created.metadata.storage.provider).toBe('minio');
     expect(created.metadata.storage.sha256).toHaveLength(64);
+    expect(created.metadata.antivirus).toEqual({
+      status: 'UNAVAILABLE',
+      reason: 'Aucun moteur antivirus configuré dans cet environnement',
+    });
   });
 
   it('ne crée aucune ligne si le stockage échoue', async () => {

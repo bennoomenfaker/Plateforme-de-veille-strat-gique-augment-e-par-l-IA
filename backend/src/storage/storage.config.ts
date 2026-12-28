@@ -19,7 +19,8 @@ import {
 const DEFAULT_BUCKET = 'veilleai-documents';
 const DEFAULT_REGION = 'us-east-1';
 const DEFAULT_PORT = 9100;
-const DEFAULT_MAX_OBJECT_BYTES = 50 * 1024 * 1024;
+/** Limite métier actuelle : 50 MiB, documentée dans INTEGRATION_MINIO.md. */
+export const DEFAULT_MAX_OBJECT_BYTES = 50 * 1024 * 1024;
 
 function readString(source: NodeJS.ProcessEnv, ...names: string[]): string {
   for (const name of names) {
