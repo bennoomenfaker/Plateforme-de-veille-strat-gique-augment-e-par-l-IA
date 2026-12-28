@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { authService, formatApiError } from '../../services/api';
 import { passwordError, PASSWORD_HELP } from '../../utils/password';
-import { AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
+import { AuthAside, AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
 import PasswordStrengthMeter from '../../components/auth/PasswordStrengthMeter';
 
 function EyeIcon({ visible }: { visible: boolean }) {
@@ -58,8 +58,17 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--va-canvas)' }}>
+      <AuthAside
+        title="Choisissez un nouveau mot de passe, en toute confiance."
+        subtitle="Une phrase de passe longue et imprévisible protège mieux votre espace de veille qu'une combinaison de catégories."
+        advantages={[
+          'Surveiller les sources stratégiques.',
+          'Qualifier les informations et leurs preuves.',
+          'Transformer les signaux en décisions.',
+        ]}
+      />
       <AuthCard>
-        <div className="mb-6">
+        <div className="mb-7 lg:hidden">
           <VeilleAILogo />
         </div>
 
