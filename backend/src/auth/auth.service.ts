@@ -55,9 +55,10 @@ export class AuthService {
     });
     if (existing) throw new ConflictException('Email déjà utilisé');
 
-    const password = data.mot_de_passe
+    const hasPassword = typeof data.mot_de_passe === 'string' && data.mot_de_passe.length > 0;
+    const password = hasPassword
       ? assertValidPassword(data.mot_de_passe, { email, nom: data.nom })
-      : crypto.randomBytes(12).toString('hex');
+      : crypto.randomBytes(32).toString('hex');
     const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const user = await this.prisma.user.create({
       data: {
@@ -65,7 +66,8 @@ export class AuthService {
         email,
         mot_de_passe: hashedPassword,
         type_utilisateur: 'INDIVIDUEL',
-        statut: 'ACTIF',
+        // Une inscription sans mot de passe attend la définition via le lien email.
+        statut: hasPassword ? 'ACTIF' : 'INACTIF',
       },
     });
 
@@ -87,9 +89,10 @@ export class AuthService {
     if (existing) throw new ConflictException('Email déjà utilisé');
 
     const mode = data.mode === 'JOIN' ? 'JOIN' : 'CREATE';
-    const password = data.mot_de_passe
+    const hasPassword = typeof data.mot_de_passe === 'string' && data.mot_de_passe.length > 0;
+    const password = hasPassword
       ? assertValidPassword(data.mot_de_passe, { email, nom: data.nom })
-      : crypto.randomBytes(12).toString('hex');
+      : crypto.randomBytes(32).toString('hex');
     const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     if (mode === 'CREATE') {
@@ -108,7 +111,7 @@ export class AuthService {
           email,
           mot_de_passe: hashedPassword,
           type_utilisateur: 'ORGANISATION',
-          statut: 'ACTIF',
+          statut: hasPassword ? 'ACTIF' : 'INACTIF',
         },
       });
 
@@ -188,7 +191,7 @@ export class AuthService {
         email,
         mot_de_passe: hashedPassword,
         type_utilisateur: 'ORGANISATION',
-        statut: 'ACTIF',
+        statut: hasPassword ? 'ACTIF' : 'INACTIF',
       },
     });
 
@@ -649,6 +652,9 @@ export class AuthService {
 
   // ─── RESET PASSWORD ──────────────────────────────────────────────────────────
   async resetPassword(token: string, newPassword: string) {
+    if (typeof token !== 'string' || token.length === 0) {
+      throw new BadRequestException('Token invalide ou expiré');
+    }
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const stored = await this.prisma.passwordResetToken.findFirst({
       where: {
@@ -662,7 +668,9 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
     await this.prisma.user.update({
       where: { id: stored.user_id },
-      data: { mot_de_passe: hashedPassword },
+      // Ce parcours sert à l’activation initiale et à la réinitialisation.
+      // Dans les deux cas, le compte devient actif après validation du mot de passe.
+      data: { mot_de_passe: hashedPassword, statut: 'ACTIF' },
     });
     await this.prisma.passwordResetToken.update({
       where: { id: stored.id },
