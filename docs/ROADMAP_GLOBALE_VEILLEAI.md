@@ -364,8 +364,8 @@ re-qualifier ; aucun pays n'est codé en dur.
 | T-6.2 | Taux de bruit : doublons, incomplets, pub, hors périmètre, par lot | P7 | P1 | ✅ local (API `noise-stats` + UI + validé sur lot contrôlé : `7/9`, `technical=0`) |
 | T-6.3 | Importance, nouveauté, urgence | — | P2 | ⬜ todo |
 | T-6.4 | Criticité `P × I`, matrice 5×5 | — | P2 | ⬜ todo |
-| T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel — signaux faibles fiabilisés le 2026-12-27 : corroborations indépendantes confirmées (`4576ffc`), persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans passé et dénominateurs calendaires harmonisés (`8bdb567`) ; validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`) |
-| T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | ⬜ todo |
+| T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel — signaux faibles fiabilisés le 2026-12-27 : corroborations indépendantes confirmées (`4576ffc`), persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans passé et dénominateurs calendaires harmonisés (`8bdb567`) ; validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`). Le 2026-12-28 (PR #9, `main` `7c4fb56`), liaison explicite signal faible → risque interprétée par un analyste (`Risk.source_weak_signal_id`, aucune création automatique) ; correction P1 associée : FK composite en `RESTRICT` vérifiée sur PostgreSQL réel, validation indépendante de toutes les références liées |
+| T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | 🟡 partiel — matrice P×I et confiance informationnelle séparée déjà en place ; le 2026-12-28, calibration Lot 7 corrigée pour porter sur les documents de référence exploitables (`cases.length >= 30`) et non sur le total des révisions ; alertes expliquées et diffusion à poursuivre |
 | T-6.7 | Formules, seuils et limites documentés | — | P2 | 🟡 partiel |
 
 **Constat d'audit** : `weak-signal.service.ts`, `trend-detection.service.ts` et

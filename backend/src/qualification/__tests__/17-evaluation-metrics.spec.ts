@@ -211,6 +211,122 @@ describe('QualificationReviewService.evaluationMetrics', () => {
       'findMany',
     ]);
   });
+
+  // Calibration post PR #9 : le seuil de 30 porte sur les documents de
+  // référence exploitables (cas transmis à evaluateClassification), pas
+  // sur le nombre total de révisions humaines.
+  it('signale un corpus insuffisant malgré 35 décisions sur 8 documents', async () => {
+    const rows: ReturnType<typeof review>[] = [];
+    // 3 documents avec 5 révisions + 5 documents avec 4 révisions = 35.
+    for (let doc = 1; doc <= 8; doc += 1) {
+      const revisions = doc <= 3 ? 5 : 4;
+      for (let rev = 0; rev < revisions; rev += 1) {
+        rows.push(
+          review(
+            `d${doc}-r${rev}`,
+            `d${doc}`,
+            'u1',
+            rev % 2 === 0 ? 'APPROVED' : 'REJECTED',
+            'KEEP',
+            `2026-01-${String(doc).padStart(2, '0')}T00:0${rev}:00Z`,
+          ),
+        );
+      }
+    }
+    const result = await evaluate(rows);
+    expect(result.corpus.reviewed_decisions).toBe(35);
+    expect(result.corpus.unique_items).toBe(8);
+    expect(result.corpus.reference_items).toBe(8);
+    expect(result.calibration.status).toBe('INSUFFICIENT_CORPUS');
+    expect(result.calibration.minimum_reference_size).toBe(30);
+  });
+
+  it('rend la calibration éligible avec 30 documents de référence uniques', async () => {
+    const rows: ReturnType<typeof review>[] = [];
+    for (let doc = 1; doc <= 30; doc += 1) {
+      rows.push(
+        review(
+          `r${doc}`,
+          `d${doc}`,
+          'u1',
+          'APPROVED',
+          'KEEP',
+          `2026-01-${String(doc).padStart(2, '0')}T00:00:00Z`,
+        ),
+      );
+    }
+    const result = await evaluate(rows);
+    expect(result.corpus.reviewed_decisions).toBe(30);
+    expect(result.corpus.reference_items).toBe(30);
+    expect(result.calibration.status).toBe('ELIGIBLE_FOR_REVIEW');
+    expect(result.calibration.changes_applied).toBe(false);
+  });
+
+  it('signale un corpus insuffisant avec 30 décisions mais moins de 30 documents exploitables', async () => {
+    const rows: ReturnType<typeof review>[] = [];
+    // 29 documents uniques valides, puis une révision supplémentaire sur
+    // le premier document : 30 décisions, 29 références exploitables.
+    for (let doc = 1; doc <= 29; doc += 1) {
+      rows.push(
+        review(
+          `r${doc}`,
+          `d${doc}`,
+          'u1',
+          'APPROVED',
+          'KEEP',
+          `2026-01-${String(doc).padStart(2, '0')}T00:00:00Z`,
+        ),
+      );
+    }
+    rows.push(review('r-extra', 'd1', 'u1', 'REJECTED', 'KEEP', '2026-02-01T00:00:00Z'));
+    const result = await evaluate(rows);
+    expect(result.corpus.reviewed_decisions).toBe(30);
+    expect(result.corpus.unique_items).toBe(29);
+    expect(result.corpus.reference_items).toBe(29);
+    expect(result.calibration.status).toBe('INSUFFICIENT_CORPUS');
+  });
+
+  it('exclut du corpus de référence les documents dont la prédiction est invalide', async () => {
+    const rows: ReturnType<typeof review>[] = [];
+    for (let doc = 1; doc <= 30; doc += 1) {
+      rows.push(
+        review(
+          `r${doc}`,
+          `d${doc}`,
+          'u1',
+          'APPROVED',
+          doc === 30 ? 'UNKNOWN_LABEL' : 'KEEP',
+          `2026-01-${String(doc).padStart(2, '0')}T00:00:00Z`,
+        ),
+      );
+    }
+    const result = await evaluate(rows);
+    expect(result.corpus.reviewed_decisions).toBe(30);
+    expect(result.corpus.unique_items).toBe(30);
+    expect(result.corpus.reference_items).toBe(29);
+    expect(result.automatic_vs_human.sample_size).toBe(29);
+    expect(result.calibration.status).toBe('INSUFFICIENT_CORPUS');
+  });
+
+  it('conserve une calibration déterministe lorsque l’ordre des lignes varie', async () => {
+    const rows: ReturnType<typeof review>[] = [];
+    for (let doc = 1; doc <= 30; doc += 1) {
+      rows.push(
+        review(
+          `r${doc}`,
+          `d${doc}`,
+          'u1',
+          doc % 2 === 0 ? 'REJECTED' : 'APPROVED',
+          'KEEP',
+          `2026-01-${String(doc).padStart(2, '0')}T00:00:00Z`,
+        ),
+      );
+    }
+    const first = await evaluate(rows);
+    const shuffled = await evaluate([...rows].reverse());
+    expect(shuffled).toEqual(first);
+    expect(first.calibration.status).toBe('ELIGIBLE_FOR_REVIEW');
+  });
 });
 
 describe('GET qualification evaluation endpoint', () => {

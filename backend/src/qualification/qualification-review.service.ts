@@ -615,7 +615,7 @@ export class QualificationReviewService {
       },
       calibration: {
         status:
-          reviews.length >= 30 ? 'ELIGIBLE_FOR_REVIEW' : 'INSUFFICIENT_CORPUS',
+          cases.length >= 30 ? 'ELIGIBLE_FOR_REVIEW' : 'INSUFFICIENT_CORPUS',
         minimum_reference_size: 30,
         changes_applied: false,
         note: 'Les métriques décrivent la baseline ; aucune pondération ni seuil n’est modifié automatiquement.',

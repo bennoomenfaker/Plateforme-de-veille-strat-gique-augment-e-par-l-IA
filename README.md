@@ -5,6 +5,20 @@ Plateforme web de **veille stratégique augmentée par l'Intelligence Artificiel
 > **Nom de l'application** : `VeilleAI`
 > **Type** : Projet de fin d'études (PFE) — monorepo frontend + backend.
 
+> **Mise à jour du 2026-12-28 (post PR #8 et PR #9, `main` = `7c4fb56`)** :
+> le Lot 7 de qualification humaine est validé sur le dernier push — référence
+> construite sur la dernière décision valide par document, historique conservé,
+> kappa de Cohen par paires appariées, endpoint
+> `GET /projects/:projectId/qualifications/evaluation` testé (11/11, Node 24).
+> Le Lot 5 ajoute la liaison explicite signal faible → risque
+> (`Risk.source_weak_signal_id`, migration additive), sans création automatique
+> de risque et sans modification de P×I. Trois corrections P1 ciblées suivent
+> dans la PR de correction associée : seuil de calibration sur les documents
+> de référence exploitables, FK composite en `RESTRICT` (`project_id` toujours
+> `NOT NULL`), validation indépendante de toutes les références liées.
+> Détail dans `docs/README.md`, `docs/ROADMAP_GLOBALE_VEILLEAI.md` (T-6.5/T-6.6)
+> et `docs/CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md`.
+
 ---
 
 ## Table des matières

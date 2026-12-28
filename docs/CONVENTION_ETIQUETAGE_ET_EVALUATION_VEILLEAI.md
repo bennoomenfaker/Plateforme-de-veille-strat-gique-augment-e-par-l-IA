@@ -213,6 +213,20 @@ Sorties possibles, **explicables** :
 Le motif (`status_reason`) est obligatoire. La `confidence` du LLM n'est **jamais**
 le niveau de soutien QCV.
 
+#### Évaluation de la qualification automatique et calibration (Lot 7, précisé le 2026-12-28)
+
+La référence humaine d'un document est sa **dernière décision valide**
+(`APPROVED`/`REJECTED`) ; les révisions antérieures restent conservées et
+comptées séparément (`reviewed_decisions`, `unique_items`, `reference_items`).
+Le kappa de Cohen est calculé séparément pour chaque paire d'évaluateurs, sur
+leurs seuls documents communs, sans kappa agrégé. Le seuil de calibration de
+30 porte sur les **documents de référence exploitables** effectivement
+transmis à l'évaluation de classification — pas sur le total des révisions :
+35 décisions sur 8 documents restent un corpus insuffisant, et un document
+dont la prédiction automatique est invalide est exclu de la référence.
+Aucun seuil ni pondération n'est modifié automatiquement à partir de ces
+métriques descriptives.
+
 ### Niveau 4 — Objectif
 
 Évaluation SMART **facultative et non bloquante** :
@@ -258,6 +272,18 @@ lorsqu'un risque a été identifié et justifié.
 - `criticality = probability × impact` (1 à 25), calculée par le backend ;
 - valeurs brutes, justifications et historique conservés ;
 - preuves rattachées.
+
+Un risque peut référencer explicitement le signal faible à son origine
+(`Risk.source_weak_signal_id`, liaison créée par un analyste uniquement).
+Cette liaison est une traçabilité, pas une conversion automatique : un signal
+faible peut relever d'une opportunité, d'une menace ou rester incertain.
+Toutes les références liées (preuves vérifiées, hypothèses, insight, signal
+faible, risque source) sont contrôlées indépendamment et dans le même projet ;
+un signal rejeté par un analyste ne peut pas être lié. La clé étrangère
+composite `(project_id, source_weak_signal_id)` est en `RESTRICT` :
+`SET NULL` y est impossible car il mettrait aussi `project_id` (toujours
+obligatoire) à `NULL` — supprimer un signal encore lié est donc refusé
+proprement, sans orphelin ni perte d'historique.
 
 Seuils par défaut, **à calibrer par projet** :
 `1–4 faible`, `5–9 modéré`, `10–14 élevé`, `15–25 critique`.
