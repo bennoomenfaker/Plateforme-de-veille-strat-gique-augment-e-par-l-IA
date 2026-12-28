@@ -1,7 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { authService, formatApiError } from '../../services/api';
 import { passwordError, PASSWORD_HELP } from '../../utils/password';
+import { AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
+
+function EyeIcon({ visible }: { visible: boolean }) {
+  return visible ? (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 019.543-7c2.268 0 4.312.845 5.858 2.242M6.888 6.888A10.05 10.05 0 003 12a9.953 9.953 0 006 8.268M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  ) : (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0zM2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+    </svg>
+  );
+}
 
 export default function ResetPasswordPage() {
   const { token } = useParams<{ token: string }>();
@@ -12,6 +25,11 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const pwdRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    pwdRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,130 +56,107 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: '#0B0622' }}>
-      <div className="w-full max-w-md">
-
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ background: 'var(--gradient-soft)' }}>
-            <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <h1 className="text-2xl font-bold text-white">Nouveau mot de passe</h1>
-          <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
-            Choisissez un nouveau mot de passe sécurisé
-          </p>
+    <div className="min-h-screen flex" style={{ background: 'var(--va-canvas)' }}>
+      <AuthCard>
+        <div className="mb-6">
+          <VeilleAILogo />
         </div>
 
-        <div className="rounded-2xl p-8" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
-          {success ? (
-            <div className="text-center py-4">
-              <div className="text-5xl mb-4">✅</div>
-              <p className="text-white font-semibold mb-2">Mot de passe réinitialisé !</p>
-              <p className="text-sm mb-6" style={{ color: '#A19DAE' }}>
-                Vous allez être redirigé vers la page de connexion.
-              </p>
-              <Link to="/login"
-                className="text-sm font-semibold"
-                style={{ color: '#C8AAFF' }}>
-                ← Aller à la connexion
-              </Link>
+        {success ? (
+          <div className="text-center py-2" role="status">
+            <div
+              className="w-14 h-14 mx-auto mb-4 rounded-full flex items-center justify-center"
+              style={{ background: 'var(--va-accent-soft)', border: '1px solid var(--va-border)' }}
+            >
+              <svg className="w-7 h-7" fill="none" stroke="var(--va-accent)" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
+              </svg>
             </div>
-          ) : (
+            <h1 className="text-xl font-bold mb-2" style={{ color: 'var(--va-text)' }}>Mot de passe réinitialisé !</h1>
+            <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--va-text-muted)' }}>
+              Vous allez être redirigé vers la page de connexion.
+            </p>
+            <Link to="/login" className={`${authPrimaryBtnClass} inline-block text-center`} style={authPrimaryBtnStyle}>
+              Aller à la connexion
+            </Link>
+          </div>
+        ) : (
+          <>
+            <h1 className="text-2xl font-bold mb-1.5" style={{ color: 'var(--va-text)' }}>Nouveau mot de passe</h1>
+            <p className="text-sm mb-6" style={{ color: 'var(--va-text-muted)' }}>Choisissez un nouveau mot de passe sécurisé.</p>
+
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ color: '#C8AAFF' }}>Nouveau mot de passe</label>
+                <label htmlFor="reset-password" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Nouveau mot de passe</label>
                 <div className="relative">
                   <input
+                    id="reset-password"
+                    ref={pwdRef}
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required
                     value={form.new_password}
                     onChange={e => { setForm({ ...form, new_password: e.target.value }); setError(''); }}
                     placeholder="Minimum 12 caractères"
-                    className="w-full outline-none"
-                    style={{
-                      background: '#0B0622', border: '1px solid #443B5C',
-                      borderRadius: '0.75rem', color: 'white',
-                      padding: '0.625rem 2.5rem 0.625rem 1rem', fontSize: '0.875rem',
-                    }}
+                    className={`${authInputClass} pr-11`}
+                    aria-describedby="reset-password-help"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--va-text-muted)] hover:text-[var(--va-text)]"
+                    onClick={() => setShowPassword(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)]"
+                    style={{ color: 'var(--va-text-muted)' }}
+                    aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                    aria-pressed={showPassword}
                   >
-                    {showPassword ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
+                    <EyeIcon visible={showPassword} />
                   </button>
                 </div>
-                <p className="text-xs mt-1.5" style={{ color: '#A19DAE' }}>{PASSWORD_HELP}</p>
+                <p id="reset-password-help" className="text-xs mt-1.5 leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>{PASSWORD_HELP}</p>
               </div>
+
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ color: '#C8AAFF' }}>Confirmer le mot de passe</label>
+                <label htmlFor="reset-confirm" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Confirmer le mot de passe</label>
                 <div className="relative">
                   <input
+                    id="reset-confirm"
                     type={showConfirm ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required
                     value={form.confirm}
                     onChange={e => { setForm({ ...form, confirm: e.target.value }); setError(''); }}
                     placeholder="Confirmez le mot de passe"
-                    className="w-full outline-none"
-                    style={{
-                      background: '#0B0622', border: '1px solid #443B5C',
-                      borderRadius: '0.75rem', color: 'white',
-                      padding: '0.625rem 2.5rem 0.625rem 1rem', fontSize: '0.875rem',
-                    }}
+                    className={`${authInputClass} pr-11`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowConfirm(!showConfirm)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--va-text-muted)] hover:text-[var(--va-text)]"
+                    onClick={() => setShowConfirm(v => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)]"
+                    style={{ color: 'var(--va-text-muted)' }}
+                    aria-label={showConfirm ? 'Masquer la confirmation' : 'Afficher la confirmation'}
+                    aria-pressed={showConfirm}
                   >
-                    {showConfirm ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
+                    <EyeIcon visible={showConfirm} />
                   </button>
                 </div>
               </div>
 
               {error && (
-                <div className="text-red-400 text-sm text-center">{error}</div>
+                <p className="text-sm text-center" style={{ color: 'var(--va-danger)' }} role="alert">{error}</p>
               )}
 
-              <button type="submit" disabled={loading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
-                style={{ background: 'var(--gradient-soft)' }}>
-                {loading ? 'Réinitialisation...' : 'Réinitialiser le mot de passe'}
+              <button type="submit" disabled={loading} className={`${authPrimaryBtnClass} mt-1`} style={authPrimaryBtnStyle}>
+                {loading ? 'Réinitialisation…' : 'Réinitialiser le mot de passe'}
               </button>
-              <div className="text-center pt-2">
-                <Link to="/login" className="text-xs" style={{ color: '#A19DAE' }}>
+              <div className="text-center pt-1">
+                <Link to="/login" className="text-sm hover:underline" style={{ color: 'var(--va-text-secondary)' }}>
                   ← Retour à la connexion
                 </Link>
               </div>
             </form>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </AuthCard>
     </div>
   );
 }
