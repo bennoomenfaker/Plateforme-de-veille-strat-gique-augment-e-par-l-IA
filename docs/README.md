@@ -5,6 +5,26 @@ contient plus que les documents de référence maintenus. Les anciens rapports d
 passations et prompts datés (décembre 2026) ont été supprimés ; ils restent consultables
 dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoyage.
 
+## Mise à jour du 2026-12-28 — post PR #8 / PR #9 (`main` = `7c4fb56`)
+
+Le Lot 7 (métriques de qualification humaine) est vérifié conforme sur le
+dernier push : dernière décision valide par document pour la référence,
+historique intégralement conservé, kappa par paires d'évaluateurs sur
+documents communs, endpoint d'évaluation fonctionnel. Le Lot 5 relie
+explicitement un signal faible à un risque interprété par un analyste
+(`Risk.source_weak_signal_id`), sans création automatique de risque.
+
+Trois corrections P1, vérifiées sur PostgreSQL réel et par tests ciblés,
+font l'objet de la PR de correction post-PR #9 : (1) le seuil de calibration
+de 30 porte désormais sur les documents de référence exploitables et non sur
+le total des révisions ; (2) la FK composite Risk/WeakSignal passe en
+`RESTRICT` — `SET NULL` est incompatible avec `Risk.project_id` obligatoire ;
+(3) `validateLinkedRefs()` contrôle chaque référence indépendamment, sans
+retour anticipé sur l'insight. Voir la section 4 de
+`CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md` et les lignes T-6.5/T-6.6
+de `ROADMAP_GLOBALE_VEILLEAI.md`. `ETAT_AVANCEMENT_VEILLEAI.md` n'est pas
+modifié par cette intervention.
+
 ## Lire dans l'ordre
 
 1. [`../README.md`](../README.md) — vue globale : objectif, fonctionnalités, architecture, démarrage.

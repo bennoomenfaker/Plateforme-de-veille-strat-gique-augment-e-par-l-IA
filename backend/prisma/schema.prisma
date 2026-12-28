@@ -1612,7 +1612,7 @@ model Risk {
   updated_at                DateTime             @updatedAt
 
   project                   Project              @relation(fields: [project_id], references: [id], onDelete: Cascade)
-  sourceWeakSignal          WeakSignal?          @relation(fields: [project_id, source_weak_signal_id], references: [project_id, id], onDelete: SetNull)
+  sourceWeakSignal          WeakSignal?          @relation(fields: [project_id, source_weak_signal_id], references: [project_id, id], onDelete: Restrict)
   history                   RiskHistory[]
   recommendations           Recommendation[]
 

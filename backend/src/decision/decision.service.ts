@@ -174,6 +174,10 @@ export class DecisionService {
       }
     }
 
+    // Chaque référence fournie est contrôlée indépendamment : un insight
+    // valide ne doit jamais court-circuiter le contrôle du signal faible,
+    // des preuves, des hypothèses ou du risque source.
+    let linkedInsight: { id: string; category: string | null } | null = null;
     if (refs.source_insight_id) {
       const insight = await this.prisma.insight.findFirst({
         where: { id: refs.source_insight_id, project_id: projectId },
@@ -184,7 +188,7 @@ export class DecisionService {
           'L’insight référencé n’appartient pas à ce projet.',
         );
       }
-      return insight;
+      linkedInsight = insight;
     }
 
     if (refs.source_weak_signal_id) {
@@ -215,7 +219,7 @@ export class DecisionService {
         );
       }
     }
-    return null;
+    return linkedInsight;
   }
 
   private async getProjectThresholds(projectId: string): Promise<RiskThresholds> {

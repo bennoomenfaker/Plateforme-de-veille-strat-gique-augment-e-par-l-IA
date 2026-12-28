@@ -200,6 +200,62 @@ describe('DecisionService — règles métier et isolation projet', () => {
     ).rejects.toThrow(/rejeté/i);
   });
 
+  // Post PR #9 : un insight valide ne doit jamais court-circuiter le
+  // contrôle du signal faible fourni en même temps.
+  it('refuse un insight valide associé à un signal faible rejeté', async () => {
+    prisma.insight.findFirst.mockResolvedValueOnce({
+      id: 'insight-1',
+      category: 'THREAT',
+    });
+    prisma.weakSignal.findFirst.mockResolvedValueOnce({
+      id: 'ws-rejected',
+      review_status: 'REJECTED',
+    });
+
+    await expect(
+      service.createRisk(PROJECT_A, USER_1, {
+        title: 'Risque combiné invalide',
+        description: 'Insight valide mais signal rejeté',
+        probability: 3,
+        probability_justification: 'Justification valable',
+        impact: 3,
+        impact_justification: 'Justification valable',
+        source_insight_id: 'insight-1',
+        source_weak_signal_id: 'ws-rejected',
+      }),
+    ).rejects.toThrow(/rejeté/i);
+    expect(prisma.weakSignal.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ws-rejected', project_id: PROJECT_A },
+      }),
+    );
+  });
+
+  it('accepte un insight valide associé à un signal faible du même projet', async () => {
+    prisma.insight.findFirst.mockResolvedValueOnce({
+      id: 'insight-1',
+      category: 'THREAT',
+    });
+    prisma.weakSignal.findFirst.mockResolvedValueOnce({
+      id: 'ws-1',
+      review_status: 'VALIDATED',
+    });
+
+    const created = await service.createRisk(PROJECT_A, USER_1, {
+      title: 'Risque combiné valide',
+      description: 'Insight et signal contrôlés indépendamment',
+      probability: 3,
+      probability_justification: 'Justification valable',
+      impact: 3,
+      impact_justification: 'Justification valable',
+      source_insight_id: 'insight-1',
+      source_weak_signal_id: 'ws-1',
+    });
+
+    expect(created.source_insight_id).toBe('insight-1');
+    expect(created.source_weak_signal_id).toBe('ws-1');
+  });
+
   it('met à jour le signal source d’un risque existant après validation projet', async () => {
     prisma.risk.findFirst.mockResolvedValueOnce({
       id: 'risk-1',
