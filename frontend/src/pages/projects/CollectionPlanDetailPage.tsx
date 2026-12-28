@@ -96,9 +96,12 @@ const SUGGESTED_RSS = [
 ];
 
 const cardStyle = {
-  background: '#150A35',
-  border: '1px solid #443B5C',
-  borderRadius: '1rem',
+  // CH-1A UI PR2 : tokens du design system (au lieu de hex en dur) —
+  // surface Deep Violet, bordure lavande fine, rayon/ombre partagés.
+  background: 'var(--va-surface)',
+  border: '1px solid var(--va-border)',
+  borderRadius: 'var(--va-radius-card)',
+  boxShadow: 'var(--va-shadow-card)',
 };
 
 function isRetryableJob(job: CollectionJob): boolean {
@@ -112,15 +115,34 @@ function isRetryableJob(job: CollectionJob): boolean {
 }
 
 const inputStyle: React.CSSProperties = {
-  background: '#0B0622',
-  border: '1px solid #443B5C',
-  color: 'white',
-  borderRadius: '0.5rem',
+  background: 'var(--va-surface-sunken)',
+  border: '1px solid var(--va-border)',
+  color: 'var(--va-text)',
+  borderRadius: 'var(--va-radius-control)',
   padding: '0.5rem 0.75rem',
   fontSize: '0.8125rem',
   outline: 'none',
   width: '100%',
 };
+
+/** Masque les paramètres sensibles d'une URL affichée (jamais de secret en clair). */
+function displaySourceUrl(raw: string | null | undefined): string {
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    const sensitive = /^(api[_-]?key|apikey|token|access[_-]?token|secret|password|signature|sig|auth)$/i;
+    let masked = false;
+    u.searchParams.forEach((_v, k) => { if (sensitive.test(k)) masked = true; });
+    if (!masked && !u.password) return raw;
+    const params = new URLSearchParams(u.search);
+    params.forEach((_v, k) => { if (sensitive.test(k)) params.set(k, '•••'); });
+    u.search = params.toString();
+    if (u.password) u.password = '•••';
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
 
 export default function CollectionPlanDetailPage() {
   const { planId, projectId } = useParams<{ planId: string; projectId: string }>();
@@ -1066,7 +1088,7 @@ export default function CollectionPlanDetailPage() {
                                   ) : null;
                                 })()}
                               </p>
-                              <p className="text-[10px] truncate" style={{ color: '#C8AAFF' }}>{src.source_url || src.frequency}</p>
+                              <p className="text-[10px] truncate" style={{ color: 'var(--va-text-secondary)' }} title={src.source_url || undefined}>{displaySourceUrl(src.source_url) || src.frequency}</p>
                               {(() => {
                                 const detail = syncDetailText(syncStateOf(src));
                                 const st = syncStateOf(src);
@@ -1392,6 +1414,7 @@ export default function CollectionPlanDetailPage() {
                                 {' · '}{src.items ?? 0} items
                                 {src.fetched !== undefined && src.fetched !== src.items ? ` (${src.fetched} récupérés)` : ''}
                                 {src.duplicates ? ` · ${src.duplicates} doublon(s)` : ''}
+                                {src.updated ? ` · ${src.updated} modifié(s)` : ''}
                                 {statusLabel ? ` · ${statusLabel}` : ''}
                                 {badge && src.status !== 'FAILED' ? (
                                   <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
