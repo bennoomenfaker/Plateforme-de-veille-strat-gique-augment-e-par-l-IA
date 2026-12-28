@@ -144,6 +144,58 @@ function displaySourceUrl(raw: string | null | undefined): string {
   }
 }
 
+// ─── CH-1A UI PR3 : headers API personnalisés ─────────────────────────────
+// Mêmes règles que le connecteur backend (collection.manager.ts) : nom token
+// RFC 7230, valeur sans CRLF, headers de transport interdits. Le backend
+// revalide à chaque collecte — l'UI ne fait qu'empêcher l'envoi invalide.
+const FORBIDDEN_TRANSPORT_HEADERS = new Set(['host', 'content-length', 'transfer-encoding', 'connection']);
+const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+
+function validateApiHeaders(
+  rows: Array<{ name: string; value: string }>,
+  apiKeyHeaderName: string | null,
+): string | null {
+  const names = new Set<string>();
+  const check = (name: string, value: string): string | null => {
+    const n = name.trim();
+    if (!n) return 'Nom de header vide.';
+    if (!HEADER_NAME_RE.test(n)) return `Nom de header invalide : « ${n} ».`;
+    if (FORBIDDEN_TRANSPORT_HEADERS.has(n.toLowerCase())) return `Header de transport interdit : ${n}.`;
+    if (/[\r\n]/.test(value)) return `Valeur du header ${n} : retour à la ligne interdit (CRLF).`;
+    const key = n.toLowerCase();
+    if (names.has(key)) return `Header en double : ${n}.`;
+    names.add(key);
+    return null;
+  };
+  if (apiKeyHeaderName) {
+    const err = check(apiKeyHeaderName, 'x');
+    if (err) return err;
+  }
+  for (const row of rows) {
+    if (!row.name.trim() && !row.value.trim()) continue;
+    const err = check(row.name, row.value);
+    if (err) return err;
+  }
+  return null;
+}
+
+function buildApiHeaders(source: {
+  api_auth_mode: string;
+  api_key_header_name: string;
+  api_key: string;
+  api_custom_headers: Array<{ name: string; value: string }>;
+}): Record<string, string> | null {
+  const headers: Record<string, string> = {};
+  if (source.api_auth_mode === 'API_KEY_HEADER' && source.api_key.trim()) {
+    headers[source.api_key_header_name.trim()] = source.api_key.trim();
+  }
+  for (const row of source.api_custom_headers) {
+    const name = row.name.trim();
+    if (name) headers[name] = row.value;
+  }
+  return Object.keys(headers).length ? headers : null;
+}
+
 export default function CollectionPlanDetailPage() {
   const { planId, projectId } = useParams<{ planId: string; projectId: string }>();
   const queryClient = useQueryClient();
@@ -179,6 +231,10 @@ export default function CollectionPlanDetailPage() {
     api_key: '',
     api_method: 'GET',
     document_note: '',
+    // CH-1A UI PR3 — authentification API professionnelle.
+    api_auth_mode: 'NONE', // NONE | BEARER | API_KEY_HEADER
+    api_key_header_name: 'X-API-Key',
+    api_custom_headers: [] as Array<{ name: string; value: string }>,
     // CH-1A P1 — paramètres avancés (administrateur), masqués par défaut.
     rendering_mode: 'AUTO',
     api_pagination_mode: 'NONE',
@@ -186,6 +242,7 @@ export default function CollectionPlanDetailPage() {
     api_max_pages: '',
     api_resume: false,
   });
+  const [showApiSecret, setShowApiSecret] = useState(false);
   const [showAdvancedSource, setShowAdvancedSource] = useState(false);
   const [addingSource, setAddingSource] = useState(false);
   const [addSourceMsg, setAddSourceMsg] = useState('');
@@ -294,21 +351,35 @@ export default function CollectionPlanDetailPage() {
       setAddSourceMsg('URL obligatoire pour ce type de source');
       return;
     }
+    // CH-1A UI PR3 : validation des headers personnalisés AVANT envoi
+    // (mêmes règles que le connecteur backend) — jamais de CRLF ni de
+    // header de transport (Host, Content-Length...) contournable en UI.
+    const headerError = validateApiHeaders(newSource.api_custom_headers, newSource.api_auth_mode === 'API_KEY_HEADER' ? newSource.api_key_header_name : null);
+    if (headerError) {
+      setAddSourceMsg(headerError);
+      return;
+    }
     setAddingSource(true);
     setAddSourceMsg('');
     try {
+      const apiHeaders = buildApiHeaders(newSource);
       await collectionPlanService.addSource(planId!, {
         source_type: type,
         source_label: newSource.source_label.trim(),
         source_url: newSource.source_url.trim() || undefined,
         frequency: newSource.frequency,
-        api_key: newSource.api_key || undefined,
+        // Bearer uniquement : le backend pose Authorization: Bearer <token>.
+        // En API-Key header, le secret part dans api_headers (jamais api_key).
+        api_key: newSource.api_auth_mode === 'BEARER' && newSource.api_key.trim() ? newSource.api_key.trim() : undefined,
         api_method: newSource.api_method,
         metadata:
           type === 'API'
             ? {
-                api_key: newSource.api_key,
+                ...(newSource.api_auth_mode === 'BEARER' && newSource.api_key.trim()
+                  ? { api_key: newSource.api_key.trim() }
+                  : {}),
                 api_method: newSource.api_method,
+                ...(apiHeaders ? { api_headers: apiHeaders } : {}),
                 ...(newSource.api_pagination_mode !== 'NONE'
                   ? {
                       api_pagination: {
@@ -326,7 +397,7 @@ export default function CollectionPlanDetailPage() {
                 ? { document_note: newSource.document_note }
                 : undefined,
       });
-      setNewSource({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY', api_key: '', api_method: 'GET', document_note: '', rendering_mode: 'AUTO', api_pagination_mode: 'NONE', api_page_size: '', api_max_pages: '', api_resume: false }); setShowAdvancedSource(false);
+      setNewSource({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY', api_key: '', api_method: 'GET', document_note: '', api_auth_mode: 'NONE', api_key_header_name: 'X-API-Key', api_custom_headers: [], rendering_mode: 'AUTO', api_pagination_mode: 'NONE', api_page_size: '', api_max_pages: '', api_resume: false }); setShowAdvancedSource(false); setShowApiSecret(false);
       setShowAddSource(false);
       setAddSourceMsg('Source ajoutee avec succes');
       queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] });
@@ -899,7 +970,45 @@ export default function CollectionPlanDetailPage() {
                           <option value="GET">GET</option>
                           <option value="POST">POST</option>
                         </select>
-                        <input value={newSource.api_key} onChange={e => setNewSource({ ...newSource, api_key: e.target.value })} placeholder="Clé API (optionnel)" style={inputStyle} />
+                        <select value={newSource.api_auth_mode} onChange={e => setNewSource({ ...newSource, api_auth_mode: e.target.value })} style={inputStyle} aria-label="Mode d'authentification API">
+                          <option value="NONE">Sans authentification</option>
+                          <option value="BEARER">Bearer Token (Authorization)</option>
+                          <option value="API_KEY_HEADER">API Key dans un header</option>
+                        </select>
+                        {newSource.api_auth_mode === 'API_KEY_HEADER' && (
+                          <input value={newSource.api_key_header_name} onChange={e => setNewSource({ ...newSource, api_key_header_name: e.target.value })} placeholder="Nom du header (ex. X-API-Key)" style={inputStyle} aria-label="Nom du header API Key" />
+                        )}
+                        {newSource.api_auth_mode !== 'NONE' && (
+                          <div className="flex gap-2">
+                            <input
+                              type={showApiSecret ? 'text' : 'password'}
+                              value={newSource.api_key}
+                              onChange={e => setNewSource({ ...newSource, api_key: e.target.value })}
+                              placeholder={newSource.api_auth_mode === 'BEARER' ? 'Token Bearer (enregistré côté serveur)' : 'Valeur secrète du header'}
+                              style={inputStyle}
+                              autoComplete="off"
+                              aria-label="Secret API"
+                            />
+                            <button type="button" onClick={() => setShowApiSecret(v => !v)} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: '#736C85', color: '#C8AAFF' }} aria-pressed={showApiSecret}>
+                              {showApiSecret ? 'Masquer' : 'Afficher'}
+                            </button>
+                          </div>
+                        )}
+                        <p className="text-[10px]" style={{ color: '#A19DAE' }}>
+                          Le secret est enregistré côté serveur et n’est jamais renvoyé par l’API.
+                        </p>
+                        {newSource.api_custom_headers.map((row, idx) => (
+                          <div key={idx} className="flex gap-2">
+                            <input value={row.name} onChange={e => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.map((r, i) => i === idx ? { ...r, name: e.target.value } : r) }))} placeholder="X-Client-ID" style={inputStyle} aria-label="Nom du header personnalisé" />
+                            <input value={row.value} onChange={e => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.map((r, i) => i === idx ? { ...r, value: e.target.value } : r) }))} placeholder="Valeur" style={inputStyle} aria-label="Valeur du header personnalisé" />
+                            <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.filter((_, i) => i !== idx) }))} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: '#736C85', color: '#C8AAFF' }} aria-label="Supprimer ce header">
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                        <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: [...s.api_custom_headers, { name: '', value: '' }] }))} className="text-[11px] px-2 py-1 rounded-lg border self-start cursor-pointer" style={{ borderColor: '#736C85', color: '#C8AAFF' }}>
+                          + Header personnalisé
+                        </button>
                       </>
                     )}
                     {newSource.source_type === 'DOCUMENT' && (
