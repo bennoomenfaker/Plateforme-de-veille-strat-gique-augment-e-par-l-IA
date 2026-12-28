@@ -152,7 +152,8 @@ describe('UploadService — stockage objet et isolation', () => {
 
     await expect(service.uploadPdf(file, 'plan-1', 'user-A')).resolves.toMatchObject({
       duplicate: false,
-      file_type: filename.split('.').pop(),
+      // L’extracteur normalise MD/CSV comme documents texte (`txt`).
+      file_type: 'txt',
     });
     expect(storage.upload).toHaveBeenCalledTimes(1);
     expect(prisma.rawItem.create).toHaveBeenCalledTimes(1);
