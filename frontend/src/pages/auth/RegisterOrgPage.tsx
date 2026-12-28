@@ -1,7 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { formatApiError } from '../../services/api';
 import Toast from '../../components/Toast';
+import { AuthAside, AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
 
 type Mode = 'CREATE' | 'JOIN';
 
@@ -17,6 +18,12 @@ export default function RegisterOrgPage() {
   });
   const [toast, setToast] = useState<{ message: string; type: 'error' | 'success' | 'info' } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [created, setCreated] = useState(false);
+  const orgRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    orgRef.current?.focus();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,6 +48,7 @@ export default function RegisterOrgPage() {
         payload.join_code = form.join_code.trim().toUpperCase();
       }
       const res = await api.post('/auth/register/organisation', payload);
+      setCreated(true);
       if (mode === 'CREATE' && res.data?.join_codes) {
         setToast({
           message: `Organisation créée ! Vérifiez votre email. Codes — Équipe: ${res.data.join_codes.equipe_veille} | Lecteur: ${res.data.join_codes.lecteur}`,
@@ -60,95 +68,113 @@ export default function RegisterOrgPage() {
 
   const closeToast = useCallback(() => setToast(null), []);
 
-  const inputClass =
-    'w-full bg-[var(--va-surface-elevated)] border border-[var(--va-border)] text-white rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)] placeholder-slate-500';
-
   return (
-    <div className="min-h-screen bg-[var(--va-canvas)] flex">
+    <div className="min-h-screen flex" style={{ background: 'var(--va-canvas)' }}>
       {toast && <Toast message={toast.message} type={toast.type} onClose={closeToast} />}
-      <OrgAside mode={mode} />
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold text-white mb-1">Compte organisation</h1>
-            <p className="text-[var(--va-text-muted)] text-sm">Création ou adhésion</p>
-          </div>
-          <div className="flex gap-2 mb-6 p-1 rounded-lg bg-[var(--va-surface-elevated)]">
-            <button type="button" onClick={() => setMode('CREATE')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'CREATE' ? 'bg-[var(--va-accent)] text-white' : 'text-[var(--va-text-muted)]'}`}>Créer</button>
-            <button type="button" onClick={() => setMode('JOIN')} className={`flex-1 py-2 rounded-md text-sm font-semibold ${mode === 'JOIN' ? 'bg-[var(--va-accent)] text-white' : 'text-[var(--va-text-muted)]'}`}>Rejoindre</button>
-          </div>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Nom de l&apos;organisation</label>
-              <input type="text" value={form.nom_organisation} onChange={e => setForm({ ...form, nom_organisation: e.target.value })} className={inputClass} placeholder="Ma société" required />
-            </div>
-            {mode === 'JOIN' && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Votre rôle</label>
-                  <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as 'EQUIPE_VEILLE' | 'LECTEUR' })} className={inputClass}>
-                    <option value="EQUIPE_VEILLE">Équipe de veille</option>
-                    <option value="LECTEUR">Lecteur (consultation seule)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Code confidentiel</label>
-                  <input type="text" value={form.join_code} onChange={e => setForm({ ...form, join_code: e.target.value.toUpperCase() })} className={inputClass} placeholder="Code fourni par le propriétaire" required />
-                </div>
-              </>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Votre nom</label>
-              <input type="text" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} className={inputClass} required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[var(--va-text)] mb-1.5">Email</label>
-              <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className={inputClass} required />
-            </div>
-            <p className="text-xs text-[var(--va-text-muted)]">
-              Un email vous sera envoyé pour définir votre mot de passe.
-            </p>
-            <button type="submit" disabled={loading} className="w-full bg-[var(--va-accent)] hover:bg-[var(--va-accent)] text-white font-semibold py-2.5 rounded-lg text-sm disabled:opacity-50 mt-2">
-              {loading ? 'En cours...' : mode === 'CREATE' ? "Créer l'organisation" : "Rejoindre l'organisation"}
-            </button>
-          </form>
-          <p className="mt-6 text-center text-[var(--va-text-muted)] text-sm">
-            Déjà un compte ? <Link to="/login" className="text-[var(--va-text-secondary)] hover:text-[var(--va-text-secondary)] font-medium">Se connecter</Link>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function OrgAside({ mode }: { mode: Mode }) {
-  return (
-    <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-[var(--va-accent)] to-[var(--va-border)] flex-col justify-between p-12">
-      <div className="flex items-center gap-2">
-        <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-          <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-        </div>
-        <span className="text-white font-bold text-xl">VeilleAI</span>
-      </div>
-      <div>
-        <h2 className="text-3xl font-bold text-white mb-4 leading-tight">
-          {mode === 'CREATE' ? 'Créer votre organisation' : 'Rejoindre une équipe'}
-        </h2>
-        <p className="text-[var(--va-text)] text-sm leading-relaxed">
-          {mode === 'CREATE'
+      <AuthAside
+        title={mode === 'CREATE' ? 'Créez votre organisation.' : 'Rejoignez votre équipe.'}
+        subtitle={
+          mode === 'CREATE'
             ? 'Vous serez le seul propriétaire. Partagez les codes confidentiels pour inviter votre équipe.'
-            : "Utilisez le nom exact de l'organisation et le code fourni par le propriétaire."}
-        </p>
-      </div>
-      <div className="grid grid-cols-3 gap-4">
-        {['Un seul propriétaire', 'Codes par rôle', 'Projets partagés'].map(f => (
-          <div key={f} className="bg-white/10 rounded-xl p-4">
-            <p className="text-white text-sm font-medium">{f}</p>
+            : 'Utilisez le nom exact de l’organisation et le code fourni par le propriétaire.'
+        }
+        advantages={['Un seul propriétaire', 'Codes par rôle', 'Projets partagés']}
+      />
+
+      <AuthCard>
+        {created ? (
+          <div className="text-center py-4" role="status">
+            <div
+              className="w-14 h-14 mx-auto mb-4 rounded-full flex items-center justify-center"
+              style={{ background: 'var(--va-accent-soft)', border: '1px solid var(--va-border)' }}
+            >
+              <svg className="w-7 h-7" fill="none" stroke="var(--va-accent)" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h1 className="text-xl font-bold mb-2" style={{ color: 'var(--va-text)' }}>Compte créé !</h1>
+            <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--va-text-muted)' }}>
+              Un email vient d’être envoyé à <span style={{ color: 'var(--va-text-secondary)' }}>{form.email}</span> pour
+              définir votre mot de passe{mode === 'CREATE' ? ', avec vos codes confidentiels à conserver précieusement' : ''}.
+            </p>
+            <Link to="/login" className={`${authPrimaryBtnClass} inline-block text-center`} style={authPrimaryBtnStyle}>
+              Aller à la connexion
+            </Link>
           </div>
-        ))}
-      </div>
+        ) : (
+          <>
+            <div className="mb-7 lg:hidden">
+              <VeilleAILogo />
+            </div>
+            <h1 className="text-2xl font-bold mb-1.5" style={{ color: 'var(--va-text)' }}>Compte organisation</h1>
+            <p className="text-sm mb-5" style={{ color: 'var(--va-text-muted)' }}>Création ou adhésion à une équipe.</p>
+
+            <div className="flex gap-1 mb-6 p-1 rounded-[var(--va-radius-control)]" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }} role="tablist" aria-label="Mode d'inscription organisation">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'CREATE'}
+                onClick={() => setMode('CREATE')}
+                className="flex-1 py-2 rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)]"
+                style={mode === 'CREATE' ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}
+              >
+                Créer
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'JOIN'}
+                onClick={() => setMode('JOIN')}
+                className="flex-1 py-2 rounded-lg text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-[var(--va-accent)]"
+                style={mode === 'JOIN' ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}
+              >
+                Rejoindre
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="org-name" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Nom de l’organisation</label>
+                <input id="org-name" ref={orgRef} type="text" autoComplete="organization" value={form.nom_organisation} onChange={e => setForm({ ...form, nom_organisation: e.target.value })} className={authInputClass} placeholder="Ma société" required />
+              </div>
+              {mode === 'JOIN' && (
+                <>
+                  <div>
+                    <label htmlFor="org-role" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Votre rôle</label>
+                    <select id="org-role" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as 'EQUIPE_VEILLE' | 'LECTEUR' })} className={authInputClass}>
+                      <option value="EQUIPE_VEILLE">Équipe de veille</option>
+                      <option value="LECTEUR">Lecteur (consultation seule)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="org-code" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Code confidentiel</label>
+                    <input id="org-code" type="text" autoComplete="off" value={form.join_code} onChange={e => setForm({ ...form, join_code: e.target.value.toUpperCase() })} className={authInputClass} placeholder="Code fourni par le propriétaire" required />
+                  </div>
+                </>
+              )}
+              <div>
+                <label htmlFor="org-user-name" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Votre nom</label>
+                <input id="org-user-name" type="text" autoComplete="name" value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} className={authInputClass} required />
+              </div>
+              <div>
+                <label htmlFor="org-email" className="block text-sm font-medium mb-1.5" style={{ color: 'var(--va-text)' }}>Email</label>
+                <input id="org-email" type="email" autoComplete="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className={authInputClass} required />
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>
+                Un email vous sera envoyé pour définir votre mot de passe.
+              </p>
+              <button type="submit" disabled={loading} className={`${authPrimaryBtnClass} mt-1`} style={authPrimaryBtnStyle}>
+                {loading ? 'En cours…' : mode === 'CREATE' ? "Créer l'organisation" : "Rejoindre l'organisation"}
+              </button>
+            </form>
+
+            <p className="mt-7 text-center text-sm" style={{ color: 'var(--va-text-muted)' }}>
+              Déjà un compte ?{' '}
+              <Link to="/login" className="font-medium hover:underline" style={{ color: 'var(--va-text-secondary)' }}>Se connecter</Link>
+            </p>
+          </>
+        )}
+      </AuthCard>
     </div>
   );
 }
