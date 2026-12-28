@@ -46,7 +46,7 @@ const SERVED_TYPES: Record<string, string> = {
 /**
  * Types de documents acceptés à l'upload.
  *
- * `docx`, `xlsx`, `pptx`, `html` et `txt` sont acceptés parce que
+ * `docx`, `xlsx`, `pptx`, `html` et les formats texte sont acceptés parce que
  * l'extracteur sait en lire le texte (OCR inclus pour les PDF scannés).
  * L'extension déclarée ne suffit jamais : la signature binaire est vérifiée
  * pour les formats qui en ont une.
@@ -75,8 +75,8 @@ const UPLOAD_TYPES: Record<
   html: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
   htm: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
   txt: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
-  md: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
-  csv: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
+  md: { contentType: 'text/plain; charset=utf-8', extension: '.md', signature: null },
+  csv: { contentType: 'text/plain; charset=utf-8', extension: '.csv', signature: null },
 };
 
 /** Dossiers accessibles à tout utilisateur authentifié (avatars). */
@@ -103,7 +103,7 @@ function isDeclaredMimeCompatible(
   if (uploadType.extension === '.html') {
     accepted.add('application/xhtml+xml');
   }
-  if (uploadType.extension === '.txt') {
+  if (['.txt', '.md', '.csv'].includes(uploadType.extension)) {
     accepted.add('text/csv');
     accepted.add('text/markdown');
     accepted.add('application/csv');
