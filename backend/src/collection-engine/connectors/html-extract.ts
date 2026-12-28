@@ -37,6 +37,13 @@ export interface RawCollectItem {
   publishedAt: Date | null;
   publishedAtRaw?: string | null;
   contentHash: string;
+  /** Métadonnées éditoriales publiées par la source (jamais inventées). */
+  summary?: string | null;
+  author?: string | null;
+  publisher?: string | null;
+  language?: string | null;
+  canonicalUrl?: string | null;
+  documentType?: string | null;
 }
 
 /** Empreinte identique pour HTTP et navigateur : `sha256(titre + url)`. */

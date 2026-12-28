@@ -89,6 +89,7 @@ export interface CollectionJobRunResult {
   status: CollectionJobStatus;
   collected: number;
   duplicates: number;
+  updated: number;
   failed: number;
   retry_of_job_id?: string;
   retry_scope?: RetryScope;
@@ -294,6 +295,7 @@ export class CollectionManager {
           progress: { totalSources: planSources.length, processedSources: 0, currentSource: null },
           collected: 0,
           duplicates: 0,
+          updated: 0,
           failed: 0,
           sources: [],
           ...retryAuditFields,
@@ -346,6 +348,7 @@ export class CollectionManager {
 
     let collected = 0;
     let duplicates = 0;
+    let updated = 0;
     let failed = 0;
     const logs: any[] = [];
 
@@ -361,6 +364,7 @@ export class CollectionManager {
           status: 'PENDING',
           fetched: 0,
           duplicates: 0,
+          updated: 0,
           not_modified: false,
           last_success_at: null,
           last_failure_at: null,
@@ -596,57 +600,124 @@ export class CollectionManager {
             const canonicalUrl = canonicalizeCollectionUrl(item.url || source.source_url);
             const contentSha256 = rawContentText ? sha256Hex(rawContentText) : null;
 
-            await this.prisma.rawItem.create({
-              data: {
-                project_id: project.id,
-                collection_plan_id: planId,
-                source_type: sourceType,
-                source_name: source.source_label,
-                source_url: source.source_url,
-                article_url: item.url || null,
-                file_path: filePath,
-                title: item.title || null,
-                content_raw: rawContentText,
-                published_at: published.value,
-                hash: this.sourceScopedCollectionHash(source.id, item.contentHash),
-                metadata: {
-                  collection_job_id: job.id,
-                  feedTitle: item.feedTitle || null,
-                  isPdf: item.isPdf || false,
-                  source_item_hash: item.contentHash,
-                  published_date: publishedDateMetadata(published),
-                  canonical_url: canonicalUrl,
-                  content_sha256: contentSha256,
-                  ...(item.author ? { author: item.author } : {}),
-                  ...(item.publisher ? { publisher: item.publisher } : {}),
-                  ...(item.summary ? { summary: item.summary } : {}),
-                  ...(item.language ? { language: item.language } : {}),
-                  ...(item.guid ? { guid: item.guid } : {}),
-                  ...(Array.isArray(item.categories) && item.categories.length
-                    ? { categories: item.categories }
-                    : {}),
-                  ...(filterTrace ? { filter_trace: filterTrace } : {}),
-                  // Traçabilité page HTML d'origine → PDF découvert, sans
-                  // changer le schéma : `source_url` reste la page source et
-                  // `article_url` l'URL du PDF, ces champs explicites évitent
-                  // toute ambiguïté pour les consommateurs aval.
-                  ...(sourceType === 'PDF' && item.isPdf
-                    ? {
-                        source_kind: 'pdf_link',
-                        discovered_from_page_url: source.source_url,
-                        pdf_url: item.url || null,
-                      }
-                    : {}),
-                  // Provenance de collecte : HTTP ou BROWSER, avec le motif.
-                  ...(provenance ? { provenance } : {}),
-                  ...(extraction && filePath
-                    ? { pdf: toPdfMetadataSummary(extraction, filePath) }
-                    : {}),
+            const scopedHash = this.sourceScopedCollectionHash(
+              source.id,
+              item.contentHash,
+            );
+            const itemMetadata = {
+              collection_job_id: job.id,
+              feedTitle: item.feedTitle || null,
+              isPdf: item.isPdf || false,
+              source_item_hash: item.contentHash,
+              published_date: publishedDateMetadata(published),
+              canonical_url: item.canonicalUrl || canonicalUrl,
+              content_sha256: contentSha256,
+              ...(item.documentType ? { document_type: item.documentType } : {}),
+              ...(item.author ? { author: item.author } : {}),
+              ...(item.publisher ? { publisher: item.publisher } : {}),
+              ...(item.summary ? { summary: item.summary } : {}),
+              ...(item.language ? { language: item.language } : {}),
+              ...(item.guid ? { guid: item.guid } : {}),
+              ...(Array.isArray(item.categories) && item.categories.length
+                ? { categories: item.categories }
+                : {}),
+              ...(filterTrace ? { filter_trace: filterTrace } : {}),
+              // Traçabilité page HTML d'origine → PDF découvert, sans
+              // changer le schéma : `source_url` reste la page source et
+              // `article_url` l'URL du PDF, ces champs explicites évitent
+              // toute ambiguïté pour les consommateurs aval.
+              ...(sourceType === 'PDF' && item.isPdf
+                ? {
+                    source_kind: 'pdf_link',
+                    discovered_from_page_url: source.source_url,
+                    pdf_url: item.url || null,
+                  }
+                : {}),
+              // Provenance de collecte : HTTP ou BROWSER, avec le motif.
+              ...(provenance ? { provenance } : {}),
+              ...(extraction && filePath
+                ? { pdf: toPdfMetadataSummary(extraction, filePath) }
+                : {}),
+            } as any;
+            const itemData = {
+              project_id: project.id,
+              collection_plan_id: planId,
+              source_type: sourceType,
+              source_name: source.source_label,
+              source_url: source.source_url,
+              article_url: item.url || null,
+              file_path: filePath,
+              title: item.title || null,
+              content_raw: rawContentText,
+              published_at: published.value,
+              hash: scopedHash,
+              metadata: itemMetadata,
+            };
+
+            // CH-1A P0 : un GUID/une URL constants ne signifient pas « inchangé ».
+            // L'empreinte titre+URL identifie l'occurrence ; le hash du contenu
+            // décide s'il s'agit d'un doublon réel ou d'une modification à
+            // persister sur l'occurrence existante (historique et provenance
+            // d'origine conservés dans metadata).
+            const existing =
+              typeof this.prisma.rawItem.findUnique === 'function'
+                ? await this.prisma.rawItem.findUnique({
+                    where: {
+                      project_id_hash: { project_id: project.id, hash: scopedHash },
+                    },
+                  })
+                : null;
+            const previousContentSha256 =
+              ((existing?.metadata as Record<string, any> | null)?.content_sha256 as
+                | string
+                | null
+                | undefined) ?? null;
+            const contentChanged =
+              existing !== null &&
+              contentSha256 !== null &&
+              previousContentSha256 !== contentSha256;
+
+            if (contentChanged) {
+              const existingMetadata =
+                (existing.metadata as Record<string, any> | null) ?? {};
+              await this.prisma.rawItem.update({
+                where: { id: existing.id },
+                data: {
+                  title: item.title || null,
+                  content_raw: rawContentText,
+                  published_at: published.value,
+                  ...(filePath ? { file_path: filePath } : {}),
+                  metadata: {
+                    // CH-1A : fusion (et non remplacement) — la provenance,
+                    // l'historique et les champs aval déjà présents sur
+                    // l'occurrence sont conservés ; les champs du nouvel
+                    // item écrasent uniquement leurs homologues.
+                    ...existingMetadata,
+                    ...itemMetadata,
+                    content_updated_at: new Date().toISOString(),
+                    previous_content_sha256: previousContentSha256,
+                    previous_collection_job_id:
+                      (existingMetadata.collection_job_id as
+                        | string
+                        | null
+                        | undefined) ?? null,
+                  },
                 } as any,
-              },
-            });
-            collected++;
-            sourceLog.items++;
+              });
+              updated++;
+              sourceLog.updated++;
+              sourceLog.items++;
+            } else if (existing !== null && contentSha256 !== null && previousContentSha256 === contentSha256) {
+              // Même occurrence, même contenu : doublon réel. On ne tente
+              // pas de recréer la ligne (elle échouerait en P2002) — le
+              // compteur reflète directement l'item déjà persisté.
+              duplicates++;
+              sourceLog.duplicates++;
+            } else {
+              await this.prisma.rawItem.create({ data: itemData });
+              collected++;
+              sourceLog.items++;
+            }
           } catch (err) {
             // Le hash est scopé à la source : seul P2002 sur (project_id, hash)
             // est un doublon de cette occurrence. Toute autre erreur reste visible.
@@ -685,6 +756,7 @@ export class CollectionManager {
                 progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
                 collected,
                 duplicates,
+                updated,
                 failed,
                 sources: logs,
                 ...retryAuditFields,
@@ -727,6 +799,7 @@ export class CollectionManager {
                 progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
                 collected,
                 duplicates,
+                updated,
                 failed,
                 sources: logs,
                 ...retryAuditFields,
@@ -753,6 +826,7 @@ export class CollectionManager {
               progress: { totalSources: planSources.length, processedSources: logs.length, currentSource: source.source_label },
               collected,
               duplicates,
+              updated,
               failed,
               sources: logs,
               ...retryAuditFields,
@@ -777,6 +851,7 @@ export class CollectionManager {
           logs: {
             collected,
             duplicates,
+            updated,
             failed,
             sources: logs,
             ...retryAuditFields,
@@ -795,7 +870,7 @@ export class CollectionManager {
       });
 
       this.logger.log(
-        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons, ${failed} echecs`,
+        `Plan ${planId} termine: ${collected} collectes, ${duplicates} doublons, ${updated} modifications, ${failed} echecs`,
       );
 
       return {
@@ -808,6 +883,7 @@ export class CollectionManager {
         status: finalStatus,
         collected,
         duplicates,
+        updated,
         failed,
         ...retryAuditFields,
       };
@@ -832,6 +908,7 @@ export class CollectionManager {
             },
             collected,
             duplicates,
+            updated,
             failed: failedCount,
             sources: logs,
             error: errorMessage,
@@ -858,6 +935,7 @@ export class CollectionManager {
       status: existingRetry.status,
       collected: Number(logs.collected ?? 0),
       duplicates: Number(logs.duplicates ?? 0),
+      updated: Number(logs.updated ?? 0),
       failed: Number(logs.failed ?? 0),
       retry_scope: scopeWasRecorded ? logs.retry_scope : 'UNKNOWN',
       retry_scope_reason: scopeWasRecorded
@@ -1276,11 +1354,35 @@ export class CollectionManager {
   ): Promise<ConnectorFetchOutcome> {
     const meta = (source.metadata as Record<string, any>) || {};
     const config = readApiPaginationConfig(source.metadata);
-    const method = (meta.api_method || 'GET').toUpperCase();
-    const baseHeaders: Record<string, string> =
-      typeof meta.api_headers === 'object' && meta.api_headers
-        ? { ...meta.api_headers }
-        : {};
+    // CH-1A P1 : jamais de méthode arbitraire depuis les métadonnées.
+    // Seules les lectures sont autorisées ; toute autre valeur retombe
+    // explicitement sur GET plutôt que d'exécuter une écriture distante.
+    const requestedMethod = String(meta.api_method || 'GET').trim().toUpperCase();
+    const method =
+      requestedMethod === 'HEAD' || requestedMethod === 'POST'
+        ? requestedMethod
+        : 'GET';
+    const baseHeaders: Record<string, string> = {};
+    if (
+      meta.api_headers &&
+      typeof meta.api_headers === 'object' &&
+      !Array.isArray(meta.api_headers)
+    ) {
+      // Noms de headers RFC 7230 token, valeurs sans CRLF ; les headers de
+      // contrôle du transport sont refusés pour ne pas détourner la requête.
+      const blocked = new Set([
+        'host',
+        'content-length',
+        'transfer-encoding',
+        'connection',
+      ]);
+      for (const [name, value] of Object.entries(meta.api_headers)) {
+        if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) continue;
+        if (blocked.has(name.toLowerCase())) continue;
+        if (typeof value !== 'string' || /[\r\n]/.test(value)) continue;
+        baseHeaders[name] = value;
+      }
+    }
     if (meta.api_key) {
       baseHeaders.Authorization =
         baseHeaders.Authorization || `Bearer ${meta.api_key}`;

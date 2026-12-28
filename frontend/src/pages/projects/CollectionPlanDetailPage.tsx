@@ -157,7 +157,14 @@ export default function CollectionPlanDetailPage() {
     api_key: '',
     api_method: 'GET',
     document_note: '',
+    // CH-1A P1 — paramètres avancés (administrateur), masqués par défaut.
+    rendering_mode: 'AUTO',
+    api_pagination_mode: 'NONE',
+    api_page_size: '',
+    api_max_pages: '',
+    api_resume: false,
   });
+  const [showAdvancedSource, setShowAdvancedSource] = useState(false);
   const [addingSource, setAddingSource] = useState(false);
   const [addSourceMsg, setAddSourceMsg] = useState('');
   const [newKeyword, setNewKeyword] = useState('');
@@ -277,12 +284,27 @@ export default function CollectionPlanDetailPage() {
         api_method: newSource.api_method,
         metadata:
           type === 'API'
-            ? { api_key: newSource.api_key, api_method: newSource.api_method }
-            : type === 'DOCUMENT'
-              ? { document_note: newSource.document_note }
-              : undefined,
+            ? {
+                api_key: newSource.api_key,
+                api_method: newSource.api_method,
+                ...(newSource.api_pagination_mode !== 'NONE'
+                  ? {
+                      api_pagination: {
+                        mode: newSource.api_pagination_mode,
+                        pageSize: newSource.api_page_size ? Number(newSource.api_page_size) : undefined,
+                        maxPages: newSource.api_max_pages ? Number(newSource.api_max_pages) : undefined,
+                        resume: newSource.api_resume,
+                      },
+                    }
+                  : {}),
+              }
+            : type === 'WEB'
+              ? { renderingMode: newSource.rendering_mode }
+              : type === 'DOCUMENT'
+                ? { document_note: newSource.document_note }
+                : undefined,
       });
-      setNewSource({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY', api_key: '', api_method: 'GET', document_note: '' });
+      setNewSource({ source_type: 'RSS', source_label: '', source_url: '', frequency: 'DAILY', api_key: '', api_method: 'GET', document_note: '', rendering_mode: 'AUTO', api_pagination_mode: 'NONE', api_page_size: '', api_max_pages: '', api_resume: false }); setShowAdvancedSource(false);
       setShowAddSource(false);
       setAddSourceMsg('Source ajoutee avec succes');
       queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] });
@@ -860,6 +882,36 @@ export default function CollectionPlanDetailPage() {
                     )}
                     {newSource.source_type === 'DOCUMENT' && (
                       <input value={newSource.document_note} onChange={e => setNewSource({ ...newSource, document_note: e.target.value })} placeholder="Référence document / instructions" style={inputStyle} />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedSource(v => !v)}
+                      className="text-[10px] px-2 py-1 rounded-lg transition hover:opacity-80 self-start"
+                      style={{ background: '#443B5C', color: '#C8AAFF', border: '1px solid #736C85' }}>
+                      {showAdvancedSource ? 'Masquer les paramètres avancés' : 'Paramètres avancés (administrateur)'}
+                    </button>
+                    {showAdvancedSource && newSource.source_type === 'WEB' && (
+                      <select value={newSource.rendering_mode} onChange={e => setNewSource({ ...newSource, rendering_mode: e.target.value })} style={inputStyle}>
+                        <option value="AUTO">Rendu automatique (HTTP puis navigateur si nécessaire)</option>
+                        <option value="HTTP_ONLY">HTTP uniquement</option>
+                        <option value="BROWSER">Navigateur forcé</option>
+                      </select>
+                    )}
+                    {showAdvancedSource && newSource.source_type === 'API' && (
+                      <>
+                        <select value={newSource.api_pagination_mode} onChange={e => setNewSource({ ...newSource, api_pagination_mode: e.target.value })} style={inputStyle}>
+                          <option value="NONE">Pagination : aucune (un seul appel)</option>
+                          <option value="PAGE">Pagination par page</option>
+                          <option value="OFFSET">Pagination par décalage (offset)</option>
+                          <option value="CURSOR">Pagination par curseur</option>
+                        </select>
+                        <input value={newSource.api_page_size} onChange={e => setNewSource({ ...newSource, api_page_size: e.target.value })} placeholder="Taille de page (optionnel)" inputMode="numeric" style={inputStyle} />
+                        <input value={newSource.api_max_pages} onChange={e => setNewSource({ ...newSource, api_max_pages: e.target.value })} placeholder="Pages maximum (optionnel)" inputMode="numeric" style={inputStyle} />
+                        <label className="flex items-center gap-2 text-xs" style={{ color: '#C8AAFF' }}>
+                          <input type="checkbox" checked={newSource.api_resume} onChange={e => setNewSource({ ...newSource, api_resume: e.target.checked })} />
+                          Reprendre depuis la dernière page/curseur collecté
+                        </label>
+                      </>
                     )}
                     <div>
                       <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#C8AAFF' }}>Fréquence</label>

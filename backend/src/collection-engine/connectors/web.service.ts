@@ -15,6 +15,7 @@ import {
   extractArticleText,
   extractDeclaredSitemapUrls,
   extractPublishedDate,
+  extractRichMetadata,
   extractSitemapUrls,
   isSitemapIndex,
   titleFromSitemapUrl,
@@ -182,14 +183,37 @@ export class WebService {
     const indexPublished = extractPublishedDate(html);
     for (const article of links) {
       try {
-        const content = await this.fetchArticleText(article.url);
+        // CH-1A P1 : une seule requête par article fournit texte + métadonnées
+        // éditoriales (canonical, auteur, langue, description) déjà extraites
+        // par `extractRichMetadata` mais jusqu'ici non consommées.
+        const rich = await this.fetchArticleRich(article.url);
+        const content = rich.text;
+        const articlePublished = rich.published.value
+          ? rich.published
+          : indexPublished;
         items.push({
           title: article.title,
           url: article.url,
           content: content || article.title,
-          publishedAt: indexPublished.value,
-          publishedAtRaw: indexPublished.raw,
+          publishedAt: articlePublished.value,
+          publishedAtRaw: articlePublished.raw,
           contentHash: contentHashFor(article.title, article.url),
+          ...(rich.metadata.description
+            ? { summary: rich.metadata.description }
+            : {}),
+          ...(rich.metadata.author ? { author: rich.metadata.author } : {}),
+          ...(rich.metadata.publisher
+            ? { publisher: rich.metadata.publisher }
+            : {}),
+          ...(rich.metadata.language
+            ? { language: rich.metadata.language }
+            : {}),
+          ...(rich.metadata.canonicalUrl
+            ? { canonicalUrl: rich.metadata.canonicalUrl }
+            : {}),
+          ...(rich.metadata.documentType
+            ? { documentType: rich.metadata.documentType }
+            : {}),
         });
         // Petit délai pour ne pas surcharger le serveur
         await this.sleep(500);
@@ -398,6 +422,18 @@ export class WebService {
    * aucune seconde vérification n'est ajoutée ici.
    */
   async fetchArticleText(url: string): Promise<string> {
+    return (await this.fetchArticleRich(url)).text;
+  }
+
+  /**
+   * Texte principal + métadonnées éditoriales d’un article en une requête.
+   * `fetchArticleText` reste l’API historique utilisée par le routeur AUTO.
+   */
+  async fetchArticleRich(url: string): Promise<{
+    text: string;
+    metadata: ReturnType<typeof extractRichMetadata>;
+    published: ReturnType<typeof extractPublishedDate>;
+  }> {
     const response = await this.polite.run(
       url,
       () =>
@@ -416,7 +452,11 @@ export class WebService {
     );
 
     const html = typeof response.data === 'string' ? response.data : '';
-    return extractArticleText(html);
+    return {
+      text: extractArticleText(html),
+      metadata: extractRichMetadata(html, url),
+      published: extractPublishedDate(html),
+    };
   }
 
   private sleep(ms: number): Promise<void> {

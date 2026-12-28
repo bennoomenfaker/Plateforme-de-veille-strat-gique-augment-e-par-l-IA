@@ -32,7 +32,7 @@ comportement (mêmes sélecteurs, mêmes troncatures, même empreinte).
 | `backend/src/collection-engine/connectors/browser.service.ts` | cycle de vie Chromium, budget, concurrence, défilement, extraction |
 | `backend/src/collection-engine/connectors/source-router.service.ts` | mode `AUTO` / `HTTP_ONLY` / `BROWSER`, provenance |
 | `backend/src/collection-engine/connectors/__tests__/fixtures-server.ts` | serveur de fixtures local (SPA, scroll, virtualisation, pagination, refus) |
-| `backend/src/collection-engine/connectors/__tests__/browser-connector.spec.ts` | 16 tests du connecteur et du routeur |
+| `backend/src/collection-engine/connectors/__tests__/browser-connector.spec.ts` | 20 tests du connecteur et du routeur (CH-1A : + SPA React, SPA Vue, page vide, échec de lancement Chromium) |
 | `backend/scripts/validate-browser.ts` | validation contrôlée sur sites publics + mesures |
 | `backend/scripts/probe-browser.ts` | diagnostic du DOM pendant le défilement |
 | `backend/scripts/probe-redirect.ts` | preuve du comportement de Playwright sur les redirections |

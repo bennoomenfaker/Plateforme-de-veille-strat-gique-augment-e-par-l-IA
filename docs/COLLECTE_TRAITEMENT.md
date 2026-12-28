@@ -8,16 +8,24 @@
 
 | Connecteur | Mécanisme |
 |---|---|
-| **RSS** | `rss-parser` (timeout 15 s) ; requêtes conditionnelles ETag / Last-Modified avec court-circuit `304` ; nettoyage HTML ; scraping de l'article si contenu trop court ; `hash = SHA-256(title + link)`. |
-| **Web** | Axios + détection des liens d'articles ; découverte sitemap (lien déclaré, `robots.txt`, `/sitemap.xml`, descente d'index) sous les protections SSRF/robots existantes ; max 20 articles, délai 500 ms ; `hash = SHA-256(title + url)`. |
+| **RSS** | `rss-parser` (timeout 15 s) ; téléchargement borné en taille (`MAX_DOWNLOAD_BYTES`, agents SSRF-sûrs, redirections revalidées) aussi sur le chemin sans validateur ; requêtes conditionnelles ETag / Last-Modified avec court-circuit `304` ; nettoyage HTML ; scraping de l'article si contenu trop court ; `hash = SHA-256(title + link)`. Un flux en panne lève une erreur explicite (jamais une liste vide silencieuse) ; Atom et flux mal formé couverts par tests. |
+| **Web** | Axios + détection des liens d'articles ; découverte sitemap (lien déclaré, `robots.txt`, `/sitemap.xml`, descente d'index) sous les protections SSRF/robots existantes ; max 20 articles, délai 500 ms ; `hash = SHA-256(title + url)`. Une seule requête par article fournit texte + métadonnées éditoriales déclarées (`canonical`, auteur, éditeur, langue, description, type) via `extractRichMetadata`. Le mode de rendu (`AUTO` / `HTTP_ONLY` / `BROWSER`) est configurable par source en paramètres avancés. |
 | **PDF** | liens `.pdf` extraits, téléchargés dans le stockage, texte extrait avant création du `RawItem`. |
-| **API REST** | GET JSON ; détection du tableau utile (`payload`, `.items`, `.data`) ; pagination configurable **PAGE / OFFSET / CURSOR** avec reprise depuis le curseur/page persisté. |
+| **API REST** | Méthode whitelistée (**GET / HEAD / POST**, toute autre valeur retombe sur GET) ; headers personnalisés filtrés (noms RFC 7230, valeurs sans CRLF, headers de transport refusés : `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`) ; GET JSON ; détection du tableau utile (`payload`, `.items`, `.data`) ; pagination configurable **PAGE / OFFSET / CURSOR** (exposée en UI avancée, conservée par le service) avec reprise depuis le curseur/page persisté. XML non supporté (limite explicite). |
 
 **Sync incrémentale (Lot 2, `58896f8`)** : les validateurs (ETag, Last-Modified) et curseurs
 de pagination sont persistés par source dans `CollectionPlanSource.metadata.sync_state` et
 exposés dans `CollectionJob.logs.sources` (statut `DONE` / `NOT_MODIFIED` / `FAILED`, nombre
 d'éléments récupérés et de doublons, dernier succès/échec, échecs consécutifs). Un échec ne
 fait jamais avancer les curseurs ni les validateurs. Aucun changement de schéma.
+
+**Contenu modifié à URL constante (CH-1A P0)** : l'empreinte titre+URL identifie l'occurrence,
+mais un GUID/une URL identiques ne signifient pas « inchangé ». Le manager compare le
+`content_sha256` du texte entrant à celui stocké : différent → mise à jour du `RawItem`
+existant (métadonnées **fusionnées** : provenance et historique conservés, `content_updated_at`,
+`previous_content_sha256`, `previous_collection_job_id`) comptée dans `updated` (distinct de
+`duplicates`) ; identique → doublon réel compté sans réécriture. Compteurs exposés dans
+`CollectionJob.logs` (global et par source) et dans la réponse du run.
 
 ## 2. Requêtes avancées, versions et simulation (Lots 1 et 3)
 
@@ -96,7 +104,10 @@ qualification `KEEP` / `REVIEW` / `EXCLUDE` et classification stratégique du co
 
 ## 7. Vérifications (Lot 4)
 
-Backend : build OK ; 54 tests ciblés verts (dont OCR réel) ; suite complète 867 tests verts
-(19 suites / 168 tests ignorés faute de DB/MinIO). Frontend : `tsc --noEmit` et build OK.
+Backend : build OK ; suite ciblée CH-1A 107/107 verte (9 suites : RSS, sync, Web/sitemap,
+navigateur Playwright 20/20 Chromium réel + fixtures locales dont React/Vue/page vide/
+échec de lancement Chromium, politeness, manager, redaction secrets, sécurité) ; suite
+complète Lot 4 : 867 tests verts (19 suites / 168 tests ignorés faute de DB/MinIO).
+Frontend : `tsc --noEmit` OK.
 Fixtures : `backend/test/fixtures/ooxml/{sample.xlsx,sample.pptx,sample.html}`,
 `backend/test/fixtures/pdf/scanned-ocr.pdf`.

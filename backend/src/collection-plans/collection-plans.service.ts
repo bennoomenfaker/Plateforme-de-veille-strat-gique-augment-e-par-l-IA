@@ -45,6 +45,8 @@ function validateSourcePayload(data: any) {
         api_key: data.api_key || metadata.api_key || null,
         api_method: data.api_method || metadata.api_method || 'GET',
         api_headers: data.api_headers || metadata.api_headers || null,
+        // CH-1A P1 : la pagination configurée en UI avancée doit être conservée.
+        ...(metadata.api_pagination ? { api_pagination: metadata.api_pagination } : {}),
       },
     };
   }
@@ -59,7 +61,13 @@ function validateSourcePayload(data: any) {
       "L'URL doit être valide et commencer par http:// ou https://",
     );
   }
-  return { type, url: data.source_url.trim(), metadata: metadata || {} };
+  return {
+    type,
+    url: data.source_url.trim(),
+    // CH-1A P1 : `renderingMode` (AUTO|HTTP_ONLY|BROWSER) est conservé tel quel ;
+    // le routeur le normalise défensivement à la collecte.
+    metadata: metadata || {},
+  };
 }
 
 @Injectable()
