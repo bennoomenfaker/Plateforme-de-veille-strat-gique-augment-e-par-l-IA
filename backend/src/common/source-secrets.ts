@@ -17,6 +17,13 @@ import {
 
 export const SECRET_ENVELOPE_KEY = 'api_secret_encrypted';
 
+/** Vrai lorsque l'application tourne en production (`NODE_ENV=production`). */
+export function isProductionEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return env.NODE_ENV === 'production';
+}
+
 /** Charge le chiffreur depuis l'environnement ; `null` si non configuré. */
 export function resolveSecretsCipher(): SecretsCipher | null {
   try {
@@ -24,6 +31,26 @@ export function resolveSecretsCipher(): SecretsCipher | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Garde fail-closed pour l'écriture d'un secret API.
+ *
+ * En production, le chiffrement au repos est obligatoire : si le chiffreur
+ * est absent (clé absente ou invalide), l'écriture doit être refusée plutôt
+ * que de retomber sur un stockage en clair. Hors production, le repli
+ * historique en clair est conservé pour ne pas bloquer le développement.
+ */
+export function assertSecretsCipherForWrite(
+  cipher: SecretsCipher | null,
+  env: NodeJS.ProcessEnv = process.env,
+): SecretsCipher | null {
+  if (!cipher && isProductionEnv(env)) {
+    throw new Error(
+      'Chiffrement des secrets API non configuré en production : VEILLE_SECRETS_MASTER_KEY absente ou invalide',
+    );
+  }
+  return cipher;
 }
 
 export function isSecretEnvelope(value: unknown): value is SecretEnvelope {
