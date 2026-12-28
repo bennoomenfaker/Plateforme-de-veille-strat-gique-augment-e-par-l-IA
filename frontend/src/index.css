@@ -10,6 +10,18 @@
   --color-cetacean-blue: #150A35;
   --color-lavender: #A577FF;
   --color-ghost-white: #F8F7FC;
+  /* CH-1A UI Refinement — Violet Cristallin (alias du brief, valeurs alignées
+     sur la palette existante pour ne pas casser les écrans déjà migrés :
+     Deep Violet = Cetacean Blue, Lavender = #A577FE ≈ #A577FF existant,
+     Ghost White = #F6F7FC ≈ #F8F7FC existant, Soft Lavender = lavender-60). */
+  --color-deep-violet: #150A35;
+  --color-lavender-crystal: #A577FE;
+  --color-ghost-white-crystal: #F6F7FC;
+  --color-soft-lavender: #C0B7F0;
+  --va-radius-card: 16px;
+  --va-radius-control: 10px;
+  --va-shadow-card: 0 8px 28px rgba(9, 4, 24, 0.35);
+  --va-shadow-accent: 0 6px 20px rgba(165, 119, 254, 0.28);
   --color-cetacean-80: #443B5C;
   --color-cetacean-60: #736C85;
   --color-cetacean-40: #A19DAE;
