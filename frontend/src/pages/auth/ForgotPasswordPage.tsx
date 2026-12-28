@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { authService } from '../../services/api';
-import { AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
+import { AuthAside, AuthCard, VeilleAILogo, authInputClass, authPrimaryBtnClass, authPrimaryBtnStyle } from '../../components/auth/AuthShell';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -34,8 +34,17 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex" style={{ background: 'var(--va-canvas)' }}>
+      <AuthAside
+        title="Retrouvez l'accès à votre espace de veille."
+        subtitle="Un lien sécurisé vous permettra de définir un nouveau mot de passe et de reprendre vos signaux là où vous les aviez laissés."
+        advantages={[
+          'Surveiller les sources stratégiques.',
+          'Qualifier les informations et leurs preuves.',
+          'Transformer les signaux en décisions.',
+        ]}
+      />
       <AuthCard>
-        <div className="mb-6">
+        <div className="mb-7 lg:hidden">
           <VeilleAILogo />
         </div>
 
