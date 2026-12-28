@@ -125,7 +125,10 @@ export class QualificationReviewService {
    */
   async listReviewQueue(projectId: string, query: ReviewQueueQuery = {}) {
     const page = Math.max(1, Math.floor(Number(query.page) || 1));
-    const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit) || 20)));
+    const limit = Math.min(
+      100,
+      Math.max(1, Math.floor(Number(query.limit) || 20)),
+    );
     const search = query.search?.trim();
 
     const where: any = {
@@ -241,7 +244,10 @@ export class QualificationReviewService {
 
     const [reviews, project, enriched, plan] = await Promise.all([
       this.prisma.documentQualificationReview.findMany({
-        where: { project_id: projectId, processed_item_id: row.processed_item_id },
+        where: {
+          project_id: projectId,
+          processed_item_id: row.processed_item_id,
+        },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         include: { reviewer: { select: REVIEWER_SELECT } },
       }),
@@ -360,7 +366,9 @@ export class QualificationReviewService {
     input: ReviewDecisionInput,
   ) {
     if (input.decision !== 'APPROVED' && input.decision !== 'REJECTED') {
-      throw new BadRequestException('Décision invalide : APPROVED ou REJECTED.');
+      throw new BadRequestException(
+        'Décision invalide : APPROVED ou REJECTED.',
+      );
     }
     const comment = normalizeComment(input.comment, input.decision);
 
@@ -400,7 +408,7 @@ export class QualificationReviewService {
       if (qualification.decision !== 'REVIEW') {
         throw new ConflictException(
           qualification.decision === 'EXCLUDE'
-            ? "Un document EXCLUDE ne peut pas être validé directement. Utilisez la re-qualification explicite pour le réexaminer."
+            ? 'Un document EXCLUDE ne peut pas être validé directement. Utilisez la re-qualification explicite pour le réexaminer.'
             : 'Seuls les documents qualifiés REVIEW peuvent recevoir une décision humaine.',
         );
       }
@@ -467,53 +475,147 @@ export class QualificationReviewService {
   async evaluationMetrics(projectId: string) {
     const reviews = await this.prisma.documentQualificationReview.findMany({
       where: { project_id: projectId },
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      // Ordre total : la première annotation rencontrée est la dernière valide.
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       select: {
+        id: true,
+        created_at: true,
         processed_item_id: true,
         reviewer_user_id: true,
         decision: true,
         qualification: { select: { decision: true } },
       },
     });
+    const orderedReviews = [...reviews].sort((a, b) => {
+      const timeA = new Date(a.created_at).getTime();
+      const timeB = new Date(b.created_at).getTime();
+      if (timeA !== timeB) return timeB - timeA;
+      return String(b.id).localeCompare(String(a.id));
+    });
 
-    const labelOfHuman = (decision: string): QualificationLabel =>
-      decision === 'APPROVED' ? 'KEEP' : 'EXCLUDE';
-    const cases = reviews.map((review) => ({
-      item_id: review.processed_item_id,
-      reference: labelOfHuman(review.decision),
-      prediction: review.qualification.decision as QualificationLabel,
-    }));
+    const labelOfHuman = (decision: unknown): QualificationLabel | null => {
+      if (decision === 'APPROVED') return 'KEEP';
+      if (decision === 'REJECTED') return 'EXCLUDE';
+      return null;
+    };
+    const validReviews = orderedReviews.filter(
+      (review) =>
+        typeof review.processed_item_id === 'string' &&
+        review.processed_item_id.trim().length > 0 &&
+        typeof review.reviewer_user_id === 'string' &&
+        review.reviewer_user_id.trim().length > 0 &&
+        labelOfHuman(review.decision) !== null,
+    );
 
-    const latestByItem = new Map<string, (typeof reviews)[number]>();
-    for (const review of reviews) latestByItem.set(review.processed_item_id, review);
-
-    const byReviewer = new Map<string, AnnotatedLabel[]>();
-    for (const review of reviews) {
-      const rows = byReviewer.get(review.reviewer_user_id) ?? [];
-      rows.push({ item_id: review.processed_item_id, label: labelOfHuman(review.decision) });
-      byReviewer.set(review.reviewer_user_id, rows);
+    // Une seule référence : dernière décision humaine valide par document.
+    // L'historique complet reste intact et est toujours compté séparément.
+    const latestByItem = new Map<string, (typeof validReviews)[number]>();
+    for (const review of validReviews) {
+      if (!latestByItem.has(review.processed_item_id)) {
+        latestByItem.set(review.processed_item_id, review);
+      }
     }
-    const annotators = [...byReviewer.entries()];
-    const first = annotators[0]?.[1] ?? [];
-    const second = annotators[1]?.[1] ?? [];
-    const secondByItem = new Map(second.map((row) => [row.item_id, row]));
-    const pairedFirst = first.filter((row) => secondByItem.has(row.item_id));
-    const pairedSecond = pairedFirst.map((row) => secondByItem.get(row.item_id)!);
-    const agreement = pairedFirst.length >= 2
-      ? calculateCohensKappa(pairedFirst, pairedSecond)
-      : { status: 'NOT_MEASURED' as const, sample_size: pairedFirst.length, observed_agreement: null, expected_agreement: null, cohens_kappa: null };
+    const cases = [...latestByItem.entries()]
+      .sort(([itemA], [itemB]) => itemA.localeCompare(itemB))
+      .flatMap(([itemId, review]) => {
+        const prediction = review.qualification?.decision;
+        if (
+          prediction !== 'KEEP' &&
+          prediction !== 'REVIEW' &&
+          prediction !== 'EXCLUDE'
+        ) {
+          return [];
+        }
+        return [
+          {
+            item_id: itemId,
+            reference: labelOfHuman(review.decision) as QualificationLabel,
+            prediction,
+          },
+        ];
+      });
+
+    // Une annotation révisée par le même analyste n'est pas une seconde
+    // annotation indépendante : seule sa dernière décision compte par item.
+    const byReviewer = new Map<string, Map<string, AnnotatedLabel>>();
+    for (const review of orderedReviews) {
+      const label = labelOfHuman(review.decision);
+      if (
+        !label ||
+        typeof review.processed_item_id !== 'string' ||
+        !review.processed_item_id.trim() ||
+        typeof review.reviewer_user_id !== 'string' ||
+        !review.reviewer_user_id.trim()
+      ) {
+        continue;
+      }
+      const annotations = byReviewer.get(review.reviewer_user_id) ?? new Map();
+      if (!annotations.has(review.processed_item_id)) {
+        annotations.set(review.processed_item_id, {
+          item_id: review.processed_item_id,
+          label,
+        });
+      }
+      byReviewer.set(review.reviewer_user_id, annotations);
+    }
+    const reviewerIds = [...byReviewer.keys()].sort((a, b) =>
+      a.localeCompare(b),
+    );
+    const reviewerPairs: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < reviewerIds.length; i += 1) {
+      for (let j = i + 1; j < reviewerIds.length; j += 1) {
+        const reviewerA = reviewerIds[i];
+        const reviewerB = reviewerIds[j];
+        const annotationsA = byReviewer.get(reviewerA)!;
+        const annotationsB = byReviewer.get(reviewerB)!;
+        const sharedItemIds = [...annotationsA.keys()]
+          .filter((itemId) => annotationsB.has(itemId))
+          .sort((a, b) => a.localeCompare(b));
+        const pairedA = sharedItemIds.map(
+          (itemId) => annotationsA.get(itemId)!,
+        );
+        const pairedB = sharedItemIds.map(
+          (itemId) => annotationsB.get(itemId)!,
+        );
+        const agreement =
+          sharedItemIds.length >= 2
+            ? calculateCohensKappa(pairedA, pairedB)
+            : {
+                status: 'NOT_MEASURED' as const,
+                sample_size: sharedItemIds.length,
+                observed_agreement: null,
+                expected_agreement: null,
+                cohens_kappa: null,
+              };
+        reviewerPairs.push({
+          reviewer_ids: [reviewerA, reviewerB],
+          ...agreement,
+        });
+      }
+    }
 
     return {
-      version: 'qualification-metrics-v1',
+      version: 'qualification-metrics-v2',
       corpus: {
         reviewed_decisions: reviews.length,
         unique_items: latestByItem.size,
-        annotators: annotators.length,
+        reference_items: cases.length,
+        annotators: reviewerIds.length,
       },
       automatic_vs_human: evaluateClassification(cases),
-      inter_annotator_agreement: agreement,
+      inter_annotator_agreement: {
+        status: reviewerPairs.some((pair) => pair.status === 'MEASURED')
+          ? 'MEASURED'
+          : 'NOT_MEASURED',
+        method:
+          'Toutes les paires d’évaluateurs sont calculées séparément sur leurs documents communs ; dernière annotation valide par évaluateur et document ; minimum de deux documents appariés. Aucun kappa global n’est agrégé.',
+        minimum_pair_size: 2,
+        pair_count: reviewerPairs.length,
+        pairs: reviewerPairs,
+      },
       calibration: {
-        status: reviews.length >= 30 ? 'ELIGIBLE_FOR_REVIEW' : 'INSUFFICIENT_CORPUS',
+        status:
+          reviews.length >= 30 ? 'ELIGIBLE_FOR_REVIEW' : 'INSUFFICIENT_CORPUS',
         minimum_reference_size: 30,
         changes_applied: false,
         note: 'Les métriques décrivent la baseline ; aucune pondération ni seuil n’est modifié automatiquement.',
