@@ -253,6 +253,10 @@ export default function CollectionPlanDetailPage() {
   const [planForm, setPlanForm] = useState({ question: '', frequency: 'ON_DEMAND', is_active: true });
   const [editingSourceId, setEditingSourceId] = useState<string | null>(null);
   const [sourceEditForm, setSourceEditForm] = useState({ source_label: '', source_url: '', frequency: 'DAILY' });
+  const [secretReplaceForId, setSecretReplaceForId] = useState<string | null>(null);
+  const [newSecretValue, setNewSecretValue] = useState('');
+  const [confirmSecretValue, setConfirmSecretValue] = useState('');
+  const [showNewSecret, setShowNewSecret] = useState(false);
   const [enrichMsg, setEnrichMsg] = useState('');
 
   // Queries
@@ -305,6 +309,20 @@ export default function CollectionPlanDetailPage() {
       setAddSourceMsg('Source mise à jour avec succès');
     },
     onError: (err) => setAddSourceMsg(formatApiError(err, 'Erreur lors de la modification de la source.')),
+  });
+
+  const replaceSecretMutation = useMutation({
+    mutationFn: ({ sourceId, newSecret }: { sourceId: string; newSecret: string }) =>
+      collectionPlanService.replaceSourceSecret(planId!, sourceId, newSecret),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['collection-plan', planId] });
+      setSecretReplaceForId(null);
+      setNewSecretValue('');
+      setConfirmSecretValue('');
+      setShowNewSecret(false);
+      setAddSourceMsg('Secret API remplacé avec succès');
+    },
+    onError: (err) => setAddSourceMsg(formatApiError(err, 'Erreur lors du remplacement du secret API.')),
   });
 
   const enrichPlanMutation = useMutation({
@@ -1140,6 +1158,105 @@ export default function CollectionPlanDetailPage() {
                                 placeholder="URL"
                                 style={inputStyle}
                               />
+                            )}
+                            {src.source_type?.toUpperCase() === 'API' && (
+                              <div
+                                className="rounded-lg p-3 space-y-2"
+                                style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
+                              >
+                                <p className="text-xs font-semibold" style={{ color: 'var(--va-text)' }}>
+                                  Authentification API
+                                </p>
+                                <p className="text-[11px]" style={{ color: 'var(--va-text-secondary)' }}>
+                                  Secret API actuel :{' '}
+                                  <span className="font-semibold" style={{ color: 'var(--va-text)' }}>
+                                    {src.metadata?.has_api_key ? '•••••••• — Secret configuré' : 'Non configuré'}
+                                  </span>
+                                </p>
+                                <p className="text-[11px]" style={{ color: 'var(--va-text-muted)' }}>
+                                  Le secret existant est masqué et n’est jamais récupéré depuis le serveur.
+                                </p>
+                                {secretReplaceForId === src.id ? (
+                                  <div className="space-y-2">
+                                    <div className="flex gap-2">
+                                      <input
+                                        type={showNewSecret ? 'text' : 'password'}
+                                        value={newSecretValue}
+                                        onChange={e => setNewSecretValue(e.target.value)}
+                                        placeholder="Nouveau secret API"
+                                        aria-label="Nouveau secret API"
+                                        autoComplete="off"
+                                        style={{ ...inputStyle, flex: 1 }}
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => setShowNewSecret(v => !v)}
+                                        aria-label={showNewSecret ? 'Masquer le nouveau secret' : 'Afficher le nouveau secret'}
+                                        className="text-[11px] px-2 rounded-lg border cursor-pointer shrink-0"
+                                        style={{ borderColor: 'var(--va-border)', color: '#C8AAFF' }}
+                                      >
+                                        {showNewSecret ? 'Masquer' : 'Afficher'}
+                                      </button>
+                                    </div>
+                                    <input
+                                      type={showNewSecret ? 'text' : 'password'}
+                                      value={confirmSecretValue}
+                                      onChange={e => setConfirmSecretValue(e.target.value)}
+                                      placeholder="Confirmer le nouveau secret"
+                                      aria-label="Confirmer le nouveau secret API"
+                                      autoComplete="off"
+                                      style={inputStyle}
+                                    />
+                                    {newSecretValue && confirmSecretValue && newSecretValue !== confirmSecretValue && (
+                                      <p className="text-[11px]" style={{ color: '#f87171' }}>
+                                        Les deux secrets ne correspondent pas.
+                                      </p>
+                                    )}
+                                    <div className="flex flex-wrap gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          replaceSecretMutation.isPending ||
+                                          !newSecretValue.trim() ||
+                                          newSecretValue !== confirmSecretValue
+                                        }
+                                        onClick={() => replaceSecretMutation.mutate({ sourceId: src.id, newSecret: newSecretValue.trim() })}
+                                        className="text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-50"
+                                        style={{ background: '#A577FF', color: 'white' }}
+                                      >
+                                        Enregistrer le nouveau secret
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSecretReplaceForId(null);
+                                          setNewSecretValue('');
+                                          setConfirmSecretValue('');
+                                          setShowNewSecret(false);
+                                        }}
+                                        className="text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer"
+                                        style={{ borderColor: 'var(--va-border)', color: '#C8AAFF' }}
+                                      >
+                                        Annuler
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSecretReplaceForId(src.id);
+                                      setNewSecretValue('');
+                                      setConfirmSecretValue('');
+                                      setShowNewSecret(false);
+                                    }}
+                                    className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer"
+                                    style={{ borderColor: 'var(--va-border)', color: '#C8AAFF' }}
+                                  >
+                                    Remplacer le secret
+                                  </button>
+                                )}
+                              </div>
                             )}
                             <div className="flex flex-wrap items-center gap-2">
                               <select

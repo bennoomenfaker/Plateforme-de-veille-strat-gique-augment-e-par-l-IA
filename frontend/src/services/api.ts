@@ -174,6 +174,10 @@ export const collectionPlanService = {
     api.post(`/collection-plans/${planId}/sources`, data),
   updateSource: (planId: string, sourceId: string, data: any) =>
     api.patch(`/collection-plans/${planId}/sources/${sourceId}`, data),
+  replaceSourceSecret: (planId: string, sourceId: string, newSecret: string) =>
+    api.put(`/collection-plans/${planId}/sources/${sourceId}/secret`, {
+      new_secret: newSecret,
+    }),
   removeSource: (sourceId: string) =>
     api.delete(`/collection-plans/sources/${sourceId}`),
   addKeyword: (planId: string, data: any) =>

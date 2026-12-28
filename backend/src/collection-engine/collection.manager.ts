@@ -32,6 +32,12 @@ import {
 import { OrgAccessService } from '../common/org-access.service';
 import { PoliteHttp } from '../common/http-politeness';
 import {
+  SECRET_ENVELOPE_KEY,
+  decryptApiSecret,
+  isSecretEnvelope,
+  resolveSecretsCipher,
+} from '../common/source-secrets';
+import {
   describeConnectorError,
   sanitizeText,
   sanitizeUrl,
@@ -114,6 +120,9 @@ export class CollectionManager {
     private documentExtractor: DocumentExtractorService,
     private storage: StorageService,
     private polite: PoliteHttp,
+    private readonly secretsCipherFactory: () => ReturnType<
+      typeof resolveSecretsCipher
+    > = resolveSecretsCipher,
   ) {}
 
   // Legacy ETL
@@ -1354,6 +1363,34 @@ export class CollectionManager {
   ): Promise<ConnectorFetchOutcome> {
     const meta = (source.metadata as Record<string, any>) || {};
     const config = readApiPaginationConfig(source.metadata);
+    // CH-2A : le secret peut être chiffré au repos (enveloppe AES-256-GCM)
+    // ou hérité en clair pour les sources créées avant le chiffrement.
+    // En cas d'échec de déchiffrement, on continue sans secret plutôt que
+    // d'échouer la collecte, et on ne journalise jamais la valeur.
+    let resolvedApiKey: string | undefined;
+    let resolvedApiHeaders: Record<string, string> | undefined;
+    if (isSecretEnvelope(meta[SECRET_ENVELOPE_KEY])) {
+      try {
+        const cipher = this.secretsCipherFactory();
+        if (cipher) {
+          const payload = decryptApiSecret(
+            cipher,
+            meta[SECRET_ENVELOPE_KEY],
+            String(source.id),
+          );
+          resolvedApiKey = payload.apiKey;
+          resolvedApiHeaders = payload.apiHeaders;
+        } else {
+          this.logger.warn(
+            `Secret API chiffré illisible pour la source ${source.id} : VEILLE_SECRETS_MASTER_KEY non configurée`,
+          );
+        }
+      } catch {
+        this.logger.warn(
+          `Échec de déchiffrement du secret API pour la source ${source.id} — collecte poursuivie sans secret`,
+        );
+      }
+    }
     // CH-1A P1 : jamais de méthode arbitraire depuis les métadonnées.
     // Seules les lectures sont autorisées ; toute autre valeur retombe
     // explicitement sur GET plutôt que d'exécuter une écriture distante.
@@ -1363,11 +1400,14 @@ export class CollectionManager {
         ? requestedMethod
         : 'GET';
     const baseHeaders: Record<string, string> = {};
-    if (
-      meta.api_headers &&
+    const effectiveHeaders =
+      resolvedApiHeaders ??
+      (meta.api_headers &&
       typeof meta.api_headers === 'object' &&
       !Array.isArray(meta.api_headers)
-    ) {
+        ? meta.api_headers
+        : undefined);
+    if (effectiveHeaders) {
       // Noms de headers RFC 7230 token, valeurs sans CRLF ; les headers de
       // contrôle du transport sont refusés pour ne pas détourner la requête.
       const blocked = new Set([
@@ -1376,16 +1416,17 @@ export class CollectionManager {
         'transfer-encoding',
         'connection',
       ]);
-      for (const [name, value] of Object.entries(meta.api_headers)) {
+      for (const [name, value] of Object.entries(effectiveHeaders)) {
         if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) continue;
         if (blocked.has(name.toLowerCase())) continue;
         if (typeof value !== 'string' || /[\r\n]/.test(value)) continue;
         baseHeaders[name] = value;
       }
     }
-    if (meta.api_key) {
+    const effectiveApiKey = resolvedApiKey ?? meta.api_key;
+    if (effectiveApiKey) {
       baseHeaders.Authorization =
-        baseHeaders.Authorization || `Bearer ${meta.api_key}`;
+        baseHeaders.Authorization || `Bearer ${effectiveApiKey}`;
     }
 
     const collected: any[] = [];
