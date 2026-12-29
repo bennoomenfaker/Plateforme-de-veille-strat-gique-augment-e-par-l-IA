@@ -5,19 +5,22 @@ Plateforme web de **veille stratégique augmentée par l'Intelligence Artificiel
 > **Nom de l'application** : `VeilleAI`
 > **Type** : Projet de fin d'études (PFE) — monorepo frontend + backend.
 
-> **Mise à jour du 2026-12-28 (post PR #8 et PR #9, `main` = `7c4fb56`)** :
-> le Lot 7 de qualification humaine est validé sur le dernier push — référence
-> construite sur la dernière décision valide par document, historique conservé,
-> kappa de Cohen par paires appariées, endpoint
-> `GET /projects/:projectId/qualifications/evaluation` testé (11/11, Node 24).
-> Le Lot 5 ajoute la liaison explicite signal faible → risque
-> (`Risk.source_weak_signal_id`, migration additive), sans création automatique
-> de risque et sans modification de P×I. Trois corrections P1 ciblées suivent
-> dans la PR de correction associée : seuil de calibration sur les documents
-> de référence exploitables, FK composite en `RESTRICT` (`project_id` toujours
-> `NOT NULL`), validation indépendante de toutes les références liées.
-> Détail dans `docs/README.md`, `docs/ROADMAP_GLOBALE_VEILLEAI.md` (T-6.5/T-6.6)
-> et `docs/CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md`.
+> **Mise à jour du 2026-12-29 (PR #30 fusionnée, `main` = `dbaf4ad`)** :
+> les chantiers **CH-5 → CH-9** sont complétés sur le dernier `main`, sans
+> modification de CH-0 à CH-4. Qualification explicable (`GET
+> /projects/:projectId/qualifications/:id/explain`), criticité P×I expliquée
+> (`POST /projects/:projectId/risks/criticality-preview`, champ
+> `criticality_explanation`), orchestration gardée (`POST
+> /collection-plans/:planId/orchestrate`, IA uniquement sur activation
+> explicite), diffusion expliquée et évaluation méthodologique descriptive,
+> healthchecks (`GET /health/live`, `GET /health/ready`) et migration RLS
+> additive défensive. Correctif de câblage de tests inclus (`5193e5e`) :
+> les specs HTTP de collecte enregistrent désormais
+> `ExternalIngestionService` et `ConnectedAccountsService`. CI `main`
+> verte sur Backend et Frontend ; le job d'intégration MinIO/ClamAV reste
+> sauté tant que `MINIO_CI_IMAGE` n'est pas définie. Détail dans
+> `docs/ETAT_AVANCEMENT_VEILLEAI.md`, `docs/ROADMAP_GLOBALE_VEILLEAI.md` et
+> `docs/EXPLOITATION_CH9.md`.
 
 ---
 
@@ -176,7 +179,9 @@ D'après la documentation technique :
 - Corpus qualifié avec pagination serveur et filtres par décision, langue, dates, axe, hypothèse, question et statut de classification.
 - Consultation séparée du contenu brut et nettoyé, de la provenance, des raisons de qualification et des propositions stratégiques.
 - Correction humaine des rattachements multi-objectifs, axes, hypothèses et questions, avec validation persistée.
+- **Qualification explicable (CH-5)** : `GET /projects/:projectId/qualifications/:id/explain` décompose les scores persistés (pertinence, mots-clés, géographie, concurrents), expose les preuves `found_*`, la traçabilité humain/automatique, les ambiguïtés détectées et l'éligibilité courante à l'enrichissement — en lecture seule, sans recalcul de la décision.
 - **Enrichissement automatique multi-fournisseur** avec chaîne de repli : **Mistral → Groq → Ollama (local)**.
+- **Orchestration gardée (CH-7)** : `POST /collection-plans/:planId/orchestrate` enchaîne traitement puis enrichissement IA **uniquement si `runAiEnrichment: true` est explicite**, avec verrou anti-concurrence par plan, idempotence, repli `FAILED_RETRYABLE` et signalement `human_review_required` quand des décisions `REVIEW` attendent une validation humaine.
 - Par contenu : `answer`, `summary`, `entities[]`, `topics[]`, `sentiment`, `relevance_score`, `hypothesis_impact`, `confidence_score`.
 - **Évaluation automatique des hypothèses** (`OPEN`, `PARTIALLY_SUPPORTED`, `SUPPORTED`, `CONTRADICTED`, `NEEDS_MORE_RESEARCH`).
 - **Copilote IA** de conception : suggestions, réécriture de questions/hypothèses, génération/correction automatique d'un projet.
@@ -186,7 +191,9 @@ D'après la documentation technique :
 - **Graphe ReactFlow** : arbre `Projet → Objectif → Axe → Hypothèse (+ périmètre)` et réseau d'entités.
 - **Moteur d'insights** (heuristique, sans LLM) : détection de **tendances**, **signaux faibles**, **anomalies** (pic de volume, changement de sentiment, explosion de volume) et analyse d'hypothèses. Correctifs du 2026-12-27 : scoring des signaux faibles fondé sur les corroborations indépendantes confirmées (`4576ffc`), tendance persistante seulement avec persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans période précédente, dénominateurs calendaires harmonisés et sentiment sur fenêtres 14 j/14 j (`8bdb567`) ; le Dashboard affiche les émergents sans pourcentage artificiel.
 - **Kanban des hypothèses** par statut.
+- **Criticité expliquée (CH-6)** : `POST /projects/:projectId/risks/criticality-preview` prévisualise `P × I = n/25` sans persistance ; le détail d'un risque expose `criticality_explanation` (facteurs contributifs, définitions d'échelle, distance au niveau supérieur). Les seuils restent ceux du projet.
 - **Alertes** (score élevé, hypothèse contredite, contenu pertinent) avec notification par email.
+- **Diffusion expliquée (CH-8)** : `GET /alertes/project/:projectId/:id/explanation` explique pourquoi une alerte est diffusée (source résolue, preuves vérifiées, recommandations liées, historique) ; `GET /alertes/project/:projectId/methodological-evaluation` donne des indicateurs descriptifs (couverture, preuves, revues humaines) avec leurs limites — aucune précision/rappel n'est affirmée sans vérité terrain.
 - **Export** : rapport HTML téléchargeable, export CSV des données enrichies.
 
 ### Collaboration & administration
@@ -277,6 +284,7 @@ Le cœur métier est une chaîne de traitement de contenus, matérialisée par t
 
 - **Automatisé** : la **collecte** (cron horaire du `SchedulerService`) et les **alertes** (cron horaire du `AlertesService`).
 - **Manuel (via API)** : le traitement, l'enrichissement IA et la génération d'insights sont déclenchés par l'utilisateur depuis l'interface (boutons « Traiter », « Enrichir », « Générer les insights »).
+- **Orchestration à la demande (CH-7)** : `POST /collection-plans/:planId/orchestrate` enchaîne le traitement du plan puis, **seulement si `runAiEnrichment: true`**, l'enrichissement IA. Le cron horaire existant reste limité à la collecte ; l'enrichissement n'est jamais déclenché automatiquement.
 
 > Détails complets du pipeline : voir [`backend/README.md`](./backend/README.md#6-le-pipeline-de-données).
 
@@ -295,8 +303,8 @@ veille/
 │   ├── Dockerfile
 │   ├── prisma/
 │   │   ├── schema.prisma       # Modèle de données
-│   │   └── migrations/         # 10 migrations
-│   └── src/                    # 25 modules NestJS (voir README backend)
+│   │   └── migrations/         # 34 migrations
+│   └── src/                    # 37 modules NestJS (voir README backend)
 │
 ├── frontend/                   # SPA React (Vite)
 │   ├── README.md               # Doc technique frontend
@@ -426,7 +434,7 @@ Project
 Comptes & sécurité : RefreshToken, PasswordResetToken, UserActivityLog
 ```
 
-Le schéma complet (678 lignes, ~31 modèles + 11 enums) est dans [`backend/prisma/schema.prisma`](./backend/prisma/schema.prisma).
+Le schéma complet (1 832 lignes, 63 modèles + 41 enums) est dans [`backend/prisma/schema.prisma`](./backend/prisma/schema.prisma).
 
 ---
 
@@ -445,6 +453,11 @@ L'API REST est servie sous `/api` (via Nginx) et directement sur `:3000`. Princi
 | `/projects/:id/process`, `/projects/:id/corpus`, `/projects/:id/processed-items/:itemId/classification` | Traitement, corpus qualifié et classification stratégique |
 | `/projects/:id/classification-options` | Options de rattachement stratégique du projet |
 | `/projects/:id/enrich`, `/enrichment-jobs/:id` | Enrichissement IA |
+| `/projects/:projectId/qualifications/:id/explain` | Explication d'une décision de qualification (CH-5, lecture seule) |
+| `/projects/:projectId/risks/criticality-preview`, `/projects/:projectId/risks/:riskId` | Criticité P×I expliquée (CH-6) |
+| `/collection-plans/:planId/orchestrate` | Orchestration traitement (+ IA explicite) d'un plan (CH-7) |
+| `/alertes/project/:projectId/:id/explanation`, `/alertes/project/:projectId/methodological-evaluation` | Diffusion expliquée et évaluation méthodologique (CH-8) |
+| `/health/live`, `/health/ready` | Liveness / readiness (CH-9) |
 | `/insight-engine` | Tendances, signaux faibles, anomalies, insights |
 | `/analyse` | Statistiques et dashboards |
 | `/alertes` | Alertes |
@@ -465,6 +478,7 @@ L'API REST est servie sous `/api` (via Nginx) et directement sur `:3000`. Princi
 - **Rate limiting** (`@nestjs/throttler`) : 20 req/min global, 5/min sur le login, 3/min sur « mot de passe oublié ».
 - **Super-admin** protégé par un guard dédié.
 - **Journalisation** des actions utilisateur (`UserActivityLog`).
+- **RLS défensive (CH-9)** : la migration `20261229130000_ch9_rls_defense_in_depth` active une Row-Level Security **permissive par défaut** tant que le contexte `app.current_project_id` n'est pas alimenté par Prisma. L'isolation effective reste le filtrage applicatif par `project_id`, les FK composites et `OrgAccessService` ; ne pas passer en `FORCE ROW LEVEL SECURITY` avant le branchement transactionnel du contexte (voir [`docs/EXPLOITATION_CH9.md`](./docs/EXPLOITATION_CH9.md)).
 
 > Des points de durcissement restent à traiter (voir [section 14](#14-limites-connues--pistes-damélioration)).
 
@@ -482,11 +496,13 @@ npm run test:e2e:validation # E2E HTTP Lot 9, isolé de la base de données
 
 Le test E2E Lot 9 couvre l’authentification, l’accès projet et l’historique transversal. Le brief §12 qui définit les 13 cas n’est pas présent dans le dépôt; leur couverture reste inconnue. Le frontend ne dispose pas encore de tests automatisés.
 
+CI GitHub (`.github/workflows/ci.yml`) : job **Backend** (Prisma validate/generate, build, tests unitaires `--runInBand`), job **Frontend** (typecheck + build) et job **Intégration réelle (MinIO/ClamAV/PostgreSQL)** conditionné à `vars.MINIO_CI_IMAGE != ''`. Tant que cette variable n'est pas définie (l'image Docker Hub `minio/minio` a disparu), le job d'intégration est **sauté volontairement** — il apparaît donc en « Skipped » sur les runs `push` et `pull_request`. Les suites dépendant d'une vraie base (`TEST_DATABASE_URL`) sont également sautées dans le job unitaire. Sur `main` après la PR #30 (run `52543051738`), Backend et Frontend sont verts.
+
 ---
 
 ## 13. Documentation détaillée
 
-La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-27 (correctifs d'analyse, Lot 3 frontend clos, rôles) : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
+La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-29 (CH-5 → CH-9, PR #30) : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
 
 - **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs (sync incrémentale, sitemap, pagination API), extraction et OCR, moteurs IA, sécurité, modèle de données, API, configuration.
 - **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA (versions de règles, simulation comparée), design system et transitions UI, état & données.
@@ -496,13 +512,16 @@ La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-2
 - **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
 - **[`docs/ROADMAP_GLOBALE_VEILLEAI.md`](./docs/ROADMAP_GLOBALE_VEILLEAI.md)** — roadmap globale et planification ; l'avancement réel reste suivi dans [`docs/ETAT_AVANCEMENT_VEILLEAI.md`](./docs/ETAT_AVANCEMENT_VEILLEAI.md).
 - **[`docs/LOT8_VALIDATION_ET_EVALUATION.md`](./docs/LOT8_VALIDATION_ET_EVALUATION.md)** et **[`docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`](./docs/LOT9_TESTS_E2E_ET_HARMONISATION.md)** — validation transversale, métriques non mesurées sans corpus et couverture E2E vérifiée.
+- **[`docs/EXPLOITATION_CH9.md`](./docs/EXPLOITATION_CH9.md)** — healthchecks, sauvegarde/restauration (scripts existants conservés), RLS défensive et checklist de production (CH-9).
 
 ---
 
 ## 14. Limites connues & pistes d'amélioration
 
 **Orchestration**
-- Le pipeline n'est pas chaîné automatiquement : traitement → enrichissement → insights doivent être lancés manuellement. Piste : enchaîner les étapes après chaque collecte ou via un cron dédié.
+- Le pipeline n'est pas chaîné automatiquement : traitement → enrichissement → insights doivent être lancés manuellement. CH-7 ajoute un chaînage **à la demande** (`POST /collection-plans/:planId/orchestrate`) avec IA seulement sur activation explicite ; le cron reste limité à la collecte. Un chaînage automatique par cron n'est pas implémenté.
+- **RLS non forcée** : la politique CH-9 reste permissive tant que `app.current_project_id` n'est pas posé par Prisma ; l'activation stricte (`FORCE ROW LEVEL SECURITY`) exige d'abord le middleware transactionnel (voir `docs/EXPLOITATION_CH9.md`).
+- **Job CI d'intégration sauté** tant que `MINIO_CI_IMAGE` n'est pas définie (image MinIO à choisir par un humain).
 
 **Qualité / bugs connus**
 - Le champ historique `EnrichedItem.hypothesis_id` peut rester absent lorsqu'aucune hypothèse n'est associée; les rattachements multi-axes/hypothèses/questions du corpus stratégique sont enregistrés séparément dans la classification du document.

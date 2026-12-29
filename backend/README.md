@@ -102,7 +102,7 @@ Fichier de référence : **`.env.dev.example`**. En développement, les scripts 
 
 ## 4. Architecture modulaire
 
-Le backend est composé de **25 modules NestJS** déclarés dans `src/app.module.ts`.
+Le backend est composé de **37 modules NestJS** déclarés dans `src/app.module.ts` (dont `HealthModule` ajouté en CH-9).
 
 | Module | Rôle |
 |---|---|
@@ -117,7 +117,10 @@ Le backend est composé de **25 modules NestJS** déclarés dans `src/app.module
 | `PerimetersModule` | Périmètres projet (géographique/sectoriel) et liaison hypothèse↔périmètre. |
 | `CollectionPlansModule` | Plans de collecte, sources de plan, mots-clés (INCLUDE/EXCLUDE/PRINCIPAL). |
 | `StakeholdersModule` | Parties prenantes d'un projet d'organisation. |
-| `SchedulerModule` | Cron horaire déclenchant les plans de collecte échus. |
+| `SchedulerModule` | Cron horaire déclenchant les plans de collecte échus + orchestration à la demande CH-7 (`PipelineOrchestrationService`). |
+| `QualificationModule` | Moteur de qualification KEEP/REVIEW/EXCLUDE + explication des décisions (CH-5). |
+| `DecisionModule` | Risques (criticité P×I expliquée, CH-6), recommandations, plans d'action. |
+| `HealthModule` | `GET /health/live` et `GET /health/ready` (CH-9). |
 | `CollectionEngineModule` | Moteur de collecte : `CollectionManager`, connecteurs RSS/WEB/PDF/API, `KeywordFilter`. |
 | `SourcesModule` | CRUD des `Source` « héritées » (RSS/web) rattachées à un projet. |
 | `EtlModule` | ETL historique (`Source → RawData`), cron désactivé. |
@@ -161,7 +164,10 @@ src/
 ├── ai-copilot/                 # Assistant IA de conception
 ├── insight-engine/             # Insights (tendances, signaux faibles, anomalies)
 ├── analyse/                    # Statistiques / dashboards
-├── alertes/                    # Alertes + cron
+├── alertes/                    # Alertes + cron + explication de diffusion (CH-8)
+├── decision/                   # Risques P×I expliqués, recommandations (CH-6)
+├── qualification/              # Qualification + explicabilité (CH-5)
+├── health/                     # Healthchecks live/ready (CH-9)
 ├── reports/                    # Rapports HTML
 ├── upload/                     # Upload PDF
 ├── sources/ etl/               # Pipeline hérité
@@ -230,6 +236,20 @@ Déclenché par `POST /projects/:projectId/enrich?force=true` ou `POST /collecti
 
 **Enum** : `HypothesisImpact { OPEN, PARTIALLY_SUPPORTED, SUPPORTED, CONTRADICTED, NEEDS_MORE_RESEARCH }`.
 
+### Orchestration à la demande (CH-7)
+
+`PipelineOrchestrationService` (`scheduler/pipeline-orchestration.*`) expose
+`POST /collection-plans/:planId/orchestrate` : il enchaîne le traitement du plan
+(qualification incluse) puis l'enrichissement IA **uniquement si
+`runAiEnrichment: true` est explicite**. Garde-fous : verrou anti-concurrence
+synchrone par plan (refus immédiat d'un second appel), idempotence (job IA déjà
+`RUNNING` ⇒ étape `SKIPPED`, aucun doublon), repli `FAILED_RETRYABLE` qui préserve
+le traitement persisté, journalisation structurée des transitions et signalement
+`human_review_required` quand des décisions `REVIEW` attendent un analyste. Le
+projet est résolu côté serveur depuis le plan (`assertProjectWrite`), jamais
+depuis un champ client. Le cron horaire reste limité à la collecte : aucun
+déclenchement IA automatique.
+
 ### Étape 4 — Insights (`InsightGeneratorService`)
 
 `POST /insight-engine/generate/:projectId` agrège quatre analyses et persiste des lignes `Insight` :
@@ -278,6 +298,7 @@ La plupart des contrôleurs de domaine sont protégés par `@UseGuards(JwtAuthGu
 | Préfixe | Domaine / endpoints notables |
 |---|---|
 | `GET /` | Santé (`Hello World`) |
+| `/health` | `GET live` (liveness, sans dépendance), `GET ready` (base `SELECT 1` + `StorageService.healthCheck()`) — CH-9 |
 | `/auth` | `register`, `register/organisation`, `register/invitation`, `invitation/:token/verify`, `invitation/:token/accept`, `login`, `admin/login`, `me`, `profile`, `change-password`, `profile/avatar`, `refresh`, `logout`, `forgot-password`, `reset-password` |
 | `/organisations` | CRUD, `me`, `:id/membres` (+ rôle/statut), `:id/invite`, `:id/invitations`, `:id/regenerate-codes` |
 | `/projects` | `POST /`, `POST /organisation/:orgId`, `GET /`, `/graph`, `/archived`, `:id/export-csv`, `:id`, `PUT :id`, `PATCH :id/{close,reopen,archive}`, `DELETE :id`, `POST :id/duplicate` |
@@ -294,7 +315,10 @@ La plupart des contrôleurs de domaine sont protégés par `@UseGuards(JwtAuthGu
 | `/projects/:projectId/enrich`, `/projects/:projectId/enriched-items`, `/projects/:projectId/enrichment-jobs`, `/enrichment-jobs/:jobId/cancel`, `/projects/:projectId/enrichment-stats`, `/projects/:projectId/hypothesis-evaluations` | Enrichissement IA |
 | `/insight-engine` | `generate/:projectId`, `insights/:projectId`, `insights/:projectId/stats`, `insights/:id/{read,dismiss}`, `trends/detect/:projectId`, `trends/:projectId`, `weak-signals/detect/:projectId`, `weak-signals/:projectId`, `anomalies/detect/:projectId` |
 | `/analyse` | `project/:id`, `results/:id`, `stats/:id`, `dashboard/:id`, `user-dashboard` |
-| `/alertes` | `check`, `POST`, `GET`, `unread`, `project/:projectId`, `:id/read`, `read-all`, `DELETE :id` |
+| `/projects/:projectId/qualifications` | Décisions de qualification ; `GET :id/explain` : explication lecture seule (scores persistés, preuves, ambiguïtés, éligibilité) — CH-5 |
+| `/projects/:projectId/risks` | Risques ; `POST criticality-preview` (P×I expliqué sans persistance), détail avec `criticality_explanation` — CH-6 |
+| `/collection-plans/:planId/orchestrate` | Orchestration traitement (+ IA si `runAiEnrichment: true`) — CH-7 |
+| `/alertes` | `check`, `POST`, `GET`, `unread`, `project/:projectId`, `:id/read`, `read-all`, `DELETE :id`, `project/:projectId/:id/explanation`, `project/:projectId/methodological-evaluation` — CH-8 |
 | `/reports` | `GET project/:projectId/html`, `project/:projectId/download` |
 | `/uploads` | `POST pdf`, `GET plan/:planId`, `DELETE raw-item/:rawItemId` |
 | `/folders` | CRUD dossiers |
@@ -378,8 +402,8 @@ Délègue au `LlmProviderService` et expose :
 
 ## 11. Modèle de données
 
-Schéma complet : [`prisma/schema.prisma`](./prisma/schema.prisma) — **~31 modèles**, **11 enums**,
-**10 migrations**.
+Schéma complet : [`prisma/schema.prisma`](./prisma/schema.prisma) — **63 modèles**, **41 enums**,
+**34 migrations** (dont `20261229130000_ch9_rls_defense_in_depth`, RLS défensive permissive).
 
 ### Enums principaux
 
@@ -451,6 +475,8 @@ Les migrations sont appliquées automatiquement au démarrage du conteneur.
 - **Framework** : Jest + ts-jest (`rootDir: src`, `testRegex: .*\.spec\.ts$`).
 - Tests unitaires : suites Jest réparties sous `src/**/*.spec.ts`.
 - Tests e2e : `test/app.e2e-spec.ts` (smoke test de `GET /`) et `test/validation-history.e2e-spec.ts` (authentification, contrôle d’accès projet et historique Lot 8).
+- Suites CH-5 → CH-9 : `qualification/__tests__/ch5-explainability.spec.ts`, `decision/__tests__/ch6-criticality-explanation.spec.ts`, `scheduler/__tests__/ch7-orchestration.spec.ts`, `alertes/__tests__/ch8-diffusion-explanation.spec.ts`, `health/__tests__/ch9-health.spec.ts`.
+- CI : le job « Intégration réelle (MinIO/ClamAV/PostgreSQL) » est **sauté** tant que la variable `MINIO_CI_IMAGE` n'est pas définie (image Docker Hub `minio/minio` disparue) ; les suites dépendant de `TEST_DATABASE_URL` sont sautées dans le job unitaire. Correctif `5193e5e` : les specs HTTP de collecte enregistrent `ExternalIngestionService` et `ConnectedAccountsService` (erreur DI pré-existante de la PR #29 résolue).
 
 ```bash
 npm run test        # unitaires
@@ -474,7 +500,7 @@ Le test HTTP Lot 9 ne certifie pas les 13 scénarios métier du §12 : leur brie
 5. **Endpoints non protégés / sans contrôle d'accès** : `/etl/collect/project/:id` (sans guard) ;
    sources, analyse, processing, upload, folders, stakeholders (contrôle d'accès incomplet → risque d'IDOR).
 6. **`RolesGuard` non utilisé** (aucun `@Roles()`), et `RolesGuard`/`SetMetadata` absents.
-7. **Orchestration manuelle** des étapes traitement → enrichissement → insights.
+7. **Orchestration manuelle** des étapes traitement → enrichissement → insights. *(Atténué en CH-7 : chaînage à la demande par plan via `POST /collection-plans/:planId/orchestrate`, IA seulement sur activation explicite ; pas de chaînage automatique par cron ni de `PipelineRun` persistant.)*
 8. **Coexistence de deux pipelines** (`Source/RawData/WatchResult` hérité vs
    `RawItem/ProcessedItem/EnrichedItem` actuel).
 9. **Fichiers résiduels** : `src/collection-engine/filters_` (vide), `prisma.config.ts.bak`.
