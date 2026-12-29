@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { getJwtSecret } from '../auth/jwt-secret';
 import { AlertesController } from './alertes.controller';
 import { AlertesService } from './alertes.service';
+import { DiffusionExplanationService } from './diffusion-explanation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthMailModule } from '../auth-mail/auth-mail.module';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -21,6 +22,7 @@ import { MailService } from '../auth-mail/mail.service';
   controllers: [AlertesController],
   providers: [
     AlertesService,
+    DiffusionExplanationService,
     NotificationsService,
     MailService,
     {

@@ -1,3 +1,4 @@
+import { explainCriticality } from './risk-math';
 import {
   BadRequestException,
   Injectable,
@@ -464,7 +465,8 @@ export class DecisionService {
       })),
     );
 
-    return { ...risk, evidences, hypotheses, information_confidence };
+    const criticality_explanation = explainCriticality(risk.probability, risk.impact, (risk as any).project?.risk_thresholds ?? undefined);
+    return { ...risk, evidences, hypotheses, information_confidence, criticality_explanation };
   }
 
   async updateRisk(
@@ -1135,6 +1137,15 @@ export class DecisionService {
   }
 
   /** Lot 8 : lecture transversale des journaux humains déjà persistés. */
+  /** CH-6 : prévisualisation P×I avec seuils fournis (ou ceux du projet), sans persistance. */
+  async previewCriticality(projectId: string, body: any) {
+    const probability = Number(body?.probability);
+    const impact = Number(body?.impact);
+    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { risk_thresholds: true } });
+    const thresholds = body?.thresholds ?? (project as any)?.risk_thresholds ?? undefined;
+    return explainCriticality(probability, impact, thresholds);
+  }
+
   async getValidationHistory(projectId: string, requestedLimit = 100) {
     const limit = Math.min(200, Math.max(1, Math.trunc(requestedLimit) || 100));
     const [qualificationReviews, craapReviews, riskHistory] = await Promise.all([

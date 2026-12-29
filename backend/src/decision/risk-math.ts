@@ -87,6 +87,69 @@ export function assertProbabilityAndImpact(
  * Criticité = Probabilité × Impact (1..25).
  * Le LLM ne fournit jamais une criticité définitive.
  */
+export interface CriticalityFactor {
+  key: 'probability' | 'impact';
+  label: string;
+  value: number;
+  scaleMax: number;
+  normalized: number;
+  definition: string;
+  contribution: string;
+}
+
+export interface CriticalityExplanation {
+  criticality: number;
+  level: RiskLevel;
+  thresholds: RiskThresholds;
+  formula: string;
+  factors: CriticalityFactor[];
+  distance_to_next_level: number | null;
+  next_level: RiskLevel | null;
+}
+
+/** Explication déterministe des facteurs contributifs (aucun LLM). */
+export function explainCriticality(probability: number, impact: number, thresholdsRaw?: unknown): CriticalityExplanation {
+  const { criticality, level, thresholds } = computeCriticality(probability, impact, thresholdsRaw);
+  const pScale = PROBABILITY_SCALE.find((s) => s.value === probability);
+  const iScale = IMPACT_SCALE.find((s) => s.value === impact);
+  const bounds: Array<{ level: RiskLevel; max: number }> = [
+    { level: 'LOW', max: thresholds.lowMax },
+    { level: 'MODERATE', max: thresholds.moderateMax },
+    { level: 'HIGH', max: thresholds.highMax },
+    { level: 'CRITICAL', max: thresholds.criticalMax },
+  ];
+  const idx = bounds.findIndex((b) => b.level === level);
+  const next = idx >= 0 && idx < bounds.length - 1 ? bounds[idx + 1] : null;
+  return {
+    criticality,
+    level,
+    thresholds,
+    formula: `Criticité = Probabilité (${probability}) × Impact (${impact}) = ${criticality}/25`,
+    factors: [
+      {
+        key: 'probability',
+        label: pScale?.label ?? '',
+        value: probability,
+        scaleMax: 5,
+        normalized: Math.round((probability / 5) * 1000) / 1000,
+        definition: pScale?.definition ?? '',
+        contribution: `P=${probability} multiplie directement la criticité (×${impact}).`,
+      },
+      {
+        key: 'impact',
+        label: iScale?.label ?? '',
+        value: impact,
+        scaleMax: 5,
+        normalized: Math.round((impact / 5) * 1000) / 1000,
+        definition: iScale?.definition ?? '',
+        contribution: `I=${impact} multiplie directement la criticité (×${probability}).`,
+      },
+    ],
+    distance_to_next_level: next ? Math.max(0, next.max - criticality + 1) : null,
+    next_level: next?.level ?? null,
+  };
+}
+
 export function computeCriticality(
   probability: number,
   impact: number,

@@ -57,6 +57,16 @@ export class DecisionController {
     return this.decision.updateRiskThresholds(projectId, body ?? {});
   }
 
+  @Post('risks/criticality-preview')
+  async previewCriticality(
+    @Param('projectId') projectId: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.decision.previewCriticality(projectId, body ?? {});
+  }
+
   @Get('risks')
   async listRisks(
     @Param('projectId') projectId: string,

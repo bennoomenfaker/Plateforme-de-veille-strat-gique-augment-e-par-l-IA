@@ -5,9 +5,13 @@ import { SchedulerService } from './scheduler.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CollectionEngineModule } from '../collection-engine/collection-engine.module';
 import { ProcessingModule } from '../processing/processing.module';
+import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
+import { PipelineOrchestrationController } from './pipeline-orchestration.controller';
+import { PipelineOrchestrationService } from './pipeline-orchestration.service';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), CollectionEngineModule, ProcessingModule],
-  providers: [SchedulerService, PrismaService],
+  imports: [ScheduleModule.forRoot(), CollectionEngineModule, ProcessingModule, AiEnrichmentModule],
+  controllers: [PipelineOrchestrationController],
+  providers: [SchedulerService, PipelineOrchestrationService, PrismaService],
 })
 export class SchedulerModule {}
