@@ -55,12 +55,10 @@ jobs:
         run: npm test -- --runInBand
 
   integration:
-    name: Intégration réelle (MinIO/ClamAV/PostgreSQL)
-    # Le dépôt Docker Hub minio/minio a disparu (404 vérifié le 2026-12-29).
-    # Tant que la variable de dépôt MINIO_CI_IMAGE n'est pas définie (choix
-    # humain : AIStor Free ou alternative S3), ce job est sauté — jamais
-    # rouge pour une image inexistante, jamais vert sans rien exécuter.
-    if: ${{ vars.MINIO_CI_IMAGE != '' }}
+    name: Intégration réelle (S3/RustFS, ClamAV, PostgreSQL)
+    # RustFS fournit le S3 de base utilisé par ces tests sans licence séparée.
+    # La variable permet de garder explicite et vérifiable l'image du service.
+    if: ${{ vars.S3_CI_IMAGE != '' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -90,16 +88,17 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U veille_test -d veille_test_db"
           --health-interval 5s --health-timeout 5s --health-retries 10
-      minio:
-        image: ${{ vars.MINIO_CI_IMAGE }}
+      rustfs:
+        image: ${{ vars.S3_CI_IMAGE }}
         env:
-          MINIO_ROOT_USER: veille-ci-minio
-          MINIO_ROOT_PASSWORD: veille-ci-minio-secret-0123456789
+          RUSTFS_VOLUMES: /data
+          RUSTFS_ADDRESS: 0.0.0.0:9000
+          RUSTFS_ACCESS_KEY: veille-ci-minio
+          RUSTFS_SECRET_KEY: veille-ci-minio-secret-0123456789
         ports:
           - 9100:9000
-          - 9101:9101
         options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-cmd "curl -fsS -o /dev/null http://localhost:9000/health/ready"
           --health-interval 5s --health-timeout 5s --health-retries 12
       clamav:
         image: clamav/clamav:1.4.7-debian13-slim
