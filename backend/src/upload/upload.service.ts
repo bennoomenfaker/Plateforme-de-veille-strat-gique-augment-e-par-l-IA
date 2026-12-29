@@ -409,7 +409,11 @@ export class UploadService {
       return await this.extractor.extract(reference);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`[Upload] Extraction impossible (${reference}) : ${message}`);
+      // Ne pas journaliser la référence interne complète (clé objet MinIO ou
+      // chemin local) : seul le nom de fichier affichable est utile au debug.
+      this.logger.warn(
+        `[Upload] Extraction impossible (${this.safeDisplayName(null, reference) ?? 'document'}) : ${message}`,
+      );
       const limits = this.extractor.limits;
       return {
         status: 'FAILED',
@@ -536,31 +540,29 @@ export class UploadService {
       }
     }
 
+    // Valider la référence AVANT toute écriture : un chemin historique
+    // invalide doit être refusé sans toucher ni la base ni le stockage.
+    let objectKey: string | null = null;
+    let historicalAbsolutePath: string | null = null;
     if (rawItem.file_path) {
-      // Le fichier peut être local (ancien format) ou dans le stockage objet.
       const parsed = parseStorageReference(rawItem.file_path);
-      try {
-        if (parsed.provider === 'minio' || !path.isAbsolute(parsed.key)) {
-          await this.storage.delete(parsed.key);
-        } else {
-          // Chemins absolus historiques : n'effacer que sous uploads/.
-          const uploadsRoot = path.resolve(process.cwd(), 'uploads');
-          const absolute = path.resolve(parsed.key);
-          if (!absolute.startsWith(uploadsRoot + path.sep)) {
-            throw new BadRequestException('Référence de fichier historique invalide');
-          }
-          await fs.promises.unlink(absolute);
+      if (parsed.provider === 'minio' || !path.isAbsolute(parsed.key)) {
+        objectKey = parsed.key;
+      } else {
+        // Chemins absolus historiques : n'effacer que sous uploads/.
+        const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+        const absolute = path.resolve(parsed.key);
+        if (!absolute.startsWith(uploadsRoot + path.sep)) {
+          throw new BadRequestException('Référence de fichier historique invalide');
         }
-      } catch (error) {
-        if (!(error instanceof StorageError) || error.code !== 'NOT_FOUND') {
-          throw error;
-        }
+        historicalAbsolutePath = absolute;
       }
     }
 
-    // Métadonnées associées et RawItem sont supprimés dans une même transaction
-    // uniquement après la suppression réussie du fichier. Un refus/échec du
-    // stockage conserve donc les qualifications et l'historique DB.
+    // Transaction DB d'abord : si elle échoue, rien n'est supprimé (ni ligne,
+    // ni objet) et l'utilisateur peut réessayer. L'ancien ordre (objet puis
+    // DB) perdait définitivement le document quand la transaction échouait
+    // après une suppression d'objet réussie.
     await this.prisma.$transaction(async (tx: any) => {
       if (processedId) {
         await tx.enrichedItem.deleteMany({
@@ -570,6 +572,28 @@ export class UploadService {
       }
       await tx.rawItem.delete({ where: { id: rawItemId } });
     });
+
+    // Suppression de l'objet ensuite, en best-effort : la ligne a déjà
+    // disparu, un échec laisse au pire un orphelin détectable par
+    // StorageReferenceAuditService (lecture seule). NOT_FOUND = déjà absent.
+    try {
+      if (objectKey) {
+        await this.storage.delete(objectKey);
+      } else if (historicalAbsolutePath) {
+        await fs.promises.unlink(historicalAbsolutePath);
+      }
+    } catch (error) {
+      const alreadyGone =
+        (error instanceof StorageError && error.code === 'NOT_FOUND') ||
+        (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+      if (!alreadyGone) {
+        this.logger.warn(
+          `[Upload] Suppression objet différée échouée pour ${this.safeDisplayName(null, rawItem.file_path) ?? 'document'} : ${
+            error instanceof Error ? error.message : String(error)
+          } (orphelin possible, audit de stockage requis)`,
+        );
+      }
+    }
 
     return { message: 'PDF supprimé avec succès', id: rawItemId };
   }

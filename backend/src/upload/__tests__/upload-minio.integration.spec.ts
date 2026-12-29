@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { PassThrough } from 'stream';
@@ -98,6 +99,13 @@ describeIntegration('Upload manuel → MinIO (intégration)', () => {
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url: databaseUrl! } } });
+    // CI isolée : base neuve sans schéma. `migrate deploy` est idempotent ;
+    // sur une base déjà migrée (dev local), il ne fait rien.
+    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+      cwd: resolve(__dirname, '../../..'),
+      env: { ...process.env, DATABASE_URL: databaseUrl! },
+      stdio: 'inherit',
+    });
     await prisma.$connect();
 
     const prismaService = prisma as unknown as PrismaService;

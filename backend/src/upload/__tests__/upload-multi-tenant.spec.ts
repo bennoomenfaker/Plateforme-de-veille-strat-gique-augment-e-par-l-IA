@@ -185,10 +185,11 @@ describe('UploadService — stockage objet et isolation', () => {
     expect(created.file_path).toMatch(/^minio:\/\/veilleai-documents\//);
     expect(created.metadata.storage.provider).toBe('minio');
     expect(created.metadata.storage.sha256).toHaveLength(64);
-    expect(created.metadata.antivirus).toEqual({
-      status: 'UNAVAILABLE',
-      reason: 'Aucun moteur antivirus configuré dans cet environnement',
+    expect(created.metadata.antivirus).toMatchObject({
+      status: 'CLEAN',
+      engine: 'ClamAV',
     });
+    expect(typeof created.metadata.antivirus.scanned_at).toBe('string');
   });
 
   it('ne crée aucune ligne si le stockage échoue', async () => {
@@ -371,6 +372,56 @@ describe('UploadService — stockage objet et isolation', () => {
     expect(prisma.processedItem.delete).not.toHaveBeenCalled();
     expect(storage.delete).not.toHaveBeenCalled();
     expect(prisma.rawItem.delete).not.toHaveBeenCalled();
+  });
+
+  it('conserve l’objet si la transaction de suppression échoue', async () => {
+    prisma.rawItem.findUnique.mockResolvedValue({
+      id: 'raw-1',
+      project_id: 'project-A',
+      collection_plan_id: 'plan-1',
+      source_type: 'UPLOAD',
+      file_path:
+        'minio://veilleai-documents/organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+      processed_item: null,
+    });
+    prisma.$transaction = jest
+      .fn()
+      .mockRejectedValue(new Error('panne base pendant la suppression'));
+
+    await expect(service.deleteUpload('raw-1', 'user-A')).rejects.toThrow(
+      'panne base pendant la suppression',
+    );
+    // Ordre CH-3 post-merge : la transaction passe avant la suppression
+    // d'objet, donc un échec DB ne perd jamais le document.
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it('supprime la ligne puis tolère un échec de suppression d’objet différée', async () => {
+    prisma.rawItem.findUnique.mockResolvedValue({
+      id: 'raw-1',
+      project_id: 'project-A',
+      collection_plan_id: 'plan-1',
+      source_type: 'UPLOAD',
+      file_path:
+        'minio://veilleai-documents/organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+      processed_item: null,
+    });
+    prisma.$transaction = jest.fn(async (fn: any) =>
+      fn({
+        enrichedItem: { deleteMany: jest.fn() },
+        processedItem: { delete: jest.fn() },
+        rawItem: { delete: jest.fn().mockResolvedValue(undefined) },
+      }),
+    );
+    storage.delete.mockRejectedValue(new Error('MinIO injoignable'));
+
+    await expect(service.deleteUpload('raw-1', 'user-A')).resolves.toEqual({
+      message: 'PDF supprimé avec succès',
+      id: 'raw-1',
+    });
+    expect(storage.delete).toHaveBeenCalledWith(
+      'organizations/org-A/projects/project-A/documents/doc/doc.pdf',
+    );
   });
 
   it('refuse un accès local par simple nom de fichier identique', async () => {

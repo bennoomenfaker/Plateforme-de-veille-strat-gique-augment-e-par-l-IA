@@ -22,6 +22,10 @@ process.env.COLLECT_BROWSER_MIN_BROWSE_MS = '2200';
 process.env.COLLECT_BROWSER_INDEX_PAGES = '2';
 process.env.COLLECT_BROWSER_MAX_PAGES_PER_RUN = '12';
 process.env.COLLECT_BROWSER_MAX_PAGES = '1';
+// PR #25 : JavaScript distant désactivé par défaut. Ces fixtures sont un
+// serveur local de test (127.0.0.1) qui sert des pages SPA contrôlées ;
+// l'opt-in est donc activé ici uniquement, jamais en production par défaut.
+process.env.COLLECT_BROWSER_JAVASCRIPT_ENABLED = 'true';
 
 jest.setTimeout(90_000);
 

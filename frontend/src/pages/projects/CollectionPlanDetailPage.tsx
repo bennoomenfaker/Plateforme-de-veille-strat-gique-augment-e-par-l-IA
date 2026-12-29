@@ -620,7 +620,19 @@ export default function CollectionPlanDetailPage() {
       await refetchUploads();
       await refetchRaw();
     } catch (e: any) {
-      setUploadMsg(e.response?.data?.message || 'Erreur upload');
+      // Messages antivirus explicites (CH-3) : un scan non confirmé n'est
+      // jamais présenté comme un succès. Le backend renvoie un `status`
+      // (INFECTED / AV_UNAVAILABLE / SCAN_FAILED) avec un message métier.
+      const avStatus = e.response?.data?.status;
+      const avMessage =
+        avStatus === 'INFECTED'
+          ? 'Document bloqué : analyse antivirus positive. Le fichier n’a pas été importé.'
+          : avStatus === 'AV_UNAVAILABLE'
+            ? 'Analyse antivirus indisponible : le document n’a pas été importé. Réessayez plus tard.'
+            : avStatus === 'SCAN_FAILED'
+              ? 'Échec de l’analyse antivirus : le document n’a pas été importé.'
+              : null;
+      setUploadMsg(avMessage || e.response?.data?.message || 'Erreur upload');
       setUploadMsgType('error');
     } finally {
       setUploading(false);
