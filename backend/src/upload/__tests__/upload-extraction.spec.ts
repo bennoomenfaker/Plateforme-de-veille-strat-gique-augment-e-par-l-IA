@@ -7,6 +7,7 @@ import { StorageSettings } from '../../storage/storage.types';
 import { PdfExtractorService } from '../../pdf-extraction/pdf-extractor.service';
 import { DocumentExtractorService } from '../../pdf-extraction/document-extractor.service';
 import { UploadService } from '../upload.service';
+import { ClamAvService } from '../../antivirus/clamav.service';
 
 const PDF_FIXTURES = path.resolve(__dirname, '../../../test/fixtures/pdf');
 const DOCX_FIXTURES = path.resolve(__dirname, '../../../test/fixtures/docx');
@@ -90,9 +91,10 @@ describeIfBuilt('UploadService — extraction du texte', () => {
 
     service = new UploadService(
       prisma,
-      { assertProjectRead: jest.fn() } as any,
+      { assertProjectRead: jest.fn(), assertProjectWrite: jest.fn() } as any,
       storage,
       documents,
+      { scanBuffer: jest.fn().mockResolvedValue({ status: 'CLEAN' }) } as unknown as ClamAvService,
     );
   });
 

@@ -5,6 +5,7 @@ import {
   StorageReadResult,
   StorageUploadInput,
   StoredObject,
+  ListedStorageObject,
   storageReference,
 } from './storage.types';
 
@@ -27,6 +28,8 @@ export abstract class StorageService {
   abstract delete(key: string): Promise<void>;
   abstract exists(key: string): Promise<boolean>;
   abstract getMetadata(key: string): Promise<StoredObject | null>;
+  /** Liste en lecture seule les objets stockés, éventuellement sous préfixe. */
+  abstract listObjects(prefix?: string): Promise<ListedStorageObject[]>;
 
   /**
    * URL temporaire d'accès direct.

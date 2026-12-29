@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import * as crypto from 'crypto';
-import * as fs from 'fs';
 import * as path from 'path';
 import { PoliteHttp } from '../../common/http-politeness';
 import { describeConnectorError, sanitizeUrl } from '../../common/sanitize-error';
@@ -13,6 +12,7 @@ import {
 } from '../../common/url-safety';
 import { StorageService } from '../../storage/storage.service';
 import { buildDocumentKey } from '../../storage/storage.types';
+import { ClamAvService } from '../../antivirus/clamav.service';
 
 /** Taille maximale d'un PDF téléchargé (30 Mo par défaut). */
 const MAX_PDF_BYTES = Number(process.env.COLLECT_MAX_PDF_BYTES) || 30 * 1024 * 1024;
@@ -40,16 +40,12 @@ export function sanitizeFilename(raw: string): string {
 @Injectable()
 export class PdfScraperService {
   private readonly logger = new Logger(PdfScraperService.name);
-  private readonly uploadDir = path.resolve(process.cwd(), 'uploads', 'pdfs');
 
   constructor(
     private readonly polite: PoliteHttp,
     private readonly storage: StorageService,
-  ) {
-    if (!fs.existsSync(this.uploadDir)) {
-      fs.mkdirSync(this.uploadDir, { recursive: true });
-    }
-  }
+    private readonly antivirus: ClamAvService,
+  ) {}
 
   /**
    * Liste les liens PDF d'une page.
@@ -128,7 +124,7 @@ export class PdfScraperService {
   }
 
   /**
-   * Télécharge un PDF vers `uploads/pdfs`.
+   * Télécharge, valide puis scanne un PDF avant de l’écrire dans le stockage.
    *
    * Contrôles avant écriture :
    *  - URL et redirections sures (DNS + adresses privées) ;
@@ -136,8 +132,9 @@ export class PdfScraperService {
    *  - `Content-Type` compatible PDF ;
    *  - taille annoncée puis taille réelle bornées ;
    *  - signature `%PDF-` vérifiée ;
-   *  - nom de fichier nettoyé, chemin confiné au dossier d'upload ;
-   *  - écriture atomique (`.part` puis `rename`).
+   *  - nom de fichier nettoyé et clé contrôlée par le fournisseur ;
+   *  - analyse ClamAV réussie avant tout stockage ;
+   *  - stockage centralisé (écriture atomique côté fournisseur local).
    *
    * En cas d'échec, aucun fichier partiel n'est laissé derrière.
    */
@@ -149,18 +146,15 @@ export class PdfScraperService {
     },
   ): Promise<string | null> {
     const safeName = sanitizeFilename(filename);
-    const target = path.join(this.uploadDir, safeName);
-
-    // Utilisé uniquement pour le fournisseur local (temporaire de contrôle).
-    const tempPath = `${target}.part`;
 
     try {
+      const maxBytes = Math.min(MAX_PDF_BYTES, this.storage.maxObjectBytes);
       const response = await this.polite.run(pdfUrl, () =>
         axios.get(pdfUrl, {
           responseType: 'arraybuffer',
           timeout: DOWNLOAD_TIMEOUT_MS,
-          maxContentLength: MAX_PDF_BYTES,
-          maxBodyLength: MAX_PDF_BYTES,
+          maxContentLength: maxBytes,
+          maxBodyLength: maxBytes,
           maxRedirects: 5,
           headers: { 'User-Agent': 'VeilleAI/2.0 (+collecte responsable)' },
           httpAgent: this.polite.httpAgent(),
@@ -180,7 +174,7 @@ export class PdfScraperService {
         this.logger.warn(`[PDF] Réponse vide : ${pdfUrl}`);
         return null;
       }
-      if (buffer.length > MAX_PDF_BYTES) {
+      if (buffer.length > maxBytes) {
         this.logger.warn(
           `[PDF] Fichier trop volumineux (${buffer.length} octets) : ${pdfUrl}`,
         );
@@ -191,41 +185,37 @@ export class PdfScraperService {
         return null;
       }
 
+      const scan = await this.antivirus.scanBuffer(buffer);
+      if (scan.status !== 'CLEAN') {
+        this.logger.warn(`[PDF] Fichier refusé par l’analyse antivirus (${scan.status}) : ${sanitizeUrl(pdfUrl)}`);
+        return null;
+      }
+
       // Stockage centralisé : un seul chemin pour l'upload manuel et la
       // collecte automatique.
-      if (this.storage.provider === 'minio') {
-        const key = buildDocumentKey({
+      const documentId = crypto.randomUUID();
+      const key = this.storage.provider === 'minio'
+        ? buildDocumentKey({
           organisationId: scope.organisationId ?? null,
           projectId: scope.projectId,
-          documentId: crypto.randomUUID(),
+          documentId,
           filename: safeName,
           variant: 'original',
-        });
-        const stored = await this.storage.upload({
-          key,
-          body: buffer,
-          size: buffer.length,
-          contentType: 'application/pdf',
-          sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
-        });
-        this.logger.log(
-          `[PDF] Stocké (${stored.provider}) : ${stored.key} (${buffer.length} octets)`,
-        );
-        return this.storage.reference(stored.key);
-      }
-
-      fs.writeFileSync(tempPath, buffer, { mode: 0o600 });
-      fs.renameSync(tempPath, target);
-
-      this.logger.log(`[PDF] Téléchargé : ${safeName} (${buffer.length} octets)`);
-      return path.join('uploads', 'pdfs', safeName);
+        })
+        : `uploads/pdfs/${documentId}-${safeName}`;
+      const stored = await this.storage.upload({
+        key,
+        body: buffer,
+        size: buffer.length,
+        contentType: 'application/pdf',
+        sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+      });
+      this.logger.log(
+        `[PDF] Stocké (${stored.provider}) : ${stored.key} (${buffer.length} octets)`,
+      );
+      return this.storage.reference(stored.key);
     } catch (error: any) {
       this.logger.error(`[PDF] Échec ${sanitizeUrl(pdfUrl)} : ${describeConnectorError(error)}`);
-      try {
-        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
-      } catch {
-        // Fichier partiel déjà absent.
-      }
       return null;
     }
   }

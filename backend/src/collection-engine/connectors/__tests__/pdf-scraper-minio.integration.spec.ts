@@ -3,6 +3,7 @@ import { PdfScraperService } from '../pdf-scraper.service';
 import { MinioStorageService } from '../../../storage/minio-storage.service';
 import { StorageSettings, parseStorageReference } from '../../../storage/storage.types';
 import { startFixtureServer, FixtureServer } from './fixtures-server';
+import { ClamAvService } from '../../../antivirus/clamav.service';
 
 /**
  * Parcours A : PDF détecté pendant une collecte WEB → MinIO.
@@ -13,7 +14,8 @@ import { startFixtureServer, FixtureServer } from './fixtures-server';
  */
 
 const endpoint = process.env.MINIO_TEST_ENDPOINT;
-const describeMinio = endpoint ? describe : describe.skip;
+const clamavEndpoint = process.env.CLAMAV_TEST_HOST;
+const describeMinio = endpoint && clamavEndpoint ? describe : describe.skip;
 
 jest.setTimeout(60_000);
 
@@ -46,7 +48,15 @@ describeMinio('PdfScraperService → MinIO (intégration)', () => {
       httpAgent: () => undefined,
       httpsAgent: () => undefined,
     } as any;
-    service = new PdfScraperService(polite, storage);
+    service = new PdfScraperService(
+      polite,
+      storage,
+      new ClamAvService({
+        CLAMAV_HOST: clamavEndpoint,
+        CLAMAV_PORT: process.env.CLAMAV_TEST_PORT || '3310',
+        CLAMAV_TIMEOUT_MS: process.env.CLAMAV_TEST_TIMEOUT_MS || '60000',
+      } as NodeJS.ProcessEnv),
+    );
   });
 
   afterAll(async () => {

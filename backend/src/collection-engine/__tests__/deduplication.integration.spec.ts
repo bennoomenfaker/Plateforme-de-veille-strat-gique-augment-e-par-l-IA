@@ -89,6 +89,7 @@ describeDatabase(
         new OrgAccessService(prismaService),
         new LocalStorageService(storageSettings),
         fakeDocumentExtractor(),
+        { scanBuffer: jest.fn().mockResolvedValue({ status: 'CLEAN' }) } as any,
       );
 
       mkdirSync(tmpDir, { recursive: true });

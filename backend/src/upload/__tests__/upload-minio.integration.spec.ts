@@ -11,6 +11,7 @@ import { MinioStorageService } from '../../storage/minio-storage.service';
 import { StorageReferenceAuditService } from '../../storage/storage-reference-audit.service';
 import { StorageSettings } from '../../storage/storage.types';
 import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
+import { ClamAvService } from '../../antivirus/clamav.service';
 
 /**
  * Parcours complet d'upload manuel avec MinIO réel et base locale réelle.
@@ -42,7 +43,8 @@ function resolveTestDatabaseUrl(): string | null {
 
 const databaseUrl = resolveTestDatabaseUrl();
 const minioEndpoint = process.env.MINIO_TEST_ENDPOINT;
-const enabled = Boolean(databaseUrl && minioEndpoint);
+const clamavEndpoint = process.env.CLAMAV_TEST_HOST;
+const enabled = Boolean(databaseUrl && minioEndpoint && clamavEndpoint);
 const describeIntegration = enabled ? describe : describe.skip;
 
 jest.setTimeout(120_000);
@@ -106,6 +108,11 @@ describeIntegration('Upload manuel → MinIO (intégration)', () => {
       new OrgAccessService(prismaService),
       storage,
       fakeDocumentExtractor(),
+      new ClamAvService({
+        CLAMAV_HOST: clamavEndpoint,
+        CLAMAV_PORT: process.env.CLAMAV_TEST_PORT || '3310',
+        CLAMAV_TIMEOUT_MS: process.env.CLAMAV_TEST_TIMEOUT_MS || '60000',
+      } as NodeJS.ProcessEnv),
     );
 
     userAId = `${runId}-user-a`;

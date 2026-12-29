@@ -11,6 +11,7 @@ import {
   StorageSettings,
   StorageUploadInput,
   StoredObject,
+  ListedStorageObject,
   assertSafeObjectKey,
   SERVED_MIME_TYPES,
 } from './storage.types';
@@ -152,6 +153,38 @@ export class LocalStorageService extends StorageService {
     } catch {
       return null;
     }
+  }
+
+  /** Énumération récursive en lecture seule, sans suivre les liens symboliques. */
+  async listObjects(prefix = ''): Promise<ListedStorageObject[]> {
+    const normalizedPrefix = prefix.replace(/\/$/, '');
+    const start = normalizedPrefix ? this.resolveKey(normalizedPrefix) : this.root;
+    const objects: ListedStorageObject[] = [];
+
+    const visit = async (directory: string): Promise<void> => {
+      const entries = await fs.promises.readdir(directory, { withFileTypes: true });
+      for (const entry of entries) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          await visit(absolute);
+        } else if (entry.isFile() && !entry.name.endsWith('.part')) {
+          const stat = await fs.promises.stat(absolute);
+          const key = path.relative(this.root, absolute).split(path.sep).join('/');
+          objects.push({ key, size: stat.size, storedAt: stat.mtime });
+        }
+      }
+    };
+
+    try {
+      await visit(start);
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') {
+        throw new StorageError('UNAVAILABLE', 'Énumération du stockage local impossible', error);
+      }
+    }
+    return objects
+      .filter((object) => !normalizedPrefix || object.key === normalizedPrefix || object.key.startsWith(`${normalizedPrefix}/`))
+      .sort((a, b) => a.key.localeCompare(b.key));
   }
 
   async getPresignedUrl(

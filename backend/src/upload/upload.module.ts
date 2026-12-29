@@ -9,9 +9,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
 import { StorageReferenceAuditService } from '../storage/storage-reference-audit.service';
 import { DEFAULT_MAX_OBJECT_BYTES } from '../storage/storage.config';
+import { AntivirusModule } from '../antivirus/antivirus.module';
 
 @Module({
   imports: [
+    AntivirusModule,
     MulterModule.register({
       storage: diskStorage({
         destination: (req, file, cb) => {

@@ -89,6 +89,7 @@ describe('UploadService — stockage objet et isolation', () => {
       documentQualification: { count: jest.fn().mockResolvedValue(0) },
     };
     orgAccess = { assertProjectRead: jest.fn().mockResolvedValue(undefined) };
+    orgAccess.assertProjectWrite = jest.fn().mockResolvedValue(undefined);
     storage = {
       provider: 'minio',
       bucket: 'veilleai-documents',
@@ -105,6 +106,7 @@ describe('UploadService — stockage objet et isolation', () => {
       orgAccess,
       storage,
       fakeDocumentExtractor(),
+      { scanBuffer: jest.fn().mockResolvedValue({ status: 'CLEAN' }) } as any,
     );
   });
 
