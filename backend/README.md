@@ -144,7 +144,7 @@ Le backend est composé de **37 modules NestJS** déclarés dans `src/app.module
 ```
 src/
 ├── main.ts                     # Bootstrap, ValidationPipe, CORS, static /uploads
-├── app.module.ts               # Agrégation des 25 modules
+├── app.module.ts               # Agrégation des 37 modules
 │
 ├── auth/                       # JWT, guards, login/register/profil/reset
 ├── auth-mail/                  # Service email (Nodemailer)
