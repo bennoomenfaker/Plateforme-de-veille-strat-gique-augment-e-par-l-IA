@@ -113,6 +113,7 @@ model User {
   stakeholders        ProjectStakeholder[]
   qualification_reviews DocumentQualificationReview[]
   craap_evaluations_created CraapEvaluation[] @relation("CraapEvaluationCreatedBy")
+  connected_accounts      ConnectedAccount[]
   craap_evaluation_reviews  CraapEvaluationReview[] @relation("CraapEvaluationReviewer")
 }
 
@@ -352,6 +353,28 @@ model CollectionPlanKeyword {
   collection_plan_id String
   collection_plan    CollectionPlan @relation(fields: [collection_plan_id], references: [id], onDelete: Cascade)
   created_at         DateTime       @default(now())
+}
+
+/// CH-1 : compte connecté externe (n8n/webhook, relais Feedly/Google
+/// Alerts, adaptateur Hexabot). Le jeton d'ingestion n'est conservé que
+/// sous forme de hash SHA-256 ; le secret optionnel est chiffré au repos
+/// (enveloppe AES-256-GCM de `common/source-secrets`). Aucun outil externe
+/// n'accède à la base : les pushes passent par l'API d'ingestion VeilleAI.
+model ConnectedAccount {
+  id                String   @id @default(uuid())
+  user_id           String
+  user              User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  provider          String // N8N | FEEDLY | GOOGLE_ALERTS | HEXABOT | GENERIC_WEBHOOK
+  label             String
+  token_hash        String   @unique // SHA-256 du jeton d'ingestion (jamais le jeton en clair)
+  secret_encrypted  Json? // enveloppe chiffrée optionnelle (aucun secret en clair)
+  is_active         Boolean  @default(true)
+  last_ingestion_at DateTime?
+  ingestion_count   Int      @default(0)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  @@index([user_id])
 }
 
 model ProjectStakeholder {

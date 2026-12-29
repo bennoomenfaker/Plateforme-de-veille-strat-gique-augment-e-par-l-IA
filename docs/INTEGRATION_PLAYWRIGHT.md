@@ -300,3 +300,46 @@ retombe sur `AUTO`. La décision réelle est enregistrée pour chaque document d
   "browser": { "links": 12, "articles": 10, "failures": 0, "blocked_requests": 0, "duration_ms": 8421 }
 }
 ```
+
+---
+
+## 9. CH-1 — Ingestion externe normalisée et comptes connectés (sans MCP)
+
+Aucun connecteur MCP externe ni serveur MCP : l'architecture reste hybride,
+le moteur natif est le cœur du système et la couche de normalisation unique
+(URL canonique, hash d'idempotence scopé source, date de collecte,
+métadonnées de traçabilité) reste obligatoire avant l'entrée dans le
+pipeline. Les outils externes n'accèdent jamais directement à PostgreSQL.
+
+### Endpoints
+
+| Route | Auth | Rôle |
+|---|---|---|
+| `POST /collection-engine/ingest` | Jeton de compte connecté (`X-VeilleAI-Token` ou `Authorization: Bearer`) | Pousse un lot d'éléments normalisés (n8n/webhook, relais Feedly `FEEDLY_RELAY`, relais Google Alerts `GOOGLE_ALERTS_RELAY`) vers une source de plan |
+| `POST /collection-engine/hexabot/action` | JWT utilisateur | Adaptateur Hexabot complémentaire : `run_collection`, `list_raw_items`, `ingest_items` — aucune logique d'analyse/qualification hors VeilleAI |
+| `GET/POST /collection-engine/connected-accounts` | JWT utilisateur | Liste/crée les comptes connectés (jeton retourné une seule fois) |
+| `PATCH /collection-engine/connected-accounts/:id` | JWT utilisateur | Active/désactive (révocation) |
+| `POST /collection-engine/connected-accounts/:id/rotate-token` | JWT utilisateur | Régénère le jeton d'ingestion |
+| `DELETE /collection-engine/connected-accounts/:id` | JWT utilisateur | Supprime le compte et son jeton |
+
+Corps d'ingestion : `{ "source_id": "...", "correlation_id": "...", "items": [{ "url", "title", "content", "published_at", "external_id", "metadata" }] }`
+(max 200 items, 2 Mio de contenu par item). Réponse : compteurs
+`created / duplicates / updated / failed` — la déduplication réutilise
+l'unicité `(project_id, hash)` existante.
+
+### Sécurité des comptes connectés
+
+- Jeton préfixé `va_ing_`, stocké uniquement sous forme de hash SHA-256 ;
+  comparaison à temps constant ; compte inactif = push refusé.
+- Secret optionnel chiffré au repos (AES-256-GCM, `VEILLE_SECRETS_MASTER_KEY`,
+  fail-closed en production) via `common/source-secrets`.
+- Journal minimal : compteur d'ingestions + horodatage, aucun contenu d'item.
+- Modèle Prisma `ConnectedAccount` + migration additive
+  `20261229120000_connected_accounts`.
+
+### CH-3/CH-4 — Persistance des uploads
+
+Le dossier d'atterrissage temporaire Multer est configurable via
+`UPLOAD_TEMP_DIR` (défaut `./uploads/pdfs`) : c'est un transit avant scan,
+extraction et persistance définitive via `StorageService` (local pérenne ou
+MinIO), jamais le stockage de référence. Il est nettoyé au démarrage.

@@ -128,6 +128,32 @@ const EXTERNAL_SOURCES_CATALOG: readonly ExternalSourceCapability[] = [
       'Recommandé uniquement pour connecter des outils bureautiques (Gmail, Outlook, Drive, SharePoint). Aucun accès direct à PostgreSQL : ingestion obligatoire via l’API HTTP VeilleAI.',
     endpointExample: null,
   },
+  {
+    id: 'feedly',
+    name: 'Feedly',
+    category: 'AUTOMATION',
+    hasOfficialPublicApi: true,
+    recommendedConnector: 'RSS',
+    authRequired:
+      'Flux RSS public sans jeton ; API v3 avec jeton OAuth utilisateur/compte connecté pour les flux privés et les quotas d’offre',
+    costAndQuota:
+      'RSS gratuit ; API soumise aux quotas de l’offre (requêtes/jour, flux privés selon palier) — le jeton est stocké chiffré dans le compte connecté',
+    integrationNote:
+      'Mode simple : ajouter l’URL du flux RSS Feedly dans une source RSS du plan. Mode avancé : pousser les articles via POST /collection-engine/ingest avec le jeton du compte connecté Feedly (canal FEEDLY_RELAY), normalisation VeilleAI obligatoire.',
+    endpointExample: 'https://cloud.feedly.com/v3/streams/<id>/contents',
+  },
+  {
+    id: 'hexabot',
+    name: 'Hexabot (adaptateur conversationnel)',
+    category: 'AUTOMATION',
+    hasOfficialPublicApi: true,
+    recommendedConnector: 'OPTIONAL_WORKFLOW',
+    authRequired: 'Jeton de compte connecté VeilleAI (JWT utilisateur pour les actions, jeton d’ingestion pour les pushes)',
+    costAndQuota: 'Auto-hébergeable / instance Hexabot existante',
+    integrationNote:
+      'Adaptateur complémentaire uniquement : déclenchement de collecte, lecture des résultats/preuves et ingestion via POST /collection-engine/hexabot/action. Aucune logique d’analyse, de qualification ou de preuve hors de VeilleAI.',
+    endpointExample: null,
+  },
 ];
 
 @Injectable()
