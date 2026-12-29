@@ -12,17 +12,45 @@ import 'reactflow/dist/style.css';
 import Layout from '../../components/layout/Layout';
 import api from '../../services/api';
 
+/* Palette Crystal Violet (brief UI/UX) : les nœuds du cadrage suivent un
+   dégradé violet maîtrisé (Projet Deep Violet → Objectif Lavender → Axe
+   Soft Lavender), les hypothèses gardent une couleur sémantique de statut
+   lisible, et les périmètres restent distinguables (géo ambre / sectoriel
+   rose). Les fonds de page utilisent les tokens --va-* pour suivre le
+   thème clair/sombre sans hex codé en dur. */
+const COLORS = {
+  projectBg: '#150A35',
+  projectBorder: '#A577FF',
+  objectiveBg: '#A577FF',
+  axeBg: '#B58DFF',
+  geographicBg: '#f59e0b',
+  sectoralBg: '#ec4899',
+  edge: '#A19DAE',
+  hypOpen: '#A577FF',
+  hypValidated: '#10b981',
+  hypInvalidated: '#ef4444',
+  hypInProgress: '#f59e0b',
+} as const;
+
 const hypStatusColors: Record<string, string> = {
-  VALIDATED: '#10b981',
-  INVALIDATED: '#ef4444',
-  IN_PROGRESS: '#f59e0b',
-  OPEN: '#A577FF',
+  VALIDATED: COLORS.hypValidated,
+  INVALIDATED: COLORS.hypInvalidated,
+  IN_PROGRESS: COLORS.hypInProgress,
+  OPEN: COLORS.hypOpen,
 };
 
 const wrapText: CSSProperties = {
   whiteSpace: 'normal',
   overflowWrap: 'anywhere',
   wordBreak: 'break-word',
+};
+
+const nodeBase: CSSProperties = {
+  ...wrapText,
+  color: 'white',
+  borderRadius: '12px',
+  boxShadow: '0 6px 18px rgba(9, 4, 24, 0.35)',
+  lineHeight: 1.4,
 };
 
 export default function GraphPage() {
@@ -74,12 +102,10 @@ export default function GraphPage() {
           position: { x: projectX, y: 0 },
           data: { label: project.nom, projectId: project.id },
           style: {
-            ...wrapText,
+            ...nodeBase,
             width: 280,
-            background: '#150A35',
-            color: 'white',
-            border: '2px solid #A577FF',
-            borderRadius: '8px',
+            background: COLORS.projectBg,
+            border: `2px solid ${COLORS.projectBorder}`,
             padding: '12px 16px',
             fontWeight: 600,
             fontSize: '14px',
@@ -97,12 +123,10 @@ export default function GraphPage() {
               projectId: project.id,
             },
             style: {
-              ...wrapText,
+              ...nodeBase,
               width: 260,
-              background: perim.type === 'GEOGRAPHIC' ? '#f59e0b' : '#ec4899',
-              color: 'white',
+              background: perim.type === 'GEOGRAPHIC' ? COLORS.geographicBg : COLORS.sectoralBg,
               border: 'none',
-              borderRadius: '8px',
               padding: '10px 14px',
               fontSize: '12px',
             },
@@ -113,7 +137,8 @@ export default function GraphPage() {
             id: `e-proj-perim-${perim.id}`,
             source: `project-${project.id}`,
             target: `perim-${perim.id}`,
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: COLORS.edge },
+            style: { stroke: COLORS.edge },
           });
         });
 
@@ -125,15 +150,12 @@ export default function GraphPage() {
             position: { x: objX, y: objY },
             data: { label: obj.content || '(objectif sans texte)', projectId: project.id },
             style: {
-              ...wrapText,
+              ...nodeBase,
               width: 320,
-              background: '#A577FF',
-              color: 'white',
+              background: COLORS.objectiveBg,
               border: 'none',
-              borderRadius: '8px',
               padding: '10px 14px',
               fontSize: '12px',
-              lineHeight: 1.4,
             },
             sourcePosition: Position.Right,
             targetPosition: Position.Left,
@@ -143,7 +165,8 @@ export default function GraphPage() {
             id: `e-proj-obj-${obj.id}`,
             source: `project-${project.id}`,
             target: `obj-${obj.id}`,
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: COLORS.edge },
+            style: { stroke: COLORS.edge },
           });
 
           let axeY = objY + 80;
@@ -154,12 +177,10 @@ export default function GraphPage() {
               position: { x: axeX, y: axeY },
               data: { label: axe.name || '(axe sans nom)', projectId: project.id },
               style: {
-                ...wrapText,
+                ...nodeBase,
                 width: 260,
-                background: '#B58DFF',
-                color: 'white',
+                background: COLORS.axeBg,
                 border: 'none',
-                borderRadius: '8px',
                 padding: '10px 14px',
                 fontSize: '12px',
               },
@@ -171,27 +192,25 @@ export default function GraphPage() {
               id: `e-obj-axe-${axe.id}`,
               source: `obj-${obj.id}`,
               target: `axe-${axe.id}`,
-              markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
+              markerEnd: { type: MarkerType.ArrowClosed, color: COLORS.edge },
+              style: { stroke: COLORS.edge },
             });
 
             let hypY = axeY + 60;
 
             (axe.hypotheses || []).forEach((hyp: any) => {
-              const color = hypStatusColors[hyp.statut] || '#A19DAE';
+              const color = hypStatusColors[hyp.statut] || COLORS.edge;
               allNodes.push({
                 id: `hyp-${hyp.id}`,
                 position: { x: hypX, y: hypY },
                 data: { label: hyp.content || '(hypothèse sans texte)', projectId: project.id },
                 style: {
-                  ...wrapText,
+                  ...nodeBase,
                   width: 320,
                   background: color,
-                  color: 'white',
                   border: 'none',
-                  borderRadius: '8px',
                   padding: '8px 12px',
                   fontSize: '11px',
-                  lineHeight: 1.4,
                 },
                 sourcePosition: Position.Right,
                 targetPosition: Position.Left,
@@ -201,7 +220,8 @@ export default function GraphPage() {
                 id: `e-axe-hyp-${hyp.id}`,
                 source: `axe-${axe.id}`,
                 target: `hyp-${hyp.id}`,
-                markerEnd: { type: MarkerType.ArrowClosed, color: '#A19DAE' },
+                markerEnd: { type: MarkerType.ArrowClosed, color: COLORS.edge },
+                style: { stroke: COLORS.edge },
               });
 
               hypY += 160;
@@ -230,37 +250,62 @@ export default function GraphPage() {
 
   const showAllProjects = () => setSearchParams({ scope: 'all' });
 
+  const scopeBtnStyle = (active: boolean): CSSProperties =>
+    active
+      ? { background: 'var(--va-accent-soft)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-accent)' }
+      : { background: 'var(--va-surface)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' };
+
+  const canvasStyle: CSSProperties = {
+    background: 'var(--va-surface)',
+    border: '1px solid var(--va-border)',
+    borderRadius: 'var(--va-radius-card)',
+    boxShadow: 'var(--va-shadow-card)',
+  };
+
+  const legend: { label: string; bg: string; border?: string }[] = [
+    { label: 'Projet', bg: COLORS.projectBg, border: `2px solid ${COLORS.projectBorder}` },
+    { label: 'Objectif', bg: COLORS.objectiveBg },
+    { label: 'Axe', bg: COLORS.axeBg },
+    { label: 'Hypothèse ouverte', bg: COLORS.hypOpen },
+    { label: 'Hyp. validée', bg: COLORS.hypValidated },
+    { label: 'En cours', bg: COLORS.hypInProgress },
+    { label: 'Invalidée', bg: COLORS.hypInvalidated },
+    { label: 'Périmètre géo.', bg: COLORS.geographicBg },
+    { label: 'Périmètre sectoriel', bg: COLORS.sectoralBg },
+  ];
+
   return (
     <Layout>
       <div className="p-4 sm:p-8">
         <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-xl font-bold text-white">
+            <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: 'var(--va-accent)' }}>
+              Cadrage — visualisation
+            </p>
+            <h1 className="text-xl font-bold" style={{ color: 'var(--va-text)' }}>
               {scope === 'project' && activeProjectName
                 ? `Arborescence — ${activeProjectName}`
                 : 'Arborescence des projets'}
             </h1>
-            <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
-              Visualisation : Projet → Objectif → Axe → Hypothèse
+            <p className="text-sm mt-1" style={{ color: 'var(--va-text-muted)' }}>
+              Visualisation du cadrage : Projet → Objectif → Axe → Hypothèse. Cliquez sur un nœud pour ouvrir le projet.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2" role="group" aria-label="Périmètre d'affichage du graphe">
             <button
               onClick={showCurrentProject}
               disabled={!activeProjectId || scope === 'project'}
-              className="text-xs font-semibold px-3 py-2 rounded-lg transition"
-              style={scope === 'project'
-                ? { background: 'rgba(165,119,255,0.18)', color: '#DAC6FF', border: '1px solid rgba(165,119,255,0.3)' }
-                : { background: '#150A35', color: '#C8AAFF', border: '1px solid #443B5C' }}
+              aria-pressed={scope === 'project'}
+              className="text-xs font-semibold px-3 py-2 rounded-lg transition disabled:opacity-50"
+              style={scopeBtnStyle(scope === 'project')}
             >
               Projet consulté
             </button>
             <button
               onClick={showAllProjects}
+              aria-pressed={scope === 'all'}
               className="text-xs font-semibold px-3 py-2 rounded-lg transition"
-              style={scope === 'all'
-                ? { background: 'rgba(165,119,255,0.18)', color: '#DAC6FF', border: '1px solid rgba(165,119,255,0.3)' }
-                : { background: '#150A35', color: '#C8AAFF', border: '1px solid #443B5C' }}
+              style={scopeBtnStyle(scope === 'all')}
             >
               Tous les projets
             </button>
@@ -270,30 +315,32 @@ export default function GraphPage() {
         {loading ? (
           <div
             className="h-[calc(100vh-250px)] rounded-xl flex items-center justify-center"
-            style={{ background: '#150A35', border: '1px solid #443B5C' }}
+            style={canvasStyle}
+            role="status"
+            aria-label="Chargement du graphe"
           >
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--va-accent)]" />
           </div>
         ) : noProjectFound ? (
           <div
-            className="h-[calc(100vh-250px)] rounded-xl flex flex-col items-center justify-center gap-3"
-            style={{ background: '#150A35', border: '1px solid #443B5C' }}
+            className="h-[calc(100vh-250px)] rounded-xl flex flex-col items-center justify-center gap-3 px-6 text-center"
+            style={canvasStyle}
           >
-            <p className="text-sm" style={{ color: '#C8AAFF' }}>
+            <p className="text-sm" style={{ color: 'var(--va-text-secondary)' }}>
               Aucune arborescence disponible pour ce projet.
             </p>
             <button
               onClick={showAllProjects}
               className="text-xs font-semibold px-3 py-2 rounded-lg"
-              style={{ background: 'rgba(165,119,255,0.15)', color: '#C8AAFF' }}
+              style={{ background: 'var(--va-accent-soft)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
             >
               Voir tous les projets
             </button>
           </div>
         ) : (
           <div
-            className="h-[calc(100vh-250px)] rounded-xl"
-            style={{ background: '#150A35', border: '1px solid #443B5C' }}
+            className="h-[calc(100vh-250px)] rounded-xl overflow-hidden"
+            style={canvasStyle}
           >
             <ReactFlow
               nodes={nodes}
@@ -314,39 +361,17 @@ export default function GraphPage() {
         )}
 
         {/* Legend */}
-        <div className="flex items-center gap-6 text-sm flex-wrap mt-4">
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full" style={{ background: '#150A35', border: '2px solid #A577FF' }} />
-            <span style={{ color: '#C8AAFF' }}>Projet</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-[var(--va-accent)]" />
-            <span style={{ color: '#C8AAFF' }}>Objectif</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-purple-500" />
-            <span style={{ color: '#C8AAFF' }}>Axe</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-emerald-500" />
-            <span style={{ color: '#C8AAFF' }}>Hyp. validée</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: '#C8AAFF' }}>En cours</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-red-500" />
-            <span style={{ color: '#C8AAFF' }}>Invalidée</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-amber-500" />
-            <span style={{ color: '#C8AAFF' }}>Périmètre géo.</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-pink-500" />
-            <span style={{ color: '#C8AAFF' }}>Périmètre sectoriel</span>
-          </div>
+        <div
+          className="flex items-center gap-x-6 gap-y-2 text-sm flex-wrap mt-4 rounded-xl px-4 py-3"
+          style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
+          aria-label="Légende du graphe"
+        >
+          {legend.map(item => (
+            <div key={item.label} className="flex items-center gap-2">
+              <div className="h-3 w-3 rounded-full shrink-0" style={{ background: item.bg, border: item.border }} />
+              <span style={{ color: 'var(--va-text-secondary)' }}>{item.label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </Layout>
