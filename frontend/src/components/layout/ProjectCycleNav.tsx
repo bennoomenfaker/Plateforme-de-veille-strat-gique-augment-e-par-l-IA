@@ -25,7 +25,7 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
   return (
     <div
       className="mb-6 p-1.5 rounded-2xl overflow-x-auto"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}
       role="navigation"
       aria-label="Cycle de veille stratégique"
     >
@@ -49,7 +49,7 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
                       boxShadow: '0 2px 8px rgba(165,119,255,0.28)',
                     }
                   : {
-                      color: '#C8AAFF',
+                      color: 'var(--va-text-secondary)',
                     }
               }
             >
@@ -57,14 +57,14 @@ export default function ProjectCycleNav({ projectId }: ProjectCycleNavProps) {
             </Link>
           );
         })}
-        <span className="mx-1 h-5 w-px" style={{ background: '#2a3447' }} aria-hidden="true" />
+        <span className="mx-1 h-5 w-px" style={{ background: 'var(--va-border)' }} aria-hidden="true" />
         <Link
           to={`/projects/${projectId}/workflow`}
           aria-current={pathname === `/projects/${projectId}/workflow` ? 'page' : undefined}
           className="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all"
           style={pathname === `/projects/${projectId}/workflow`
-            ? { background: 'rgba(165,119,255,0.12)', color: '#DAC6FF' }
-            : { color: '#DAC6FF' }}
+            ? { background: 'var(--va-accent-soft)', color: 'var(--va-text-secondary)' }
+            : { color: 'var(--va-text-secondary)' }}
         >
           Comprendre le cycle
         </Link>

@@ -309,15 +309,15 @@ export default function ProjectDetailPage() {
   const trendIcon  = (t: string) => t === 'HAUSSE' ? '↑' : t === 'BAISSE' ? '↓' : '→';
   const trendColor = (t: string) => t === 'HAUSSE' ? '#34d399' : t === 'BAISSE' ? '#f87171' : '#C8AAFF';
 
-  const cardStyle      = { background: '#150A35', border: '1px solid #443B5C', borderRadius: '1rem' };
-  const actionBtnStyle = { color: '#A19DAE', padding: '4px', borderRadius: '6px', cursor: 'pointer' };
+  const cardStyle      = { background: 'var(--va-surface)', border: '1px solid var(--va-border)', borderRadius: 'var(--va-radius-card)', boxShadow: 'var(--va-shadow-card)' };
+  const actionBtnStyle = { color: 'var(--va-text-muted)', padding: '4px', borderRadius: '6px', cursor: 'pointer' };
   const headerBtnClass = 'text-xs font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap';
-  const headerBtnStyle = (background: string, color: string, border = '#443B5C') => ({
+  const headerBtnStyle = (background: string, color: string, border = 'var(--va-border)') => ({
     background, color, border: `1px solid ${border}`,
   });
   const inputStyle     = {
-    background: '#0B0622', border: '1px solid #443B5C',
-    color: 'white', borderRadius: '0.75rem',
+    background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)',
+    color: 'var(--va-text)', borderRadius: 'var(--va-radius-control)',
     padding: '0.625rem 1rem', fontSize: '0.875rem',
     width: '100%', outline: 'none',
   };
@@ -909,6 +909,25 @@ export default function ProjectDetailPage() {
         {/* ── TAB : CADRAGE ───────────────────────────────────────────────────── */}
         {activeTab === 'cadrage' && (
           <div className="space-y-4">
+            {/* Structuration du cadrage (brief UI/UX) : rappelle la chaîne
+                Objectif → Axe → Hypothèse et distingue le cadrage de la
+                qualification QCV, qui intervient après collecte. */}
+            <div className="rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3" style={cardStyle}>
+              <div>
+                <p className="text-sm font-semibold" style={{ color: 'var(--va-text)' }}>Structure du cadrage</p>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>
+                  Objectif → Axe → Hypothèse, délimités par les périmètres et reliés aux plans de collecte.
+                  La qualification QCV intervient ensuite, après la collecte et le traitement — pas pendant le cadrage.
+                </p>
+              </div>
+              <Link
+                to={`/graph?projectId=${id}`}
+                className="text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition"
+                style={{ background: 'var(--va-accent-soft)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-accent)' }}
+              >
+                Voir l’arborescence
+              </Link>
+            </div>
             {objectives.length === 0 ? (
               <div className="rounded-2xl py-12 text-center" style={cardStyle}>
                 <p className="text-sm font-medium text-white mb-2">Aucun cadrage défini</p>
