@@ -6,6 +6,8 @@ import { CollectionController } from '../../collection-engine/collection.control
 import { CollectionManager } from '../../collection-engine/collection.manager';
 import { CollectionSimulationService } from '../../collection-engine/collection-simulation.service';
 import { ExternalSourcesService } from '../../collection-engine/connectors/external-sources.service';
+import { ExternalIngestionService } from '../../collection-engine/connectors/external-ingestion.service';
+import { ConnectedAccountsService } from '../../collection-engine/connectors/connected-accounts.service';
 import { KeywordFilter } from '../../collection-engine/filters/keyword.filter';
 import { fakeDocumentExtractor } from '../../pdf-extraction/__tests__/fake-extractor';
 import {
@@ -254,6 +256,8 @@ describe('D1 — connecteur API, logs et réponse HTTP', () => {
         { provide: CollectionManager, useValue: manager },
         { provide: CollectionSimulationService, useValue: {} },
         { provide: ExternalSourcesService, useValue: { getCatalog: jest.fn() } },
+        { provide: ExternalIngestionService, useValue: {} },
+        { provide: ConnectedAccountsService, useValue: {} },
         { provide: OrgAccessService, useValue: { assertProjectRead: jest.fn() } },
       ],
     })

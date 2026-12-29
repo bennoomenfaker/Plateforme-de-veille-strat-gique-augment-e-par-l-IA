@@ -6,6 +6,8 @@ import { CollectionController } from '../collection.controller';
 import { CollectionManager } from '../collection.manager';
 import { CollectionSimulationService } from '../collection-simulation.service';
 import { ExternalSourcesService } from '../connectors/external-sources.service';
+import { ExternalIngestionService } from '../connectors/external-ingestion.service';
+import { ConnectedAccountsService } from '../connectors/connected-accounts.service';
 import { JwtAuthGuard } from '../../auth/jwt.guard';
 import { SuperAdminGuard } from '../../auth/super-admin.guard';
 import { OrgAccessService } from '../../common/org-access.service';
@@ -85,6 +87,8 @@ describe('P0-A — route HTTP collecte par projet (sans collision)', () => {
         { provide: CollectionManager, useValue: collectionManager },
         { provide: CollectionSimulationService, useValue: {} },
         { provide: ExternalSourcesService, useValue: { getCatalog: jest.fn() } },
+        { provide: ExternalIngestionService, useValue: {} },
+        { provide: ConnectedAccountsService, useValue: {} },
         { provide: OrgAccessService, useValue: orgAccess },
       ],
     })

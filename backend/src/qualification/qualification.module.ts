@@ -9,6 +9,7 @@ import { CraapPipelineBridgeService } from './craap/craap-pipeline-bridge.servic
 import { CraapService } from './craap/craap.service';
 import { CraapSignalsService } from './craap/craap.signals.service';
 import { QualificationController } from './qualification.controller';
+import { QualificationExplainabilityService } from './qualification-explainability.service';
 import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
 import { EvidenceTaggingBridgeService } from './tagging/evidence-tagging-bridge.service';
@@ -43,6 +44,7 @@ import { ClassificationService } from './classification/classification.service';
   providers: [
     QualificationService,
     QualificationReviewService,
+    QualificationExplainabilityService,
     TaggingService,
     ProjectConfigurationService,
     CraapService,
@@ -55,6 +57,7 @@ import { ClassificationService } from './classification/classification.service';
   exports: [
     QualificationService,
     QualificationReviewService,
+    QualificationExplainabilityService,
     TaggingService,
     ProjectConfigurationService,
     CraapService,

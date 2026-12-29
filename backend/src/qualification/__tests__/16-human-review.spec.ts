@@ -6,6 +6,7 @@ import { OrgAccessService } from '../../common/org-access.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { QualificationController } from '../qualification.controller';
 import { QualificationReviewService } from '../qualification-review.service';
+import { QualificationExplainabilityService } from '../qualification-explainability.service';
 import { isEnrichmentEligible } from '../qualification-review.policy';
 import { QualificationService } from '../qualification.service';
 
@@ -175,6 +176,7 @@ describeDatabase('16. Validation humaine REVIEW (intégration)', () => {
     controller = new QualificationController(
       qualificationService,
       reviewService,
+      new QualificationExplainabilityService(prismaService),
       orgAccess,
     );
 

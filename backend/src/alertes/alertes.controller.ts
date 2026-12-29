@@ -12,6 +12,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { AlertesService } from './alertes.service';
+import { DiffusionExplanationService } from './diffusion-explanation.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { SuperAdminGuard } from '../auth/super-admin.guard';
 import { OrgAccessService } from '../common/org-access.service';
@@ -22,6 +23,7 @@ export class AlertesController {
   constructor(
     private readonly alertesService: AlertesService,
     private readonly orgAccess: OrgAccessService,
+    private readonly diffusion: DiffusionExplanationService,
   ) {}
 
   // POST /alertes/check → vérification manuelle globale (opération système)
@@ -139,6 +141,27 @@ export class AlertesController {
       page: parseInt(page),
       limit: parseInt(limit),
     });
+  }
+
+  // CH-8 : pourquoi cette alerte est diffusée, preuves/sources, recommandations liées
+  @Get('project/:projectId/:id/explanation')
+  async explainDiffusion(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.diffusion.explainAlertDiffusion(projectId, id);
+  }
+
+  // CH-8 : évaluation méthodologique descriptive du projet
+  @Get('project/:projectId/methodological-evaluation')
+  async methodologicalEvaluation(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.diffusion.methodologicalEvaluation(projectId);
   }
 
   // Phase 4 Lot 2 : détail d'une alerte (responsable, notifications, diffusions)

@@ -35,6 +35,7 @@ import { EvidenceModule } from './evidence/evidence.module';
 import { QualificationModule } from './qualification/qualification.module';
 import { NoiseModule } from './noise/noise.module';
 import { DecisionModule } from './decision/decision.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { DecisionModule } from './decision/decision.module';
     QualificationModule,
     NoiseModule,
     DecisionModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

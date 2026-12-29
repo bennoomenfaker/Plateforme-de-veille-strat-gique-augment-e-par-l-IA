@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { QualificationController } from '../qualification.controller';
 import { parseListQuery, parseRunOptions } from '../qualification.dto';
 import { QualificationReviewService } from '../qualification-review.service';
+import { QualificationExplainabilityService } from '../qualification-explainability.service';
 import { QualificationService } from '../qualification.service';
 
 /**
@@ -107,7 +108,8 @@ describeDatabase('10. API de qualification (intégration)', () => {
     service = new QualificationService(prismaService);
     orgAccess = new OrgAccessService(prismaService);
     const reviewService = new QualificationReviewService(prismaService);
-    controller = new QualificationController(service, reviewService, orgAccess);
+    const explainabilityService = new QualificationExplainabilityService(prismaService);
+    controller = new QualificationController(service, reviewService, explainabilityService, orgAccess);
 
     const owner = await prisma.user.create({
       data: {

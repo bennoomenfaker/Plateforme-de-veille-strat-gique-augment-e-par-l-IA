@@ -15,6 +15,7 @@ import {
   parseReviewDecisionBody,
   parseReviewQueueQuery,
 } from './qualification-review.dto';
+import { QualificationExplainabilityService } from './qualification-explainability.service';
 import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
 
@@ -30,6 +31,7 @@ export class QualificationController {
   constructor(
     private readonly qualification: QualificationService,
     private readonly review: QualificationReviewService,
+    private readonly explainability: QualificationExplainabilityService,
     private readonly orgAccess: OrgAccessService,
   ) {}
 
@@ -119,6 +121,17 @@ export class QualificationController {
   async evaluation(@Param('projectId') projectId: string, @Request() req: any) {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.review.evaluationMetrics(projectId);
+  }
+
+  /** CH-5 : explicabilité complète (scores, preuves, traçabilité humain/auto, ambiguïté). */
+  @Get('qualifications/:id/explain')
+  async explain(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.explainability.explainQualification(projectId, id);
   }
 
   /** Détail d'une décision + historique du document. */
