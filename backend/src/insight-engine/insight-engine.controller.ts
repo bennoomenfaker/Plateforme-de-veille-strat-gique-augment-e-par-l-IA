@@ -100,6 +100,18 @@ export class InsightEngineController {
     return this.strategicInsight.getStrategicStats(projectId, req.user.userId);
   }
 
+  /**
+   * Alias rétrocompatible du bundle Antigravity (`/summary`) :
+   * même synthèse que `/stats`, pour les clients existants.
+   */
+  @Get('strategic/:projectId/summary')
+  async getStrategicSummary(
+    @Param('projectId') projectId: string,
+    @Request() req: any,
+  ) {
+    return this.strategicInsight.getStrategicStats(projectId, req.user.userId);
+  }
+
   /** Liste paginée des insights stratégiques persistés, filtrable par catégorie/statut. */
   @Get('strategic/:projectId')
   async getStrategicInsights(
