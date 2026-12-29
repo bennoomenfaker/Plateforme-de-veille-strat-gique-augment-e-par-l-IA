@@ -323,14 +323,20 @@ les signaux faibles et les anomalies. La documentation existante décrit une cib
 - `AnalyseService.analyseProject` : ne fait rien (`analysed: 0`).
 - Pipeline ETL legacy (`EtlService`, modèles `RawData`/`WatchResult`) : cron commenté,
   endpoint non gardé, double pipeline mort.
-- Alertes : simples seuils, pas de typage, pas de sévérité, pas de déduplication robuste.
+- Alertes : simples seuils, pas de typage, pas de sévérité, pas de déduplication robuste. *(Complément CH-8 du 2026-12-29 : l'explication de diffusion et l'évaluation méthodologique descriptive existent côté API ; les seuils restent fixes.)*
+
+### ✅ Ajouté depuis la rédaction initiale (CH-5 → CH-9, PR #30 du 2026-12-29)
+- Explication des décisions de qualification (scores persistés, preuves, ambiguïtés, éligibilité) : `GET /projects/:projectId/qualifications/:id/explain`.
+- Matrice de criticité Probabilité × Impact **expliquée** (`explainCriticality()`, prévisualisation `POST .../risks/criticality-preview`, `criticality_explanation` dans le détail de risque).
+- Diffusion expliquée (`GET /alertes/project/:projectId/:id/explanation`) et évaluation méthodologique descriptive (`.../methodological-evaluation`).
+- Orchestration **à la demande** traitement → IA explicite (`POST /collection-plans/:planId/orchestrate`) ; healthchecks `/health/live` et `/health/ready` ; RLS défensive permissive (migration additive).
 
 ### ❌ Présent dans le schéma/code mais jamais exécuté en production
-- Qualification P3.3 : `DocumentQualification` jamais écrit, aucun endpoint, aucun appelant.
+- Qualification P3.3 : `DocumentQualification` jamais écrit, aucun endpoint, aucun appelant. *(Correction 2026-12-29 : la qualification est branchée dans le pipeline réel depuis T-5.11 — `ProcessingService` appelle `QualificationService` après chaque `ProcessedItem` persisté ; API T-5.7 et explication CH-5 disponibles. Cette ligne décrivait l'état antérieur à T-5.11.)*
 - `Competitor` : 0 ligne en base locale, utilisé uniquement par le moteur dormant.
 
 ### ❌ Absent
-- Matrice de criticité Probabilité × Impact.
+- Matrice de criticité Probabilité × Impact. *(Correction 2026-12-29 : la matrice P×I existe dans `decision/` et son calcul est expliqué depuis CH-6 ; seuls importance/nouveauté/urgence — T-6.3 — restent absents.)*
 - Taux de bruit, statut de rejet, raison de rejet.
 - CRAAP de contenu (seule la fiabilité de source existe).
 - Extraction par paragraphe / offsets / page PDF.
@@ -338,7 +344,7 @@ les signaux faibles et les anomalies. La documentation existante décrit une cib
 - Croisement / corroboration structurée au-delà de l'indépendance QCV.
 - Risques et recommandations.
 - Métriques précision / rappel / F1, corpus annoté, KPI de bruit.
-- Orchestration automatique du pipeline.
+- Orchestration automatique du pipeline. *(Précision 2026-12-29 : l'orchestration **à la demande** existe (CH-7) ; l'orchestration **automatique par cron** reste absente — l'IA n'est jamais déclenchée sans activation explicite.)*
 
 ---
 
@@ -352,7 +358,7 @@ les signaux faibles et les anomalies. La documentation existante décrit une cib
    citation est vérifiée, pas la fidélité du `claim` à la citation.
 5. **Pas de mesure de qualité globale** (bruit, précision, rappel) : impossible de savoir si la
    veille rate des informations ou en collecte trop.
-6. **Pas de criticité risque** : impossible de prioriser un risque par probabilité × impact.
+6. **Criticité risque limitée** *(mis à jour 2026-12-29)* : la criticité P×I existe et est expliquée (CH-6), mais importance, nouveauté et urgence ne sont pas encore calculées (T-6.3) ; la priorisation reste donc fondée sur P et I seulement.
 7. **Les seuils d'alerte et de détection sont fixes**, non calibrés par projet.
 8. **L'analyse reste au niveau de l'article**, pas du paragraphe ou du fait.
 

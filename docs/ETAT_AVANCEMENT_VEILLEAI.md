@@ -1,13 +1,41 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-27 (audit initial : 2026-12-06)
-> **Portée de la mise à jour du 2026-12-27** : synthèse récente en tête de document
-> (correctifs d'analyse des signaux faibles/tendances/anomalies, clôture du Lot 3
-> d'intégration frontend de collecte, vérification des rôles/permissions). Les
-> sections détaillées ci-dessous (§1 et suivants) restent le journal historique
-> arrêté au 2026-12-15 et n'ont pas été ré-auditées le 2026-12-27 : leurs statuts
-> et preuves anciennes ne valent que pour leur date. En cas de contradiction,
-> la synthèse du 2026-12-27 et le code/`HEAD` (`6ea94a2`) priment.
+> **Date de cette mise à jour** : 2026-12-29 (audit initial : 2026-12-06)
+> **Portée de la mise à jour du 2026-12-29** : complément CH-5 → CH-9 fusionné
+> en PR #30 (`main` = `dbaf4ad`), correctif DI de tests `5193e5e`, état CI réel.
+> CH-0 à CH-4 inchangés par ce complément. Les sections détaillées ci-dessous
+> (§1 et suivants) restent le journal historique : leurs statuts et preuves
+> anciennes ne valent que pour leur date, sauf les lignes CH-5 → CH-9 mises à
+> jour le 2026-12-29. En cas de contradiction, la synthèse du 2026-12-29 et le
+> code/`HEAD` (`dbaf4ad`) priment.
+>
+> **Synthèse 2026-12-29 (CH-5 → CH-9, PR #30)** :
+> **CH-5** — `QualificationExplainabilityService` +
+> `GET /projects/:projectId/qualifications/:id/explain` : scores persistés
+> décomposés, preuves `found_*`, traçabilité humain/automatique, ambiguïtés
+> (conflit REQUIRED/EXCLUDED, quasi-doublon, config incomplète, `REVIEW`),
+> éligibilité courante à l'enrichissement. Lecture seule.
+> **CH-6** — `explainCriticality()` (`decision/risk-math.ts`) +
+> `POST /projects/:projectId/risks/criticality-preview` +
+> `criticality_explanation` dans le détail de risque. Seuils P×I existants
+> conservés ; importance/nouveauté/urgence restent `TODO` (T-6.3).
+> **CH-7** — `PipelineOrchestrationService` +
+> `POST /collection-plans/:planId/orchestrate` : traitement puis IA
+> **uniquement si `runAiEnrichment: true`**, verrou synchrone par plan,
+> idempotence, repli `FAILED_RETRYABLE`, `human_review_required`. Pas de
+> `PipelineRun` persistant ni de file (T-7.2/T-7.3 restent `TODO`).
+> **CH-8** — `DiffusionExplanationService` +
+> `GET /alertes/project/:projectId/:id/explanation` et
+> `GET /alertes/project/:projectId/methodological-evaluation` (descriptif,
+> limites explicites). **CH-9** — `GET /health/live`, `GET /health/ready`,
+> migration `20261229130000_ch9_rls_defense_in_depth` (RLS permissive par
+> défaut), `docs/EXPLOITATION_CH9.md`. Correctif `5193e5e` : mocks
+> `ExternalIngestionService`/`ConnectedAccountsService` dans 3 specs HTTP de
+> collecte ; l'erreur DI pré-existante (PR #29) est résolue et le run `main`
+> post-merge (`52543051738`) est vert. Job CI d'intégration MinIO/ClamAV
+> **sauté** tant que `MINIO_CI_IMAGE` n'est pas définie (choix humain requis).
+> Tests du complément : 18 suites ciblées nouvelles PASS, suites voisines
+> 69/69, build + `prisma validate/generate` OK.
 > **Portée** : état réel constaté par audit du code, du schéma, des migrations, des
 > tests et de la base de production (lecture seule).
 > **Règle** : ce tableau est la **seule source de vérité** sur les statuts.
@@ -489,6 +517,7 @@ sur disque dans le conteneur.
 | T-5.11 | Branchement réel dans le pipeline | P1-4 | ✅ `DONE` (local) | `ProcessingService` injecte `QualificationService` ; `qualifyDocument(projectId, id, 'COLLECTION')` après persistance `DONE`, try/catch isolé ; `processing.module.ts` importe `QualificationModule` ; 6 unitaires + 5 intégration + 1 câblage Nest ; 134/134 backend | T-5.7 | Inclure dans la prochaine publication (aucune migration) |
 | T-5.12 | Pays configurables | P1-5 | ✅ `DONE` (local), vérifié | `geo-reference.ts` (défaut générique + parsing/normalisation) ; `qualification-config.ts` lit `geo_reference_terms` (projet) et l'inclut snapshot/hash ; `geo-matcher.ts` paramétré ; `ENGINE_VERSION`/`CONFIG_SCHEMA_VERSION` = 2 ; tests `06` (e,f,g,h) + `09` (e) ; `src/qualification` 12 suites/54 tests PASS ; passation `PASSATION_T-5.12_OPENCODE.md` (vérification **CONFORME** le 2026-12-10) | T-5.4 | T-5.10 |
 | T-5.13 | CRUD de configuration (`ProjectKeyword`, `Competitor`) + UI | P3.5 | ✅ `DONE` (local) | `qualification/configuration/` : `project-configuration.service.ts` + `project-configuration.controller.ts` (9 routes scopées), DTO explicites (aucune dépendance nouvelle), normalisation serveur, unicité `(project_id, normalized_phrase, group, language)` / `(project_id, normalized_name)` → `409`, hors projet → `404`, corps vide → `400` ; version `qualification_config_version` incrémentée dans la transaction, sans re-qualification implicite ; UI `ProjectQualificationConfigPage` + liens fiche/revue ; **30 tests** (16 unitaires, 13 HTTP réels, 1 E2E `REVIEW → EXCLUDE`) ; `tsc` 0 ; `tsc -b` + `vite build` OK ; **46 suites / 356 tests PASS** | T-5.4, T-5.7 | Arbitrages métier puis validation navigateur |
+| T-5.14 | Explicabilité des décisions de qualification | — | ✅ `DONE` (PR #30) | `qualification/qualification-explainability.service.ts` + `GET /projects/:projectId/qualifications/:id/explain` (lecture seule) : décomposition des scores persistés, preuves `found_*`, raisons, traçabilité revues humaines vs automatique, ambiguïtés (conflit REQUIRED/EXCLUDED, quasi-doublon, config incomplète, `REVIEW`), éligibilité courante à l'enrichissement ; suite `ch5-explainability.spec.ts` (3 tests) | T-5.7, T-5.11 | UI d'affichage de l'explication |
 
 **Preuve du branchement** : `grep -rn "QualificationService" backend/src` retourne
 désormais, outre le module et les tests, `processing/processing.service.ts` (champ
@@ -508,7 +537,8 @@ puis lu par l'API T-5.7.
 | T-6.3 | Importance / nouveauté / urgence | — | ⬜ `TODO` | — | T-6.2 | — |
 | T-6.4 | Criticité `P × I` (5×5) | — | ⬜ `TODO` | — | T-6.3 | — |
 | T-6.5 | Opportunité / menace / signaux | — | 🟡 `PARTIAL` | `weak-signal.service.ts`, `trend-detection.service.ts` | — | Sourcer les signaux |
-| T-6.6 | Risques + recommandations + alertes expliquées | P12 | ⬜ `TODO` | — | T-6.4, T-8.5 | — |
+| T-6.6 | Risques + recommandations + alertes expliquées | P12 | 🟡 `PARTIAL` | matrice P×I + `decision/` ; explication de criticité ajoutée en PR #30 (voir T-6.8) ; alertes expliquées en CH-8 | T-6.4, T-8.5 | Recommandations liées systématiques |
+| T-6.8 | Explication du calcul de criticité P×I | — | ✅ `DONE` (PR #30) | `explainCriticality()` dans `decision/risk-math.ts` (facteurs contributifs normalisés, formule `P × I = n/25`, distance au niveau supérieur) ; `POST /projects/:projectId/risks/criticality-preview` ; champ `criticality_explanation` dans `GET risks/:riskId` ; suite `ch6-criticality-explanation.spec.ts` (4 tests). Seuils existants inchangés | T-6.4 | — |
 | T-6.7 | Formules/seuils documentés | — | 🟡 `PARTIAL` | `FORMULAIRES_SCIENTIFIQUES…`, `ARCHITECTURE_FONCTIONNELLE…` | — | Aligner avec l'implémenté |
 
 ---
@@ -517,7 +547,7 @@ puis lu par l'API T-5.7.
 
 | ID | Tâche | Statut | Preuve | Dépendance | Prochaine action |
 |---|---|---|---|---|---|
-| T-7.1 | Orchestrateur de pipeline | ⬜ `TODO` | Scheduler = collecte seule ; étapes manuelles via endpoints | T-5.11 | Concevoir `PipelineRun` |
+| T-7.1 | Orchestrateur de pipeline (à la demande) | 🟡 `PARTIAL` | `scheduler/pipeline-orchestration.service.ts` + `POST /collection-plans/:planId/orchestrate` (PR #30) : traitement puis IA **uniquement si `runAiEnrichment: true`** explicite ; verrou synchrone par plan, idempotence (`SKIPPED` si job IA RUNNING), repli `FAILED_RETRYABLE`, journal structuré, `human_review_required`. Le cron reste limité à la collecte ; aucun déclenchement IA automatique | T-5.11 | `PipelineRun` persistant + reprise par étape (T-7.2) |
 | T-7.2 | Journal + reprise par étape | ⬜ `TODO` | `CollectionJob`/`ProcessingJob`/`AiEnrichmentJob` séparés | T-7.1 | — |
 | T-7.3 | Files asynchrones | ⬜ `TODO` | Aucun `redis`/`bull`/`bullmq` | T-7.1 | Décision ADR-010 |
 | T-7.4 | RAG / recherche documentaire | ⬜ `TODO` | — | T-5.10 | — |
@@ -537,7 +567,7 @@ puis lu par l'API T-5.7.
 | T-8.4 | Rapports | — | 🟡 `PARTIAL` | `reports.service.ts` HTML ; `GET /reports/project/:id/html` et `/download` | — | PDF + planification |
 | T-8.5 | Questions de veille sourcées | P11 | ⬜ `TODO` | — | T-7.5 | — |
 | T-8.6 | Citations / preuves UI | P2b | ✅ `DONE` | onglet Preuves, `ProjectDetailPage.tsx` | — | — |
-| T-8.7 | Évaluation méthodologique | P13 | ⬜ `TODO` | — | T-5.7 | — |
+| T-8.7 | Évaluation méthodologique (descriptive) | P13 | 🟡 `PARTIAL` | `alertes/diffusion-explanation.service.ts` (PR #30) : `GET /alertes/project/:projectId/methodological-evaluation` — couverture qualifiés/traités, alertes par statut, preuves référencées vérifiées, revues humaines observées ; **aucune précision/recall affirmée** sans vérité terrain | T-5.7 | Corpus annoté pour précision/rappel réels |
 | T-8.8 | Tableau de bord stratégique | — | 🟡 `PARTIAL` | `DashboardPage.tsx`, `analyse`, `graph` (reactflow) | — | — |
 
 ---
@@ -546,10 +576,10 @@ puis lu par l'API T-5.7.
 
 | ID | Tâche | Statut | Preuve | Dépendance | Prochaine action |
 |---|---|---|---|---|---|
-| T-9.1 | RLS PostgreSQL | ⬜ `TODO` | — | T-0.5 | Étude après tests HTTP |
-| T-9.2 | CI/CD | 🟡 `PARTIAL` | `.github/workflows/ci.yml` : backend (build/tests/prisma) + frontend (typecheck/build) ; **run `47828869447` vert** ; pas de CD/déploiement | T-0.7 | Ajouter lint + déploiement contrôlé |
-| T-9.3 | Observabilité | 🟡 `PARTIAL` | logs Nest ; pas de métriques/traces | — | Logs structurés |
-| T-9.4 | Sauvegarde / reprise | ⬜ `TODO` | Voir T-0.6 | — | — |
+| T-9.1 | RLS PostgreSQL (défense en profondeur) | 🟡 `PARTIAL` | migration additive `20261229130000_ch9_rls_defense_in_depth` (PR #30) : rôle `veille_app` + RLS **permissive par défaut** tant que `app.current_project_id` n'est pas alimenté ; activation stricte documentée dans `docs/EXPLOITATION_CH9.md` — ne pas `FORCE` avant le branchement Prisma | T-0.5 | Middleware transactionnel Prisma + `FORCE` après tests |
+| T-9.2 | CI/CD | 🟡 `PARTIAL` | `.github/workflows/ci.yml` : backend (prisma validate/generate, build, tests `--runInBand`) + frontend (typecheck/build) verts sur `main` post-PR #30 (run `52543051738`) ; job Intégration réelle MinIO/ClamAV **sauté** tant que `MINIO_CI_IMAGE` non définie ; pas de CD/déploiement | T-0.7 | Ajouter lint + déploiement contrôlé |
+| T-9.3 | Observabilité | 🟡 `PARTIAL` | logs Nest + transitions d'orchestration CH-7 structurées (`orchestration.*`) ; pas de métriques/traces | — | Métriques/traces |
+| T-9.4 | Sauvegarde / reprise | 🟡 `PARTIAL` | chaîne locale prouvée (T-0.6) ; procédures conservées et documentées en CH-9 (`scripts/backup/`, `docs/EXPLOITATION_CH9.md`) ; **dump de production toujours en attente d'autorisation** | T-0.6 | Dump prod + copie hors machine (autorisation distincte) |
 | T-9.5 | Performance / coûts | ⬜ `TODO` | 99 MB, 88 MB de texte ; pas de mesure LLM | — | Instrumenter |
 | T-9.6 | Suppression du legacy | ⬜ `TODO` | `Source`, `RawData`, `WatchResult`, `etl/` coexistent | T-4.7 | Plan de migration |
 | T-9.7 | Décision Redis/BullMQ | ⬜ `TODO` | — | T-7.1 | ADR-010 |

@@ -77,11 +77,11 @@ Principes non négociables (repris de `PLAN_AMELIORATION_VEILLEAI.md`) :
 | **CH-2** | Authentification et sécurité des sessions | **P0** | — | 🟡 JWT durci, stockage frontend à refaire |
 | **CH-3** | Gestion documentaire et stockage | **P0/P1** | CH-0 | 🔴 uploads non persistés en prod |
 | **CH-4** | Prétraitement et qualité des données | P1 | CH-1, CH-3 | 🟡 nettoyage de base |
-| **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur + API/UI + branchement pipeline prêts (local) ; configuration éditable et bruit à faire |
-| **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🟡 bruit mesuré (T-6.2) ; signaux faibles/tendances/anomalies fiabilisés le 2026-12-27 (`4576ffc`, `d6e8b0e`, `8bdb567`) ; criticité P×I toujours absente |
-| **CH-7** | Orchestration et intelligence augmentée | P2 | CH-5, CH-6 | 🔴 manuel |
-| **CH-8** | Diffusion et aide à la décision | P2 | CH-6, CH-7 | 🟡 insights/alertes/rapports existants |
-| **CH-9** | Architecture et industrialisation | P1/P2 | transverse | 🟡 CI verte ; sauvegardes/RLS absents |
+| **CH-5** | Qualification et analyse de l'information | P1 | CH-4 | 🟡 moteur + API/UI + branchement pipeline prêts (local) ; explicabilité des décisions ajoutée le 2026-12-29 (PR #30, T-5.14) ; CRAAP contenu (T-5.8) toujours TODO |
+| **CH-6** | Scoring, bruit, criticité | P2 | CH-5 | 🟡 bruit mesuré (T-6.2) ; signaux faibles/tendances/anomalies fiabilisés le 2026-12-27 (`4576ffc`, `d6e8b0e`, `8bdb567`) ; criticité P×I expliquée le 2026-12-29 (PR #30, T-6.8) ; importance/nouveauté/urgence (T-6.3) toujours TODO |
+| **CH-7** | Orchestration et intelligence augmentée | P2 | CH-5, CH-6 | 🟡 orchestration à la demande ajoutée le 2026-12-29 (PR #30, T-7.1 partiel) : traitement → IA seulement sur activation explicite ; pas de PipelineRun persistant ni de file |
+| **CH-8** | Diffusion et aide à la décision | P2 | CH-6, CH-7 | 🟡 insights/alertes/rapports existants ; diffusion expliquée + évaluation méthodologique descriptive ajoutées le 2026-12-29 (PR #30, T-8.7 partiel) |
+| **CH-9** | Architecture et industrialisation | P1/P2 | transverse | 🟡 CI verte (main post-PR #30) ; healthchecks + RLS défensive permissive ajoutés (PR #30) ; RLS stricte et job d'intégration MinIO en attente de décisions humaines |
 
 Légende : ✅ fait · 🟡 partiel · 🔴 absent ou bloqué.
 
@@ -264,6 +264,7 @@ pipeline réel.
 | T-5.11 | Branchement réel du moteur dans le pipeline (après `ProcessedItem`) | P1-4 | **P1** | ✅ local |
 | T-5.12 | Externaliser les 24 pays de `geo-matcher.ts` en configuration projet | P1-5 | P1 | ✅ local |
 | T-5.13 | CRUD de configuration de qualification (`ProjectKeyword`, `Competitor`) + UI | P3.5 | **P1** | ✅ local (API + UI + preuve de re-qualification) |
+| T-5.14 | Explicabilité des décisions de qualification (scores, preuves, ambiguïtés, éligibilité) | — | P1 | ✅ PR #30 — `GET /projects/:projectId/qualifications/:id/explain`, lecture seule |
 
 **Constat après T-5.11 (2026-12-09)** : `QualificationService` est désormais appelé
 par le pipeline réel — `ProcessingService.processOneItem` qualifie chaque
@@ -365,8 +366,9 @@ re-qualifier ; aucun pays n'est codé en dur.
 | T-6.3 | Importance, nouveauté, urgence | — | P2 | ⬜ todo |
 | T-6.4 | Criticité `P × I`, matrice 5×5 | — | P2 | ⬜ todo |
 | T-6.5 | Opportunité / menace / avantage / signal faible / signal fort | — | P2 | 🟡 partiel — signaux faibles fiabilisés le 2026-12-27 : corroborations indépendantes confirmées (`4576ffc`), persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans passé et dénominateurs calendaires harmonisés (`8bdb567`) ; validation humaine `PROPOSED`/`TO_VERIFY`/`VALIDATED`/`REJECTED`/`WATCHING` (`928f620`). Le 2026-12-28 (PR #9, `main` `7c4fb56`), liaison explicite signal faible → risque interprétée par un analyste (`Risk.source_weak_signal_id`, aucune création automatique) ; correction P1 associée : FK composite en `RESTRICT` vérifiée sur PostgreSQL réel, validation indépendante de toutes les références liées |
-| T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | 🟡 partiel — matrice P×I et confiance informationnelle séparée déjà en place ; le 2026-12-28, calibration Lot 7 corrigée pour porter sur les documents de référence exploitables (`cases.length >= 30`) et non sur le total des révisions ; alertes expliquées et diffusion à poursuivre |
+| T-6.6 | Risques + recommandations + alertes expliquées | P12 | P2 | 🟡 partiel — matrice P×I et confiance informationnelle séparée déjà en place ; le 2026-12-28, calibration Lot 7 corrigée pour porter sur les documents de référence exploitables (`cases.length >= 30`) et non sur le total des révisions ; explication de criticité ajoutée le 2026-12-29 (PR #30, T-6.8) ; alertes expliquées livrées en CH-8 |
 | T-6.7 | Formules, seuils et limites documentés | — | P2 | 🟡 partiel |
+| T-6.8 | Explication du calcul de criticité P×I (facteurs contributifs, prévisualisation) | — | P2 | ✅ PR #30 — `explainCriticality()`, `POST risks/criticality-preview`, `criticality_explanation` |
 
 **Constat d'audit** : `weak-signal.service.ts`, `trend-detection.service.ts` et
 `anomaly-detection.service.ts` existent (heuristiques), mais aucun modèle de
@@ -383,7 +385,7 @@ idempotent, reprenable et budgété.
 
 | ID | Tâche | Prio | État |
 |---|---|---|---|
-| T-7.1 | Orchestrateur `collecte → traitement → qualification → enrichissement → insights` | P1 | ⬜ todo |
+| T-7.1 | Orchestrateur `collecte → traitement → qualification → enrichissement → insights` | P1 | 🟡 partiel — orchestration à la demande par plan livrée le 2026-12-29 (PR #30) : traitement puis IA seulement si `runAiEnrichment: true` ; chaînage automatique par cron non implémenté |
 | T-7.2 | Journal d'exécution (`PipelineRun`) + reprise par étape | P1 | ⬜ todo |
 | T-7.3 | Files asynchrones (Redis/BullMQ) — **seulement si nécessaire** | P2 | ⬜ todo |
 | T-7.4 | RAG / recherche documentaire sur le corpus projet | P2 | ⬜ todo |
@@ -410,7 +412,7 @@ rapports, recommandations, avec preuves et citations.
 | T-8.4 | Rapports (HTML exécutif, brief décisionnel JSON, impression PDF, planification) | — | P2 | 🟡 **HTML exécutif + brief JSON + impression PDF faits (2026-12-24)** ; planification et historique persisté à faire |
 | T-8.5 | Questions de veille sourcées (« données insuffisantes » autorisé) | P11 | P2 | ⬜ todo |
 | T-8.6 | Citations et preuves consultables (onglet Preuves) | P2b | P1 | ✅ |
-| T-8.7 | Évaluation méthodologique (précision/rappel, faux positifs) | P13 | P2 | ⬜ todo |
+| T-8.7 | Évaluation méthodologique (précision/rappel, faux positifs) | P13 | P2 | 🟡 partiel — évaluation descriptive livrée le 2026-12-29 (PR #30) : couverture, preuves vérifiées, revues humaines ; précision/rappel réels toujours TODO (pas de vérité terrain) |
 | T-8.8 | Tableau de bord stratégique & arbitrage Opportunités/Menaces/Risques/Avantages | — | P3 | 🟡 **SWOT 4 catégories + validation analyste + onglet signaux faibles faits (2026-12-24)** |
 
 **Constat d'audit (mis à jour 2026-12-24)** : `reports.service.ts` génère désormais un
@@ -433,10 +435,10 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 
 | ID | Tâche | Prio | État |
 |---|---|---|---|
-| T-9.1 | RLS PostgreSQL (défense en profondeur) | P2 | ⬜ todo |
-| T-9.2 | CI/CD (lint, tests, build, migrations vérifiées) | P1 | 🟡 CI verte, CD absent |
-| T-9.3 | Observabilité (logs structurés, métriques, traces) | P2 | 🟡 partiel |
-| T-9.4 | Sauvegarde/restauration et plan de reprise | P0 | ⬜ todo |
+| T-9.1 | RLS PostgreSQL (défense en profondeur) | P2 | 🟡 partiel — RLS défensive permissive livrée le 2026-12-29 (PR #30, migration `20261229130000_ch9_rls_defense_in_depth`) ; activation stricte (`FORCE`) après branchement du contexte Prisma |
+| T-9.2 | CI/CD (lint, tests, build, migrations vérifiées) | P1 | 🟡 CI verte sur `main` (post-PR #30), CD absent ; job Intégration réelle MinIO/ClamAV sauté tant que `MINIO_CI_IMAGE` non définie |
+| T-9.3 | Observabilité (logs structurés, métriques, traces) | P2 | 🟡 partiel — logs structurés d'orchestration CH-7 ; métriques/traces absents |
+| T-9.4 | Sauvegarde/restauration et plan de reprise | P0 | 🟡 partiel — chaîne locale prouvée (T-0.6), procédures CH-9 documentées ; dump de production en attente d'autorisation |
 | T-9.5 | Performance et coûts (stockage, LLM) | P2 | ⬜ todo |
 | T-9.6 | Suppression du legacy (`Source`, `RawData`, `WatchResult`, ETL parallèle) | P3 | ⬜ todo |
 | T-9.7 | Décision Redis/BullMQ (voir ADR-010) | P2 | ⬜ todo |
@@ -456,6 +458,25 @@ profondeur, CI/CD, sauvegardes, observabilité, maîtrise des coûts.
 | **J5 — Rendre la qualification utilisable** | T-5.7, T-5.11, T-5.12 | Décisions persistées, branchées, configurables, écran de revue |
 | **J6 — Mesurer et décider** | T-6.2, T-5.8, T-5.9, T-7.1, T-6.6 | Bruit, CRAAP, prompts contextualisés, orchestration, criticité |
 | **J7 — Industrialiser** | CH-2, CH-3, CH-9 | Sessions sûres, stockage fiable, CI/CD, sauvegardes, RLS |
+
+### Point d'étape du 2026-12-29 (PR #30, `main` `dbaf4ad`)
+
+- **CH-5 → CH-9 complétés** (périmètre strict, CH-0 à CH-4 inchangés) :
+  explicabilité de qualification (T-5.14), criticité P×I expliquée (T-6.8),
+  orchestration à la demande traitement → IA explicite (T-7.1 partiel),
+  diffusion expliquée + évaluation méthodologique descriptive (T-8.7 partiel),
+  healthchecks + RLS défensive (T-9.1 partiel). Détail et limites :
+  `ETAT_AVANCEMENT_VEILLEAI.md` (synthèse 2026-12-29) et `EXPLOITATION_CH9.md`.
+- **Correctif DI de tests** (`5193e5e`) : l'erreur pré-existante de résolution
+  Nest (`ExternalIngestionService` index [4], héritée de la PR #29) dans les
+  specs HTTP de collecte est résolue ; run `main` post-merge vert.
+- **Non livré, assumé** : T-6.3 (importance/nouveauté/urgence), T-5.8 CRAAP
+  contenu, `PipelineRun` persistant et files (T-7.2/T-7.3), RLS stricte
+  `FORCE`, job CI d'intégration MinIO (variable `MINIO_CI_IMAGE` à définir
+  par un humain).
+- **Prochaine séquence recommandée** : (1) lot réel web/PDF de bout en bout ;
+  (2) T-5.8 CRAAP contenu puis T-6.3 scores séparés ; (3) T-7.2 journal
+  `PipelineRun` ; (4) branchement du contexte RLS puis activation stricte.
 
 ### Point d'étape du 2026-12-27 (HEAD `6ea94a2`)
 

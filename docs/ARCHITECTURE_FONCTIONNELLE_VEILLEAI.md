@@ -126,6 +126,18 @@ Garde-fou : une information très pertinente n'est pas automatiquement un risque
 critique. Le lancement d'un produit concurrent peut être une opportunité, une menace,
 ou les deux — c'est l'analyse qui le détermine, preuves à l'appui.
 
+**Implémentation (2026-12-29, PR #30)** : `computeCriticality()` et
+`explainCriticality()` (`backend/src/decision/risk-math.ts`) partagent le même
+calcul. L'explication expose la formule (`P × I = n/25`), la contribution
+normalisée de chaque facteur avec la définition de son échelle, le niveau
+résultant selon les seuils du projet et la distance au niveau supérieur.
+Prévisualisation sans persistance :
+`POST /projects/:projectId/risks/criticality-preview` ; le détail d'un risque
+(`GET /projects/:projectId/risks/:riskId`) porte le champ additif
+`criticality_explanation`. Importance, nouveauté et urgence restent des
+indicateurs cibles non encore calculés (T-6.3) : ils ne sont pas fusionnés
+dans la criticité.
+
 ### 4.2 Quatre niveaux d'évaluation distincts
 
 | Niveau | Objet évalué | Indicateurs | Modèle |
@@ -462,6 +474,20 @@ Regroupement en **digest** : plus d'un email par article.
 Chaque alerte contient : pourquoi c'est important, l'événement détecté, l'acteur,
 l'hypothèse/axe touché, le type (opportunité/menace/risque/signal faible), les preuves
 et liens directs, les conséquences possibles, la recommandation proposée.
+
+**Implémentation (2026-12-29, PR #30)** : `DiffusionExplanationService`
+(`backend/src/alertes/diffusion-explanation.service.ts`) expose
+`GET /alertes/project/:projectId/:id/explanation` (raison de diffusion
+persistée, entité source résolue en base — risque et preuves vérifiées ou
+signal faible —, recommandations liées, historique de diffusion) et
+`GET /alertes/project/:projectId/methodological-evaluation` (indicateurs
+descriptifs : couverture, alertes par statut, qualité des preuves
+référencées, revues humaines observées). Ces métriques sont descriptives :
+aucune précision ni rappel n'est affirmé sans vérité terrain annotée.
+L'orchestration CH-7 (`POST /collection-plans/:planId/orchestrate`) reste à
+la demande : le traitement est enchaîné, l'enrichissement IA exige
+`runAiEnrichment: true` explicite, avec verrou anti-concurrence, idempotence
+et repli `FAILED_RETRYABLE` — aucun déclenchement IA automatique par cron.
 
 ---
 
