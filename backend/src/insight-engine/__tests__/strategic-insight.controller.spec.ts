@@ -13,6 +13,7 @@ describe('InsightEngineController — routes stratégiques', () => {
     strategic = {
       generateForProject: jest.fn().mockResolvedValue({ created: 1 }),
       listStrategic: jest.fn().mockResolvedValue({ data: [], total: 0 }),
+      getStrategicStats: jest.fn().mockResolvedValue({ total: 4, by_category: {}, by_status: {} }),
       getStrategicDetail: jest.fn().mockResolvedValue({ insight: {}, evidence: [] }),
       updateStatus: jest.fn().mockResolvedValue({ id: INSIGHT_ID, status: 'VALIDATED' }),
     };
@@ -40,6 +41,11 @@ describe('InsightEngineController — routes stratégiques', () => {
     expect(strategic.listStrategic).toHaveBeenCalledWith(PROJECT_ID, USER_ID, {
       category: 'THREAT', status: 'PROPOSED', page: 2, limit: 10,
     });
+  });
+
+  it('getStrategicSummary (alias bundle) transmet le projet et l’acteur JWT à getStrategicStats', async () => {
+    await controller.getStrategicSummary(PROJECT_ID, req);
+    expect(strategic.getStrategicStats).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
   });
 
   it('getStrategicInsight transmet le projet, l’identifiant et l’acteur', async () => {
