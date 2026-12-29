@@ -5,6 +5,8 @@ import { CollectionController } from '../collection.controller';
 import { CollectionManager } from '../collection.manager';
 import { CollectionSimulationService } from '../collection-simulation.service';
 import { ExternalSourcesService } from '../connectors/external-sources.service';
+import { ExternalIngestionService } from '../connectors/external-ingestion.service';
+import { ConnectedAccountsService } from '../connectors/connected-accounts.service';
 import { JwtAuthGuard } from '../../auth/jwt.guard';
 import { OrgAccessService } from '../../common/org-access.service';
 
@@ -21,6 +23,8 @@ describe('Collection retry HTTP integration', () => {
         { provide: CollectionManager, useValue: manager },
         { provide: CollectionSimulationService, useValue: {} },
         { provide: ExternalSourcesService, useValue: {} },
+        { provide: ExternalIngestionService, useValue: {} },
+        { provide: ConnectedAccountsService, useValue: {} },
         { provide: OrgAccessService, useValue: {} },
       ],
     })
