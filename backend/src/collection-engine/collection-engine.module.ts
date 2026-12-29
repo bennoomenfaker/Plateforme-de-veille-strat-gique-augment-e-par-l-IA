@@ -13,6 +13,7 @@ import { CollectionSimulationService } from './collection-simulation.service';
 import { KeywordFilter } from './filters/keyword.filter';
 import { BrowserSafety } from '../common/browser-safety';
 import { PrismaService } from '../prisma/prisma.service';
+import { AntivirusModule } from '../antivirus/antivirus.module';
 import {
   HostLimiter,
   PoliteHttp,
@@ -21,6 +22,7 @@ import {
 
 @Module({
   imports: [
+    AntivirusModule,
     JwtModule.register({
       secret: getJwtSecret(),
       signOptions: { expiresIn: '1d' },

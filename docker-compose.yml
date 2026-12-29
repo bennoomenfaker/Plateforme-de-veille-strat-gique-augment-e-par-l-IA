@@ -38,6 +38,17 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Antivirus interne uniquement : aucun port publié sur l'hôte.
+  # L'image démarre clamd et freshclam; les signatures sont persistées.
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.7-debian13-slim}
+    container_name: veille-clamav
+    volumes:
+      - veille_clamav_db:/var/lib/clamav
+    networks:
+      - veille_net
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:latest
     container_name: veille-ollama-1
@@ -62,6 +73,7 @@ services:
       - db
       - ollama
       - minio
+      - clamav
     env_file:
       - ./backend/.env
     environment:
@@ -75,6 +87,10 @@ services:
       MINIO_USE_SSL: "false"
       MINIO_BUCKET: veilleai-documents
       MINIO_REGION: us-east-1
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      CLAMAV_TIMEOUT_MS: "60000"
+      CLAMAV_MAX_SCAN_BYTES: "52428800"
     ports:
       - "3000:3000"
     networks:
@@ -94,10 +110,13 @@ services:
 volumes:
   veille_pgdata:
   veille_ollama_data:
-  # Nom fixe : le volume survit à `docker compose down -v` du projet et garde
-  # les documents déjà stockés.
+  # Le volume survit à la recréation du conteneur et à `docker compose down`.
+  # `docker compose down -v` le supprime : sauvegarder MinIO avant toute action
+  # destructive; le nom fixe n'est pas une sauvegarde.
   veille_minio_data:
     name: veille-minio-data
+  veille_clamav_db:
+    name: veille-clamav-db
 
 networks:
   veille_net:

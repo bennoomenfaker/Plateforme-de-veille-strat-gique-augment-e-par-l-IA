@@ -87,6 +87,9 @@ export class BrowserService implements OnModuleDestroy {
 
   readonly enabled =
     (process.env.COLLECT_BROWSER_ENABLED ?? 'true').toLowerCase() !== 'false';
+  /** Le code distant n'est jamais exécuté sans opt-in explicite. */
+  readonly javascriptEnabled =
+    (process.env.COLLECT_BROWSER_JAVASCRIPT_ENABLED ?? 'false').toLowerCase() === 'true';
   private readonly maxConcurrentPages = Math.max(
     1,
     envNumber('COLLECT_BROWSER_MAX_PAGES', 1),
@@ -281,7 +284,7 @@ export class BrowserService implements OnModuleDestroy {
     try {
       const browser = await this.getBrowser();
       context = await browser.newContext({
-        javaScriptEnabled: true,
+        javaScriptEnabled: this.javascriptEnabled,
         serviceWorkers: 'block',
         acceptDownloads: false,
         locale: 'fr-FR',

@@ -76,6 +76,14 @@ export interface StorageReadResult {
   etag?: string;
 }
 
+/** Métadonnées minimales nécessaires à l’audit, sans ouverture ni mutation. */
+export interface ListedStorageObject {
+  key: string;
+  size: number;
+  etag?: string;
+  storedAt?: Date;
+}
+
 export interface StorageHealth {
   ok: boolean;
   provider: StorageProviderName;

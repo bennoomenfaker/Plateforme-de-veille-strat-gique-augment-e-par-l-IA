@@ -10,6 +10,7 @@ import {
   StorageSettings,
   StorageUploadInput,
   StoredObject,
+  ListedStorageObject,
   assertSafeObjectKey,
 } from './storage.types';
 import { StorageService } from './storage.service';
@@ -194,6 +195,32 @@ export class MinioStorageService extends StorageService {
     }
   }
 
+  /** Liste le bucket privé sans mutation; une panne remonte comme indisponibilité. */
+  async listObjects(prefix = ''): Promise<ListedStorageObject[]> {
+    if (prefix) assertSafeObjectKey(prefix.replace(/\/$/, ''));
+    await this.ensureReady();
+    return new Promise<ListedStorageObject[]>((resolve, reject) => {
+      const objects: ListedStorageObject[] = [];
+      const stream = this.client.listObjectsV2(this.bucket, prefix, true);
+      stream.on('data', (item: any) => {
+        if (item?.name && Number.isFinite(Number(item.size))) {
+          objects.push({
+            key: item.name,
+            size: Number(item.size),
+            etag: item.etag,
+            storedAt: item.lastModified ? new Date(item.lastModified) : undefined,
+          });
+        }
+      });
+      stream.once('error', (error: unknown) =>
+        reject(this.mapError(error, 'UNAVAILABLE', 'Énumération MinIO impossible')),
+      );
+      stream.once('end', () =>
+        resolve(objects.sort((a, b) => a.key.localeCompare(b.key))),
+      );
+    });
+  }
+
   /** URL temporaire, bornée par la configuration (300 s par défaut). */
   async getPresignedUrl(
     key: string,
@@ -243,7 +270,7 @@ export class MinioStorageService extends StorageService {
 
   private mapError(
     error: any,
-    fallback: 'BUCKET_MISSING' | 'UPLOAD_FAILED' | 'NOT_FOUND' | 'DELETE_FAILED' | 'PRESIGN_FAILED',
+    fallback: 'BUCKET_MISSING' | 'UPLOAD_FAILED' | 'NOT_FOUND' | 'DELETE_FAILED' | 'PRESIGN_FAILED' | 'UNAVAILABLE',
     message: string,
   ): StorageError {
     if (error instanceof StorageError) return error;

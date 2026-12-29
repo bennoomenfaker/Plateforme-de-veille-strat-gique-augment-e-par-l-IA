@@ -12,13 +12,15 @@ export type StorageAuditIssue =
   | 'inaccessible'
   | 'size_mismatch'
   | 'sha256_mismatch'
-  | 'metadata_mismatch';
+  | 'metadata_mismatch'
+  | 'orphan_object'
+  | 'incomplete_object';
 
 export interface StorageAuditItem {
-  raw_item_id: string;
-  project_id: string;
+  raw_item_id: string | null;
+  project_id: string | null;
   source_type: string;
-  reference_kind: 'minio' | 'local' | 'invalid' | 'none';
+  reference_kind: 'minio' | 'local' | 'invalid' | 'none' | 'orphan';
   status: 'ok' | 'anomaly';
   issues: StorageAuditIssue[];
 }
@@ -31,6 +33,8 @@ export interface StorageAuditReport {
   without_reference: number;
   ok: number;
   anomalies: number;
+  orphan_objects: number;
+  orphan_scan_available: boolean;
   by_issue: Record<string, number>;
   items: StorageAuditItem[];
 }
@@ -41,6 +45,7 @@ export interface StorageAuditReport {
  * - accepte les références `minio://…` et les chemins locaux historiques ;
  * - détecte les références invalides, fichiers absents/inaccessibles et
  *   métadonnées incohérentes (taille, SHA-256, fournisseur, clé) ;
+ * - repère les objets sans RawItem sans retourner leur clé ;
  * - ne supprime ni ne modifie aucun fichier ou ligne ;
  * - ne renvoie jamais de chemin interne, de clé objet, de bucket ni de secret.
  */
@@ -83,11 +88,25 @@ export class StorageReferenceAuditService {
 
     const items: StorageAuditItem[] = [];
     let withReference = 0;
+    let orphanCount = 0;
+    let orphanScanAvailable = !(options.projectId && this.storage.provider === 'local');
+    const referenced = new Set<string>();
 
     for (const row of rows) {
       if (!row.file_path) continue;
       withReference += 1;
       const referenceKind = this.kindOf(row.file_path);
+      try {
+        const parsed = parseStorageReference(row.file_path);
+        if (
+          parsed.provider === this.storage.provider &&
+          (parsed.provider !== 'minio' || !parsed.bucket || parsed.bucket === this.storage.bucket)
+        ) {
+          referenced.add(parsed.key);
+        }
+      } catch {
+        // L'anomalie sera détaillée par `inspect`.
+      }
       const issues = await this.inspect(row);
       items.push({
         raw_item_id: row.id,
@@ -97,6 +116,49 @@ export class StorageReferenceAuditService {
         status: issues.length === 0 ? 'ok' : 'anomaly',
         issues,
       });
+    }
+
+    // Les clés locales historiques ne portent pas toujours le projet. Une
+    // recherche globale reste disponible via audit() sans projectId.
+    if (orphanScanAvailable) {
+      try {
+        const listed = await this.storage.listObjects(
+          options.projectId && this.storage.provider === 'minio' ? 'organizations' : undefined,
+        );
+        const projectNeedle = options.projectId
+          ? `/projects/${this.safeSegment(options.projectId)}/documents/`
+          : null;
+        for (const object of listed) {
+          if (projectNeedle && !object.key.includes(projectNeedle)) continue;
+          if (referenced.has(object.key)) continue;
+
+          orphanCount += 1;
+          const issues: StorageAuditIssue[] = ['orphan_object'];
+          if (object.size <= 0) issues.push('incomplete_object');
+          let metadata;
+          try {
+            metadata = await this.storage.getMetadata(object.key);
+          } catch {
+            issues.push('inaccessible');
+          }
+          if (!metadata && !issues.includes('inaccessible')) {
+            issues.push('inaccessible');
+          } else if (metadata && metadata.size !== object.size) {
+            issues.push('metadata_mismatch');
+          }
+          items.push({
+            raw_item_id: null,
+            project_id: options.projectId ?? null,
+            source_type: 'STORAGE_ONLY',
+            reference_kind: 'orphan',
+            status: 'anomaly',
+            issues,
+          });
+        }
+      } catch {
+        // Ne pas présenter l'absence d'orphelins comme une preuve si l'inventaire échoue.
+        orphanScanAvailable = false;
+      }
     }
 
     const byIssue: Record<string, number> = {};
@@ -115,6 +177,8 @@ export class StorageReferenceAuditService {
       without_reference: rows.length - withReference,
       ok: items.length - anomalies,
       anomalies,
+      orphan_objects: orphanCount,
+      orphan_scan_available: orphanScanAvailable,
       by_issue: byIssue,
       items,
     };
@@ -127,6 +191,16 @@ export class StorageReferenceAuditService {
     } catch {
       return 'invalid';
     }
+  }
+
+  private safeSegment(value: string): string {
+    return String(value)
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9._-]/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/^[.-]+/, '')
+      .slice(0, 80) || '_none';
   }
 
   private async inspect(

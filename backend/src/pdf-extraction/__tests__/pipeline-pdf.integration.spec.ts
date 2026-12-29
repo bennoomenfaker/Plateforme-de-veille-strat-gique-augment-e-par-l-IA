@@ -13,6 +13,7 @@ import { PdfExtractorService } from '../pdf-extractor.service';
 import { DocumentExtractorService } from '../document-extractor.service';
 import { ProcessingService } from '../../processing/processing.service';
 import { QualificationService } from '../../qualification/qualification.service';
+import { ClamAvService } from '../../antivirus/clamav.service';
 
 /**
  * Bout en bout : PDF collecté (A) et PDF importé (B) jusqu'à la qualification.
@@ -47,11 +48,12 @@ function resolveTestDatabaseUrl(): string | null {
 const PDF_FIXTURES = resolve(__dirname, '../../../test/fixtures/pdf');
 const databaseUrl = resolveTestDatabaseUrl();
 const minioEndpoint = process.env.MINIO_TEST_ENDPOINT;
+const clamavEndpoint = process.env.CLAMAV_TEST_HOST;
 const childBuilt = [
   resolve(__dirname, '../pdf-extract.child.js'),
   resolve(process.cwd(), 'dist/pdf-extraction/pdf-extract.child.js'),
 ].some((candidate) => existsSync(candidate));
-const enabled = Boolean(databaseUrl && minioEndpoint && childBuilt);
+const enabled = Boolean(databaseUrl && minioEndpoint && clamavEndpoint && childBuilt);
 const describeIntegration = enabled ? describe : describe.skip;
 
 jest.setTimeout(180_000);
@@ -173,6 +175,11 @@ describeIntegration('Pipeline PDF — collecte et upload (intégration)', () => 
       new OrgAccessService(prismaService),
       storage,
       documents,
+      new ClamAvService({
+        CLAMAV_HOST: clamavEndpoint,
+        CLAMAV_PORT: process.env.CLAMAV_TEST_PORT || '3310',
+        CLAMAV_TIMEOUT_MS: process.env.CLAMAV_TEST_TIMEOUT_MS || '60000',
+      } as NodeJS.ProcessEnv),
     );
 
     // Téléchargement simulé : le fichier est déjà stocké dans MinIO, comme

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import * as fs from 'fs';
+import * as os from 'os';
 
 // Les tests robots.txt résolvent réellement `example.com` (vérification SSRF).
 // Sous charge, cette résolution DNS dépasse le délai par défaut de 5 s : le
@@ -23,6 +24,7 @@ import {
   PdfScraperService,
   sanitizeFilename,
 } from '../../collection-engine/connectors/pdf-scraper.service';
+import { LocalStorageService } from '../../storage/local-storage.service';
 
 // ─── robots.txt (pur, sans réseau) ──────────────────────────────────────────
 
@@ -307,26 +309,26 @@ describe('PdfScraperService — sécurité', () => {
     httpsAgent: () => undefined,
   } as any;
 
-  const uploadDir = path.resolve(process.cwd(), 'uploads', 'pdfs');
-  const created: string[] = [];
+  let root: string;
+  let uploadDir: string;
+  let localOnlyStorage: LocalStorageService;
+  const antivirus = { scanBuffer: jest.fn().mockResolvedValue({ status: 'CLEAN' }) } as any;
 
-  // Fournisseur local simulé : ces tests vérifient l'écriture disque
-  // historique, pas MinIO.
-  const localOnlyStorage = {
-    provider: 'local',
-    bucket: '',
-    maxObjectBytes: 50 * 1024 * 1024,
-  } as any;
+  beforeEach(() => {
+    antivirus.scanBuffer.mockResolvedValue({ status: 'CLEAN' });
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'veille-pdf-scraper-'));
+    uploadDir = path.join(root, 'uploads', 'pdfs');
+    localOnlyStorage = new LocalStorageService({
+      provider: 'local', endpoint: '', port: 0, useSsl: false,
+      accessKey: '', secretKey: '', bucket: '', region: '',
+      presignTtlSeconds: 300, localRoot: root,
+      maxObjectBytes: 50 * 1024 * 1024,
+    });
+  });
 
   afterEach(() => {
     jest.resetAllMocks();
-    for (const file of created.splice(0)) {
-      try {
-        fs.unlinkSync(file);
-      } catch {
-        /* déjà supprimé */
-      }
-    }
+    fs.rmSync(root, { recursive: true, force: true });
   });
 
   it('nettoie un nom de fichier et bloque la traversée de répertoire', () => {
@@ -344,7 +346,7 @@ describe('PdfScraperService — sécurité', () => {
       data: Buffer.from('<html>pas un pdf</html>'),
       headers: { 'content-type': 'text/html' },
     });
-    const service = new PdfScraperService(fakePolite, localOnlyStorage);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage, antivirus);
     const result = await service.downloadPdf('https://example.com/x.pdf', 'x');
     expect(result).toBeNull();
   });
@@ -362,7 +364,7 @@ describe('PdfScraperService — sécurité', () => {
         response: { status: 200 },
       }),
     );
-    const service = new PdfScraperService(fakePolite, localOnlyStorage);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage, antivirus);
     const result = await service.downloadPdf('https://example.com/big.pdf', 'big');
     expect(result).toBeNull();
     delete process.env.COLLECT_MAX_PDF_BYTES;
@@ -375,14 +377,13 @@ describe('PdfScraperService — sécurité', () => {
       data: pdf,
       headers: { 'content-type': 'application/pdf' },
     });
-    const service = new PdfScraperService(fakePolite, localOnlyStorage);
+    const service = new PdfScraperService(fakePolite, localOnlyStorage, antivirus);
     const relative = await service.downloadPdf(
       'https://example.com/doc.pdf',
       '../Rapport détaillé.pdf',
     );
-    expect(relative).toBe(path.join('uploads', 'pdfs', 'Rapport_detaille.pdf'));
-    const absolute = path.resolve(process.cwd(), relative as string);
-    created.push(absolute);
+    expect(relative).toMatch(/^uploads\/pdfs\/[0-9a-f-]+-Rapport_detaille\.pdf$/);
+    const absolute = path.join(root, relative as string);
     expect(fs.existsSync(absolute)).toBe(true);
     expect(fs.existsSync(`${absolute}.part`)).toBe(false);
     expect(absolute.startsWith(uploadDir)).toBe(true);

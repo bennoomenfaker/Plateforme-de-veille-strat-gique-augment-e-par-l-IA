@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  HttpException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
@@ -21,6 +22,7 @@ import {
   parseStorageReference,
 } from '../storage/storage.types';
 import { DocumentExtractorService } from '../pdf-extraction/document-extractor.service';
+import { ClamAvService } from '../antivirus/clamav.service';
 import {
   PdfExtractionResult,
   toPdfMetadataSummary,
@@ -33,8 +35,9 @@ const SERVED_TYPES: Record<string, string> = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.html': 'text/html; charset=utf-8',
-  '.htm': 'text/html; charset=utf-8',
+  // Le HTML fourni par un utilisateur reste un fichier texte inerte.
+  '.html': 'text/plain; charset=utf-8',
+  '.htm': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -72,8 +75,8 @@ const UPLOAD_TYPES: Record<
     extension: '.pptx',
     signature: '.xlsx',
   },
-  html: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
-  htm: { contentType: 'text/html; charset=utf-8', extension: '.html', signature: null },
+  html: { contentType: 'text/plain; charset=utf-8', extension: '.html', signature: null },
+  htm: { contentType: 'text/plain; charset=utf-8', extension: '.html', signature: null },
   txt: { contentType: 'text/plain; charset=utf-8', extension: '.txt', signature: null },
   md: { contentType: 'text/plain; charset=utf-8', extension: '.md', signature: null },
   csv: { contentType: 'text/plain; charset=utf-8', extension: '.csv', signature: null },
@@ -101,6 +104,7 @@ function isDeclaredMimeCompatible(
     accepted.add('application/x-pdf');
   }
   if (uploadType.extension === '.html') {
+    accepted.add('text/html');
     accepted.add('application/xhtml+xml');
   }
   if (['.txt', '.md', '.csv'].includes(uploadType.extension)) {
@@ -121,9 +125,20 @@ export class UploadService {
     private orgAccess: OrgAccessService,
     private storage: StorageService,
     private extractor: DocumentExtractorService,
+    private antivirus: ClamAvService,
   ) {}
 
   async uploadPdf(file: any, planId: string, userId: string) {
+    try {
+      return await this.uploadPdfValidated(file, planId, userId);
+    } finally {
+      // Multer écrit avant l'autorisation; tous les refus et erreurs doivent
+      // libérer le temporaire, y compris plan absent et lecteur seul.
+      this.removeFileQuietly(file?.path);
+    }
+  }
+
+  private async uploadPdfValidated(file: any, planId: string, userId: string) {
     const plan = await this.prisma.collectionPlan.findUnique({
       where: { id: planId },
       include: {
@@ -150,9 +165,7 @@ export class UploadService {
     if (!plan) throw new NotFoundException('Plan de collecte introuvable');
 
     const project = plan.hypothesis.axis.objective.project;
-    if (!this.hasProjectAccess(project, userId)) {
-      throw new ForbiddenException('Accès refusé');
-    }
+    await this.orgAccess.assertProjectWrite(project.id, userId);
 
     const uploadType = this.resolveUploadType(file.originalname);
     if (!uploadType) {
@@ -190,6 +203,22 @@ export class UploadService {
     if (fileBuffer.length > this.storage.maxObjectBytes) {
       this.removeFileQuietly(file.path);
       throw new BadRequestException('Fichier trop volumineux');
+    }
+
+    // Fail closed : aucun objet, RawItem ni extraction ne passe si clamd
+    // n'a pas renvoyé explicitement `stream: OK`.
+    const antivirus = await this.antivirus.scanBuffer(fileBuffer);
+    if (antivirus.status !== 'CLEAN') {
+      const infected = antivirus.status === 'INFECTED';
+      const message = infected
+        ? 'Fichier bloqué par l’analyse antivirus.'
+        : antivirus.status === 'AV_UNAVAILABLE'
+          ? 'Analyse antivirus indisponible; le fichier n’a pas été importé.'
+          : 'Échec de l’analyse antivirus; le fichier n’a pas été importé.';
+      throw new HttpException(
+        { status: antivirus.status, message },
+        infected ? 400 : 503,
+      );
     }
 
     // Vérifier le doublon **dans le projet courant uniquement** : un fichier
@@ -266,8 +295,9 @@ export class UploadService {
               content_type: stored.contentType,
             },
             antivirus: {
-              status: 'UNAVAILABLE',
-              reason: 'Aucun moteur antivirus configuré dans cet environnement',
+              status: 'CLEAN',
+              engine: 'ClamAV',
+              scanned_at: new Date().toISOString(),
             },
           } as any,
         },
@@ -296,6 +326,7 @@ export class UploadService {
           ocr_required: extraction.ocrRequired,
         },
         storage: { provider: stored.provider },
+        antivirus: { status: 'CLEAN' },
       };
     } catch (err) {
       // Course concurrente : un autre upload du même fichier dans ce projet a
@@ -475,7 +506,9 @@ export class UploadService {
     // Les documents d'un autre tenant doivent être indiscernables d'un
     // identifiant inexistant : 404, jamais 403 (pas d'oracle d'existence).
     const planProject = await this.getPlanProject(rawItem.collection_plan_id);
-    if (!this.hasProjectAccess(planProject, userId)) {
+    try {
+      await this.orgAccess.assertProjectWrite(planProject.id, userId);
+    } catch {
       throw new NotFoundException('Document introuvable');
     }
 
@@ -501,42 +534,42 @@ export class UploadService {
           'Suppression impossible : ce document possède un historique de qualification à conserver.',
         );
       }
-      await this.prisma.enrichedItem.deleteMany({
-        where: { processed_item_id: processedId },
-      });
-      await this.prisma.processedItem.delete({ where: { id: processedId } });
     }
 
     if (rawItem.file_path) {
       // Le fichier peut être local (ancien format) ou dans le stockage objet.
-      let fromStorage = false;
+      const parsed = parseStorageReference(rawItem.file_path);
       try {
-        const parsed = parseStorageReference(rawItem.file_path);
-        if (parsed.provider === 'minio') {
-          fromStorage = true;
-          await this.storage.delete(parsed.key).catch((error) => {
-            if (!(error instanceof StorageError) || error.code !== 'NOT_FOUND') {
-              throw error;
-            }
-          });
+        if (parsed.provider === 'minio' || !path.isAbsolute(parsed.key)) {
+          await this.storage.delete(parsed.key);
+        } else {
+          // Chemins absolus historiques : n'effacer que sous uploads/.
+          const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+          const absolute = path.resolve(parsed.key);
+          if (!absolute.startsWith(uploadsRoot + path.sep)) {
+            throw new BadRequestException('Référence de fichier historique invalide');
+          }
+          await fs.promises.unlink(absolute);
         }
       } catch (error) {
-        if (!fromStorage) {
-          // Référence locale : suppression du fichier historique.
-          try {
-            if (fs.existsSync(rawItem.file_path)) {
-              fs.unlinkSync(rawItem.file_path);
-            }
-          } catch {
-            // Fichier déjà absent sur disque
-          }
-        } else {
+        if (!(error instanceof StorageError) || error.code !== 'NOT_FOUND') {
           throw error;
         }
       }
     }
 
-    await this.prisma.rawItem.delete({ where: { id: rawItemId } });
+    // Métadonnées associées et RawItem sont supprimés dans une même transaction
+    // uniquement après la suppression réussie du fichier. Un refus/échec du
+    // stockage conserve donc les qualifications et l'historique DB.
+    await this.prisma.$transaction(async (tx: any) => {
+      if (processedId) {
+        await tx.enrichedItem.deleteMany({
+          where: { processed_item_id: processedId },
+        });
+        await tx.processedItem.delete({ where: { id: processedId } });
+      }
+      await tx.rawItem.delete({ where: { id: rawItemId } });
+    });
 
     return { message: 'PDF supprimé avec succès', id: rawItemId };
   }
