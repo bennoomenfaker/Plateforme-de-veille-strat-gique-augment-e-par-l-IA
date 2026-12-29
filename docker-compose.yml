@@ -40,6 +40,12 @@ services:
 
   # Antivirus interne uniquement : aucun port publié sur l'hôte.
   # L'image démarre clamd et freshclam; les signatures sont persistées.
+  # Healthcheck : `clamdcheck.sh` est fourni par l'image officielle et
+  # ping clamd (PING/PONG). Il ne passe que lorsque clamd répond, donc
+  # après le premier téléchargement des signatures — pas au simple démarrage.
+  # Limites par défaut de l'image (clamd.conf) compatibles avec le métier
+  # 50 MiB : StreamMaxLength 100M, MaxFileSize 100M, MaxScanSize 400M,
+  # MaxRecursion 100, MaxFiles 10000, MaxThreads 10, MaxQueue 100.
   clamav:
     image: ${CLAMAV_IMAGE:-clamav/clamav:1.4.7-debian13-slim}
     container_name: veille-clamav
@@ -47,6 +53,12 @@ services:
       - veille_clamav_db:/var/lib/clamav
     networks:
       - veille_net
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
     restart: unless-stopped
 
   ollama:
@@ -70,10 +82,14 @@ services:
   api:
     build: ./backend
     depends_on:
-      - db
-      - ollama
-      - minio
-      - clamav
+      db:
+        condition: service_started
+      ollama:
+        condition: service_started
+      minio:
+        condition: service_started
+      clamav:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     environment:

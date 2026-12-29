@@ -54,6 +54,96 @@ jobs:
         # peut faire échouer cette étape. À traiter séparément, pas en masquant le test.
         run: npm test -- --runInBand
 
+  integration:
+    name: Intégration réelle (MinIO/ClamAV/PostgreSQL)
+    # Le dépôt Docker Hub minio/minio a disparu (404 vérifié le 2026-12-29).
+    # Tant que la variable de dépôt MINIO_CI_IMAGE n'est pas définie (choix
+    # humain : AIStor Free ou alternative S3), ce job est sauté — jamais
+    # rouge pour une image inexistante, jamais vert sans rien exécuter.
+    if: ${{ vars.MINIO_CI_IMAGE != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://veille_test:veille_test@localhost:5432/veille_test_db?schema=public
+      TEST_DATABASE_URL: postgresql://veille_test:veille_test@localhost:5432/veille_test_db?schema=public
+      MINIO_TEST_ENDPOINT: 127.0.0.1
+      MINIO_TEST_PORT: "9100"
+      MINIO_TEST_ACCESS_KEY: veille-ci-minio
+      MINIO_TEST_SECRET_KEY: veille-ci-minio-secret-0123456789
+      MINIO_TEST_BUCKET: veilleai-tests
+      MINIO_TEST_USE_SSL: "false"
+      CLAMAV_TEST_HOST: 127.0.0.1
+      CLAMAV_TEST_PORT: "3310"
+      CLAMAV_TEST_TIMEOUT_MS: "60000"
+      COLLECT_BROWSER_JAVASCRIPT_ENABLED: "true"
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: veille_test
+          POSTGRES_PASSWORD: veille_test
+          POSTGRES_DB: veille_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U veille_test -d veille_test_db"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      minio:
+        image: ${{ vars.MINIO_CI_IMAGE }}
+        env:
+          MINIO_ROOT_USER: veille-ci-minio
+          MINIO_ROOT_PASSWORD: veille-ci-minio-secret-0123456789
+        ports:
+          - 9100:9000
+          - 9101:9101
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      clamav:
+        image: clamav/clamav:1.4.7-debian13-slim
+        ports:
+          - 3310:3310
+        options: >-
+          --health-cmd "clamdcheck.sh"
+          --health-interval 15s --health-timeout 10s --health-retries 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma validate
+        run: npx prisma validate
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests d'intégration réels (MinIO, ClamAV/EICAR, pipeline PDF)
+        run: >-
+          npx jest
+          src/antivirus/clamav.eicar.integration.spec.ts
+          src/storage/__tests__/minio-storage.integration.spec.ts
+          src/upload/__tests__/upload-minio.integration.spec.ts
+          src/collection-engine/connectors/__tests__/pdf-scraper-minio.integration.spec.ts
+          src/pdf-extraction/__tests__/pipeline-pdf.integration.spec.ts
+          --runInBand
+
   frontend:
     name: Frontend (typecheck/build)
     runs-on: ubuntu-latest

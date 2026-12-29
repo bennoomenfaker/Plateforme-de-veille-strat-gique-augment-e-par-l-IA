@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { PrismaClient } from '../../../generated/prisma';
@@ -100,6 +101,13 @@ describeIntegration('Pipeline PDF — collecte et upload (intégration)', () => 
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url: databaseUrl as string } } });
+    // CI isolée : base neuve sans schéma. `migrate deploy` est idempotent ;
+    // sur une base déjà migrée (dev local), il ne fait rien.
+    execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+      cwd: resolve(__dirname, '../../..'),
+      env: { ...process.env, DATABASE_URL: databaseUrl as string },
+      stdio: 'inherit',
+    });
     await prisma.$connect();
     const prismaService = prisma as unknown as PrismaService;
 
