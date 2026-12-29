@@ -4,14 +4,22 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Param,
   Query,
   UseGuards,
   Request,
+  Headers,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { CollectionManager } from './collection.manager';
 import { CollectionSimulationService } from './collection-simulation.service';
 import { ExternalSourcesService } from './connectors/external-sources.service';
+import {
+  ExternalIngestionService,
+  type ExternalIngestionChannel,
+} from './connectors/external-ingestion.service';
+import { ConnectedAccountsService } from './connectors/connected-accounts.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
 
@@ -22,6 +30,8 @@ export class CollectionController {
     private readonly simulationService: CollectionSimulationService,
     private readonly externalSources: ExternalSourcesService,
     private readonly orgAccess: OrgAccessService,
+    private readonly externalIngestion: ExternalIngestionService,
+    private readonly connectedAccounts: ConnectedAccountsService,
   ) {}
 
   // ─── Catalogue vérifié des sources externes & API ouvertes ────────────────
@@ -29,6 +39,134 @@ export class CollectionController {
   @UseGuards(JwtAuthGuard)
   getExternalSourcesCatalog() {
     return this.externalSources.getCatalog();
+  }
+
+  // ─── CH-1 : comptes connectés externes (n8n, Feedly, Google Alerts, Hexabot)
+  @Get('collection-engine/connected-accounts')
+  @UseGuards(JwtAuthGuard)
+  listConnectedAccounts(@Request() req: any) {
+    return this.connectedAccounts.list(req.user.userId);
+  }
+
+  @Post('collection-engine/connected-accounts')
+  @UseGuards(JwtAuthGuard)
+  createConnectedAccount(@Body() body: any, @Request() req: any) {
+    return this.connectedAccounts.create(req.user.userId, {
+      provider: body?.provider,
+      label: body?.label,
+      secret: body?.secret ?? null,
+    });
+  }
+
+  @Patch('collection-engine/connected-accounts/:id')
+  @UseGuards(JwtAuthGuard)
+  setConnectedAccountActive(
+    @Param('id') id: string,
+    @Body() body: any,
+    @Request() req: any,
+  ) {
+    return this.connectedAccounts.setActive(req.user.userId, id, Boolean(body?.is_active));
+  }
+
+  @Post('collection-engine/connected-accounts/:id/rotate-token')
+  @UseGuards(JwtAuthGuard)
+  rotateConnectedAccountToken(@Param('id') id: string, @Request() req: any) {
+    return this.connectedAccounts.rotateToken(req.user.userId, id);
+  }
+
+  @Delete('collection-engine/connected-accounts/:id')
+  @UseGuards(JwtAuthGuard)
+  deleteConnectedAccount(@Param('id') id: string, @Request() req: any) {
+    return this.connectedAccounts.remove(req.user.userId, id);
+  }
+
+  // ─── CH-1 : ingestion externe via webhook (n8n, relais Feedly/Google Alerts)
+  // Authentification par jeton de compte connecté (en-tête X-VeilleAI-Token
+  // ou Authorization: Bearer). Aucun accès base direct : les éléments sont
+  // normalisés puis persistés comme les items des connecteurs natifs.
+  @Post('collection-engine/ingest')
+  async ingestExternal(
+    @Body() body: any,
+    @Headers('x-veilleai-token') headerToken?: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    const token =
+      headerToken ??
+      (authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined);
+    const account = token ? await this.connectedAccounts.authenticateToken(token) : null;
+    if (!account) {
+      throw new UnauthorizedException('Jeton d’ingestion invalide ou compte révoqué');
+    }
+    const channel = (account.channelOverride ?? this.providerChannel(account.provider)) as ExternalIngestionChannel;
+    const result = await this.externalIngestion.ingest(
+      {
+        channel,
+        sourceId: body?.source_id ?? body?.sourceId,
+        items: body?.items ?? [],
+        connectedAccountId: account.id,
+        correlationId: body?.correlation_id ?? null,
+      },
+      { userId: account.user_id, requireWrite: false },
+    );
+    await this.connectedAccounts.recordIngestion(account.id);
+    return result;
+  }
+
+  // ─── CH-1 : adaptateur Hexabot (complémentaire, jamais le cœur d'analyse)
+  // Déclenche une collecte ou interroge les résultats via l'API VeilleAI.
+  @Post('collection-engine/hexabot/action')
+  @UseGuards(JwtAuthGuard)
+  async hexabotAction(@Body() body: any, @Request() req: any) {
+    const action = String(body?.action ?? '').trim();
+    if (action === 'run_collection') {
+      const planId = body?.collection_plan_id ?? body?.planId;
+      if (!planId) {
+        throw new UnauthorizedException('collection_plan_id requis pour run_collection');
+      }
+      return this.collectionManager.runCollectionPlan(planId, req.user.userId);
+    }
+    if (action === 'list_raw_items') {
+      const projectId = body?.project_id ?? body?.projectId;
+      if (!projectId) {
+        throw new UnauthorizedException('project_id requis pour list_raw_items');
+      }
+      await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+      return this.collectionManager.getRawItemsByProject(
+        projectId,
+        Number(body?.page ?? 1),
+        Number(body?.limit ?? 20),
+      );
+    }
+    if (action === 'ingest_items') {
+      return this.externalIngestion.ingest(
+        {
+          channel: 'HEXABOT',
+          sourceId: body?.source_id ?? body?.sourceId,
+          items: body?.items ?? [],
+          connectedAccountId: body?.connected_account_id ?? null,
+          correlationId: body?.correlation_id ?? null,
+        },
+        { userId: req.user.userId, requireWrite: true },
+      );
+    }
+    throw new UnauthorizedException(
+      'Action Hexabot non reconnue : run_collection | list_raw_items | ingest_items',
+    );
+  }
+
+  private providerChannel(provider: string): ExternalIngestionChannel {
+    switch (provider) {
+      case 'N8N':
+        return 'N8N';
+      case 'FEEDLY':
+        return 'FEEDLY_RELAY';
+      case 'GOOGLE_ALERTS':
+        return 'GOOGLE_ALERTS_RELAY';
+      case 'HEXABOT':
+        return 'HEXABOT';
+      default:
+        return 'WEBHOOK';
+    }
   }
 
   // ─── Legacy ETL (Sprint 1/2) ──────────────────────────────────────────────
