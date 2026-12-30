@@ -4,6 +4,7 @@ import {
   analyzeMonotonicTrend,
   detectCusumChanges,
 } from './time-series-analysis';
+import { weeklyShareSeries } from './weekly-series';
 
 interface TopicFreq {
   name: string;
@@ -34,14 +35,28 @@ export class TrendDetectionService {
     const now = new Date();
     const currentStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const previousStart = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
-    const previousEnd = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    const enrichedItems = await this.prisma.enrichedItem.findMany({
+    const corpus = await this.prisma.processedItem.findMany({
       where: {
         project_id: projectId,
-        enriched_at: { gte: previousStart, lte: now },
+        processing_status: 'DONE',
+        OR: [{ published_at: { gte: previousStart } }, { processed_at: { gte: previousStart } }],
       },
+      select: { id: true, source_name: true, published_at: true, processed_at: true },
     });
+    const enrichedItems = corpus.length
+      ? await this.prisma.enrichedItem.findMany({
+          where: { project_id: projectId, processed_item_id: { in: corpus.map((item) => item.id) } },
+        })
+      : [];
+    const corpusById = new Map(corpus.map((item) => [item.id, item]));
+    const documentDate = (item: (typeof corpus)[number]) =>
+      item.published_at && item.published_at.getTime() <= now.getTime()
+        ? item.published_at
+        : item.processed_at;
+    const currentDocuments = corpus.filter((item) => tsInRange(documentDate(item), currentStart, now));
+    const previousDocuments = corpus.filter((item) =>
+      tsInHalfOpenRange(documentDate(item), previousStart, currentStart),
+    );
 
     const topics = new Map<
       string,
@@ -84,12 +99,11 @@ export class TrendDetectionService {
     };
 
     for (const item of enrichedItems) {
-      const isCurrent = tsInRange(item.enriched_at, currentStart, now);
-      const isPrevious = tsInRange(
-        item.enriched_at,
-        previousStart,
-        previousEnd,
-      );
+      const processed = corpusById.get(item.processed_item_id);
+      if (!processed) continue;
+      const date = documentDate(processed);
+      const isCurrent = tsInRange(date, currentStart, now);
+      const isPrevious = tsInHalfOpenRange(date, previousStart, currentStart);
       if (!isCurrent && !isPrevious) continue;
 
       if (Array.isArray(item.topics)) {
@@ -104,34 +118,9 @@ export class TrendDetectionService {
       }
     }
 
-    // Requête unique pour récupérer les sources de tous les items de la période (fin du N+1)
-    const allProcessedIds = [
-      ...new Set(enrichedItems.map((i) => i.processed_item_id).filter(Boolean)),
-    ];
-    const processedSources = allProcessedIds.length
-      ? await this.prisma.processedItem.findMany({
-          where: { id: { in: allProcessedIds } },
-          select: { id: true, source_name: true },
-        })
-      : [];
-    const sourceByProcessedId = new Map(
-      processedSources.map((p) => [p.id, p.source_name]),
-    );
-
-    const currentCorpusVolume = new Set(
-      enrichedItems
-        .filter((item) => tsInRange(item.enriched_at, currentStart, now))
-        .map((item) => item.processed_item_id)
-        .filter(Boolean),
-    ).size;
-    const previousCorpusVolume = new Set(
-      enrichedItems
-        .filter((item) =>
-          tsInRange(item.enriched_at, previousStart, previousEnd),
-        )
-        .map((item) => item.processed_item_id)
-        .filter(Boolean),
-    ).size;
+    const sourceByProcessedId = new Map(corpus.map((item) => [item.id, item.source_name]));
+    const currentCorpusVolume = new Set(currentDocuments.map((item) => item.id)).size;
+    const previousCorpusVolume = new Set(previousDocuments.map((item) => item.id)).size;
 
     const results: TopicFreq[] = [];
     for (const data of topics.values()) {
@@ -276,41 +265,63 @@ export class TrendDetectionService {
       Math.min(365, Number.isFinite(days) ? Math.floor(days) : 180),
     );
     const start = new Date(Date.now() - boundedDays * 24 * 60 * 60 * 1000);
-    const rows = await this.prisma.trendPoint.findMany({
+    // Les TrendPoint sont des cumuls glissants de 30 jours qui se chevauchent :
+    // les tester produit de fausses tendances. La série est donc reconstruite
+    // à partir des documents, par semaines disjointes.
+    // Le dénominateur inclut tout le corpus traité (DONE), y compris les
+    // documents qui n'ont pas encore reçu d'enrichissement IA.
+    const corpus = await this.prisma.processedItem.findMany({
       where: {
         project_id: projectId,
-        entity_name: entityName,
-        ...(entityType ? { entity_type: entityType } : {}),
-        date: { gte: start },
+        processing_status: 'DONE',
+        OR: [
+          { published_at: { gte: start } },
+          { processed_at: { gte: start } },
+        ],
       },
-      select: {
-        date: true,
-        frequency: true,
-        normalized_frequency: true,
-        corpus_volume: true,
-        entity_name: true,
-        entity_type: true,
-      },
-      orderBy: { date: 'asc' },
+      select: { id: true, published_at: true, processed_at: true },
     });
-    const series = rows.map((row) => ({
-      date: row.date,
-      // Repli rétrocompatible sur frequency pour les snapshots historiques.
-      value: row.normalized_frequency ?? row.frequency,
-    }));
+    const enriched = corpus.length
+      ? await this.prisma.enrichedItem.findMany({
+          where: {
+            project_id: projectId,
+            processed_item_id: { in: corpus.map((item) => item.id) },
+          },
+          select: { processed_item_id: true, topics: true, entities: true },
+        })
+      : [];
+    const enrichedByProcessedId = new Map(enriched.map((item) => [item.processed_item_id, item]));
+    const now = new Date();
+    const canonical = (value: string) => value.trim().replace(/\s+/g, ' ').normalize('NFKC').toLocaleLowerCase();
+    const target = canonical(entityName);
+    const contains = (list: unknown) =>
+      Array.isArray(list) && list.some((value) => typeof value === 'string' && canonical(value) === target);
+    const series = weeklyShareSeries(
+      corpus.map((item) => {
+        const enrichedItem = enrichedByProcessedId.get(item.id);
+        const date = item.published_at;
+        return {
+          id: item.id,
+          // Publication connue passée = date de référence; sinon date de
+          // traitement. Le repli ne dépend pas de l'existence d'un enrichissement.
+          date: date && date.getTime() <= now.getTime() ? date : item.processed_at,
+          matches:
+            !!enrichedItem &&
+            ((entityType !== 'ENTITY' && contains(enrichedItem.topics)) ||
+              (entityType !== 'TOPIC' && contains(enrichedItem.entities))),
+        };
+      }),
+      now,
+      boundedDays,
+    );
     return {
       entityName,
-      entityType: entityType ?? rows[0]?.entity_type ?? null,
+      entityType: entityType ?? null,
       periodDays: boundedDays,
       seriesSemantics:
-        'Normalized corpus share when available; legacy raw frequency otherwise. Observed TrendPoint snapshots are not necessarily one observation per calendar day.',
-      normalization: {
-        metric: 'frequency / corpus_volume',
-        legacyFallback: true,
-        snapshotsWithCorpusVolume: rows.filter(
-          (row) => row.corpus_volume !== null,
-        ).length,
-      },
+        'Complete UTC calendar weeks; matching DONE documents / all DONE documents. The current week and under-sized weeks are omitted, not zero-filled.',
+      normalization: { metric: 'matching DONE documents / all DONE documents in the UTC calendar week', legacyFallback: false },
+      points: series,
       trend: analyzeMonotonicTrend(series),
       changePoints: detectCusumChanges(series),
     };
@@ -320,6 +331,12 @@ export class TrendDetectionService {
 function tsInRange(d: Date, start: Date, end: Date): boolean {
   const t = new Date(d).getTime();
   return t >= start.getTime() && t <= end.getTime();
+}
+
+/** Période [start, end) pour que deux fenêtres adjacentes ne se recouvrent pas. */
+function tsInHalfOpenRange(d: Date, start: Date, end: Date): boolean {
+  const t = new Date(d).getTime();
+  return t >= start.getTime() && t < end.getTime();
 }
 
 export interface TrendDetectionResult {

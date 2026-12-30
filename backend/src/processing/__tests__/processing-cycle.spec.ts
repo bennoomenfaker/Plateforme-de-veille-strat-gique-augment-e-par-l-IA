@@ -318,7 +318,8 @@ describe('Lot 1 — cycle automatique (unitaire)', () => {
     prisma.processedItem.count
       .mockResolvedValueOnce(1) // done
       .mockResolvedValueOnce(1) // skipped
-      .mockResolvedValueOnce(1); // failed
+      .mockResolvedValueOnce(1) // failed
+      .mockResolvedValueOnce(1); // running
 
     const stats = await service.getStats('proj-1');
 
@@ -328,6 +329,7 @@ describe('Lot 1 — cycle automatique (unitaire)', () => {
       done: 1,
       skipped: 1,
       failed: 1,
+      running: 1,
       total_processed: 1,
       completion_rate: 25,
     });
