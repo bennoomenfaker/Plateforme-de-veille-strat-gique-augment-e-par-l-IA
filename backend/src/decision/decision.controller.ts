@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
+import { DecisionAiService } from './decision-ai.service';
 import { DecisionService } from './decision.service';
 import { PipelineStatusService } from './pipeline-status.service';
 
@@ -19,6 +20,7 @@ import { PipelineStatusService } from './pipeline-status.service';
 @UseGuards(JwtAuthGuard)
 export class DecisionController {
   constructor(
+    private readonly ai: DecisionAiService,
     private readonly decision: DecisionService,
     private readonly orgAccess: OrgAccessService,
     private readonly pipeline: PipelineStatusService,
@@ -28,6 +30,24 @@ export class DecisionController {
   async getPipelineStatus(@Param('projectId') projectId: string, @Request() req: any) {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.pipeline.getStatus(projectId);
+  }
+
+  @Post('ai/risk-from-signal/:id')
+  async riskFromSignalFromAi(@Param('projectId') projectId: string, @Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.ai.riskFromSignal(projectId, req.user.userId, id);
+  }
+
+  @Post('ai/recommendations-from-risk/:id')
+  async recommendationsFromRiskFromAi(@Param('projectId') projectId: string, @Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.ai.recommendationsFromRisk(projectId, req.user.userId, id);
+  }
+
+  @Post('ai/action-plan-from-recommendation/:id')
+  async actionPlanFromRecommendationFromAi(@Param('projectId') projectId: string, @Param('id') id: string, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.ai.actionPlanFromRecommendation(projectId, req.user.userId, id);
   }
 
   @Get('validation/history')

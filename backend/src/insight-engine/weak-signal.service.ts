@@ -9,9 +9,10 @@ import {
   groupIndependentDocuments,
   INDEPENDENCE_VERSION,
 } from '../common/independence';
+import { CRAAP_GAMMA, CRAAP_MIN, craapScoresByDocument, mean } from '../common/craap-weight';
 import { robustZScore, RobustZ, shareGrowth } from '../common/temporal-stats';
 
-export const SIGNAL_METHOD_VERSION = `${INDEPENDENCE_VERSION}+corpus-share-v1`;
+export const SIGNAL_METHOD_VERSION = `${INDEPENDENCE_VERSION}+corpus-share-v1+craap-quality-v1`;
 
 export interface WeakSignalCandidate {
   name: string;
@@ -216,9 +217,20 @@ export class WeakSignalService {
     const previousStart = new Date(previousEnd.getTime() - referenceDays * dayMs);
     const lookbackStart = new Date(now.getTime() - lookbackDays * dayMs);
 
-    const enrichedItems = await this.prisma.enrichedItem.findMany({
+    const loadedItems = await this.prisma.enrichedItem.findMany({
       where: { project_id: projectId, enriched_at: { gte: lookbackStart, lte: now } },
     });
+
+    // Filtre CRAAP : un document évalué sous le seuil n'alimente aucun signal.
+    // Un document non évalué est conservé (aucun score inventé).
+    const craap = await craapScoresByDocument(
+      this.prisma,
+      projectId,
+      loadedItems.map((i) => i.processed_item_id),
+    );
+    const enrichedItems = loadedItems.filter(
+      (i) => (craap.get(i.processed_item_id) ?? CRAAP_MIN) >= CRAAP_MIN,
+    );
 
     const allItemIds = enrichedItems.map(i => i.processed_item_id);
     const processedItems = allItemIds.length
@@ -491,7 +503,7 @@ export class WeakSignalService {
       );
       // Semaines complètes glissantes (0 = la plus récente) ; les semaines
       // sans collecte sont ignorées, pas comptées comme des zéros.
-      const weeklyShares = weeklyCorpus.map((corpus, week) =>
+      const weeklyShares = weeklyCorpus.map((corpus) =>
         corpus.size
           ? [...corpus].filter((id) => data.windows.has(id)).length / corpus.size
           : null,
@@ -619,7 +631,12 @@ export class WeakSignalService {
         currentCount / (10 * (windowDays / WEAK_SIGNAL_DEFAULTS.windowDays)),
       );
 
-      const score = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
+      const rawScore = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
+      // Pondération qualité : S × (CRAAP moyen / 5)^1,5, si au moins un document est évalué.
+      const meanCraap = mean(
+        currentIds.map((id) => craap.get(id)).filter((v): v is number => v !== undefined),
+      );
+      const score = meanCraap === null ? rawScore : rawScore * Math.pow(meanCraap / 5, CRAAP_GAMMA);
       const legacyScore =
         score +
         (legacyCrossSource - crossSourceScore) * 0.25 +
@@ -627,6 +644,11 @@ export class WeakSignalService {
 
       if (score >= WEAK_SIGNAL_DEFAULTS.scoreThreshold) {
         const dataLimitations: string[] = [];
+        if (meanCraap !== null) {
+          dataLimitations.push(
+            `Score pondéré par la qualité CRAAP (moyenne ${meanCraap.toFixed(2)}/5, brut ${rawScore.toFixed(2)}).`,
+          );
+        }
         if (growthRate === null && previousCount > 0) {
           dataLimitations.push(
             `Croissance non calculable : corpus insuffisant (${corpusCurrentIds.size} document(s) récents, ${corpusPreviousIds.size} en référence).`,
@@ -784,7 +806,13 @@ export class WeakSignalService {
       }
     }
 
-    const sorted = candidates.sort((a, b) => b.score - a.score);
+    let sorted = candidates.sort((a, b) => b.score - a.score);
+    // Seuil adaptatif (percentile 85), seulement avec assez de candidats ;
+    // le seuil historique reste le plancher.
+    if (sorted.length >= 20) {
+      const threshold = sorted[Math.floor(sorted.length * 0.15)].score;
+      sorted = sorted.filter((c) => c.score >= threshold);
+    }
     await this.persistWeakSignals(projectId, sorted);
     return sorted;
   }

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { StrategicReportStatus } from '../../generated/prisma';
+import { ReportAiService } from './report-ai.service';
 import { ReportsService } from './reports.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
@@ -20,6 +21,7 @@ import { OrgAccessService } from '../common/org-access.service';
 @UseGuards(JwtAuthGuard)
 export class ReportsController {
   constructor(
+    private readonly reportAi: ReportAiService,
     private readonly reportsService: ReportsService,
     private readonly orgAccess: OrgAccessService,
   ) {}
@@ -106,6 +108,12 @@ export class ReportsController {
       req.user.userId,
       body ?? {},
     );
+  }
+
+  @Post('project/:projectId/ai-snapshot')
+  async createAiSnapshot(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.reportAi.createAiSnapshot(projectId, req.user.userId);
   }
 
   @Get('project/:projectId/snapshots')
