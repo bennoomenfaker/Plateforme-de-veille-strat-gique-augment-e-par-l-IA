@@ -10,20 +10,20 @@ import type { EnrichedItem, HypothesisImpact, AiEnrichmentStats } from '../../ty
 const IMPACT_CFG: Record<HypothesisImpact, {
   label: string; color: string; bg: string; border: string; icon: string;
 }> = {
-  OPEN:                { label: 'Ouverte',           color: '#C8AAFF', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.2)', icon: '○' },
-  PARTIALLY_SUPPORTED: { label: 'Part. supportée',   color: '#fbbf24', bg: 'rgba(251,191,36,0.1)',  border: 'rgba(251,191,36,0.2)',  icon: '◑' },
-  SUPPORTED:           { label: 'Supportée',         color: '#34d399', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)', icon: '●' },
-  CONTRADICTED:        { label: 'Contredite',        color: '#f87171', bg: 'rgba(239,68,68,0.1)',  border: 'rgba(239,68,68,0.2)',  icon: '✕' },
-  NEEDS_MORE_RESEARCH: { label: 'À approfondir',     color: '#B58DFF', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)', icon: '?' },
+  OPEN:                { label: 'Ouverte',           color: '#4B2E9E', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.2)', icon: '○' },
+  PARTIALLY_SUPPORTED: { label: 'Part. supportée',   color: '#92400E', bg: 'rgba(251,191,36,0.1)',  border: 'rgba(251,191,36,0.2)',  icon: '◑' },
+  SUPPORTED:           { label: 'Supportée',         color: '#047857', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)', icon: '●' },
+  CONTRADICTED:        { label: 'Contredite',        color: '#B91C1C', bg: 'rgba(239,68,68,0.1)',  border: 'rgba(239,68,68,0.2)',  icon: '✕' },
+  NEEDS_MORE_RESEARCH: { label: 'À approfondir',     color: '#6D3FD9', bg: 'rgba(165,119,255,0.1)', border: 'rgba(165,119,255,0.2)', icon: '?' },
 };
 
 const SENTIMENT_COLORS: Record<string, { color: string; bg: string; emoji: string }> = {
-  POSITIVE: { color: '#34d399', bg: 'rgba(16,185,129,0.1)',  emoji: '😊' },
-  POSITIF:  { color: '#34d399', bg: 'rgba(16,185,129,0.1)',  emoji: '😊' },
-  NEGATIVE: { color: '#f87171', bg: 'rgba(239,68,68,0.1)',   emoji: '😟' },
-  NEGATIF:  { color: '#f87171', bg: 'rgba(239,68,68,0.1)',   emoji: '😟' },
-  NEUTRAL:  { color: '#C8AAFF', bg: 'rgba(107,114,128,0.1)', emoji: '😐' },
-  NEUTRE:   { color: '#C8AAFF', bg: 'rgba(107,114,128,0.1)', emoji: '😐' },
+  POSITIVE: { color: '#047857', bg: 'rgba(16,185,129,0.1)',  emoji: '😊' },
+  POSITIF:  { color: '#047857', bg: 'rgba(16,185,129,0.1)',  emoji: '😊' },
+  NEGATIVE: { color: '#B91C1C', bg: 'rgba(239,68,68,0.1)',   emoji: '😟' },
+  NEGATIF:  { color: '#B91C1C', bg: 'rgba(239,68,68,0.1)',   emoji: '😟' },
+  NEUTRAL:  { color: '#4B2E9E', bg: 'rgba(107,114,128,0.1)', emoji: '😐' },
+  NEUTRE:   { color: '#4B2E9E', bg: 'rgba(107,114,128,0.1)', emoji: '😐' },
 };
 
 // ─── Sous-composants ──────────────────────────────────────────────────────────
@@ -42,9 +42,9 @@ function ScoreBar({ value, color, label }: { value: number; color: string; label
   const pct = Math.min(100, Math.round((value ?? 0) * 100));
   return (
     <div>
-      {label && <p className="text-[10px] font-semibold mb-1" style={{ color: '#A19DAE' }}>{label}</p>}
+      {label && <p className="text-[10px] font-semibold mb-1" style={{ color: '#5F5880' }}>{label}</p>}
       <div className="flex items-center gap-2">
-        <div className="flex-1 h-1.5 rounded-full" style={{ background: '#443B5C' }}>
+        <div className="flex-1 h-1.5 rounded-full" style={{ background: '#D6CBFA' }}>
           <div className="h-1.5 rounded-full transition-all duration-500"
             style={{ width: `${pct}%`, background: color }} />
         </div>
@@ -76,7 +76,7 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
       onClick={onClose}>
       <div onClick={e => e.stopPropagation()}
         style={{
-          background: '#150A35', border: '1px solid #443B5C',
+          background: '#FFFFFF', border: '1px solid #D6CBFA',
           borderRadius: '1.25rem', maxWidth: '700px', width: '100%',
           maxHeight: '85vh', overflow: 'auto',
         }}>
@@ -108,7 +108,7 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
             )}
             {item.model_used && (
               <span className="text-[10px] px-2.5 py-0.5 rounded-full"
-                style={{ background: 'rgba(165,119,255,0.1)', color: '#C8AAFF',
+                style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E',
                          border: '1px solid rgba(165,119,255,0.2)' }}>
                 {item.model_used}
               </span>
@@ -117,11 +117,11 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
 
           {/* Scores */}
           <div className="grid grid-cols-2 gap-4">
-            <div style={{ background: '#0B0622', borderRadius: '0.75rem', padding: '1rem' }}>
-              <ScoreBar value={item.relevance_score ?? 0} color="#34d399" label="Pertinence" />
+            <div style={{ background: '#F1ECFF', borderRadius: '0.75rem', padding: '1rem' }}>
+              <ScoreBar value={item.relevance_score ?? 0} color="#047857" label="Pertinence" />
             </div>
-            <div style={{ background: '#0B0622', borderRadius: '0.75rem', padding: '1rem' }}>
-              <ScoreBar value={item.confidence_score ?? 0} color="#C8AAFF" label="Confiance LLM" />
+            <div style={{ background: '#F1ECFF', borderRadius: '0.75rem', padding: '1rem' }}>
+              <ScoreBar value={item.confidence_score ?? 0} color="#4B2E9E" label="Confiance LLM" />
             </div>
           </div>
 
@@ -129,9 +129,9 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
           {item.summary && (
             <div>
               <p className="text-xs font-bold uppercase tracking-widest mb-2"
-                style={{ color: '#A19DAE' }}>Résumé automatique</p>
-              <div style={{ background: '#0B0622', borderRadius: '0.75rem', padding: '1rem' }}>
-                <p className="text-sm leading-relaxed" style={{ color: '#F8F7FC' }}>{item.summary}</p>
+                style={{ color: '#5F5880' }}>Résumé automatique</p>
+              <div style={{ background: '#F1ECFF', borderRadius: '0.75rem', padding: '1rem' }}>
+                <p className="text-sm leading-relaxed" style={{ color: '#150A35' }}>{item.summary}</p>
               </div>
             </div>
           )}
@@ -140,11 +140,11 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
           {item.answer && (
             <div>
               <p className="text-xs font-bold uppercase tracking-widest mb-2"
-                style={{ color: '#A19DAE' }}>Réponse au plan de collecte</p>
+                style={{ color: '#5F5880' }}>Réponse au plan de collecte</p>
               <div style={{ background: 'rgba(165,119,255,0.05)',
                             border: '1px solid rgba(165,119,255,0.2)',
                             borderRadius: '0.75rem', padding: '1rem' }}>
-                <p className="text-sm leading-relaxed" style={{ color: '#c7d2fe' }}>{item.answer}</p>
+                <p className="text-sm leading-relaxed" style={{ color: '#3730A3' }}>{item.answer}</p>
               </div>
             </div>
           )}
@@ -155,11 +155,11 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
               {entities.length > 0 && (
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest mb-2"
-                    style={{ color: '#A19DAE' }}>Entités</p>
+                    style={{ color: '#5F5880' }}>Entités</p>
                   <div className="flex flex-wrap gap-1.5">
                     {entities.slice(0, 10).map((e, i) => (
                       <span key={i} className="text-xs px-2 py-0.5 rounded-lg"
-                        style={{ background: 'rgba(251,191,36,0.1)', color: '#fbbf24',
+                        style={{ background: 'rgba(251,191,36,0.1)', color: '#92400E',
                                  border: '1px solid rgba(251,191,36,0.2)' }}>
                         {e}
                       </span>
@@ -170,11 +170,11 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
               {topics.length > 0 && (
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest mb-2"
-                    style={{ color: '#A19DAE' }}>Thèmes</p>
+                    style={{ color: '#5F5880' }}>Thèmes</p>
                   <div className="flex flex-wrap gap-1.5">
                     {topics.slice(0, 10).map((t, i) => (
                       <span key={i} className="text-xs px-2 py-0.5 rounded-lg"
-                        style={{ background: 'rgba(165,119,255,0.1)', color: '#C8AAFF',
+                        style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E',
                                  border: '1px solid rgba(165,119,255,0.2)' }}>
                         {t}
                       </span>
@@ -187,7 +187,7 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
 
           {/* Méta */}
           <div className="grid grid-cols-2 gap-y-1.5 text-xs pt-4"
-            style={{ color: '#A19DAE', borderTop: '1px solid #443B5C' }}>
+            style={{ color: '#5F5880', borderTop: '1px solid #D6CBFA' }}>
             <span>Enrichi : {item.enriched_at
               ? new Date(item.enriched_at).toLocaleDateString('fr-FR', {
                   day: '2-digit', month: '2-digit', year: 'numeric',
@@ -370,7 +370,7 @@ export default function ProjectEnrichedItemsPage() {
   const isRunning = enrichMut.isPending || !!activeJobId;
 
   const cardStyle: React.CSSProperties = {
-    background: '#150A35', border: '1px solid #443B5C', borderRadius: '1rem',
+    background: '#FFFFFF', border: '1px solid #D6CBFA', borderRadius: '1rem',
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -383,8 +383,8 @@ export default function ProjectEnrichedItemsPage() {
         {notification && (
           <div className="mb-4 px-4 py-3 rounded-xl text-sm font-medium"
             style={notification.type === 'success'
-              ? {background:'rgba(16,185,129,0.1)', color:'#34d399', border:'1px solid rgba(16,185,129,0.2)'}
-              : {background:'rgba(239,68,68,0.1)', color:'#f87171', border:'1px solid rgba(239,68,68,0.2)'}}>
+              ? {background:'rgba(16,185,129,0.1)', color:'#047857', border:'1px solid rgba(16,185,129,0.2)'}
+              : {background:'rgba(239,68,68,0.1)', color:'#B91C1C', border:'1px solid rgba(239,68,68,0.2)'}}>
             {notification.msg}
           </div>
         )}
@@ -392,7 +392,7 @@ export default function ProjectEnrichedItemsPage() {
         {/* Breadcrumb */}
         <div className="mb-1">
           <Link to={`/projects/${projectId}`} className="text-xs font-medium"
-            style={{ color: '#A19DAE' }}>
+            style={{ color: '#5F5880' }}>
             ← Retour au projet
           </Link>
         </div>
@@ -403,15 +403,15 @@ export default function ProjectEnrichedItemsPage() {
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-white">Enrichissement IA</h1>
               <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                style={{ background: 'rgba(165,119,255,0.1)', color: '#B58DFF',
+                style={{ background: 'rgba(165,119,255,0.1)', color: '#6D3FD9',
                          border: '1px solid rgba(165,119,255,0.2)' }}>
                 Sprint 5
               </span>
             </div>
-            <p className="text-sm" style={{ color: '#A19DAE' }}>
+            <p className="text-sm" style={{ color: '#5F5880' }}>
               Résumé automatique · Scoring de pertinence · Évaluation des hypothèses
             </p>
-            <p className="text-xs mt-1 max-w-2xl" style={{ color: '#736C85' }}>
+            <p className="text-xs mt-1 max-w-2xl" style={{ color: '#6E6794' }}>
               « Confiance LLM » est la confiance de génération du modèle, pas un
               score QCV ni une preuve de validité. Le soutien documentaire d'une
               hypothèse est indiqué par la QCV.
@@ -421,13 +421,13 @@ export default function ProjectEnrichedItemsPage() {
           <div className="flex items-center gap-3">
             <Link to={`/projects/${projectId}/insights`}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(165,119,255,0.1)', color: '#C8AAFF',
+              style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E',
                        border: '1px solid rgba(165,119,255,0.2)' }}>
               📊 Dashboard insights
             </Link>
             <Link to={`/analyse/${projectId}`}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
-              style={{ background: 'rgba(34,211,238,0.1)', color: '#22d3ee',
+              style={{ background: 'rgba(34,211,238,0.1)', color: '#0E7490',
                        border: '1px solid rgba(34,211,238,0.2)' }}>
               Analyse Sprint 7
             </Link>
@@ -437,7 +437,7 @@ export default function ProjectEnrichedItemsPage() {
               className="text-sm font-semibold px-4 py-2 rounded-xl transition cursor-pointer"
               style={{
                 background: showAttempts ? 'rgba(165,119,255,0.18)' : 'var(--va-surface)',
-                color: showAttempts ? '#C8AAFF' : '#F8F7FC',
+                color: showAttempts ? '#4B2E9E' : '#150A35',
                 border: '1px solid var(--va-border-strong)',
               }}>
               {showAttempts ? 'Masquer tentatives' : 'Tentatives IA'}
@@ -448,8 +448,8 @@ export default function ProjectEnrichedItemsPage() {
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
               title="Relance uniquement les échecs temporaires, dans la limite des décisions de qualification"
               style={{
-                background: isRunning || retryMut.isPending ? '#443B5C' : 'rgba(251,191,36,0.1)',
-                color:  isRunning || retryMut.isPending ? '#A19DAE' : '#fbbf24',
+                background: isRunning || retryMut.isPending ? '#D6CBFA' : 'rgba(251,191,36,0.1)',
+                color:  isRunning || retryMut.isPending ? '#5F5880' : '#92400E',
                 border: '1px solid rgba(251,191,36,0.25)',
                 cursor: isRunning || retryMut.isPending ? 'not-allowed' : 'pointer',
               }}>
@@ -460,8 +460,8 @@ export default function ProjectEnrichedItemsPage() {
               disabled={isRunning || retryMut.isPending}
               className="text-sm font-semibold px-4 py-2 rounded-xl transition"
               style={{
-                background: isRunning || retryMut.isPending ? '#443B5C' : '#A577FF',
-                color:  isRunning || retryMut.isPending ? '#A19DAE' : 'white',
+                background: isRunning || retryMut.isPending ? '#D6CBFA' : '#A577FF',
+                color:  isRunning || retryMut.isPending ? '#5F5880' : 'white',
                 cursor: isRunning || retryMut.isPending ? 'not-allowed' : 'pointer',
               }}>
               {isRunning ? 'En cours...' : 'Lancer l\'enrichissement IA'}
@@ -474,21 +474,21 @@ export default function ProjectEnrichedItemsPage() {
         {showAttempts && (
           <div className="mb-6 rounded-xl p-5 border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
             <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C8AAFF' }}>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#4B2E9E' }}>
                 Synthèse des tentatives d'enrichissement
               </p>
               <button
                 type="button"
                 onClick={() => setShowAttempts(false)}
                 className="text-xs hover:text-white cursor-pointer"
-                style={{ color: '#A19DAE' }}>
+                style={{ color: '#5F5880' }}>
                 Fermer
               </button>
             </div>
             {!attemptsData ? (
-              <p className="text-xs" style={{ color: '#A19DAE' }}>Chargement…</p>
+              <p className="text-xs" style={{ color: '#5F5880' }}>Chargement…</p>
             ) : Array.isArray(attemptsData) && attemptsData.length === 0 ? (
-              <p className="text-xs" style={{ color: '#A19DAE' }}>Aucune tentative enregistrée pour ce projet.</p>
+              <p className="text-xs" style={{ color: '#5F5880' }}>Aucune tentative enregistrée pour ce projet.</p>
             ) : Array.isArray(attemptsData) ? (
               <div className="space-y-2 max-h-64 overflow-y-auto">
                 {attemptsData.slice(0, 20).map((att: any) => (
@@ -498,16 +498,16 @@ export default function ProjectEnrichedItemsPage() {
                     <span className="font-medium text-[var(--va-text)] truncate max-w-md">
                       {att.processed_item?.title ?? att.processed_item_id ?? 'Document'}
                     </span>
-                    <div className="flex items-center gap-3 shrink-0" style={{ color: '#C8AAFF' }}>
+                    <div className="flex items-center gap-3 shrink-0" style={{ color: '#4B2E9E' }}>
                       <span>Statut : <strong className="text-white">{att.status}</strong></span>
-                      {att.error_type && <span style={{ color: '#fbbf24' }}>{att.error_type}</span>}
+                      {att.error_type && <span style={{ color: '#92400E' }}>{att.error_type}</span>}
                       {att.model_used && <span>{att.model_used}</span>}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <pre className="text-[11px] overflow-x-auto p-3 rounded-lg" style={{ background: 'var(--va-canvas)', color: '#F8F7FC' }}>
+              <pre className="text-[11px] overflow-x-auto p-3 rounded-lg" style={{ background: 'var(--va-canvas)', color: '#150A35' }}>
                 {JSON.stringify(attemptsData, null, 2)}
               </pre>
             )}
@@ -516,16 +516,16 @@ export default function ProjectEnrichedItemsPage() {
 
         {/* Progress bar */}
         {isRunning && jobProgress && jobProgress.total > 0 && (
-          <div className="mb-6 rounded-2xl p-5" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
+          <div className="mb-6 rounded-2xl p-5" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold" style={{ color: '#B58DFF' }}>
+              <p className="text-xs font-semibold" style={{ color: '#6D3FD9' }}>
                 Enrichissement IA en cours...
               </p>
-              <span className="text-xs font-bold" style={{ color: '#C8AAFF' }}>
+              <span className="text-xs font-bold" style={{ color: '#4B2E9E' }}>
                 {Math.round((jobProgress.processed / jobProgress.total) * 100)}%
               </span>
             </div>
-            <div className="h-3 rounded-full overflow-hidden" style={{ background: '#443B5C' }}>
+            <div className="h-3 rounded-full overflow-hidden" style={{ background: '#D6CBFA' }}>
               <div className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.round((jobProgress.processed / jobProgress.total) * 100)}%`,
@@ -533,7 +533,7 @@ export default function ProjectEnrichedItemsPage() {
                 }} />
             </div>
             <div className="flex items-center justify-between mt-2">
-              <div className="flex gap-4 text-[10px]" style={{ color: '#A19DAE' }}>
+              <div className="flex gap-4 text-[10px]" style={{ color: '#5F5880' }}>
                 <span>{jobProgress.processed} traités</span>
                 <span>{jobProgress.skipped} ignorés</span>
                 <span>{jobProgress.failed} erreurs</span>
@@ -550,7 +550,7 @@ export default function ProjectEnrichedItemsPage() {
                   } catch { /* */ }
                 }}
                 className="text-xs px-3 py-1.5 rounded-lg transition"
-                style={{ background: '#450a0a', color: '#f87171', border: '1px solid #7f1d1d' }}>
+                style={{ background: '#450a0a', color: '#B91C1C', border: '1px solid #7f1d1d' }}>
                 ✕ Stop
               </button>
             </div>
@@ -561,21 +561,21 @@ export default function ProjectEnrichedItemsPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
             { label: 'Items enrichis', value: stats?.total_enriched ?? 0,
-              sub: `sur ${procStats?.total_processed ?? 0} nettoyés`, color: '#B58DFF' },
+              sub: `sur ${procStats?.total_processed ?? 0} nettoyés`, color: '#6D3FD9' },
             { label: 'Score moyen',
               value: `${Math.round((stats?.avg_relevance ?? 0) * 100)}%`,
-              sub: 'pertinence', color: '#34d399' },
+              sub: 'pertinence', color: '#047857' },
             { label: 'Confiance LLM moy.',
               value: `${Math.round((stats?.avg_confidence ?? 0) * 100)}%`,
-              sub: 'génération LLM (≠ QCV)', color: '#C8AAFF' },
+              sub: 'génération LLM (≠ QCV)', color: '#4B2E9E' },
             { label: 'Modèle IA', value: stats?.model_used ?? 'Mistral',
-              sub: 'LLM local', color: '#fbbf24' },
+              sub: 'LLM local', color: '#92400E' },
           ].map((s, i) => (
-            <div key={i} style={{ background: '#150A35', border: '1px solid #443B5C',
+            <div key={i} style={{ background: '#FFFFFF', border: '1px solid #D6CBFA',
                                    borderRadius: '1rem', padding: '1.25rem' }}>
-              <p className="text-xs mb-1" style={{ color: '#A19DAE' }}>{s.label}</p>
+              <p className="text-xs mb-1" style={{ color: '#5F5880' }}>{s.label}</p>
               <p className="text-2xl font-bold mb-0.5" style={{ color: s.color }}>{s.value}</p>
-              <p className="text-[10px]" style={{ color: '#736C85' }}>{s.sub}</p>
+              <p className="text-[10px]" style={{ color: '#6E6794' }}>{s.sub}</p>
             </div>
           ))}
         </div>
@@ -584,7 +584,7 @@ export default function ProjectEnrichedItemsPage() {
         {stats?.by_impact && (
           <div style={{ ...cardStyle, padding: '1.25rem', marginBottom: '1.5rem' }}>
             <p className="text-xs font-bold uppercase tracking-widest mb-3"
-              style={{ color: '#736C85' }}>
+              style={{ color: '#6E6794' }}>
               Filtrer par impact — cliquez pour filtrer
             </p>
             <div className="flex flex-wrap gap-2">
@@ -593,7 +593,7 @@ export default function ProjectEnrichedItemsPage() {
                 className="text-xs px-3 py-1.5 rounded-xl transition"
                 style={impactFilter === ''
                   ? { background: 'var(--gradient-soft)', color: 'white' }
-                  : { background: '#0B0622', color: '#A19DAE', border: '1px solid #443B5C' }}>
+                  : { background: '#F1ECFF', color: '#5F5880', border: '1px solid #D6CBFA' }}>
                 Tous ({stats.total_enriched ?? 0})
               </button>
               {(Object.entries(IMPACT_CFG) as [HypothesisImpact, typeof IMPACT_CFG[HypothesisImpact]][])
@@ -605,9 +605,9 @@ export default function ProjectEnrichedItemsPage() {
                       onClick={() => { setImpact(isActive ? '' : key); setPage(1); }}
                       className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl transition"
                       style={{
-                        background: isActive ? cfg.bg : '#0B0622',
-                        border:     `1px solid ${isActive ? cfg.border : '#443B5C'}`,
-                        color:      isActive ? cfg.color : '#A19DAE',
+                        background: isActive ? cfg.bg : '#F1ECFF',
+                        border:     `1px solid ${isActive ? cfg.border : '#D6CBFA'}`,
+                        color:      isActive ? cfg.color : '#5F5880',
                       }}>
                       <span>{cfg.icon}</span>
                       <span>{cfg.label}</span>
@@ -626,7 +626,7 @@ export default function ProjectEnrichedItemsPage() {
           <div className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
             style={{
               gridTemplateColumns: '1fr 165px 110px 110px 50px',
-              color: '#736C85', borderBottom: '1px solid #443B5C', background: '#0B0622',
+              color: '#6E6794', borderBottom: '1px solid #D6CBFA', background: '#F1ECFF',
             }}>
             <span>Titre / Résumé</span>
             <span>Impact hypothèse</span>
@@ -636,7 +636,7 @@ export default function ProjectEnrichedItemsPage() {
           </div>
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#A19DAE' }}>
+            <div className="py-16 text-center text-sm" style={{ color: '#5F5880' }}>
               Chargement...
             </div>
           ) : items.length === 0 ? (
@@ -645,7 +645,7 @@ export default function ProjectEnrichedItemsPage() {
               <p className="text-sm font-medium text-white mb-1">
                 {impactFilter ? 'Aucun résultat pour ce filtre' : 'Aucun insight IA disponible'}
               </p>
-              <p className="text-xs mb-5" style={{ color: '#A19DAE' }}>
+              <p className="text-xs mb-5" style={{ color: '#5F5880' }}>
                 {!impactFilter && 'Lancez l\'enrichissement pour analyser vos données nettoyées'}
               </p>
               {!impactFilter && (
@@ -671,18 +671,18 @@ export default function ProjectEnrichedItemsPage() {
                 return (
                   <div key={item.id}
                     onClick={() => setSelected(item)}
-                    className="grid px-5 py-4 items-center cursor-pointer hover:bg-white/5 transition"
+                    className="grid px-5 py-4 items-center cursor-pointer hover:bg-violet-500/10 transition"
                     style={{
                       gridTemplateColumns: '1fr 165px 110px 110px 50px',
-                      borderBottom: '1px solid #443B5C',
+                      borderBottom: '1px solid #D6CBFA',
                     }}>
                     <div className="min-w-0 pr-4">
                       <p className="text-sm font-semibold text-white line-clamp-1 mb-1">{title}</p>
-                      <p className="text-xs line-clamp-2" style={{ color: '#A19DAE' }}>{summary}</p>
+                      <p className="text-xs line-clamp-2" style={{ color: '#5F5880' }}>{summary}</p>
                     </div>
                     <div><ImpactBadge impact={item.hypothesis_impact} /></div>
-                    <div><ScoreBar value={item.relevance_score ?? 0} color="#34d399" /></div>
-                    <div><ScoreBar value={item.confidence_score ?? 0} color="#C8AAFF" /></div>
+                    <div><ScoreBar value={item.relevance_score ?? 0} color="#047857" /></div>
+                    <div><ScoreBar value={item.confidence_score ?? 0} color="#4B2E9E" /></div>
                     <div className="text-lg text-center">
                       {sent?.emoji ?? '—'}
                     </div>
@@ -693,22 +693,22 @@ export default function ProjectEnrichedItemsPage() {
               {/* Pagination */}
               {data?.totalPages > 1 && (
                 <div className="px-5 py-4 flex items-center justify-between"
-                  style={{ borderTop: '1px solid #443B5C' }}>
+                  style={{ borderTop: '1px solid #D6CBFA' }}>
                   <button onClick={() => setPage(p => Math.max(1, p - 1))}
                     disabled={page === 1}
                     className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ background: '#0B0622', border: '1px solid #443B5C',
-                             color: page === 1 ? '#736C85' : '#C8AAFF' }}>
+                    style={{ background: '#F1ECFF', border: '1px solid #D6CBFA',
+                             color: page === 1 ? '#6E6794' : '#4B2E9E' }}>
                     Précédent
                   </button>
-                  <span className="text-xs" style={{ color: '#A19DAE' }}>
+                  <span className="text-xs" style={{ color: '#5F5880' }}>
                     Page {data.page} / {data.totalPages} · {data.total} insights
                   </span>
                   <button onClick={() => setPage(p => Math.min(data.totalPages, p + 1))}
                     disabled={page === data.totalPages}
                     className="text-xs px-3 py-1.5 rounded-lg"
-                    style={{ background: '#0B0622', border: '1px solid #443B5C',
-                             color: page === data.totalPages ? '#736C85' : '#C8AAFF' }}>
+                    style={{ background: '#F1ECFF', border: '1px solid #D6CBFA',
+                             color: page === data.totalPages ? '#6E6794' : '#4B2E9E' }}>
                     Suivant
                   </button>
                 </div>

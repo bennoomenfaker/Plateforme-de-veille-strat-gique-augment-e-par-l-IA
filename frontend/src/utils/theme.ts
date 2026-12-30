@@ -6,13 +6,8 @@ export type ThemeMode = 'dark' | 'light';
 const KEY = 'veilleai-theme';
 
 export function getStoredTheme(): ThemeMode {
-  try {
-    const v = localStorage.getItem(KEY);
-    if (v === 'light' || v === 'dark') return v;
-  } catch {
-    /* stockage indisponible */
-  }
-  return 'dark';
+  // Palette claire uniquement : l'ancien choix « sombre » est ignoré.
+  return 'light';
 }
 
 export function applyTheme(mode: ThemeMode): void {

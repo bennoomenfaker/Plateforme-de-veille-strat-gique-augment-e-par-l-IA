@@ -30,45 +30,37 @@
   --color-lavender-60: #C8AAFF;
   --color-lavender-40: #DAC6FF;
   --color-lavender-20: #EDE3FF;
-  --gradient-soft: linear-gradient(135deg, #A577FF 0%, #150A35 100%);
-  --gradient-glow: radial-gradient(circle at 85% 0%, rgba(165, 119, 255, 0.28) 0%, rgba(21, 10, 53, 0.55) 38%, rgba(9, 4, 24, 0) 72%);
+  --gradient-soft: linear-gradient(135deg, #A577FF 0%, #6D3FD9 100%);
+  --gradient-glow: radial-gradient(circle at 85% 0%, rgba(165, 119, 255, 0.45) 0%, rgba(197, 190, 242, 0.35) 40%, rgba(230, 223, 252, 0) 75%);
 
-  /* Thème sombre (défaut actuel de l'application) mappé sur la palette. */
-  --va-canvas: #090418;
-  --va-surface: #150A35;
-  --va-surface-elevated: #1d123f;
-  --va-surface-sunken: #0B0622;
-  --va-border: #443B5C;
-  --va-border-strong: #736C85;
-  --va-text: #F8F7FC;
-  --va-text-secondary: #C8AAFF;
-  --va-text-muted: #A19DAE;
-  --va-accent: #A577FF;
-  --va-accent-soft: rgba(165, 119, 255, 0.14);
-  --va-success: #10b981;
-  --va-warning: #f59e0b;
-  --va-danger: #ef4444;
-}
-
-/* Mode clair analytique (optionnel, classe sur <html>) :
-   fond Ghost, cartes blanches, sidebar/titres/texte Cetacean, actions Lavender. */
-html.va-light {
-  color-scheme: light;
-  --va-canvas: #F8F7FC;
-  --va-surface: #ffffff;
-  --va-surface-elevated: #ffffff;
-  --va-border: #D0CED6;
-  --va-border-strong: #A19DAE;
+  /* Palette claire unique : violet clair en fond, violet en action. */
+  --va-canvas: #E6DFFC;
+  --va-surface: #FFFFFF;
+  --va-surface-elevated: #FFFFFF;
+  --va-surface-sunken: #F1ECFF;
+  --va-border: #D6CBFA;
+  --va-border-strong: #B9AEE3;
   --va-text: #150A35;
-  --va-text-secondary: #443B5C;
-  --va-text-muted: #736C85;
-  --va-accent: #A577FF;
-  --va-accent-soft: rgba(165, 119, 255, 0.12);
+  --va-text-secondary: #4B2E9E;
+  --va-text-muted: #5F5880;
+  --va-accent: #6D3FD9;
+  --va-accent-soft: rgba(165, 119, 255, 0.16);
+  --va-success: #047857;
+  --va-warning: #92400E;
+  --va-danger: #B91C1C;
 }
+
+/* « text-white » désigne ici le texte principal ; il reste blanc sur les
+   fonds pleins violets (dégradés et boutons). */
+.text-white { color: var(--va-text); }
+/* Limité aux boutons et liens : le fond de page est lui aussi un dégradé. */
+:is(button, a, span)[style*="gradient"].text-white,
+:is(button, a)[style*="gradient"] .text-white,
+button[style*="background: rgb(109, 63, 217)"].text-white { color: #FFFFFF; }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--va-canvas);
     color: var(--va-text);
@@ -79,7 +71,7 @@ html.va-light {
   body {
     margin: 0;
     background-color: var(--va-canvas);
-    background-image: var(--gradient-glow);
+    background-image: linear-gradient(160deg, #F1ECFF 0%, #DCD2FB 55%, #C5BEF2 100%);
     background-attachment: fixed;
     background-repeat: no-repeat;
     color: var(--va-text);
@@ -112,11 +104,11 @@ html.va-light {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #443B5C;
+  background: #B9AEE3;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #736C85;
+  background: #A577FF;
 }
 
 @keyframes fade-in {

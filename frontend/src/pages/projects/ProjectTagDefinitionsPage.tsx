@@ -43,8 +43,8 @@ const DIMENSION_LABEL: Record<string, string> = Object.fromEntries(
 );
 
 const cardStyle: React.CSSProperties = {
-  background: "#150A35",
-  border: "1px solid #443B5C",
+  background: "#FFFFFF",
+  border: "1px solid #D6CBFA",
   borderRadius: "1rem",
   padding: "1.25rem",
 };
@@ -149,12 +149,12 @@ export default function ProjectTagDefinitionsPage() {
               notification.type === "success"
                 ? {
                     background: "rgba(16,185,129,0.1)",
-                    color: "#34d399",
+                    color: "#047857",
                     border: "1px solid rgba(16,185,129,0.2)",
                   }
                 : {
                     background: "rgba(239,68,68,0.1)",
-                    color: "#f87171",
+                    color: "#B91C1C",
                     border: "1px solid rgba(239,68,68,0.2)",
                   }
             }
@@ -163,7 +163,7 @@ export default function ProjectTagDefinitionsPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#A19DAE" }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#5F5880" }}>
           <Link to="/projects" className="hover:text-white transition">
             Projets
           </Link>
@@ -172,13 +172,13 @@ export default function ProjectTagDefinitionsPage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: "#F8F7FC" }}>Définitions d'étiquettes</span>
+          <span style={{ color: "#150A35" }}>Définitions d'étiquettes</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Définitions d'étiquettes</h1>
-            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#A19DAE" }}>
+            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#5F5880" }}>
               Valeurs autorisées par dimension pour ce projet. Le backend valide
               chaque proposition et résout les alias ; une valeur système de la
               convention ne peut pas être supprimée.
@@ -189,9 +189,9 @@ export default function ProjectTagDefinitionsPage() {
               to={`/projects/${projectId}/qualifications`}
               className="text-xs font-semibold px-3 py-2 rounded-xl"
               style={{
-                background: "#150A35",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               Retour aux décisions
@@ -202,9 +202,9 @@ export default function ProjectTagDefinitionsPage() {
               className="text-xs font-semibold px-3 py-2 rounded-xl"
               style={{
                 background: seedMutation.isPending
-                  ? "#443B5C"
+                  ? "#D6CBFA"
                   : "var(--gradient-soft)",
-                color: seedMutation.isPending ? "#A19DAE" : "white",
+                color: seedMutation.isPending ? "#5F5880" : "white",
               }}
             >
               {seedMutation.isPending ? "Amorçage…" : "Amorcer la convention"}
@@ -214,7 +214,7 @@ export default function ProjectTagDefinitionsPage() {
 
         {/* Ajout */}
         <div style={{ ...cardStyle, marginBottom: "1.5rem" }}>
-          <p className="text-xs font-semibold mb-3" style={{ color: "#F8F7FC" }}>
+          <p className="text-xs font-semibold mb-3" style={{ color: "#150A35" }}>
             Ajouter ou compléter une définition
           </p>
           <form
@@ -224,16 +224,16 @@ export default function ProjectTagDefinitionsPage() {
               if (newValue.trim()) createMutation.mutate();
             }}
           >
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Dimension</span>
               <select
                 value={newDimension}
                 onChange={(event) => setNewDimension(event.target.value as Dimension)}
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                 }}
               >
                 {DIMENSIONS.map((dimension) => (
@@ -243,7 +243,7 @@ export default function ProjectTagDefinitionsPage() {
                 ))}
               </select>
             </label>
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Valeur</span>
               <input
                 value={newValue}
@@ -251,14 +251,14 @@ export default function ProjectTagDefinitionsPage() {
                 placeholder="ex. RÉGLEMENTATION"
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                   minWidth: "180px",
                 }}
               />
             </label>
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Alias (séparés par des virgules)</span>
               <input
                 value={newAliases}
@@ -266,14 +266,14 @@ export default function ProjectTagDefinitionsPage() {
                 placeholder="ex. réglementaire, loi"
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                   minWidth: "200px",
                 }}
               />
             </label>
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Catégorie (optionnel)</span>
               <input
                 value={newCategory}
@@ -281,9 +281,9 @@ export default function ProjectTagDefinitionsPage() {
                 placeholder="ex. Marché"
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                   minWidth: "140px",
                 }}
               />
@@ -295,8 +295,8 @@ export default function ProjectTagDefinitionsPage() {
               style={{
                 background: newValue.trim()
                   ? "var(--gradient-soft)"
-                  : "#443B5C",
-                color: newValue.trim() ? "white" : "#736C85",
+                  : "#D6CBFA",
+                color: newValue.trim() ? "white" : "#6E6794",
               }}
             >
               {createMutation.isPending ? "Enregistrement…" : "Enregistrer"}
@@ -312,7 +312,7 @@ export default function ProjectTagDefinitionsPage() {
             style={
               dimensionFilter === ""
                 ? { background: "var(--gradient-soft)", color: "white" }
-                : { background: "#0B0622", color: "#A19DAE", border: "1px solid #443B5C" }
+                : { background: "#F1ECFF", color: "#5F5880", border: "1px solid #D6CBFA" }
             }
           >
             Toutes
@@ -326,10 +326,10 @@ export default function ProjectTagDefinitionsPage() {
                 dimensionFilter === dimension.value
                   ? {
                       background: "rgba(165,119,255,0.12)",
-                      color: "#C8AAFF",
+                      color: "#4B2E9E",
                       border: "1px solid rgba(165,119,255,0.25)",
                     }
-                  : { background: "#0B0622", color: "#A19DAE", border: "1px solid #443B5C" }
+                  : { background: "#F1ECFF", color: "#5F5880", border: "1px solid #D6CBFA" }
               }
             >
               {dimension.label}
@@ -340,25 +340,25 @@ export default function ProjectTagDefinitionsPage() {
         {/* Liste */}
         <div
           style={{
-            background: "#150A35",
-            border: "1px solid #443B5C",
+            background: "#FFFFFF",
+            border: "1px solid #D6CBFA",
             borderRadius: "1rem",
           }}
           className="overflow-hidden"
         >
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: "#A19DAE" }}>
+            <div className="py-16 text-center text-sm" style={{ color: "#5F5880" }}>
               Chargement des définitions…
             </div>
           ) : isError ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium mb-2" style={{ color: "#f87171" }}>
+              <p className="text-sm font-medium mb-2" style={{ color: "#B91C1C" }}>
                 {formatApiError(error, "Impossible de charger les définitions.")}
               </p>
               <button
                 onClick={() => refetch()}
                 className="text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: "#0B0622", color: "#C8AAFF", border: "1px solid #443B5C" }}
+                style={{ background: "#F1ECFF", color: "#4B2E9E", border: "1px solid #D6CBFA" }}
               >
                 Réessayer
               </button>
@@ -366,10 +366,10 @@ export default function ProjectTagDefinitionsPage() {
           ) : definitions.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">🏷️</p>
-              <p className="text-sm font-medium" style={{ color: "#C8AAFF" }}>
+              <p className="text-sm font-medium" style={{ color: "#4B2E9E" }}>
                 Aucune définition pour ce projet
               </p>
-              <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: "#736C85" }}>
+              <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: "#6E6794" }}>
                 Amorcez la convention pour créer les valeurs de base, puis ajoutez
                 vos valeurs et alias. Tant qu'aucune définition n'existe, la
                 proposition d'étiquettes reste possible mais non contrainte.
@@ -381,9 +381,9 @@ export default function ProjectTagDefinitionsPage() {
                 <div
                   className="px-5 py-2.5 text-[10px] font-bold uppercase tracking-widest"
                   style={{
-                    color: "#736C85",
-                    background: "#0B0622",
-                    borderBottom: "1px solid #443B5C",
+                    color: "#6E6794",
+                    background: "#F1ECFF",
+                    borderBottom: "1px solid #D6CBFA",
                   }}
                 >
                   {DIMENSION_LABEL[dimension] ?? dimension}
@@ -392,7 +392,7 @@ export default function ProjectTagDefinitionsPage() {
                   <div
                     key={definition.id}
                     className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
-                    style={{ borderBottom: "1px solid #443B5C" }}
+                    style={{ borderBottom: "1px solid #D6CBFA" }}
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-white">
@@ -402,7 +402,7 @@ export default function ProjectTagDefinitionsPage() {
                             className="ml-2 text-[10px] px-1.5 py-0.5 rounded"
                             style={{
                               background: "rgba(148,163,184,0.12)",
-                              color: "#C8AAFF",
+                              color: "#4B2E9E",
                               border: "1px solid rgba(148,163,184,0.25)",
                             }}
                           >
@@ -410,7 +410,7 @@ export default function ProjectTagDefinitionsPage() {
                           </span>
                         )}
                       </p>
-                      <p className="text-xs mt-0.5" style={{ color: "#A19DAE" }}>
+                      <p className="text-xs mt-0.5" style={{ color: "#5F5880" }}>
                         {definition.aliases.length > 0
                           ? `Alias : ${definition.aliases.join(", ")}`
                           : "Aucun alias"}
@@ -427,7 +427,7 @@ export default function ProjectTagDefinitionsPage() {
                         }}
                         disabled={deleteMutation.isPending}
                         className="text-xs px-2 py-1 rounded-lg"
-                        style={{ color: "#f87171" }}
+                        style={{ color: "#B91C1C" }}
                       >
                         Supprimer
                       </button>
@@ -439,7 +439,7 @@ export default function ProjectTagDefinitionsPage() {
           )}
         </div>
 
-        <p className="text-[11px] mt-3" style={{ color: "#736C85" }}>
+        <p className="text-[11px] mt-3" style={{ color: "#6E6794" }}>
           {definitions.length} définition(s). Les mots-clés REQUIRED/CONTEXT/EXCLUDED
           et les concurrents ne disposent pas encore d'API de configuration : ils ne
           sont donc pas éditables ici.

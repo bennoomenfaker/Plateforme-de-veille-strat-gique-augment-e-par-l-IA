@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../../generated/prisma';
 import { RssService } from './connectors/rss.service';
@@ -120,6 +114,8 @@ export class CollectionManager {
     private documentExtractor: DocumentExtractorService,
     private storage: StorageService,
     private polite: PoliteHttp,
+    // Non injectable par Nest : @Optional() laisse la valeur par défaut.
+    @Optional()
     private readonly secretsCipherFactory: () => ReturnType<
       typeof resolveSecretsCipher
     > = resolveSecretsCipher,

@@ -6,15 +6,15 @@ export function CraapLoadingState({ label = 'Chargement des données CRAAP…' }
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
       data-testid="craap-loading"
     >
       <div className="animate-pulse space-y-3 max-w-md mx-auto">
-        <div className="h-3 rounded" style={{ background: '#443B5C', width: '60%', margin: '0 auto' }} />
-        <div className="h-3 rounded" style={{ background: '#443B5C', width: '80%', margin: '0 auto' }} />
-        <div className="h-3 rounded" style={{ background: '#443B5C', width: '45%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#D6CBFA', width: '60%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#D6CBFA', width: '80%', margin: '0 auto' }} />
+        <div className="h-3 rounded" style={{ background: '#D6CBFA', width: '45%', margin: '0 auto' }} />
       </div>
-      <p className="text-xs mt-5" style={{ color: '#A19DAE' }}>
+      <p className="text-xs mt-5" style={{ color: '#5F5880' }}>
         {label}
       </p>
     </div>
@@ -31,14 +31,14 @@ export function CraapEmptyState({
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
       data-testid="craap-empty"
     >
       <p className="text-3xl mb-3">📋</p>
-      <p className="text-sm font-medium" style={{ color: '#C8AAFF' }}>
+      <p className="text-sm font-medium" style={{ color: '#4B2E9E' }}>
         {title}
       </p>
-      <p className="text-xs mt-1" style={{ color: '#736C85' }}>
+      <p className="text-xs mt-1" style={{ color: '#6E6794' }}>
         {description}
       </p>
     </div>
@@ -55,10 +55,10 @@ export function CraapErrorState({
   return (
     <div
       className="rounded-2xl p-10 text-center"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
       data-testid="craap-error"
     >
-      <p className="text-sm font-medium mb-2" style={{ color: '#f87171' }}>
+      <p className="text-sm font-medium mb-2" style={{ color: '#B91C1C' }}>
         {message}
       </p>
       {onRetry && (
@@ -67,9 +67,9 @@ export function CraapErrorState({
           onClick={onRetry}
           className="text-xs px-3 py-1.5 rounded-lg"
           style={{
-            background: '#0B0622',
-            color: '#C8AAFF',
-            border: '1px solid #443B5C',
+            background: '#F1ECFF',
+            color: '#4B2E9E',
+            border: '1px solid #D6CBFA',
           }}
         >
           Réessayer
@@ -93,7 +93,7 @@ export function CraapPermissionDenied({
       style={{
         background: 'rgba(239,68,68,0.08)',
         border: '1px solid rgba(239,68,68,0.25)',
-        color: '#fca5a5',
+        color: '#B91C1C',
       }}
       data-testid="craap-permission-denied"
     >

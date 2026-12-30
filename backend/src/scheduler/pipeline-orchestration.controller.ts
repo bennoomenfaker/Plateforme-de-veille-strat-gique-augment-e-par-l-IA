@@ -41,6 +41,8 @@ export class PipelineOrchestrationController {
     return this.orchestration.orchestratePlan(planId, {
       trigger: 'ORCHESTRATED',
       runAiEnrichment: body?.runAiEnrichment === true,
+      runAnalysis: body?.runAnalysis === true,
+      userId: req.user.userId,
     });
   }
 }

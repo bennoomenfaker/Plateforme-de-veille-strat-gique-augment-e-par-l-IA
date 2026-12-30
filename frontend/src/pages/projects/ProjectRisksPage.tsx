@@ -6,10 +6,10 @@ import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { decisionService, formatApiError, insightService } from '../../services/api';
 
 const LEVEL_CFG: Record<string, { label: string; bg: string; color: string; cellBg: string }> = {
-  LOW: { label: 'Faible', bg: 'rgba(16,185,129,0.15)', color: '#34d399', cellBg: 'rgba(16,185,129,0.18)' },
-  MODERATE: { label: 'Modéré', bg: 'rgba(251,191,36,0.15)', color: '#fbbf24', cellBg: 'rgba(251,191,36,0.22)' },
-  HIGH: { label: 'Élevé', bg: 'rgba(249,115,22,0.18)', color: '#fb923c', cellBg: 'rgba(249,115,22,0.26)' },
-  CRITICAL: { label: 'Critique', bg: 'rgba(239,68,68,0.2)', color: '#f87171', cellBg: 'rgba(239,68,68,0.34)' },
+  LOW: { label: 'Faible', bg: 'rgba(16,185,129,0.15)', color: '#047857', cellBg: 'rgba(16,185,129,0.18)' },
+  MODERATE: { label: 'Modéré', bg: 'rgba(251,191,36,0.15)', color: '#92400E', cellBg: 'rgba(251,191,36,0.22)' },
+  HIGH: { label: 'Élevé', bg: 'rgba(249,115,22,0.18)', color: '#9A3412', cellBg: 'rgba(249,115,22,0.26)' },
+  CRITICAL: { label: 'Critique', bg: 'rgba(239,68,68,0.2)', color: '#B91C1C', cellBg: 'rgba(239,68,68,0.34)' },
 };
 
 const VALIDATION_LABEL: Record<string, string> = {
@@ -124,14 +124,14 @@ export default function ProjectRisksPage() {
     : allRisks;
 
   const cardStyle: React.CSSProperties = {
-    background: '#150A35',
-    border: '1px solid #443B5C',
+    background: '#FFFFFF',
+    border: '1px solid #D6CBFA',
     borderRadius: '1rem',
   };
 
   const inputStyle: React.CSSProperties = {
-    background: '#0B0622',
-    border: '1px solid #443B5C',
+    background: '#F1ECFF',
+    border: '1px solid #D6CBFA',
     color: '#fff',
     borderRadius: '0.625rem',
     padding: '0.5rem 0.75rem',
@@ -147,11 +147,11 @@ export default function ProjectRisksPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#f87171' }}>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#B91C1C' }}>
               Analyse des risques
             </p>
             <h1 className="text-2xl font-bold text-white">Matrice de criticité 5 × 5</h1>
-            <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
+            <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
               {project?.nom} · Criticité = Probabilité × Impact (calculée exclusivement par le backend). Les opportunités restent séparées.
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function ProjectRisksPage() {
             <Link
               to={`/projects/${projectId}/decisions`}
               className="text-xs font-semibold px-4 py-2.5 rounded-xl"
-              style={{ background: 'rgba(165,119,255,0.12)', color: '#C8AAFF', border: '1px solid rgba(165,119,255,0.3)' }}
+              style={{ background: 'rgba(165,119,255,0.12)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.3)' }}
             >
               Recommandations & Plans →
             </Link>
@@ -180,13 +180,13 @@ export default function ProjectRisksPage() {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           {[
             { label: 'Total risques', value: matrix?.summary?.total_risks ?? 0, color: '#fff' },
-            { label: `Critiques (${thresholds.highMax + 1}–25)`, value: matrix?.summary?.by_level?.CRITICAL ?? 0, color: '#f87171' },
-            { label: `Élevés (${thresholds.moderateMax + 1}–${thresholds.highMax})`, value: matrix?.summary?.by_level?.HIGH ?? 0, color: '#fb923c' },
-            { label: `Modérés (${thresholds.lowMax + 1}–${thresholds.moderateMax})`, value: matrix?.summary?.by_level?.MODERATE ?? 0, color: '#fbbf24' },
-            { label: 'Opportunités (séparées)', value: matrix?.summary?.opportunities_count ?? 0, color: '#34d399' },
+            { label: `Critiques (${thresholds.highMax + 1}–25)`, value: matrix?.summary?.by_level?.CRITICAL ?? 0, color: '#B91C1C' },
+            { label: `Élevés (${thresholds.moderateMax + 1}–${thresholds.highMax})`, value: matrix?.summary?.by_level?.HIGH ?? 0, color: '#9A3412' },
+            { label: `Modérés (${thresholds.lowMax + 1}–${thresholds.moderateMax})`, value: matrix?.summary?.by_level?.MODERATE ?? 0, color: '#92400E' },
+            { label: 'Opportunités (séparées)', value: matrix?.summary?.opportunities_count ?? 0, color: '#047857' },
           ].map((k) => (
             <div key={k.label} className="p-4" style={cardStyle}>
-              <p className="text-[11px]" style={{ color: '#A19DAE' }}>{k.label}</p>
+              <p className="text-[11px]" style={{ color: '#5F5880' }}>{k.label}</p>
               <p className="text-2xl font-bold mt-1" style={{ color: k.color }}>{k.value}</p>
             </div>
           ))}
@@ -198,11 +198,11 @@ export default function ProjectRisksPage() {
             <h2 className="text-base font-bold text-white">Nouveau risque stratégique</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Intitulé *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Intitulé *</label>
                 <input style={inputStyle} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Ex. Pression tarifaire d’un nouvel entrant" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Horizon temporel</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Horizon temporel</label>
                 <select style={inputStyle} value={form.time_horizon} onChange={(e) => setForm({ ...form, time_horizon: e.target.value })}>
                   <option value="SHORT_TERM">Court terme (&lt; 6 mois)</option>
                   <option value="MEDIUM_TERM">Moyen terme (6–18 mois)</option>
@@ -210,11 +210,11 @@ export default function ProjectRisksPage() {
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Description *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Description *</label>
                 <textarea rows={2} style={inputStyle} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Probabilité (1–5) *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Probabilité (1–5) *</label>
                 <select style={inputStyle} value={form.probability} onChange={(e) => setForm({ ...form, probability: Number(e.target.value) })}>
                   {(matrix?.scales?.probability ?? []).map((s: any) => (
                     <option key={s.value} value={s.value}>{s.value} — {s.label} ({s.definition})</option>
@@ -222,7 +222,7 @@ export default function ProjectRisksPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Impact (1–5) *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Impact (1–5) *</label>
                 <select style={inputStyle} value={form.impact} onChange={(e) => setForm({ ...form, impact: Number(e.target.value) })}>
                   {(matrix?.scales?.impact ?? []).map((s: any) => (
                     <option key={s.value} value={s.value}>{s.value} — {s.label} ({s.definition})</option>
@@ -230,23 +230,23 @@ export default function ProjectRisksPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Justification de la probabilité *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Justification de la probabilité *</label>
                 <input style={inputStyle} value={form.probability_justification} onChange={(e) => setForm({ ...form, probability_justification: e.target.value })} placeholder="Faits et signaux appuyant la probabilité" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Justification de l’impact *</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Justification de l’impact *</label>
                 <input style={inputStyle} value={form.impact_justification} onChange={(e) => setForm({ ...form, impact_justification: e.target.value })} placeholder="Conséquences stratégiques et financières attendues" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Mesures préventives</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Mesures préventives</label>
                 <input style={inputStyle} value={form.preventive_measures} onChange={(e) => setForm({ ...form, preventive_measures: e.target.value })} />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Responsable proposé</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Responsable proposé</label>
                 <input style={inputStyle} value={form.proposed_owner} onChange={(e) => setForm({ ...form, proposed_owner: e.target.value })} placeholder="Rôle ou équipe (non assigné automatiquement)" />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Signal faible à l’origine (optionnel)</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Signal faible à l’origine (optionnel)</label>
                 <select style={inputStyle} value={form.source_weak_signal_id} onChange={(e) => setForm({ ...form, source_weak_signal_id: e.target.value })}>
                   <option value="">Aucun signal lié — risque créé directement par l’analyste</option>
                   {linkableWeakSignals.map((s: any) => (
@@ -255,14 +255,14 @@ export default function ProjectRisksPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+                <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>
                   Liaison explicite pour la traçabilité. Le signal ne crée jamais un risque automatiquement : P, I et leurs justifications restent requis ci-dessus.
                 </p>
               </div>
             </div>
-            {formError && <p className="text-xs" style={{ color: '#f87171' }}>{formError}</p>}
+            {formError && <p className="text-xs" style={{ color: '#B91C1C' }}>{formError}</p>}
             <div className="flex items-center justify-between pt-2">
-              <span className="text-xs" style={{ color: '#C8AAFF' }}>
+              <span className="text-xs" style={{ color: '#4B2E9E' }}>
                 Criticité estimée : <strong className="text-white">{form.probability * form.impact}/25</strong> (recalculée côté serveur)
               </span>
               <button
@@ -288,7 +288,7 @@ export default function ProjectRisksPage() {
                   type="button"
                   onClick={() => setSelectedCell(null)}
                   className="text-[11px] px-2.5 py-1 rounded-lg"
-                  style={{ background: '#0B0622', color: '#C8AAFF', border: '1px solid #443B5C' }}
+                  style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
                 >
                   Filtre P{selectedCell.p}×I{selectedCell.i} ✕
                 </button>
@@ -296,13 +296,13 @@ export default function ProjectRisksPage() {
             </div>
 
             {isLoading ? (
-              <p className="text-sm py-12 text-center" style={{ color: '#A19DAE' }}>Chargement de la matrice…</p>
+              <p className="text-sm py-12 text-center" style={{ color: '#5F5880' }}>Chargement de la matrice…</p>
             ) : (
               <div>
                 <div className="grid grid-cols-6 gap-1.5 items-stretch">
                   {[5, 4, 3, 2, 1].map((p) => (
                     <div key={`row-${p}`} className="contents">
-                      <div className="flex items-center justify-center text-xs font-bold" style={{ color: '#C8AAFF' }}>
+                      <div className="flex items-center justify-center text-xs font-bold" style={{ color: '#4B2E9E' }}>
                         P{p}
                       </div>
                       {[1, 2, 3, 4, 5].map((i) => {
@@ -339,12 +339,12 @@ export default function ProjectRisksPage() {
                   ))}
                   <div />
                   {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={`col-${i}`} className="text-center text-xs font-bold pt-1" style={{ color: '#C8AAFF' }}>
+                    <div key={`col-${i}`} className="text-center text-xs font-bold pt-1" style={{ color: '#4B2E9E' }}>
                       I{i}
                     </div>
                   ))}
                 </div>
-                <p className="text-[10px] mt-4 text-center" style={{ color: '#A19DAE' }}>
+                <p className="text-[10px] mt-4 text-center" style={{ color: '#5F5880' }}>
                   Cliquez sur une cellule pour filtrer les risques correspondants. Axe vertical = Probabilité (P1–P5) · Axe horizontal = Impact (I1–I5).
                 </p>
               </div>
@@ -356,7 +356,7 @@ export default function ProjectRisksPage() {
               Risques {selectedCell ? `(P${selectedCell.p} × I${selectedCell.i})` : `(${cellRisks.length})`}
             </h2>
             {cellRisks.length === 0 ? (
-              <p className="text-xs py-6 text-center" style={{ color: '#A19DAE' }}>
+              <p className="text-xs py-6 text-center" style={{ color: '#5F5880' }}>
                 Aucun risque dans cette sélection.
               </p>
             ) : (
@@ -370,8 +370,8 @@ export default function ProjectRisksPage() {
                       onClick={() => setSelectedRiskId(r.id)}
                       className="w-full text-left p-3 rounded-xl transition"
                       style={{
-                        background: selectedRiskId === r.id ? 'rgba(165,119,255,0.12)' : '#0B0622',
-                        border: selectedRiskId === r.id ? '1px solid #A577FF' : '1px solid #443B5C',
+                        background: selectedRiskId === r.id ? 'rgba(165,119,255,0.12)' : '#F1ECFF',
+                        border: selectedRiskId === r.id ? '1px solid #A577FF' : '1px solid #D6CBFA',
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -380,7 +380,7 @@ export default function ProjectRisksPage() {
                           {r.criticality}/25
                         </span>
                       </div>
-                      <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+                      <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>
                         P{r.probability} × I{r.impact} · {VALIDATION_LABEL[r.validation_status] ?? r.validation_status}
                         {' · '}Confiance : {CONFIDENCE_LABEL[r.information_confidence_level] ?? 'Non déterminée'}
                       </p>
@@ -391,47 +391,47 @@ export default function ProjectRisksPage() {
             )}
 
             {riskDetail && (
-              <div className="pt-4 border-t space-y-2.5" style={{ borderColor: '#443B5C' }}>
+              <div className="pt-4 border-t space-y-2.5" style={{ borderColor: '#D6CBFA' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white">{riskDetail.title}</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: LEVEL_CFG[riskDetail.level]?.bg, color: LEVEL_CFG[riskDetail.level]?.color }}>
                     {LEVEL_CFG[riskDetail.level]?.label} ({riskDetail.criticality}/25)
                   </span>
                 </div>
-                <p className="text-[11px]" style={{ color: '#fbbf24' }}>
+                <p className="text-[11px]" style={{ color: '#92400E' }}>
                   <strong>Confiance informationnelle :</strong>{' '}
                   {CONFIDENCE_LABEL[riskDetail.information_confidence?.level ?? riskDetail.information_confidence_level] ?? 'Non déterminable'}
                   {riskDetail.information_confidence?.independent_source_count != null &&
                     ` · ${riskDetail.information_confidence.independent_source_count} source(s) indépendante(s)`}
                 </p>
                 {(riskDetail.information_confidence?.rationale || riskDetail.information_confidence_rationale) && (
-                  <p className="text-[10px]" style={{ color: '#A19DAE' }}>
+                  <p className="text-[10px]" style={{ color: '#5F5880' }}>
                     {riskDetail.information_confidence?.rationale ?? riskDetail.information_confidence_rationale}
                   </p>
                 )}
-                <p className="text-xs" style={{ color: '#F8F7FC' }}>{riskDetail.description}</p>
-                <p className="text-[11px]" style={{ color: '#C8AAFF' }}>
+                <p className="text-xs" style={{ color: '#150A35' }}>{riskDetail.description}</p>
+                <p className="text-[11px]" style={{ color: '#4B2E9E' }}>
                   <strong>P{riskDetail.probability} :</strong> {riskDetail.probability_justification}
                 </p>
-                <p className="text-[11px]" style={{ color: '#C8AAFF' }}>
+                <p className="text-[11px]" style={{ color: '#4B2E9E' }}>
                   <strong>I{riskDetail.impact} :</strong> {riskDetail.impact_justification}
                 </p>
                 {riskDetail.sourceWeakSignal && (
                   <div className="p-3 rounded-lg" style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.25)' }}>
-                    <p className="text-[11px] font-bold" style={{ color: '#C8AAFF' }}>
+                    <p className="text-[11px] font-bold" style={{ color: '#4B2E9E' }}>
                       Signal faible à l’origine : {riskDetail.sourceWeakSignal.entity_name}
-                      <span style={{ color: '#A19DAE' }}> · score {Number(riskDetail.sourceWeakSignal.score ?? 0).toFixed(2)} · {riskDetail.sourceWeakSignal.review_status ?? 'PROPOSED'}</span>
+                      <span style={{ color: '#5F5880' }}> · score {Number(riskDetail.sourceWeakSignal.score ?? 0).toFixed(2)} · {riskDetail.sourceWeakSignal.review_status ?? 'PROPOSED'}</span>
                     </p>
                     {riskDetail.sourceWeakSignal.explanation && (
-                      <p className="text-[11px] mt-1" style={{ color: '#F8F7FC' }}>{riskDetail.sourceWeakSignal.explanation}</p>
+                      <p className="text-[11px] mt-1" style={{ color: '#150A35' }}>{riskDetail.sourceWeakSignal.explanation}</p>
                     )}
-                    <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+                    <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>
                       {riskDetail.sourceWeakSignal.documents?.length ?? 0} document(s) source(s) lié(s) au signal
                     </p>
                   </div>
                 )}
                 {riskDetail.preventive_measures && (
-                  <p className="text-[11px]" style={{ color: '#DAC6FF' }}>
+                  <p className="text-[11px]" style={{ color: '#5B32B4' }}>
                     <strong>Préventif :</strong> {riskDetail.preventive_measures}
                   </p>
                 )}
@@ -440,7 +440,7 @@ export default function ProjectRisksPage() {
                     type="button"
                     onClick={() => validateMutation.mutate({ riskId: riskDetail.id, status: 'VALIDATED' })}
                     className="flex-1 text-[11px] font-bold py-1.5 rounded-lg"
-                    style={{ background: 'rgba(16,185,129,0.15)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)' }}
+                    style={{ background: 'rgba(16,185,129,0.15)', color: '#047857', border: '1px solid rgba(16,185,129,0.3)' }}
                   >
                     Valider
                   </button>
@@ -448,7 +448,7 @@ export default function ProjectRisksPage() {
                     type="button"
                     onClick={() => validateMutation.mutate({ riskId: riskDetail.id, status: 'REJECTED' })}
                     className="flex-1 text-[11px] font-bold py-1.5 rounded-lg"
-                    style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}
+                    style={{ background: 'rgba(239,68,68,0.12)', color: '#B91C1C', border: '1px solid rgba(239,68,68,0.3)' }}
                   >
                     Rejeter
                   </button>
@@ -463,18 +463,18 @@ export default function ProjectRisksPage() {
           <h2 className="text-sm font-bold text-white mb-1">
             Opportunités identifiées (traitées séparément des risques)
           </h2>
-          <p className="text-xs mb-4" style={{ color: '#A19DAE' }}>
+          <p className="text-xs mb-4" style={{ color: '#5F5880' }}>
             Conformément à la méthodologie VeilleAI, une opportunité n’est jamais convertie automatiquement en risque.
           </p>
           {(matrix?.opportunities_separate ?? []).length === 0 ? (
-            <p className="text-xs" style={{ color: '#A19DAE' }}>Aucune opportunité stratégique persistée pour ce projet.</p>
+            <p className="text-xs" style={{ color: '#5F5880' }}>Aucune opportunité stratégique persistée pour ce projet.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {matrix.opportunities_separate.map((o: any) => (
-                <div key={o.id} className="p-3 rounded-xl" style={{ background: '#0B0622', border: '1px solid rgba(16,185,129,0.25)' }}>
-                  <p className="text-xs font-bold" style={{ color: '#34d399' }}>{o.title}</p>
-                  <p className="text-xs mt-1" style={{ color: '#F8F7FC' }}>{o.description}</p>
-                  <p className="text-[10px] mt-1.5" style={{ color: '#A19DAE' }}>
+                <div key={o.id} className="p-3 rounded-xl" style={{ background: '#F1ECFF', border: '1px solid rgba(16,185,129,0.25)' }}>
+                  <p className="text-xs font-bold" style={{ color: '#047857' }}>{o.title}</p>
+                  <p className="text-xs mt-1" style={{ color: '#150A35' }}>{o.description}</p>
+                  <p className="text-[10px] mt-1.5" style={{ color: '#5F5880' }}>
                     {o.evidence_count} preuve(s) · Statut : {o.status ?? 'PROPOSED'} ·{' '}
                     {o.status === 'VALIDATED' ? 'Opportunité identifiée' : o.status === 'REJECTED' ? 'Écartée' : 'Hypothèse d’opportunité'}
                   </p>
@@ -489,20 +489,20 @@ export default function ProjectRisksPage() {
           <h2 className="text-sm font-bold text-white mb-1">
             Menaces identifiées (traitées séparément des risques)
           </h2>
-          <p className="text-xs mb-4" style={{ color: '#A19DAE' }}>
+          <p className="text-xs mb-4" style={{ color: '#5F5880' }}>
             Une même évolution peut présenter une opportunité et une menace simultanément selon les hypothèses
             concernées. Les menaces ne reçoivent pas de criticité P×I : seuls les risques identifiés et
             justifiés entrent dans la matrice ci-dessus.
           </p>
           {(matrix?.threats_separate ?? []).length === 0 ? (
-            <p className="text-xs" style={{ color: '#A19DAE' }}>Aucune menace stratégique persistée pour ce projet.</p>
+            <p className="text-xs" style={{ color: '#5F5880' }}>Aucune menace stratégique persistée pour ce projet.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {matrix.threats_separate.map((t: any) => (
-                <div key={t.id} className="p-3 rounded-xl" style={{ background: '#0B0622', border: '1px solid rgba(248,113,113,0.25)' }}>
-                  <p className="text-xs font-bold" style={{ color: '#f87171' }}>{t.title}</p>
-                  <p className="text-xs mt-1" style={{ color: '#F8F7FC' }}>{t.description}</p>
-                  <p className="text-[10px] mt-1.5" style={{ color: '#A19DAE' }}>
+                <div key={t.id} className="p-3 rounded-xl" style={{ background: '#F1ECFF', border: '1px solid rgba(248,113,113,0.25)' }}>
+                  <p className="text-xs font-bold" style={{ color: '#B91C1C' }}>{t.title}</p>
+                  <p className="text-xs mt-1" style={{ color: '#150A35' }}>{t.description}</p>
+                  <p className="text-[10px] mt-1.5" style={{ color: '#5F5880' }}>
                     {t.evidence_count} preuve(s) · Statut : {t.status ?? 'PROPOSED'} ·{' '}
                     {t.status === 'VALIDATED' ? 'Menace identifiée' : t.status === 'REJECTED' ? 'Écartée' : 'Hypothèse de menace'}
                   </p>

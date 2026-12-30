@@ -125,15 +125,15 @@ const MATCH_MODES: Array<{ value: MatchMode; label: string }> = [
 ];
 
 const cardStyle: CSSProperties = {
-  background: "#150A35",
-  border: "1px solid #443B5C",
+  background: "#FFFFFF",
+  border: "1px solid #D6CBFA",
   borderRadius: "1rem",
 };
 
 const fieldStyle: CSSProperties = {
-  background: "#0B0622",
-  color: "#F8F7FC",
-  border: "1px solid #443B5C",
+  background: "#F1ECFF",
+  color: "#150A35",
+  border: "1px solid #D6CBFA",
 };
 
 /**
@@ -627,9 +627,9 @@ export default function ProjectQualificationConfigPage() {
   };
 
   const actionButton: CSSProperties = {
-    background: "#0B0622",
-    color: "#C8AAFF",
-    border: "1px solid #443B5C",
+    background: "#F1ECFF",
+    color: "#4B2E9E",
+    border: "1px solid #D6CBFA",
   };
 
   return (
@@ -642,12 +642,12 @@ export default function ProjectQualificationConfigPage() {
               notification.type === "success"
                 ? {
                     background: "rgba(16,185,129,0.1)",
-                    color: "#34d399",
+                    color: "#047857",
                     border: "1px solid rgba(16,185,129,0.2)",
                   }
                 : {
                     background: "rgba(239,68,68,0.1)",
-                    color: "#f87171",
+                    color: "#B91C1C",
                     border: "1px solid rgba(239,68,68,0.2)",
                   }
             }
@@ -658,7 +658,7 @@ export default function ProjectQualificationConfigPage() {
 
         <div
           className="flex items-center gap-2 mb-6 text-xs"
-          style={{ color: "#A19DAE" }}
+          style={{ color: "#5F5880" }}
         >
           <Link to="/projects" className="hover:text-white transition">
             Projets
@@ -671,7 +671,7 @@ export default function ProjectQualificationConfigPage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: "#F8F7FC" }}>Configuration de qualification</span>
+          <span style={{ color: "#150A35" }}>Configuration de qualification</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
@@ -679,7 +679,7 @@ export default function ProjectQualificationConfigPage() {
             <h1 className="text-2xl font-bold text-white">
               Configuration de qualification
             </h1>
-            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#A19DAE" }}>
+            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#5F5880" }}>
               Mots-clés et concurrents qui alimentent les décisions KEEP / REVIEW /
               EXCLUDE. Toute modification change le hash de configuration : les
               décisions existantes deviennent obsolètes jusqu'à une relance.
@@ -706,9 +706,9 @@ export default function ProjectQualificationConfigPage() {
               className="text-xs font-semibold px-4 py-2 rounded-xl"
               style={{
                 background: runMutation.isPending
-                  ? "#443B5C"
+                  ? "#D6CBFA"
                   : "var(--gradient-soft)",
-                color: runMutation.isPending ? "#A19DAE" : "white",
+                color: runMutation.isPending ? "#5F5880" : "white",
               }}
             >
               {runMutation.isPending
@@ -724,7 +724,7 @@ export default function ProjectQualificationConfigPage() {
             style={{
               background: "rgba(20,184,166,0.08)",
               border: "1px solid rgba(20,184,166,0.2)",
-              color: "#99f6e4",
+              color: "#0F766E",
             }}
           >
             <span>
@@ -740,7 +740,7 @@ export default function ProjectQualificationConfigPage() {
               Inchangées : <strong>{runResult.unchanged}</strong>
             </span>
             <span
-              style={{ color: runResult.failed > 0 ? "#f87171" : "#99f6e4" }}
+              style={{ color: runResult.failed > 0 ? "#B91C1C" : "#0F766E" }}
             >
               Échecs : <strong>{runResult.failed}</strong>
             </span>
@@ -749,7 +749,7 @@ export default function ProjectQualificationConfigPage() {
 
         {loadError ? (
           <div role="alert" className="py-20 text-center">
-            <p className="text-sm font-medium" style={{ color: "#f87171" }}>
+            <p className="text-sm font-medium" style={{ color: "#B91C1C" }}>
               {loadErrorMessage}
             </p>
             <button
@@ -761,7 +761,7 @@ export default function ProjectQualificationConfigPage() {
             </button>
           </div>
         ) : loading ? (
-          <div className="py-20 text-center text-sm" style={{ color: "#A19DAE" }}>
+          <div className="py-20 text-center text-sm" style={{ color: "#5F5880" }}>
             Chargement de la configuration…
           </div>
         ) : (
@@ -769,7 +769,7 @@ export default function ProjectQualificationConfigPage() {
             {/* Résumé */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
               <div className="rounded-2xl p-4" style={cardStyle}>
-                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#A19DAE" }}>
+                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#5F5880" }}>
                   Version de configuration
                 </p>
                 <p className="text-xl font-bold text-white mt-1">
@@ -778,55 +778,55 @@ export default function ProjectQualificationConfigPage() {
                 <p
                   className="text-[11px] mt-1 font-mono truncate"
                   title={summary?.config_hash}
-                  style={{ color: "#736C85" }}
+                  style={{ color: "#6E6794" }}
                 >
                   hash {summary?.config_hash?.slice(0, 12) ?? "—"}…
                 </p>
               </div>
               <div className="rounded-2xl p-4" style={cardStyle}>
-                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#A19DAE" }}>
+                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#5F5880" }}>
                   Mots-clés actifs
                 </p>
                 <p className="text-xl font-bold text-white mt-1">
                   {summary?.keywords.active ?? 0}
-                  <span className="text-sm font-normal" style={{ color: "#A19DAE" }}>
+                  <span className="text-sm font-normal" style={{ color: "#5F5880" }}>
                     {" "}
                     / {summary?.keywords.total ?? 0}
                   </span>
                 </p>
-                <p className="text-[11px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[11px] mt-1" style={{ color: "#6E6794" }}>
                   R {summary?.keywords.active_by_group.REQUIRED ?? 0} · C{" "}
                   {summary?.keywords.active_by_group.CONTEXT ?? 0} · E{" "}
                   {summary?.keywords.active_by_group.EXCLUDED ?? 0}
                 </p>
               </div>
               <div className="rounded-2xl p-4" style={cardStyle}>
-                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#A19DAE" }}>
+                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#5F5880" }}>
                   Concurrents actifs
                 </p>
                 <p className="text-xl font-bold text-white mt-1">
                   {summary?.competitors.active ?? 0}
-                  <span className="text-sm font-normal" style={{ color: "#A19DAE" }}>
+                  <span className="text-sm font-normal" style={{ color: "#5F5880" }}>
                     {" "}
                     / {summary?.competitors.total ?? 0}
                   </span>
                 </p>
-                <p className="text-[11px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[11px] mt-1" style={{ color: "#6E6794" }}>
                   Score concurrent du moteur
                 </p>
               </div>
               <div className="rounded-2xl p-4" style={cardStyle}>
-                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#A19DAE" }}>
+                <p className="text-[11px] uppercase tracking-wide" style={{ color: "#5F5880" }}>
                   Périmètres géographiques
                 </p>
                 <p className="text-xl font-bold text-white mt-1">
                   {summary?.perimeters.active ?? 0}
-                  <span className="text-sm font-normal" style={{ color: "#A19DAE" }}>
+                  <span className="text-sm font-normal" style={{ color: "#5F5880" }}>
                     {" "}
                     / {summary?.perimeters.total ?? 0}
                   </span>
                 </p>
-                <p className="text-[11px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[11px] mt-1" style={{ color: "#6E6794" }}>
                   Auto-exclusion {summary?.auto_exclude ? "activée" : "désactivée"}
                 </p>
               </div>
@@ -836,12 +836,12 @@ export default function ProjectQualificationConfigPage() {
             <div className="mb-6" style={cardStyle}>
               <div
                 className="px-5 py-4"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
                 <h2 className="text-sm font-bold text-white">
                   Paramètres du moteur de qualification
                 </h2>
-                <p className="text-xs mt-0.5" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mt-0.5" style={{ color: "#5F5880" }}>
                   Règles déterministes appliquées aux décisions KEEP / REVIEW /
                   EXCLUDE. `keepPolicy` reste verrouillé sur REQUIRED_GATE. Une
                   modification n'entraîne pas de re-qualification automatique.
@@ -865,7 +865,7 @@ export default function ProjectQualificationConfigPage() {
                     <label
                       key={key}
                       className="flex items-center gap-2 cursor-pointer"
-                      style={{ color: "#F8F7FC" }}
+                      style={{ color: "#150A35" }}
                     >
                       <input
                         type="checkbox"
@@ -880,7 +880,7 @@ export default function ProjectQualificationConfigPage() {
                       {label}
                     </label>
                   ))}
-                  <label className="flex items-center gap-2" style={{ color: "#A19DAE" }}>
+                  <label className="flex items-center gap-2" style={{ color: "#5F5880" }}>
                     keepPolicy
                     <input
                       value="REQUIRED_GATE"
@@ -888,7 +888,7 @@ export default function ProjectQualificationConfigPage() {
                       className="text-xs px-2 py-1 rounded-lg font-mono"
                       style={{
                         ...fieldStyle,
-                        color: "#C8AAFF",
+                        color: "#4B2E9E",
                         cursor: "not-allowed",
                       }}
                     />
@@ -896,7 +896,7 @@ export default function ProjectQualificationConfigPage() {
                 </div>
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Poids mot-clé (0–1)</span>
                     <input
                       type="number"
@@ -914,7 +914,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Poids géographie (0–1)</span>
                     <input
                       type="number"
@@ -932,7 +932,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Poids concurrent (0–1)</span>
                     <input
                       type="number"
@@ -950,7 +950,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Seuil pertinence diagnostic (0–1)</span>
                     <input
                       type="number"
@@ -970,7 +970,7 @@ export default function ProjectQualificationConfigPage() {
                   </label>
                 </div>
 
-                <label className="block text-xs" style={{ color: "#A19DAE" }}>
+                <label className="block text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">
                     Termes géographiques de référence (virgules ou sauts de ligne)
                   </span>
@@ -995,9 +995,9 @@ export default function ProjectQualificationConfigPage() {
                     className="text-xs font-semibold px-4 py-2 rounded-xl"
                     style={{
                       background: qualSettingsSave.isPending
-                        ? "#443B5C"
+                        ? "#D6CBFA"
                         : "var(--gradient-soft)",
-                      color: qualSettingsSave.isPending ? "#A19DAE" : "white",
+                      color: qualSettingsSave.isPending ? "#5F5880" : "white",
                     }}
                   >
                     {qualSettingsSave.isPending
@@ -1005,7 +1005,7 @@ export default function ProjectQualificationConfigPage() {
                       : "Enregistrer les paramètres"}
                   </button>
                   {qualSettingsQuery.isError && (
-                    <span className="text-xs" style={{ color: "#f87171" }}>
+                    <span className="text-xs" style={{ color: "#B91C1C" }}>
                       {formatApiError(
                         qualSettingsQuery.error,
                         "Impossible de charger les paramètres du moteur.",
@@ -1020,10 +1020,10 @@ export default function ProjectQualificationConfigPage() {
             <div className="mb-6" style={cardStyle}>
               <div
                 className="px-5 py-4"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
                 <h2 className="text-sm font-bold text-white">Configuration QCV</h2>
-                <p className="text-xs mt-0.5" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mt-0.5" style={{ color: "#5F5880" }}>
                   Niveau de soutien documentaire des hypothèses (Qualité /
                   Confiance / Valeur). Les valeurs par défaut conservent le
                   comportement historique. La QCV n'est pas la confiance LLM.
@@ -1037,7 +1037,7 @@ export default function ProjectQualificationConfigPage() {
                 className="px-5 py-4 space-y-4"
               >
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Sources indépendantes min.</span>
                     <input
                       type="number"
@@ -1055,7 +1055,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Preuves exploitables min.</span>
                     <input
                       type="number"
@@ -1073,7 +1073,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Pertinence minimale (0–1]</span>
                     {/* Les bornes et la cohérence sont validées côté backend ;
                         un step fixe rejetait la valeur métier par défaut 0.5. */}
@@ -1093,7 +1093,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Note minimale source officielle</span>
                     <select
                       value={qcvForm.officialMinGrade}
@@ -1110,7 +1110,7 @@ export default function ProjectQualificationConfigPage() {
                       <option value="B">B</option>
                     </select>
                   </label>
-                  <label className="text-xs flex items-center gap-2 pt-5" style={{ color: "#F8F7FC" }}>
+                  <label className="text-xs flex items-center gap-2 pt-5" style={{ color: "#150A35" }}>
                     <input
                       type="checkbox"
                       checked={qcvForm.allowSingleOfficial}
@@ -1126,7 +1126,7 @@ export default function ProjectQualificationConfigPage() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Seuil supporté</span>
                     <input
                       type="number"
@@ -1144,7 +1144,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Seuil partiellement supporté</span>
                     <input
                       type="number"
@@ -1162,7 +1162,7 @@ export default function ProjectQualificationConfigPage() {
                       style={fieldStyle}
                     />
                   </label>
-                  <label className="text-xs" style={{ color: "#A19DAE" }}>
+                  <label className="text-xs" style={{ color: "#5F5880" }}>
                     <span className="block mb-1">Seuil contredit</span>
                     <input
                       type="number"
@@ -1181,7 +1181,7 @@ export default function ProjectQualificationConfigPage() {
                     />
                   </label>
                 </div>
-                <p className="text-[11px]" style={{ color: "#736C85" }}>
+                <p className="text-[11px]" style={{ color: "#6E6794" }}>
                   Ordre requis : contradicted &lt; partiallySupported &lt;
                   supported.
                 </p>
@@ -1193,9 +1193,9 @@ export default function ProjectQualificationConfigPage() {
                     className="text-xs font-semibold px-4 py-2 rounded-xl"
                     style={{
                       background: qcvSettingsSave.isPending
-                        ? "#443B5C"
+                        ? "#D6CBFA"
                         : "var(--gradient-soft)",
-                      color: qcvSettingsSave.isPending ? "#A19DAE" : "white",
+                      color: qcvSettingsSave.isPending ? "#5F5880" : "white",
                     }}
                   >
                     {qcvSettingsSave.isPending
@@ -1203,7 +1203,7 @@ export default function ProjectQualificationConfigPage() {
                       : "Enregistrer la configuration QCV"}
                   </button>
                   {qcvSettingsQuery.isError && (
-                    <span className="text-xs" style={{ color: "#f87171" }}>
+                    <span className="text-xs" style={{ color: "#B91C1C" }}>
                       {formatApiError(
                         qcvSettingsQuery.error,
                         "Impossible de charger la configuration QCV.",
@@ -1218,11 +1218,11 @@ export default function ProjectQualificationConfigPage() {
             <div className="mb-6" style={cardStyle} id="keyword-editor">
               <div
                 className="px-5 py-4 flex flex-wrap items-center justify-between gap-2"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
                 <div>
                   <h2 className="text-sm font-bold text-white">Mots-clés</h2>
-                  <p className="text-xs mt-0.5" style={{ color: "#A19DAE" }}>
+                  <p className="text-xs mt-0.5" style={{ color: "#5F5880" }}>
                     Un mot-clé est unique par phrase normalisée, groupe et langue.
                     Le poids est relatif entre mots-clés.
                   </p>
@@ -1231,7 +1231,7 @@ export default function ProjectQualificationConfigPage() {
                   <button
                     onClick={resetKeywordForm}
                     className="text-xs font-semibold px-3 py-1.5 rounded-xl"
-                    style={{ ...actionButton, color: "#fbbf24" }}
+                    style={{ ...actionButton, color: "#92400E" }}
                   >
                     Annuler la modification
                   </button>
@@ -1241,9 +1241,9 @@ export default function ProjectQualificationConfigPage() {
               <form
                 onSubmit={submitKeyword}
                 className="px-5 py-4 flex flex-wrap items-end gap-3"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Phrase</span>
                   <input
                     value={keywordForm.phrase}
@@ -1258,7 +1258,7 @@ export default function ProjectQualificationConfigPage() {
                     style={{ ...fieldStyle, minWidth: 220 }}
                   />
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Groupe</span>
                   <select
                     value={keywordForm.group}
@@ -1278,7 +1278,7 @@ export default function ProjectQualificationConfigPage() {
                     ))}
                   </select>
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Poids</span>
                   <input
                     type="number"
@@ -1295,7 +1295,7 @@ export default function ProjectQualificationConfigPage() {
                     style={{ ...fieldStyle, width: 80 }}
                   />
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Langue</span>
                   <input
                     value={keywordForm.language}
@@ -1310,7 +1310,7 @@ export default function ProjectQualificationConfigPage() {
                     style={{ ...fieldStyle, width: 70 }}
                   />
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Correspondance</span>
                   <select
                     value={keywordForm.match_mode}
@@ -1330,7 +1330,7 @@ export default function ProjectQualificationConfigPage() {
                     ))}
                   </select>
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Alias (virgules)</span>
                   <input
                     value={keywordForm.aliases}
@@ -1352,8 +1352,8 @@ export default function ProjectQualificationConfigPage() {
                   style={{
                     background: keywordForm.phrase.trim()
                       ? "var(--gradient-soft)"
-                      : "#443B5C",
-                    color: keywordForm.phrase.trim() ? "white" : "#736C85",
+                      : "#D6CBFA",
+                    color: keywordForm.phrase.trim() ? "white" : "#6E6794",
                   }}
                 >
                   {keywordSave.isPending
@@ -1372,7 +1372,7 @@ export default function ProjectQualificationConfigPage() {
                       className="px-5 py-3 flex flex-wrap items-center justify-between gap-2"
                       style={{
                         background: "rgba(15,17,23,0.5)",
-                        borderBottom: "1px solid #443B5C",
+                        borderBottom: "1px solid #D6CBFA",
                       }}
                     >
                       <div className="flex items-center gap-2">
@@ -1383,11 +1383,11 @@ export default function ProjectQualificationConfigPage() {
                         <p className="text-xs font-bold" style={{ color: group.tone }}>
                           {group.label}
                         </p>
-                        <span className="text-[11px]" style={{ color: "#A19DAE" }}>
+                        <span className="text-[11px]" style={{ color: "#5F5880" }}>
                           {rows.length} valeur(s)
                         </span>
                       </div>
-                      <p className="text-[11px] max-w-xl" style={{ color: "#736C85" }}>
+                      <p className="text-[11px] max-w-xl" style={{ color: "#6E6794" }}>
                         {group.help}
                       </p>
                     </div>
@@ -1396,8 +1396,8 @@ export default function ProjectQualificationConfigPage() {
                       <p
                         className="px-5 py-4 text-xs"
                         style={{
-                          color: "#736C85",
-                          borderBottom: "1px solid #443B5C",
+                          color: "#6E6794",
+                          borderBottom: "1px solid #D6CBFA",
                         }}
                       >
                         Aucun mot-clé {group.label.toLowerCase()}.
@@ -1406,7 +1406,7 @@ export default function ProjectQualificationConfigPage() {
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs" style={{ minWidth: 760 }}>
                           <thead>
-                            <tr style={{ color: "#A19DAE" }}>
+                            <tr style={{ color: "#5F5880" }}>
                               <th className="text-left font-medium px-5 py-2">
                                 Phrase
                               </th>
@@ -1434,7 +1434,7 @@ export default function ProjectQualificationConfigPage() {
                             {rows.map((row) => (
                               <tr
                                 key={row.id}
-                                style={{ borderTop: "1px solid #443B5C" }}
+                                style={{ borderTop: "1px solid #D6CBFA" }}
                               >
                                 <td className="px-5 py-2.5">
                                   <p className="font-semibold text-white">
@@ -1443,7 +1443,7 @@ export default function ProjectQualificationConfigPage() {
                                   {row.normalized_phrase !== row.phrase && (
                                     <p
                                       className="text-[11px] font-mono"
-                                      style={{ color: "#736C85" }}
+                                      style={{ color: "#6E6794" }}
                                     >
                                       {row.normalized_phrase}
                                     </p>
@@ -1451,21 +1451,21 @@ export default function ProjectQualificationConfigPage() {
                                 </td>
                                 <td
                                   className="px-2 py-2.5 text-right tabular-nums"
-                                  style={{ color: "#F8F7FC" }}
+                                  style={{ color: "#150A35" }}
                                 >
                                   {row.weight}
                                 </td>
-                                <td className="px-2 py-2.5" style={{ color: "#C8AAFF" }}>
+                                <td className="px-2 py-2.5" style={{ color: "#4B2E9E" }}>
                                   {row.language}
                                 </td>
-                                <td className="px-2 py-2.5" style={{ color: "#C8AAFF" }}>
+                                <td className="px-2 py-2.5" style={{ color: "#4B2E9E" }}>
                                   {MATCH_MODES.find(
                                     (mode) => mode.value === row.match_mode,
                                   )?.label ?? row.match_mode}
                                 </td>
                                 <td
                                   className="px-2 py-2.5 max-w-[180px] truncate"
-                                  style={{ color: "#C8AAFF" }}
+                                  style={{ color: "#4B2E9E" }}
                                   title={row.aliases.join(", ")}
                                 >
                                   {row.aliases.length > 0 ? row.aliases.join(", ") : "—"}
@@ -1477,11 +1477,11 @@ export default function ProjectQualificationConfigPage() {
                                       row.is_active
                                         ? {
                                             background: "rgba(16,185,129,0.12)",
-                                            color: "#34d399",
+                                            color: "#047857",
                                           }
                                         : {
                                             background: "rgba(107,114,128,0.15)",
-                                            color: "#C8AAFF",
+                                            color: "#4B2E9E",
                                           }
                                     }
                                   >
@@ -1503,7 +1503,7 @@ export default function ProjectQualificationConfigPage() {
                                       className="text-[11px] font-semibold px-2 py-1 rounded-lg"
                                       style={{
                                         ...actionButton,
-                                        color: row.is_active ? "#fbbf24" : "#34d399",
+                                        color: row.is_active ? "#92400E" : "#047857",
                                       }}
                                     >
                                       {row.is_active ? "Désactiver" : "Activer"}
@@ -1520,7 +1520,7 @@ export default function ProjectQualificationConfigPage() {
                                       }}
                                       disabled={keywordDelete.isPending}
                                       className="text-[11px] font-semibold px-2 py-1 rounded-lg"
-                                      style={{ ...actionButton, color: "#f87171" }}
+                                      style={{ ...actionButton, color: "#B91C1C" }}
                                     >
                                       Supprimer
                                     </button>
@@ -1541,11 +1541,11 @@ export default function ProjectQualificationConfigPage() {
             <div style={cardStyle} id="competitor-editor">
               <div
                 className="px-5 py-4 flex flex-wrap items-center justify-between gap-2"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
                 <div>
                   <h2 className="text-sm font-bold text-white">Concurrents</h2>
-                  <p className="text-xs mt-0.5" style={{ color: "#A19DAE" }}>
+                  <p className="text-xs mt-0.5" style={{ color: "#5F5880" }}>
                     Un nom normalisé est unique par projet. Le score concurrent
                     s'appuie sur le nom, les alias et le site.
                   </p>
@@ -1554,7 +1554,7 @@ export default function ProjectQualificationConfigPage() {
                   <button
                     onClick={resetCompetitorForm}
                     className="text-xs font-semibold px-3 py-1.5 rounded-xl"
-                    style={{ ...actionButton, color: "#fbbf24" }}
+                    style={{ ...actionButton, color: "#92400E" }}
                   >
                     Annuler la modification
                   </button>
@@ -1564,9 +1564,9 @@ export default function ProjectQualificationConfigPage() {
               <form
                 onSubmit={submitCompetitor}
                 className="px-5 py-4 flex flex-wrap items-end gap-3"
-                style={{ borderBottom: "1px solid #443B5C" }}
+                style={{ borderBottom: "1px solid #D6CBFA" }}
               >
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Nom</span>
                   <input
                     value={competitorForm.name}
@@ -1581,7 +1581,7 @@ export default function ProjectQualificationConfigPage() {
                     style={{ ...fieldStyle, minWidth: 200 }}
                   />
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Type</span>
                   <select
                     value={competitorForm.type}
@@ -1598,7 +1598,7 @@ export default function ProjectQualificationConfigPage() {
                     <option value="INDIRECT">Indirect</option>
                   </select>
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Site (optionnel)</span>
                   <input
                     value={competitorForm.website}
@@ -1613,7 +1613,7 @@ export default function ProjectQualificationConfigPage() {
                     style={{ ...fieldStyle, minWidth: 200 }}
                   />
                 </label>
-                <label className="text-xs" style={{ color: "#A19DAE" }}>
+                <label className="text-xs" style={{ color: "#5F5880" }}>
                   <span className="block mb-1">Alias (virgules)</span>
                   <input
                     value={competitorForm.aliases}
@@ -1635,8 +1635,8 @@ export default function ProjectQualificationConfigPage() {
                   style={{
                     background: competitorForm.name.trim()
                       ? "var(--gradient-soft)"
-                      : "#443B5C",
-                    color: competitorForm.name.trim() ? "white" : "#736C85",
+                      : "#D6CBFA",
+                    color: competitorForm.name.trim() ? "white" : "#6E6794",
                   }}
                 >
                   {competitorSave.isPending
@@ -1648,7 +1648,7 @@ export default function ProjectQualificationConfigPage() {
               </form>
 
               {competitors.length === 0 ? (
-                <p className="px-5 py-8 text-center text-xs" style={{ color: "#736C85" }}>
+                <p className="px-5 py-8 text-center text-xs" style={{ color: "#6E6794" }}>
                   Aucun concurrent configuré. Le score concurrent restera nul tant
                   qu'aucun nom n'est ajouté.
                 </p>
@@ -1656,7 +1656,7 @@ export default function ProjectQualificationConfigPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs" style={{ minWidth: 720 }}>
                     <thead>
-                      <tr style={{ color: "#A19DAE" }}>
+                      <tr style={{ color: "#5F5880" }}>
                         <th className="text-left font-medium px-5 py-2">Nom</th>
                         <th className="text-left font-medium px-2 py-2">Type</th>
                         <th className="text-left font-medium px-2 py-2">Site</th>
@@ -1667,31 +1667,31 @@ export default function ProjectQualificationConfigPage() {
                     </thead>
                     <tbody>
                       {competitors.map((row) => (
-                        <tr key={row.id} style={{ borderTop: "1px solid #443B5C" }}>
+                        <tr key={row.id} style={{ borderTop: "1px solid #D6CBFA" }}>
                           <td className="px-5 py-2.5">
                             <p className="font-semibold text-white">{row.name}</p>
                             {row.normalized_name !== row.name && (
                               <p
                                 className="text-[11px] font-mono"
-                                style={{ color: "#736C85" }}
+                                style={{ color: "#6E6794" }}
                               >
                                 {row.normalized_name}
                               </p>
                             )}
                           </td>
-                          <td className="px-2 py-2.5" style={{ color: "#C8AAFF" }}>
+                          <td className="px-2 py-2.5" style={{ color: "#4B2E9E" }}>
                             {row.type === "DIRECT" ? "Direct" : "Indirect"}
                           </td>
                           <td
                             className="px-2 py-2.5 max-w-[200px] truncate"
-                            style={{ color: "#C8AAFF" }}
+                            style={{ color: "#4B2E9E" }}
                             title={row.website ?? undefined}
                           >
                             {row.website ?? "—"}
                           </td>
                           <td
                             className="px-2 py-2.5 max-w-[180px] truncate"
-                            style={{ color: "#C8AAFF" }}
+                            style={{ color: "#4B2E9E" }}
                             title={row.aliases.join(", ")}
                           >
                             {row.aliases.length > 0 ? row.aliases.join(", ") : "—"}
@@ -1703,11 +1703,11 @@ export default function ProjectQualificationConfigPage() {
                                 row.is_active
                                   ? {
                                       background: "rgba(16,185,129,0.12)",
-                                      color: "#34d399",
+                                      color: "#047857",
                                     }
                                   : {
                                       background: "rgba(107,114,128,0.15)",
-                                      color: "#C8AAFF",
+                                      color: "#4B2E9E",
                                     }
                               }
                             >
@@ -1729,7 +1729,7 @@ export default function ProjectQualificationConfigPage() {
                                 className="text-[11px] font-semibold px-2 py-1 rounded-lg"
                                 style={{
                                   ...actionButton,
-                                  color: row.is_active ? "#fbbf24" : "#34d399",
+                                  color: row.is_active ? "#92400E" : "#047857",
                                 }}
                               >
                                 {row.is_active ? "Désactiver" : "Activer"}
@@ -1746,7 +1746,7 @@ export default function ProjectQualificationConfigPage() {
                                 }}
                                 disabled={competitorDelete.isPending}
                                 className="text-[11px] font-semibold px-2 py-1 rounded-lg"
-                                style={{ ...actionButton, color: "#f87171" }}
+                                style={{ ...actionButton, color: "#B91C1C" }}
                               >
                                 Supprimer
                               </button>
@@ -1760,7 +1760,7 @@ export default function ProjectQualificationConfigPage() {
               )}
             </div>
 
-            <p className="text-[11px] mt-4" style={{ color: "#736C85" }}>
+            <p className="text-[11px] mt-4" style={{ color: "#6E6794" }}>
               Les périmètres géographiques restent gérés depuis la fiche projet.
               Les routes d'écriture exigent un rôle autorisé (le rôle LECTEUR est
               refusé).

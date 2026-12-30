@@ -64,27 +64,27 @@ const CATEGORY_META: Record<
   exact_duplicates: {
     label: "Doublons exacts",
     description: "Même empreinte de contenu dans le projet (bloqués à la collecte).",
-    color: "#C8AAFF",
+    color: "#4B2E9E",
   },
   near_duplicates: {
     label: "Quasi-doublons",
     description: "Titre ou contenu très similaire à un document récent du projet.",
-    color: "#B58DFF",
+    color: "#6D3FD9",
   },
   incomplete: {
     label: "Incomplets",
     description: "Vides, réduits au titre, trop courts, navigation ou extraction échouée.",
-    color: "#fbbf24",
+    color: "#92400E",
   },
   advertisements: {
     label: "Publicités",
     description: "Contenu sponsorisé ou commercial détecté par des marqueurs explicites.",
-    color: "#fb923c",
+    color: "#9A3412",
   },
   out_of_scope: {
     label: "Hors périmètre",
     description: "Décision EXCLUDE ou géographie hors périmètre, produite par la qualification.",
-    color: "#f87171",
+    color: "#B91C1C",
   },
 };
 
@@ -97,8 +97,8 @@ const CATEGORY_ORDER: NoiseCategory[] = [
 ];
 
 const cardStyle: React.CSSProperties = {
-  background: "#150A35",
-  border: "1px solid #443B5C",
+  background: "#FFFFFF",
+  border: "1px solid #D6CBFA",
   borderRadius: "1rem",
   padding: "1.25rem",
 };
@@ -165,7 +165,7 @@ export default function ProjectNoisePage() {
   return (
     <Layout>
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#A19DAE" }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#5F5880" }}>
           <Link to="/projects" className="hover:text-white transition">
             Projets
           </Link>
@@ -174,13 +174,13 @@ export default function ProjectNoisePage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: "#F8F7FC" }}>Bruit</span>
+          <span style={{ color: "#150A35" }}>Bruit</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Mesure du bruit</h1>
-            <p className="text-sm mt-1" style={{ color: "#A19DAE" }}>
+            <p className="text-sm mt-1" style={{ color: "#5F5880" }}>
               Part des documents inutiles ou hors périmètre, calculée à partir des
               documents et journaux déjà persistés. Aucune donnée n'est estimée.
             </p>
@@ -190,9 +190,9 @@ export default function ProjectNoisePage() {
               to={`/projects/${projectId}/qualifications`}
               className="text-xs font-semibold px-3 py-2 rounded-xl"
               style={{
-                background: "#150A35",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               Voir les décisions
@@ -202,9 +202,9 @@ export default function ProjectNoisePage() {
               disabled={isFetching}
               className="text-xs font-semibold px-3 py-2 rounded-xl"
               style={{
-                background: "#150A35",
-                color: isFetching ? "#736C85" : "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: isFetching ? "#6E6794" : "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               {isFetching ? "Actualisation…" : "Actualiser"}
@@ -215,16 +215,16 @@ export default function ProjectNoisePage() {
         {/* Filtres */}
         <div style={{ ...cardStyle, marginBottom: "1.5rem" }}>
           <div className="flex flex-wrap items-end gap-4">
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Lot de collecte</span>
               <select
                 value={planId}
                 onChange={(event) => setPlanId(event.target.value)}
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                   minWidth: "240px",
                 }}
               >
@@ -237,7 +237,7 @@ export default function ProjectNoisePage() {
               </select>
             </label>
 
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Du</span>
               <input
                 type="date"
@@ -245,14 +245,14 @@ export default function ProjectNoisePage() {
                 onChange={(event) => setFrom(event.target.value)}
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                 }}
               />
             </label>
 
-            <label className="text-xs" style={{ color: "#A19DAE" }}>
+            <label className="text-xs" style={{ color: "#5F5880" }}>
               <span className="block mb-1">Au</span>
               <input
                 type="date"
@@ -260,9 +260,9 @@ export default function ProjectNoisePage() {
                 onChange={(event) => setTo(event.target.value)}
                 className="text-xs px-3 py-2 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                 }}
               />
             </label>
@@ -275,7 +275,7 @@ export default function ProjectNoisePage() {
                   setTo("");
                 }}
                 className="text-xs px-2 py-2"
-                style={{ color: "#A19DAE" }}
+                style={{ color: "#5F5880" }}
               >
                 Réinitialiser
               </button>
@@ -285,22 +285,22 @@ export default function ProjectNoisePage() {
 
         {isLoading ? (
           <div style={{ ...cardStyle, padding: "4rem", textAlign: "center" }}>
-            <p className="text-sm" style={{ color: "#A19DAE" }}>
+            <p className="text-sm" style={{ color: "#5F5880" }}>
               Calcul du bruit…
             </p>
           </div>
         ) : isError ? (
           <div style={{ ...cardStyle, padding: "4rem", textAlign: "center" }}>
-            <p className="text-sm font-medium mb-2" style={{ color: "#f87171" }}>
+            <p className="text-sm font-medium mb-2" style={{ color: "#B91C1C" }}>
               {formatApiError(error, "Impossible de charger les statistiques de bruit.")}
             </p>
             <button
               onClick={() => refetch()}
               className="text-xs px-3 py-1.5 rounded-lg"
               style={{
-                background: "#0B0622",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#F1ECFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               Réessayer
@@ -309,12 +309,12 @@ export default function ProjectNoisePage() {
         ) : !data ? null : isEmpty ? (
           <div style={{ ...cardStyle, padding: "4rem", textAlign: "center" }}>
             <p className="text-4xl mb-3">📭</p>
-            <p className="text-sm font-medium" style={{ color: "#C8AAFF" }}>
+            <p className="text-sm font-medium" style={{ color: "#4B2E9E" }}>
               {hasFilters
                 ? "Aucun document sur cette période ou ce lot"
                 : "Aucune donnée de bruit pour ce projet"}
             </p>
-            <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: "#736C85" }}>
+            <p className="text-xs mt-1 max-w-md mx-auto" style={{ color: "#6E6794" }}>
               {hasFilters
                 ? "Modifiez les filtres ou réinitialisez-les. Les compteurs ne sont jamais extrapolés."
                 : "Collectez puis traitez un lot : les doublons, contenus incomplets, publicités et documents hors périmètre seront alors mesurés."}
@@ -324,9 +324,9 @@ export default function ProjectNoisePage() {
                 to={`/projects/${projectId}/raw-items`}
                 className="text-xs font-semibold px-3 py-2 rounded-xl"
                 style={{
-                  background: "#0B0622",
-                  color: "#C8AAFF",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#4B2E9E",
+                  border: "1px solid #D6CBFA",
                 }}
               >
                 Voir les données brutes
@@ -335,9 +335,9 @@ export default function ProjectNoisePage() {
                 to={`/projects/${projectId}/processed`}
                 className="text-xs font-semibold px-3 py-2 rounded-xl"
                 style={{
-                  background: "#0B0622",
-                  color: "#C8AAFF",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#4B2E9E",
+                  border: "1px solid #D6CBFA",
                 }}
               >
                 Voir les documents traités
@@ -349,44 +349,44 @@ export default function ProjectNoisePage() {
             {/* Indicateurs principaux */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               <div style={cardStyle}>
-                <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
                   Documents vus
                 </p>
                 <p className="text-2xl font-bold text-white">{data.documents_seen}</p>
-                <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
                   {data.raw_items} collecté(s) + {data.exact_duplicates} doublon(s) exact(s)
                 </p>
               </div>
               <div style={cardStyle}>
-                <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
                   Taux de bruit
                 </p>
-                <p className="text-2xl font-bold" style={{ color: "#f87171" }}>
+                <p className="text-2xl font-bold" style={{ color: "#B91C1C" }}>
                   {formatRate(data.noise.rate)}
                 </p>
-                <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
                   {data.noise.total} document(s) bruité(s)
                 </p>
               </div>
               <div style={cardStyle}>
-                <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
                   Documents traités
                 </p>
-                <p className="text-2xl font-bold" style={{ color: "#34d399" }}>
+                <p className="text-2xl font-bold" style={{ color: "#047857" }}>
                   {data.processed.done}
                 </p>
-                <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
                   {data.processed.skipped} ignoré(s) · {data.processed.failed} échec(s)
                 </p>
               </div>
               <div style={cardStyle}>
-                <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+                <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
                   Erreurs techniques
                 </p>
-                <p className="text-2xl font-bold" style={{ color: "#fbbf24" }}>
+                <p className="text-2xl font-bold" style={{ color: "#92400E" }}>
                   {technicalTotal}
                 </p>
-                <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+                <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
                   Exclues du taux de bruit
                 </p>
               </div>
@@ -404,14 +404,14 @@ export default function ProjectNoisePage() {
                         className="rounded-full shrink-0"
                         style={{ width: 8, height: 8, background: meta.color }}
                       />
-                      <p className="text-xs font-semibold" style={{ color: "#F8F7FC" }}>
+                      <p className="text-xs font-semibold" style={{ color: "#150A35" }}>
                         {meta.label}
                       </p>
                     </div>
                     <p className="text-xl font-bold" style={{ color: meta.color }}>
                       {count}
                     </p>
-                    <p className="text-[10px] mt-1 leading-relaxed" style={{ color: "#736C85" }}>
+                    <p className="text-[10px] mt-1 leading-relaxed" style={{ color: "#6E6794" }}>
                       {meta.description}
                     </p>
                   </div>
@@ -423,19 +423,19 @@ export default function ProjectNoisePage() {
             <div style={{ ...cardStyle, marginBottom: "1.5rem" }}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-bold text-white">Motifs de bruit</h2>
-                <span className="text-[10px]" style={{ color: "#736C85" }}>
+                <span className="text-[10px]" style={{ color: "#6E6794" }}>
                   Un document peut cumuler plusieurs motifs
                 </span>
               </div>
               {data.reasons.length === 0 ? (
-                <p className="text-xs py-4" style={{ color: "#A19DAE" }}>
+                <p className="text-xs py-4" style={{ color: "#5F5880" }}>
                   Aucun motif enregistré sur ce périmètre.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr style={{ color: "#736C85" }}>
+                      <tr style={{ color: "#6E6794" }}>
                         <th className="text-left font-semibold py-2 pr-4">Motif</th>
                         <th className="text-left font-semibold py-2 pr-4">Catégorie</th>
                         <th className="text-right font-semibold py-2">Occurrences</th>
@@ -445,14 +445,14 @@ export default function ProjectNoisePage() {
                       {data.reasons.map((reason) => {
                         const meta =
                           reason.category === "technical"
-                            ? { label: "Technique", color: "#fbbf24" }
+                            ? { label: "Technique", color: "#92400E" }
                             : {
                                 label: CATEGORY_META[reason.category].label,
                                 color: CATEGORY_META[reason.category].color,
                               };
                         return (
-                          <tr key={`${reason.category}-${reason.code}`} style={{ borderTop: "1px solid #443B5C" }}>
-                            <td className="py-2 pr-4 font-mono" style={{ color: "#F8F7FC" }}>
+                          <tr key={`${reason.category}-${reason.code}`} style={{ borderTop: "1px solid #D6CBFA" }}>
+                            <td className="py-2 pr-4 font-mono" style={{ color: "#150A35" }}>
                               {reason.code}
                             </td>
                             <td className="py-2 pr-4">
@@ -461,10 +461,10 @@ export default function ProjectNoisePage() {
                                   className="rounded-full"
                                   style={{ width: 6, height: 6, background: meta.color }}
                                 />
-                                <span style={{ color: "#C8AAFF" }}>{meta.label}</span>
+                                <span style={{ color: "#4B2E9E" }}>{meta.label}</span>
                               </span>
                             </td>
-                            <td className="py-2 text-right font-semibold" style={{ color: "#F8F7FC" }}>
+                            <td className="py-2 text-right font-semibold" style={{ color: "#150A35" }}>
                               {reason.count}
                             </td>
                           </tr>
@@ -482,7 +482,7 @@ export default function ProjectNoisePage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr style={{ color: "#736C85" }}>
+                    <tr style={{ color: "#6E6794" }}>
                       <th className="text-left font-semibold py-2 pr-4">Lot</th>
                       <th className="text-right font-semibold py-2 pr-3">Vus</th>
                       <th className="text-right font-semibold py-2 pr-3">Bruit</th>
@@ -495,24 +495,24 @@ export default function ProjectNoisePage() {
                     {data.by_plan.map((bucket) => (
                       <tr
                         key={bucket.plan_id ?? "unassigned"}
-                        style={{ borderTop: "1px solid #443B5C" }}
+                        style={{ borderTop: "1px solid #D6CBFA" }}
                       >
-                        <td className="py-2.5 pr-4" style={{ color: "#F8F7FC" }}>
+                        <td className="py-2.5 pr-4" style={{ color: "#150A35" }}>
                           {bucket.plan_question || "Sans lot"}
                         </td>
-                        <td className="py-2.5 pr-3 text-right" style={{ color: "#C8AAFF" }}>
+                        <td className="py-2.5 pr-3 text-right" style={{ color: "#4B2E9E" }}>
                           {bucket.documents_seen}
                         </td>
-                        <td className="py-2.5 pr-3 text-right" style={{ color: "#f87171" }}>
+                        <td className="py-2.5 pr-3 text-right" style={{ color: "#B91C1C" }}>
                           {bucket.noise.total}
                         </td>
-                        <td className="py-2.5 pr-3 text-right font-semibold" style={{ color: "#F8F7FC" }}>
+                        <td className="py-2.5 pr-3 text-right font-semibold" style={{ color: "#150A35" }}>
                           {formatRate(bucket.noise.rate)}
                         </td>
-                        <td className="py-2.5 pr-3 text-right" style={{ color: "#34d399" }}>
+                        <td className="py-2.5 pr-3 text-right" style={{ color: "#047857" }}>
                           {bucket.processed.done}
                         </td>
-                        <td className="py-2.5 text-right" style={{ color: "#fbbf24" }}>
+                        <td className="py-2.5 text-right" style={{ color: "#92400E" }}>
                           {bucket.technical.processing_failures +
                             bucket.technical.qualification_failures}
                         </td>
@@ -527,14 +527,14 @@ export default function ProjectNoisePage() {
             <div
               className="text-[11px] leading-relaxed"
               style={{
-                background: "#0B0622",
-                border: "1px solid #443B5C",
+                background: "#F1ECFF",
+                border: "1px solid #D6CBFA",
                 borderRadius: "0.75rem",
                 padding: "0.9rem 1rem",
-                color: "#A19DAE",
+                color: "#5F5880",
               }}
             >
-              <p className="font-semibold mb-1" style={{ color: "#C8AAFF" }}>
+              <p className="font-semibold mb-1" style={{ color: "#4B2E9E" }}>
                 Formule et méthode ({data.methodology.version})
               </p>
               <p>{data.methodology.formula}</p>

@@ -749,6 +749,8 @@ export const reportsService = {
 
 // --- 15. DECISION (Risques 5×5, Recommandations, Plans d'action) ---
 export const decisionService = {
+  getPipelineStatus: (projectId: string) =>
+    api.get(`/projects/${projectId}/pipeline-status`),
   getValidationHistory: (projectId: string, limit = 100) =>
     api.get(`/projects/${projectId}/validation/history`, { params: { limit } }),
   getRiskMatrix: (projectId: string) =>
@@ -844,6 +846,8 @@ export const insightService = {
     api.get(`/insight-engine/trends/${projectId}/statistics`, { params: { entityName, entityType, days } }),
   detectWeakSignals: (projectId: string) => api.post(`/insight-engine/weak-signals/detect/${projectId}`),
   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
+  getWeakSignalProvenance: (projectId: string, signalId: string) =>
+    api.get(`/insight-engine/weak-signals/${projectId}/${signalId}/provenance`),
   getWeakSignalMatrix: (projectId: string) =>
     api.get(`/insight-engine/weak-signals/${projectId}/matrix`),
   detectAnomalies: (projectId: string) => api.post(`/insight-engine/anomalies/detect/${projectId}`),

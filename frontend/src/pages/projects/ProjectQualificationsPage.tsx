@@ -87,19 +87,19 @@ const DECISION_STYLE: Record<
 > = {
   KEEP: {
     bg: "rgba(16,185,129,0.12)",
-    color: "#34d399",
+    color: "#047857",
     border: "rgba(16,185,129,0.25)",
     label: "Conserver",
   },
   REVIEW: {
     bg: "rgba(251,191,36,0.12)",
-    color: "#fbbf24",
+    color: "#92400E",
     border: "rgba(251,191,36,0.25)",
     label: "À revoir",
   },
   EXCLUDE: {
     bg: "rgba(239,68,68,0.12)",
-    color: "#f87171",
+    color: "#B91C1C",
     border: "rgba(239,68,68,0.25)",
     label: "Exclure",
   },
@@ -113,10 +113,10 @@ const GEO_LABEL: Record<GeoDecision, string> = {
 };
 
 const GEO_STYLE: Record<GeoDecision, { color: string }> = {
-  DIRECT: { color: "#34d399" },
-  INDIRECT: { color: "#C8AAFF" },
-  OUT_OF_SCOPE: { color: "#f87171" },
-  UNKNOWN: { color: "#A19DAE" },
+  DIRECT: { color: "#047857" },
+  INDIRECT: { color: "#4B2E9E" },
+  OUT_OF_SCOPE: { color: "#B91C1C" },
+  UNKNOWN: { color: "#5F5880" },
 };
 
 const TRIGGER_LABEL: Record<Trigger, string> = {
@@ -133,8 +133,8 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#150A35",
-  border: "1px solid #443B5C",
+  background: "#FFFFFF",
+  border: "1px solid #D6CBFA",
   borderRadius: "1rem",
   padding: "1.25rem",
 };
@@ -174,7 +174,7 @@ function List({ label, values }: { label: string; values?: string[] }) {
     <div>
       <p
         className="text-[10px] font-bold uppercase tracking-widest mb-1.5"
-        style={{ color: "#736C85" }}
+        style={{ color: "#6E6794" }}
       >
         {label}
       </p>
@@ -184,9 +184,9 @@ function List({ label, values }: { label: string; values?: string[] }) {
             key={value}
             className="text-xs px-2 py-0.5 rounded-md"
             style={{
-              background: "#0B0622",
-              color: "#F8F7FC",
-              border: "1px solid #443B5C",
+              background: "#F1ECFF",
+              color: "#150A35",
+              border: "1px solid #D6CBFA",
             }}
           >
             {value}
@@ -312,19 +312,19 @@ export default function ProjectQualificationsPage() {
         key: "KEEP" as const,
         label: "Conserver",
         value: counts.KEEP,
-        color: "#34d399",
+        color: "#047857",
       },
       {
         key: "REVIEW" as const,
         label: "À revoir",
         value: counts.REVIEW,
-        color: "#fbbf24",
+        color: "#92400E",
       },
       {
         key: "EXCLUDE" as const,
         label: "Exclure",
         value: counts.EXCLUDE,
-        color: "#f87171",
+        color: "#B91C1C",
       },
     ];
   }, [summary]);
@@ -340,12 +340,12 @@ export default function ProjectQualificationsPage() {
               notification.type === "success"
                 ? {
                     background: "rgba(16,185,129,0.1)",
-                    color: "#34d399",
+                    color: "#047857",
                     border: "1px solid rgba(16,185,129,0.2)",
                   }
                 : {
                     background: "rgba(239,68,68,0.1)",
-                    color: "#f87171",
+                    color: "#B91C1C",
                     border: "1px solid rgba(239,68,68,0.2)",
                   }
             }
@@ -356,7 +356,7 @@ export default function ProjectQualificationsPage() {
 
         <div
           className="flex items-center gap-2 mb-6 text-xs"
-          style={{ color: "#A19DAE" }}
+          style={{ color: "#5F5880" }}
         >
           <Link to="/projects" className="hover:text-white transition">
             Projets
@@ -369,7 +369,7 @@ export default function ProjectQualificationsPage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: "#F8F7FC" }}>Qualification</span>
+          <span style={{ color: "#150A35" }}>Qualification</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
@@ -377,7 +377,7 @@ export default function ProjectQualificationsPage() {
             <h1 className="text-2xl font-bold text-white">
               Qualification des documents
             </h1>
-            <p className="text-sm mt-1" style={{ color: "#A19DAE" }}>
+            <p className="text-sm mt-1" style={{ color: "#5F5880" }}>
               Décisions de filtrage du moteur — elles ne sont pas des
               conclusions analytiques.
             </p>
@@ -388,8 +388,8 @@ export default function ProjectQualificationsPage() {
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{
                 background: "rgba(165,119,255,0.14)",
-                color: "#DAC6FF",
-                border: "1px solid #443B5C",
+                color: "#5B32B4",
+                border: "1px solid #D6CBFA",
               }}
               data-testid="qualifications-craap-link"
             >
@@ -400,7 +400,7 @@ export default function ProjectQualificationsPage() {
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{
                 background: 'rgba(251,191,36,0.1)',
-                color: '#fbbf24',
+                color: '#92400E',
                 border: '1px solid rgba(251,191,36,0.25)',
               }}
             >
@@ -420,9 +420,9 @@ export default function ProjectQualificationsPage() {
               to={`/projects/${projectId}/tags`}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{
-                background: "#150A35",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               Définitions d'étiquettes
@@ -431,9 +431,9 @@ export default function ProjectQualificationsPage() {
               to={`/projects/${projectId}/noise`}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{
-                background: "#150A35",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               Voir le bruit
@@ -444,9 +444,9 @@ export default function ProjectQualificationsPage() {
               className="text-sm font-semibold px-5 py-2.5 rounded-xl transition"
               style={{
                 background: runMutation.isPending
-                  ? "#443B5C"
+                  ? "#D6CBFA"
                   : "var(--gradient-soft)",
-                color: runMutation.isPending ? "#A19DAE" : "white",
+                color: runMutation.isPending ? "#5F5880" : "white",
                 cursor: runMutation.isPending ? "not-allowed" : "pointer",
               }}
             >
@@ -459,9 +459,9 @@ export default function ProjectQualificationsPage() {
               disabled={runMutation.isPending}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
               style={{
-                background: "#150A35",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#FFFFFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
               title="Relance le moteur sur tout le lot, même sans changement (max 100)"
             >
@@ -474,7 +474,7 @@ export default function ProjectQualificationsPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           {headerCounters.map((counter) => (
             <div key={counter.key} style={cardStyle}>
-              <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+              <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
                 {counter.label}
               </p>
               <p
@@ -486,15 +486,15 @@ export default function ProjectQualificationsPage() {
             </div>
           ))}
           <div style={cardStyle}>
-            <p className="text-xs mb-1" style={{ color: "#A19DAE" }}>
+            <p className="text-xs mb-1" style={{ color: "#5F5880" }}>
               Qualifiés / traités
             </p>
-            <p className="text-2xl font-bold" style={{ color: "#B58DFF" }}>
+            <p className="text-2xl font-bold" style={{ color: "#6D3FD9" }}>
               {summary
                 ? `${summary.total_qualified} / ${summary.total_processed}`
                 : "—"}
             </p>
-            <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+            <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
               {summary
                 ? `${Math.round(summary.coverage * 100)} % de couverture`
                 : ""}
@@ -519,9 +519,9 @@ export default function ProjectQualificationsPage() {
                         color: "white",
                       }
                     : {
-                        background: "#0B0622",
-                        color: "#A19DAE",
-                        border: "1px solid #443B5C",
+                        background: "#F1ECFF",
+                        color: "#5F5880",
+                        border: "1px solid #D6CBFA",
                       }
                 }
               >
@@ -543,9 +543,9 @@ export default function ProjectQualificationsPage() {
                           border: `1px solid ${DECISION_STYLE[value].border}`,
                         }
                       : {
-                          background: "#0B0622",
-                          color: "#A19DAE",
-                          border: "1px solid #443B5C",
+                          background: "#F1ECFF",
+                          color: "#5F5880",
+                          border: "1px solid #D6CBFA",
                         }
                   }
                 >
@@ -562,9 +562,9 @@ export default function ProjectQualificationsPage() {
               }}
               className="text-xs px-3 py-1.5 rounded-xl"
               style={{
-                background: "#0B0622",
-                color: "#C8AAFF",
-                border: "1px solid #443B5C",
+                background: "#F1ECFF",
+                color: "#4B2E9E",
+                border: "1px solid #D6CBFA",
               }}
             >
               <option value="">Toutes géographies</option>
@@ -596,9 +596,9 @@ export default function ProjectQualificationsPage() {
                 placeholder="Titre, source, URL…"
                 className="text-xs px-3 py-1.5 rounded-xl outline-none"
                 style={{
-                  background: "#0B0622",
-                  color: "#F8F7FC",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#150A35",
+                  border: "1px solid #D6CBFA",
                   minWidth: "200px",
                 }}
               />
@@ -606,9 +606,9 @@ export default function ProjectQualificationsPage() {
                 type="submit"
                 className="text-xs font-semibold px-3 py-1.5 rounded-xl"
                 style={{
-                  background: "#443B5C",
-                  color: "#C8AAFF",
-                  border: "1px solid #736C85",
+                  background: "#D6CBFA",
+                  color: "#4B2E9E",
+                  border: "1px solid #B9AEE3",
                 }}
               >
                 Rechercher
@@ -624,7 +624,7 @@ export default function ProjectQualificationsPage() {
                     setPage(1);
                   }}
                   className="text-xs px-2 py-1.5"
-                  style={{ color: "#A19DAE" }}
+                  style={{ color: "#5F5880" }}
                 >
                   Réinitialiser
                 </button>
@@ -636,8 +636,8 @@ export default function ProjectQualificationsPage() {
         {/* Liste */}
         <div
           style={{
-            background: "#150A35",
-            border: "1px solid #443B5C",
+            background: "#FFFFFF",
+            border: "1px solid #D6CBFA",
             borderRadius: "1rem",
           }}
           className="overflow-hidden"
@@ -645,7 +645,7 @@ export default function ProjectQualificationsPage() {
           {isLoading ? (
             <div
               className="py-16 text-center text-sm"
-              style={{ color: "#A19DAE" }}
+              style={{ color: "#5F5880" }}
             >
               Chargement des décisions…
             </div>
@@ -653,7 +653,7 @@ export default function ProjectQualificationsPage() {
             <div className="py-16 text-center">
               <p
                 className="text-sm font-medium mb-2"
-                style={{ color: "#f87171" }}
+                style={{ color: "#B91C1C" }}
               >
                 {formatApiError(
                   error,
@@ -664,9 +664,9 @@ export default function ProjectQualificationsPage() {
                 onClick={() => refetch()}
                 className="text-xs px-3 py-1.5 rounded-lg"
                 style={{
-                  background: "#0B0622",
-                  color: "#C8AAFF",
-                  border: "1px solid #443B5C",
+                  background: "#F1ECFF",
+                  color: "#4B2E9E",
+                  border: "1px solid #D6CBFA",
                 }}
               >
                 Réessayer
@@ -675,12 +675,12 @@ export default function ProjectQualificationsPage() {
           ) : rows.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">🎯</p>
-              <p className="text-sm font-medium" style={{ color: "#C8AAFF" }}>
+              <p className="text-sm font-medium" style={{ color: "#4B2E9E" }}>
                 {hasFilters
                   ? "Aucun document ne correspond aux filtres"
                   : "Aucun document qualifié"}
               </p>
-              <p className="text-xs mt-1" style={{ color: "#736C85" }}>
+              <p className="text-xs mt-1" style={{ color: "#6E6794" }}>
                 {hasFilters
                   ? "Modifiez ou réinitialisez les filtres."
                   : "Lancez une qualification pour obtenir des décisions."}
@@ -692,9 +692,9 @@ export default function ProjectQualificationsPage() {
                 className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: "150px 1fr 110px 90px 90px",
-                  color: "#736C85",
-                  borderBottom: "1px solid #443B5C",
-                  background: "#0B0622",
+                  color: "#6E6794",
+                  borderBottom: "1px solid #D6CBFA",
+                  background: "#F1ECFF",
                 }}
               >
                 <span>Décision</span>
@@ -708,10 +708,10 @@ export default function ProjectQualificationsPage() {
                 <div
                   key={row.id}
                   onClick={() => setSelectedId(row.id)}
-                  className="grid px-5 py-4 items-center hover:bg-white/5 transition cursor-pointer"
+                  className="grid px-5 py-4 items-center hover:bg-violet-500/10 transition cursor-pointer"
                   style={{
                     gridTemplateColumns: "150px 1fr 110px 90px 90px",
-                    borderBottom: "1px solid #443B5C",
+                    borderBottom: "1px solid #D6CBFA",
                   }}
                 >
                   <div>
@@ -723,7 +723,7 @@ export default function ProjectQualificationsPage() {
                     </p>
                     <p
                       className="text-xs line-clamp-1"
-                      style={{ color: "#A19DAE" }}
+                      style={{ color: "#5F5880" }}
                     >
                       {row.document?.source_name || "Source inconnue"}
                       {row.reasons?.[0]?.message
@@ -739,11 +739,11 @@ export default function ProjectQualificationsPage() {
                   </div>
                   <div
                     className="text-xs font-semibold"
-                    style={{ color: "#F8F7FC" }}
+                    style={{ color: "#150A35" }}
                   >
                     {formatScore(row.relevance_score)}
                   </div>
-                  <div className="text-xs" style={{ color: "#A19DAE" }}>
+                  <div className="text-xs" style={{ color: "#5F5880" }}>
                     {formatDate(row.evaluated_at)}
                   </div>
                 </div>
@@ -752,7 +752,7 @@ export default function ProjectQualificationsPage() {
               {data && data.pages > 1 && (
                 <div
                   className="px-5 py-4 flex items-center justify-between"
-                  style={{ borderTop: "1px solid #443B5C" }}
+                  style={{ borderTop: "1px solid #D6CBFA" }}
                 >
                   <button
                     onClick={() =>
@@ -761,14 +761,14 @@ export default function ProjectQualificationsPage() {
                     disabled={page === 1}
                     className="text-xs px-3 py-1.5 rounded-lg"
                     style={{
-                      background: "#0B0622",
-                      color: page === 1 ? "#736C85" : "#C8AAFF",
-                      border: "1px solid #443B5C",
+                      background: "#F1ECFF",
+                      color: page === 1 ? "#6E6794" : "#4B2E9E",
+                      border: "1px solid #D6CBFA",
                     }}
                   >
                     Précédent
                   </button>
-                  <span className="text-xs" style={{ color: "#A19DAE" }}>
+                  <span className="text-xs" style={{ color: "#5F5880" }}>
                     Page {data.page} / {data.pages} · {data.total} décision(s)
                   </span>
                   <button
@@ -778,9 +778,9 @@ export default function ProjectQualificationsPage() {
                     disabled={page === data.pages}
                     className="text-xs px-3 py-1.5 rounded-lg"
                     style={{
-                      background: "#0B0622",
-                      color: page === data.pages ? "#736C85" : "#C8AAFF",
-                      border: "1px solid #443B5C",
+                      background: "#F1ECFF",
+                      color: page === data.pages ? "#6E6794" : "#4B2E9E",
+                      border: "1px solid #D6CBFA",
                     }}
                   >
                     Suivant
@@ -802,8 +802,8 @@ export default function ProjectQualificationsPage() {
           <div
             onClick={(event) => event.stopPropagation()}
             style={{
-              background: "#150A35",
-              border: "1px solid #443B5C",
+              background: "#FFFFFF",
+              border: "1px solid #D6CBFA",
               borderRadius: "1.25rem",
               maxWidth: "820px",
               width: "100%",
@@ -815,7 +815,7 @@ export default function ProjectQualificationsPage() {
             {detailLoading || !detail ? (
               <div
                 className="py-16 text-center text-sm"
-                style={{ color: "#A19DAE" }}
+                style={{ color: "#5F5880" }}
               >
                 Chargement du détail…
               </div>
@@ -828,10 +828,10 @@ export default function ProjectQualificationsPage() {
                       <span
                         className="text-[10px] px-2 py-0.5 rounded-md"
                         style={{
-                          background: "#0B0622",
+                          background: "#F1ECFF",
                           color:
                             GEO_STYLE[detail.qualification.geo_decision].color,
-                          border: "1px solid #443B5C",
+                          border: "1px solid #D6CBFA",
                         }}
                       >
                         Géographie :{" "}
@@ -840,9 +840,9 @@ export default function ProjectQualificationsPage() {
                       <span
                         className="text-[10px] px-2 py-0.5 rounded-md"
                         style={{
-                          background: "#0B0622",
-                          color: "#C8AAFF",
-                          border: "1px solid #443B5C",
+                          background: "#F1ECFF",
+                          color: "#4B2E9E",
+                          border: "1px solid #D6CBFA",
                         }}
                       >
                         Origine : {TRIGGER_LABEL[detail.qualification.trigger]}
@@ -852,7 +852,7 @@ export default function ProjectQualificationsPage() {
                           className="text-[10px] px-2 py-0.5 rounded-md"
                           style={{
                             background: "rgba(251,191,36,0.1)",
-                            color: "#fbbf24",
+                            color: "#92400E",
                             border: "1px solid rgba(251,191,36,0.2)",
                           }}
                         >
@@ -863,7 +863,7 @@ export default function ProjectQualificationsPage() {
                     <h2 className="text-lg font-bold text-white leading-tight">
                       {detail.qualification.document?.title || "Sans titre"}
                     </h2>
-                    <p className="text-xs mt-1" style={{ color: "#A19DAE" }}>
+                    <p className="text-xs mt-1" style={{ color: "#5F5880" }}>
                       {detail.qualification.document?.source_name ||
                         "Source inconnue"}{" "}
                       · évalué le{" "}
@@ -874,7 +874,7 @@ export default function ProjectQualificationsPage() {
                   <button
                     onClick={() => setSelectedId(null)}
                     style={{
-                      color: "#A19DAE",
+                      color: "#5F5880",
                       fontSize: "1.5rem",
                       lineHeight: 1,
                     }}
@@ -889,7 +889,7 @@ export default function ProjectQualificationsPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs block mb-4 hover:underline break-all"
-                    style={{ color: "#C8AAFF" }}
+                    style={{ color: "#4B2E9E" }}
                   >
                     🔗 {detail.qualification.document.article_url}
                   </a>
@@ -898,7 +898,7 @@ export default function ProjectQualificationsPage() {
                 {detail.qualification.document?.content_excerpt && (
                   <p
                     className="text-xs leading-relaxed mb-4"
-                    style={{ color: "#C8AAFF" }}
+                    style={{ color: "#4B2E9E" }}
                   >
                     {detail.qualification.document.content_excerpt}
                   </p>
@@ -927,21 +927,21 @@ export default function ProjectQualificationsPage() {
                     <div
                       key={score.label}
                       style={{
-                        background: "#0B0622",
-                        border: "1px solid #443B5C",
+                        background: "#F1ECFF",
+                        border: "1px solid #D6CBFA",
                         borderRadius: "0.75rem",
                         padding: "0.75rem",
                       }}
                     >
                       <p
                         className="text-[10px] uppercase tracking-widest mb-1"
-                        style={{ color: "#736C85" }}
+                        style={{ color: "#6E6794" }}
                       >
                         {score.label}
                       </p>
                       <p
                         className="text-lg font-bold"
-                        style={{ color: "#F8F7FC" }}
+                        style={{ color: "#150A35" }}
                       >
                         {formatScore(score.value)}
                       </p>
@@ -953,7 +953,7 @@ export default function ProjectQualificationsPage() {
                 <div className="mb-5">
                   <p
                     className="text-[10px] font-bold uppercase tracking-widest mb-2"
-                    style={{ color: "#736C85" }}
+                    style={{ color: "#6E6794" }}
                   >
                     Motifs de la décision
                   </p>
@@ -966,8 +966,8 @@ export default function ProjectQualificationsPage() {
                         key={`${reason.code}-${index}`}
                         className="flex items-start gap-2 text-xs"
                         style={{
-                          background: "#0B0622",
-                          border: "1px solid #443B5C",
+                          background: "#F1ECFF",
+                          border: "1px solid #D6CBFA",
                           borderRadius: "0.6rem",
                           padding: "0.6rem 0.75rem",
                         }}
@@ -984,11 +984,11 @@ export default function ProjectQualificationsPage() {
                         <div>
                           <span
                             className="font-semibold"
-                            style={{ color: "#F8F7FC" }}
+                            style={{ color: "#150A35" }}
                           >
                             {reason.code}
                           </span>
-                          <span style={{ color: "#C8AAFF" }}>
+                          <span style={{ color: "#4B2E9E" }}>
                             {" "}
                             — {reason.message}
                           </span>
@@ -997,7 +997,7 @@ export default function ProjectQualificationsPage() {
                     ))}
                     {(!detail.qualification.reasons ||
                       detail.qualification.reasons.length === 0) && (
-                      <p className="text-xs" style={{ color: "#A19DAE" }}>
+                      <p className="text-xs" style={{ color: "#5F5880" }}>
                         Aucun motif enregistré.
                       </p>
                     )}
@@ -1031,7 +1031,7 @@ export default function ProjectQualificationsPage() {
                 <div className="mb-5">
                   <p
                     className="text-[10px] font-bold uppercase tracking-widest mb-2"
-                    style={{ color: "#736C85" }}
+                    style={{ color: "#6E6794" }}
                   >
                     Historique ({detail.history_count} version(s))
                   </p>
@@ -1040,19 +1040,19 @@ export default function ProjectQualificationsPage() {
                       <button
                         key={entry.id}
                         onClick={() => setSelectedId(entry.id)}
-                        className="w-full flex items-center justify-between text-xs px-3 py-2 rounded-lg transition hover:bg-white/5"
+                        className="w-full flex items-center justify-between text-xs px-3 py-2 rounded-lg transition hover:bg-violet-500/10"
                         style={{
-                          background: "#0B0622",
-                          border: `1px solid ${entry.id === detail.qualification.id ? "#A577FF" : "#443B5C"}`,
+                          background: "#F1ECFF",
+                          border: `1px solid ${entry.id === detail.qualification.id ? "#A577FF" : "#D6CBFA"}`,
                         }}
                       >
                         <span className="flex items-center gap-2">
                           <DecisionBadge decision={entry.decision} />
-                          <span style={{ color: "#A19DAE" }}>
+                          <span style={{ color: "#5F5880" }}>
                             {TRIGGER_LABEL[entry.trigger]}
                           </span>
                         </span>
-                        <span style={{ color: "#A19DAE" }}>
+                        <span style={{ color: "#5F5880" }}>
                           config v{entry.config_version} ·{" "}
                           {formatDate(entry.evaluated_at)}
                         </span>
@@ -1061,8 +1061,8 @@ export default function ProjectQualificationsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#443B5C] pt-4">
-                  <p className="text-[10px]" style={{ color: "#736C85" }}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6CBFA] pt-4">
+                  <p className="text-[10px]" style={{ color: "#6E6794" }}>
                     Décision calculée par le moteur, non modifiable : une
                     re-qualification crée une nouvelle version et déclenche
                     l’évaluation CRAAP.
@@ -1072,9 +1072,9 @@ export default function ProjectQualificationsPage() {
                       to={`/projects/${projectId}/craap`}
                       className="text-xs font-semibold px-4 py-2 rounded-xl"
                       style={{
-                        background: "#150A35",
-                        color: "#C8AAFF",
-                        border: "1px solid #443B5C",
+                        background: "#FFFFFF",
+                        color: "#4B2E9E",
+                        border: "1px solid #D6CBFA",
                       }}
                       data-testid="qualification-detail-craap-link"
                     >
@@ -1090,9 +1090,9 @@ export default function ProjectQualificationsPage() {
                       className="text-xs font-semibold px-4 py-2 rounded-xl"
                       style={{
                         background: qualifyMutation.isPending
-                          ? "#443B5C"
+                          ? "#D6CBFA"
                           : "var(--gradient-soft)",
-                        color: qualifyMutation.isPending ? "#A19DAE" : "white",
+                        color: qualifyMutation.isPending ? "#5F5880" : "white",
                       }}
                     >
                       {qualifyMutation.isPending

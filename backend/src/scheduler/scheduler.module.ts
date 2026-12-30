@@ -8,9 +8,11 @@ import { ProcessingModule } from '../processing/processing.module';
 import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
 import { PipelineOrchestrationController } from './pipeline-orchestration.controller';
 import { PipelineOrchestrationService } from './pipeline-orchestration.service';
+import { InsightEngineModule } from '../insight-engine/insight-engine.module';
+import { AlertesModule } from '../alertes/alertes.module';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), CollectionEngineModule, ProcessingModule, AiEnrichmentModule],
+  imports: [ScheduleModule.forRoot(), CollectionEngineModule, ProcessingModule, AiEnrichmentModule, InsightEngineModule, AlertesModule],
   controllers: [PipelineOrchestrationController],
   providers: [SchedulerService, PipelineOrchestrationService, PrismaService],
 })

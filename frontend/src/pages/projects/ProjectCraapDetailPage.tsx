@@ -113,7 +113,7 @@ export default function ProjectCraapDetailPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div
           className="flex items-center gap-2 mb-6 text-xs"
-          style={{ color: '#A19DAE' }}
+          style={{ color: '#5F5880' }}
         >
           <Link to="/projects" className="hover:text-white transition">
             Projets
@@ -130,7 +130,7 @@ export default function ProjectCraapDetailPage() {
             CRAAP
           </Link>
           <span>/</span>
-          <span style={{ color: '#F8F7FC' }}>Détail de l’évaluation</span>
+          <span style={{ color: '#150A35' }}>Détail de l’évaluation</span>
         </div>
 
         {isLoading ? (
@@ -152,7 +152,7 @@ export default function ProjectCraapDetailPage() {
               <h1 className="text-2xl font-bold text-white">
                 {data.document.title}
               </h1>
-              <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
+              <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
                 {data.document.sourceName} ·{' '}
                 {CRAAP_MONITORING_TYPE_LABEL[data.document.monitoringType] ??
                   data.document.monitoringType}{' '}
@@ -169,7 +169,7 @@ export default function ProjectCraapDetailPage() {
                 style={{
                   background: 'rgba(239,68,68,0.08)',
                   border: '1px solid rgba(239,68,68,0.25)',
-                  color: '#fca5a5',
+                  color: '#B91C1C',
                 }}
                 data-testid="craap-resolution-diagnostics"
               >
@@ -193,13 +193,13 @@ export default function ProjectCraapDetailPage() {
             {/* Sélection de l'évaluation (courante ou précédentes) */}
             <section
               className="rounded-2xl p-4 mb-6"
-              style={{ background: '#150A35', border: '1px solid #443B5C' }}
+              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
               data-testid="craap-evaluation-selector"
             >
               <h2 className="text-sm font-bold text-white mb-2">
                 Évaluations du document
               </h2>
-              <p className="text-[11px] mb-3" style={{ color: '#A19DAE' }}>
+              <p className="text-[11px] mb-3" style={{ color: '#5F5880' }}>
                 Les évaluations précédentes restent consultables dans
                 l’historique.
               </p>
@@ -229,9 +229,9 @@ export default function ProjectCraapDetailPage() {
                                 border: '1px solid #A577FF',
                               }
                             : {
-                                background: '#0B0622',
-                                color: '#C8AAFF',
-                                border: '1px solid #443B5C',
+                                background: '#F1ECFF',
+                                color: '#4B2E9E',
+                                border: '1px solid #D6CBFA',
                               }
                         }
                         data-testid={`craap-eval-tab-${evaluation.id}`}
@@ -256,7 +256,7 @@ export default function ProjectCraapDetailPage() {
               <h2 className="text-sm font-bold text-white">
                 Détail de l’évaluation sélectionnée
               </h2>
-              <span className="text-[11px]" style={{ color: '#A19DAE' }}>
+              <span className="text-[11px]" style={{ color: '#5F5880' }}>
                 {selectedEvaluation.id}
               </span>
               {data.effective.effectiveEvaluationId === selectedEvaluation.id && (
@@ -266,7 +266,7 @@ export default function ProjectCraapDetailPage() {
                 <span
                   className="text-[11px] px-2 py-0.5 rounded-full"
                   style={{
-                    color: '#fbbf24',
+                    color: '#92400E',
                     background: 'rgba(251,191,36,0.12)',
                     border: '1px solid rgba(251,191,36,0.3)',
                   }}
@@ -283,7 +283,7 @@ export default function ProjectCraapDetailPage() {
                 style={{
                   background: 'rgba(251,191,36,0.08)',
                   border: '1px solid rgba(251,191,36,0.25)',
-                  color: '#fcd34d',
+                  color: '#92400E',
                 }}
               >
                 <span>
@@ -296,9 +296,9 @@ export default function ProjectCraapDetailPage() {
                   onClick={() => setSelectedId(replacementId)}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg"
                   style={{
-                    background: '#0B0622',
-                    color: '#C8AAFF',
-                    border: '1px solid #443B5C',
+                    background: '#F1ECFF',
+                    color: '#4B2E9E',
+                    border: '1px solid #D6CBFA',
                   }}
                 >
                   Ouvrir l’évaluation corrigée
@@ -306,27 +306,40 @@ export default function ProjectCraapDetailPage() {
               </div>
             )}
 
+            <div className="mb-6">
+              <CraapReviewForm
+                key={selectedEvaluation.id}
+                evaluation={selectedEvaluation}
+                reviews={data.effective.reviews}
+                evaluations={data.evaluations}
+                role={role}
+                canReview={canReview}
+                projectId={projectId ?? ''}
+                processedItemId={selectedEvaluation.processedItemId}
+              />
+            </div>
+
             <div
               className="mb-4 rounded-2xl p-4 text-xs grid grid-cols-1 sm:grid-cols-3 gap-2"
-              style={{ background: '#150A35', border: '1px solid #443B5C' }}
+              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
             >
               <div>
-                <p style={{ color: '#736C85' }}>Origine de l’évaluation</p>
-                <p style={{ color: '#F8F7FC' }}>
+                <p style={{ color: '#6E6794' }}>Origine de l’évaluation</p>
+                <p style={{ color: '#150A35' }}>
                   {CRAAP_ORIGIN_LABEL[selectedEvaluation.origin] ??
                     selectedEvaluation.origin}{' '}
                   ({selectedEvaluation.origin})
                 </p>
               </div>
               <div>
-                <p style={{ color: '#736C85' }}>Créée le</p>
-                <p style={{ color: '#F8F7FC' }}>
+                <p style={{ color: '#6E6794' }}>Créée le</p>
+                <p style={{ color: '#150A35' }}>
                   {formatCraapDate(selectedEvaluation.createdAt)}
                 </p>
               </div>
               <div>
-                <p style={{ color: '#736C85' }}>Version des règles</p>
-                <p style={{ color: '#F8F7FC' }}>
+                <p style={{ color: '#6E6794' }}>Version des règles</p>
+                <p style={{ color: '#150A35' }}>
                   {selectedEvaluation.rulesetVersion}
                 </p>
               </div>
@@ -334,7 +347,7 @@ export default function ProjectCraapDetailPage() {
 
             <p
               className="text-[11px] mb-3"
-              style={{ color: '#A19DAE' }}
+              style={{ color: '#5F5880' }}
             >
               Statut UNKNOWN ou NOT_APPLICABLE : aucun score n’est affiché (jamais
               0 par défaut). Aucun score CRAAP global n’est calculé.
@@ -343,35 +356,35 @@ export default function ProjectCraapDetailPage() {
             {/* D18 : pertinence enregistrée vs qualification actuelle */}
             <div
               className="mb-4 rounded-2xl p-4 text-xs grid grid-cols-1 sm:grid-cols-2 gap-3"
-              style={{ background: '#150A35', border: '1px solid #443B5C' }}
+              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
               data-testid="craap-relevance-vs-qualification"
             >
               <div>
-                <p style={{ color: '#736C85' }}>
+                <p style={{ color: '#6E6794' }}>
                   Pertinence enregistrée au moment de l’évaluation
                 </p>
-                <p style={{ color: '#F8F7FC' }}>
+                <p style={{ color: '#150A35' }}>
                   {CRAAP_STATUS_LABEL[selectedEvaluation.relevance.status]}
                   {selectedEvaluation.relevance.status === 'KNOWN'
                     ? ` · score ${selectedEvaluation.relevance.score}`
                     : ''}
                 </p>
-                <p style={{ color: '#A19DAE' }}>
+                <p style={{ color: '#5F5880' }}>
                   Qualification : {selectedEvaluation.qualificationId ?? 'aucune'}
                 </p>
               </div>
               <div>
-                <p style={{ color: '#736C85' }}>
+                <p style={{ color: '#6E6794' }}>
                   État de qualification actuel du document
                 </p>
-                <p style={{ color: '#F8F7FC' }}>
+                <p style={{ color: '#150A35' }}>
                   {currentQualification.isLoading
                     ? 'chargement…'
                     : currentQualification.isError
                       ? 'aucune qualification courante'
                       : (currentQualification.data?.data?.decision ?? '—')}
                 </p>
-                <p style={{ color: '#A19DAE' }}>
+                <p style={{ color: '#5F5880' }}>
                   L’évaluation historique n’est jamais réécrite : une
                   requalification ne modifie pas son score.
                 </p>
@@ -391,26 +404,26 @@ export default function ProjectCraapDetailPage() {
             {/* P0.3 : signaux déterministes, jamais une décision CRAAP. */}
             <section
               className="rounded-2xl p-4 mb-6 text-xs"
-              style={{ background: '#150A35', border: '1px solid #443B5C' }}
+              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
               data-testid="craap-signals-panel"
             >
               <div className="flex flex-wrap items-baseline gap-2 mb-2">
                 <h2 className="text-sm font-bold text-white">
                   Signaux déterministes (lecture seule)
                 </h2>
-                <span style={{ color: '#A19DAE' }}>
+                <span style={{ color: '#5F5880' }}>
                   Indications Currency / Relevance recalculées par le serveur —
                   elles ne constituent pas une évaluation ni une décision CRAAP.
                 </span>
               </div>
               {signals.isLoading ? (
-                <p style={{ color: '#C8AAFF' }}>Chargement des signaux…</p>
+                <p style={{ color: '#4B2E9E' }}>Chargement des signaux…</p>
               ) : signals.isError ? (
-                <p style={{ color: '#fca5a5' }}>
+                <p style={{ color: '#B91C1C' }}>
                   Signaux indisponibles : {describeCraapError(signals.error).message}
                 </p>
               ) : !signals.data ? (
-                <p style={{ color: '#C8AAFF' }}>Aucun signal disponible.</p>
+                <p style={{ color: '#4B2E9E' }}>Aucun signal disponible.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(['currency', 'relevance'] as const).map((name) => {
@@ -419,21 +432,21 @@ export default function ProjectCraapDetailPage() {
                       <div
                         key={name}
                         className="rounded-xl p-3"
-                        style={{ background: '#0B0622', border: '1px solid #443B5C' }}
+                        style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}
                         data-testid={`craap-signal-${name}`}
                       >
                         <p className="font-semibold text-white capitalize">{name}</p>
-                        <p style={{ color: '#F8F7FC' }}>
+                        <p style={{ color: '#150A35' }}>
                           {CRAAP_STATUS_LABEL[result.status]}
                           {result.status === 'KNOWN' && result.score !== null
                             ? ` · score ${result.score}`
                             : ''}
                         </p>
-                        <p style={{ color: '#C8AAFF' }}>{result.rationale}</p>
+                        <p style={{ color: '#4B2E9E' }}>{result.rationale}</p>
                       </div>
                     );
                   })}
-                  <div className="sm:col-span-2" style={{ color: '#A19DAE' }}>
+                  <div className="sm:col-span-2" style={{ color: '#5F5880' }}>
                     <p>
                       Versions : règles {signals.data.rulesetVersion} · profils{' '}
                       {signals.data.currencyProfilesVersion}
@@ -457,14 +470,14 @@ export default function ProjectCraapDetailPage() {
               selectedEvaluation.limitations.length > 0) && (
               <div
                 className="rounded-2xl p-4 mb-6 text-xs space-y-2"
-                style={{ background: '#150A35', border: '1px solid #443B5C' }}
+                style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
               >
                 {selectedEvaluation.unknowns.length > 0 && (
                   <div>
                     <p className="font-semibold text-white mb-1">
                       Inconnues déclarées
                     </p>
-                    <p style={{ color: '#C8AAFF' }}>
+                    <p style={{ color: '#4B2E9E' }}>
                       {selectedEvaluation.unknowns.join(', ')}
                     </p>
                   </div>
@@ -472,7 +485,7 @@ export default function ProjectCraapDetailPage() {
                 {selectedEvaluation.limitations.length > 0 && (
                   <div>
                     <p className="font-semibold text-white mb-1">Limites</p>
-                    <ul style={{ color: '#C8AAFF' }} className="list-disc pl-4">
+                    <ul style={{ color: '#4B2E9E' }} className="list-disc pl-4">
                       {selectedEvaluation.limitations.map((limitation, index) => (
                         <li key={index}>{limitation}</li>
                       ))}
@@ -482,18 +495,6 @@ export default function ProjectCraapDetailPage() {
               </div>
             )}
 
-            <div className="mb-6">
-              <CraapReviewForm
-                key={selectedEvaluation.id}
-                evaluation={selectedEvaluation}
-                reviews={data.effective.reviews}
-                evaluations={data.evaluations}
-                role={role}
-                canReview={canReview}
-                projectId={projectId ?? ''}
-                processedItemId={selectedEvaluation.processedItemId}
-              />
-            </div>
 
             <CraapReviewHistory
               reviews={data.effective.reviews}

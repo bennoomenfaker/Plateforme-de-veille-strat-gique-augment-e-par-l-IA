@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getStoredTheme, applyTheme } from '../../utils/theme';
 
 const pipeline = [
   {
@@ -46,7 +45,6 @@ const modes = [
 
 export default function HomePage() {
   const { isAuthenticated, getRedirectPath } = useAuth();
-  const theme = getStoredTheme();
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--va-canvas)', color: 'var(--va-text)' }}>
@@ -69,15 +67,6 @@ export default function HomePage() {
           </Link>
 
           <nav className="ml-auto flex flex-wrap items-center gap-2" aria-label="Accès">
-            <button
-              type="button"
-              onClick={() => applyTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-pressed={theme === 'light'}
-              className="rounded-xl border px-3 py-2 text-xs font-semibold"
-              style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
-            >
-              {theme === 'dark' ? 'Thème clair' : 'Thème sombre'}
-            </button>
             {isAuthenticated ? (
               <Link
                 to={getRedirectPath()}

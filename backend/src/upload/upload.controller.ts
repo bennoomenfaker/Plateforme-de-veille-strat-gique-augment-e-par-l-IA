@@ -34,8 +34,7 @@ export class UploadController {
    * Taille limitée avant écriture (50 MiB, choix métier documenté), un seul
    * fichier par requête.
    */
-  @Post('pdf')
-  @Post('document')
+  @Post(['pdf', 'document'])
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: DEFAULT_MAX_OBJECT_BYTES, files: 1 },

@@ -45,8 +45,8 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
   // sinon un rechargement de page renverrait systématiquement à /login.
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center " style={{ background: '#0B0622' }}>
-        <div className="text-sm" style={{ color: '#A19DAE' }}>Chargement…</div>
+      <div className="min-h-screen flex items-center justify-center " style={{ background: '#F1ECFF' }}>
+        <div className="text-sm" style={{ color: '#5F5880' }}>Chargement…</div>
       </div>
     );
   }

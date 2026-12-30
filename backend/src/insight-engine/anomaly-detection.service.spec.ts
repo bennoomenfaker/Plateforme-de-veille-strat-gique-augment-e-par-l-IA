@@ -39,6 +39,7 @@ describe('AnomalyDetectionService — correctifs fenêtre baseline et sentiment'
           .mockResolvedValueOnce(0), // yesterday explosion
         findMany: jest
           .fn()
+          .mockResolvedValueOnce([]) // historique hebdomadaire : trop court
           .mockResolvedValueOnce([]) // current sentiment
           .mockResolvedValueOnce([]), // previous sentiment
       },
@@ -63,5 +64,29 @@ describe('AnomalyDetectionService — correctifs fenêtre baseline et sentiment'
     };
     const service = new AnomalyDetectionService(prisma);
     expect(await service.detectAnomalies('proj-empty')).toEqual([]);
+  });
+});
+
+describe('AnomalyDetectionService — filtre robuste', () => {
+  const run = async (weekly: number[], current: number) => {
+    const history = weekly.flatMap((n, age) =>
+      Array.from({ length: n }, () => ({ enriched_at: new Date(Date.now() - (7 * (age + 1) + 3) * 86400000) })),
+    );
+    const prisma: any = {
+      enrichedItem: {
+        count: jest.fn().mockResolvedValueOnce(current).mockResolvedValueOnce(53).mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValueOnce(history).mockResolvedValue([]),
+      },
+    };
+    const found = await new AnomalyDetectionService(prisma).detectAnomalies('p');
+    return found.some((a) => a.type === 'VOLUME_SPIKE');
+  };
+
+  it('écarte un pic habituel pour un projet à collecte très irrégulière', async () => {
+    expect(await run([2, 30, 3, 28, 4, 25, 2, 30], 21)).toBe(false);
+  });
+
+  it('conserve un pic inhabituel', async () => {
+    expect(await run([6, 7, 8, 7, 6, 7, 8, 7], 40)).toBe(true);
   });
 });

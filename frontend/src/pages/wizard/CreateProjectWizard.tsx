@@ -801,7 +801,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                     </div>
                   )}
                   {sourceForm.source_type === 'DOCUMENT' && (
-                    <div className="rounded-lg p-3 text-xs" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', color: '#fbbf24' }}>
+                    <div className="rounded-lg p-3 text-xs" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', color: '#92400E' }}>
                       Les documents PDF peuvent être uploadés depuis la page du plan de collecte après la création du projet.
                     </div>
                   )}
@@ -926,8 +926,8 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                 { label: 'Type de veille',   value: MONITORING_TYPES.find(t => t.value === projectForm.monitoring_type)?.label, color: 'var(--va-text-secondary)' },
                 { label: 'Objectifs',        count: objectives.length,  color: 'var(--va-success)' },
                 { label: 'Axes',             count: axes.length,        color: 'var(--va-text-secondary)' },
-                { label: 'Hypothèses',       count: hypotheses.length,  color: '#fb923c' },
-                { label: 'Périmètres',       count: perimeters.length,  color: '#f472b6' },
+                { label: 'Hypothèses',       count: hypotheses.length,  color: '#9A3412' },
+                { label: 'Périmètres',       count: perimeters.length,  color: '#BE185D' },
                 { label: 'Plans de collecte',count: plans.length,       color: 'var(--va-success)' },
               ].map((item: any, i: number) => (
                 <div key={i} className="flex items-center justify-between px-4 py-3 rounded-xl"

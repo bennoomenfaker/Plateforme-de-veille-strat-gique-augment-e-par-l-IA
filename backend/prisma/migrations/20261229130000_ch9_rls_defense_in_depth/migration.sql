@@ -29,6 +29,8 @@ END $$;
 DO $$
 DECLARE
   t text;
+  col text;
+  cond text;
   tables text[] := ARRAY[
     'Project','ProcessedItem','DocumentQualification','CraapEvaluation',
     'Risk','Recommendation','Alert','WeakSignal','EnrichedItem',
@@ -41,16 +43,15 @@ BEGIN
       EXECUTE format('DROP POLICY IF EXISTS veille_tenant_isolation ON %I', t);
       -- Politique par défaut permissive (contexte non alimenté = accès
       -- applicatif inchangé) ; quand le contexte EST alimenté, il filtre.
+      col := CASE t WHEN 'Project' THEN 'id' WHEN 'Alert' THEN 'projectId' ELSE 'project_id' END;
+      cond := format(
+        'coalesce(current_setting(''app.current_project_id'', true), '''') = '''' '
+        'OR %I::text = current_setting(''app.current_project_id'', true)',
+        col
+      );
       EXECUTE format(
-        'CREATE POLICY veille_tenant_isolation ON %I '
-        'USING ('
-        '  current_setting(''app.current_project_id'', true) IS NULL '
-        '  OR current_setting(''app.current_project_id'', true) =    OR %I::text = current_setting(app.current_project_id, true)) WITH CHECK (  current_setting(app.current_project_id, true) IS NULL   OR current_setting(app.current_project_id, true) =  '
-        '  OR %I::text = current_setting(''app.current_project_id'', true)'
-        ')',
-        t,
-        CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END,
-        CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END
+        'CREATE POLICY veille_tenant_isolation ON %I USING (%s) WITH CHECK (%s)',
+        t, cond, cond
       );
     END IF;
   END LOOP;

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../auth-mail/mail.service';
@@ -609,10 +609,10 @@ export class AlertesService {
     const alert: any = await this.prisma.alert.findFirst({
       where: { id: alertId, projectId },
     });
-    if (!alert) throw new Error('Alerte introuvable dans ce projet');
+    if (!alert) throw new NotFoundException('Alerte introuvable dans ce projet');
     const current: string = alert.status ?? 'DETECTED';
     if (AlertesService.TERMINAL.includes(current)) {
-      throw new Error(`Alerte déjà clôturée (statut ${current}) : transition impossible`);
+      throw new ConflictException(`Alerte déjà clôturée (statut ${current}) : transition impossible`);
     }
 
     const data: any = {};
@@ -626,7 +626,7 @@ export class AlertesService {
         data.is_validated = true;
         break;
       case 'dismiss':
-        if (!payload.reason?.trim()) throw new Error('Un motif de rejet est requis pour écarter une alerte');
+        if (!payload.reason?.trim()) throw new BadRequestException('Un motif de rejet est requis pour écarter une alerte');
         next = 'DISMISSED';
         data.is_validated = false;
         data.dismissed_reason = payload.reason.trim();
@@ -651,7 +651,7 @@ export class AlertesService {
         next = 'ARCHIVED';
         break;
       case 'assign': {
-        if (!payload.assigned_to_id) throw new Error('assigned_to_id est requis');
+        if (!payload.assigned_to_id) throw new BadRequestException('assigned_to_id est requis');
         const member = await (this.prisma as any).membreOrganisation.findFirst({
           where: { user_id: payload.assigned_to_id, statut: 'ACTIF' },
           select: { user_id: true },
@@ -661,13 +661,13 @@ export class AlertesService {
           select: { owner_user_id: true, organisation_id: true },
         });
         const isOwner = project?.owner_user_id === payload.assigned_to_id;
-        if (!isOwner && !member) throw new Error('Le responsable désigné ne fait pas partie du projet');
+        if (!isOwner && !member) throw new BadRequestException('Le responsable désigné ne fait pas partie du projet');
         data.assigned_to_id = payload.assigned_to_id;
         next = current === 'DETECTED' ? 'PENDING_REVIEW' : current;
         break;
       }
       default:
-        throw new Error(`Action d’alerte inconnue : ${action}`);
+        throw new BadRequestException(`Action d’alerte inconnue : ${action}`);
     }
     data.status = next;
     const updated: any = await this.prisma.alert.update({
@@ -695,7 +695,7 @@ export class AlertesService {
         deliveries: { orderBy: { createdAt: 'desc' }, take: 20 },
       },
     });
-    if (!alert) throw new Error('Alerte introuvable dans ce projet');
+    if (!alert) throw new NotFoundException('Alerte introuvable dans ce projet');
     return alert;
   }
 
