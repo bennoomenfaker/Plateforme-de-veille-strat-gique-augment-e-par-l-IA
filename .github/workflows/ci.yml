@@ -135,7 +135,9 @@ jobs:
 
       - name: Tests d'intégration réels (MinIO, ClamAV/EICAR, pipeline PDF)
         run: >-
-          npx jest
+          node --experimental-vm-modules ./node_modules/jest/bin/jest.js
+          --config ./test/jest.integration.json
+          --runTestsByPath
           src/antivirus/clamav.eicar.integration.spec.ts
           src/storage/__tests__/minio-storage.integration.spec.ts
           src/upload/__tests__/upload-minio.integration.spec.ts
