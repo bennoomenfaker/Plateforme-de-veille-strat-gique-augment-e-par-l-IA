@@ -54,8 +54,16 @@ BEGIN
           )
         $policy$,
         t,
-        CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END,
-        CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END
+        CASE
+          WHEN t = 'Project' THEN 'id'
+          WHEN t = 'Alert' THEN 'projectId'
+          ELSE 'project_id'
+        END,
+        CASE
+          WHEN t = 'Project' THEN 'id'
+          WHEN t = 'Alert' THEN 'projectId'
+          ELSE 'project_id'
+        END
       );
     END IF;
   END LOOP;
