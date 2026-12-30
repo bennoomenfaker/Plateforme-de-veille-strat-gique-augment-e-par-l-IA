@@ -42,12 +42,17 @@ BEGIN
       -- Politique par défaut permissive (contexte non alimenté = accès
       -- applicatif inchangé) ; quand le contexte EST alimenté, il filtre.
       EXECUTE format(
-        'CREATE POLICY veille_tenant_isolation ON %I '
-        'USING ('
-        '  current_setting(''app.current_project_id'', true) IS NULL '
-        '  OR current_setting(''app.current_project_id'', true) =    OR %I::text = current_setting(app.current_project_id, true)) WITH CHECK (  current_setting(app.current_project_id, true) IS NULL   OR current_setting(app.current_project_id, true) =  '
-        '  OR %I::text = current_setting(''app.current_project_id'', true)'
-        ')',
+        $policy$
+          CREATE POLICY veille_tenant_isolation ON %I
+          USING (
+            coalesce(current_setting('app.current_project_id', true), '') = ''
+            OR %I::text = current_setting('app.current_project_id', true)
+          )
+          WITH CHECK (
+            coalesce(current_setting('app.current_project_id', true), '') = ''
+            OR %I::text = current_setting('app.current_project_id', true)
+          )
+        $policy$,
         t,
         CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END,
         CASE WHEN t = 'Alert' THEN 'projectId' ELSE 'project_id' END
