@@ -598,21 +598,21 @@ export default function CollectionPlanDetailPage() {
       const d = res.data;
       const extraction = d.extraction;
       if (d.duplicate) {
-        setUploadMsg('Ce fichier existe deja dans ce plan');
+        setUploadMsg('Ce fichier existe déjà dans ce plan : aucun nouvel exemplaire n’a été créé.');
         setUploadMsgType('warning');
       } else if (extraction?.status === 'DONE') {
         setUploadMsg(
-          `Document importe, texte extrait (${extraction.pages ?? 1} page(s), ${extraction.characters ?? 0} caracteres)`,
+          `Document importé; texte extrait (${extraction.pages ?? 1} page(s), ${(extraction.characters ?? 0).toLocaleString('fr-FR')} caractères)${extraction.truncated ? ' — texte tronqué à la limite autorisée.' : ''}`,
         );
         setUploadMsgType('success');
       } else if (extraction?.ocr_required) {
         setUploadMsg(
-          'Document importe, mais aucune couche texte : OCR necessaire. Le fichier est conserve.',
+          'Document importé, mais aucune couche texte exploitable n’a été détectée : une OCR est nécessaire avant l’analyse. Le fichier original est conservé.',
         );
         setUploadMsgType('warning');
       } else {
         setUploadMsg(
-          `Document importe, texte non exploitable : ${extraction?.message || 'extraction impossible'}`,
+          `Document importé, mais aucun texte exploitable n’a été extrait (statut ${extraction?.status || 'inconnu'}${extraction?.reason ? ` · ${extraction.reason}` : ''}) : ${extraction?.message || 'motif non communiqué'}. Le fichier original est conservé.`,
         );
         setUploadMsgType('warning');
       }

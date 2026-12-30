@@ -132,6 +132,27 @@ describe('AnalyseService — correctifs isolation & indicateurs', () => {
     ]);
   });
 
+  it('le nuage compte les documents distincts et conserve la distinction thème/entité', async () => {
+    const prisma = makePrisma({
+      enrichedItem: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'e1', processed_item_id: 'p1', enriched_at: new Date(), entities: ['Hydrogène', 'hydrogène', 'Hélium'], topics: [' Transition  énergétique '] },
+          { id: 'e2', processed_item_id: 'p2', enriched_at: new Date(), entities: ['HYDROGÈNE'], topics: ['Transition énergétique'] },
+        ]),
+      },
+      processedItem: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    const dashboard = await (new AnalyseService(prisma as any) as any).computeDashboardData(
+      ['p1'], new Date(0), new Date(),
+    );
+    expect(dashboard.wordCloud).toEqual(expect.arrayContaining([
+      { text: 'Hydrogène', type: 'ENTITY', value: 2 },
+      { text: 'Transition énergétique', type: 'TOPIC', value: 2 },
+      { text: 'Hélium', type: 'ENTITY', value: 1 },
+    ]));
+    expect(dashboard.wordCloud.filter((term: any) => term.text.toLocaleLowerCase() === 'hydrogène')).toHaveLength(1);
+  });
+
   it('getUserDashboard dédoublonne les identifiants de projet', async () => {
     const prisma = makePrisma({
       project: {

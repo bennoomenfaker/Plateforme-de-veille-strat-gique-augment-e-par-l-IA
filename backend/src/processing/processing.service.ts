@@ -1019,6 +1019,7 @@ export class ProcessingService {
       done,
       skipped,
       failed,
+      running,
       byLanguage,
       bySourceType,
     ] = await Promise.all([
@@ -1034,6 +1035,9 @@ export class ProcessingService {
       }),
       this.prisma.processedItem.count({
         where: { project_id: projectId, processing_status: 'FAILED' },
+      }),
+      this.prisma.processedItem.count({
+        where: { project_id: projectId, processing_status: 'RUNNING' },
       }),
       this.prisma.processedItem.groupBy({
         by: ['language'],
@@ -1057,6 +1061,7 @@ export class ProcessingService {
       done,
       skipped,
       failed,
+      running,
       // Conservé pour les clients existants : `total_processed` = DONE.
       total_processed: done,
       completion_rate: completionRate,

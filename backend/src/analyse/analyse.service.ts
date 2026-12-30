@@ -525,9 +525,23 @@ export class AnalyseService {
 
     const sentiments = { POSITIF: 0, NEGATIF: 0, NEUTRE: 0 };
     const entityFreq: Record<string, number> = {};
-    const topicFreq: Record<string, number> = {};
     const entityItems: Record<string, Set<string>> = {};
+    const entityLabels: Record<string, string> = {};
+    const cloudTerms = new Map<string, { text: string; type: 'ENTITY' | 'TOPIC'; documents: Set<string> }>();
     let totalRelevance = 0;
+
+    const normalizedTerm = (value: string) => value.trim().replace(/\s+/g, ' ').normalize('NFKC').toLocaleLowerCase();
+    const addCloudTerm = (value: unknown, type: 'ENTITY' | 'TOPIC', itemId: string) => {
+      if (typeof value !== 'string' || !value.trim()) return;
+      const normalized = normalizedTerm(value);
+      const key = `${type}:${normalized}`;
+      let entry = cloudTerms.get(key);
+      if (!entry) {
+        entry = { text: value.trim().replace(/\s+/g, ' '), type, documents: new Set() };
+        cloudTerms.set(key, entry);
+      }
+      entry.documents.add(itemId);
+    };
 
     for (const item of enrichedItems) {
       if (item.sentiment && sentiments[item.sentiment] !== undefined)
@@ -536,38 +550,40 @@ export class AnalyseService {
       if (item.relevance_score) totalRelevance += item.relevance_score;
 
       if (Array.isArray(item.entities)) {
-        for (const e of item.entities as string[]) {
-          entityFreq[e] = (entityFreq[e] || 0) + 1;
-          if (!entityItems[e]) entityItems[e] = new Set();
-          entityItems[e].add(item.id);
+        const seenEntities = new Set<string>();
+        for (const e of new Set((item.entities as unknown[]).filter((value): value is string => typeof value === 'string'))) {
+          if (!e.trim()) continue;
+          const normalized = normalizedTerm(e);
+          if (seenEntities.has(normalized)) continue;
+          seenEntities.add(normalized);
+          entityLabels[normalized] ??= e.trim().replace(/\s+/g, ' ');
+          entityFreq[normalized] = (entityFreq[normalized] || 0) + 1;
+          if (!entityItems[normalized]) entityItems[normalized] = new Set();
+          entityItems[normalized].add(item.id);
+          addCloudTerm(e, 'ENTITY', item.id);
         }
       }
       if (Array.isArray(item.topics)) {
-        for (const t of item.topics as string[]) {
-          topicFreq[t] = (topicFreq[t] || 0) + 1;
+        for (const t of new Set((item.topics as unknown[]).filter((value): value is string => typeof value === 'string'))) {
+          addCloudTerm(t, 'TOPIC', item.id);
         }
       }
     }
 
-    const merged: Record<string, number> = { ...entityFreq };
-    for (const [text, value] of Object.entries(topicFreq)) {
-      merged[text] = (merged[text] || 0) + value;
-    }
-    const wordCloud = Object.entries(merged)
-      .map(([text, value]) => ({ text, value }))
-      .sort((a, b) => b.value - a.value)
+    const wordCloud = [...cloudTerms.values()]
+      .map(({ text, type, documents }) => ({ text, type, value: documents.size }))
+      .sort((a, b) => b.value - a.value || a.text.localeCompare(b.text))
       .slice(0, 50);
 
     const entityNames = Object.keys(entityFreq);
     const entityNodes = entityNames.slice(0, 30).map((name, i) => ({
       id: `e-${i}`,
-      name,
+      name: entityLabels[name] ?? name,
       count: entityFreq[name],
     }));
 
-    const topEntitySet = new Set(entityNodes.map((n) => n.name));
     const entityEdges: { source: string; target: string; weight: number }[] = [];
-    const topNames = entityNodes.map((n) => n.name);
+    const topNames = entityNames.slice(0, 30);
     for (let i = 0; i < topNames.length; i++) {
       for (let j = i + 1; j < topNames.length; j++) {
         const a = topNames[i];

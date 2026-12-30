@@ -678,80 +678,69 @@ function TimeseriesWidget({ current }: { current: any }) {
     </div>
   );
 }
-/* ─── Word cloud widget ─── */
-function WordCloudWidget({ words }: { words: { text: string; value: number }[] }) {
-  if (!words || words.length === 0) return null;
-
-  const maxVal = Math.max(...words.map(w => w.value), 1);
+/* ─── Thèmes et entités extraits par l'IA ─── */
+function WordCloudWidget({ words }: { words: { text: string; value: number; type?: 'TOPIC' | 'ENTITY' }[] }) {
+  const [kind, setKind] = useState<'ALL' | 'TOPIC' | 'ENTITY'>('ALL');
+  const filtered = (words ?? []).filter((word) => kind === 'ALL' || word.type === kind);
+  const maxVal = Math.max(...filtered.map((word) => word.value), 1);
   const colors = ['#C8AAFF', '#34d399', '#fbbf24', '#B58DFF', '#f87171', '#22d3ee', '#f472b6', '#fb923c'];
-
-  const topWords = words.slice(0, 5);
+  const filters: { value: typeof kind; label: string }[] = [
+    { value: 'ALL', label: 'Tout' }, { value: 'TOPIC', label: 'Thèmes' }, { value: 'ENTITY', label: 'Entités' },
+  ];
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
-      <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#A19DAE' }}>
-        Nuage de mots
-      </p>
-
-      {/* Cloud */}
-      <div className="flex flex-wrap items-center justify-center gap-2 p-4 min-h-[200px]"
-        style={{ background: '#443B5C', borderRadius: '0.75rem' }}>
-        {words.slice(0, 40).map((w, i) => {
-          const ratio = w.value / maxVal;
-          const size = 0.6 + ratio * 1.6;
-          const color = colors[i % colors.length];
-          return (
-            <span
-              key={w.text + '-' + i}
-              className="inline-block transition hover:opacity-80 cursor-default"
-              style={{
-                fontSize: `${size}rem`,
-                color,
-                fontWeight: ratio > 0.5 ? 700 : 500,
-                opacity: 0.5 + ratio * 0.5,
-                lineHeight: 1.4,
-              }}
-              title={`${w.text} (${w.value})`}
-            >
-              {w.text}
-            </span>
-          );
-        })}
+    <section className="rounded-2xl p-4 sm:p-6" aria-labelledby="concept-cloud-title" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 id="concept-cloud-title" className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F8F7FC' }}>Thèmes & entités détectés</h2>
+          <p className="text-xs mt-1" style={{ color: '#A19DAE' }}>Concepts extraits par l’analyse IA dans les documents enrichis de la période.</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer les concepts">
+          {filters.map((filter) => (
+            <button key={filter.value} type="button" aria-pressed={kind === filter.value} onClick={() => setKind(filter.value)}
+              className="text-xs px-3 py-1.5 rounded-lg border"
+              style={kind === filter.value ? { background: 'rgba(165,119,255,0.2)', borderColor: '#A577FF', color: '#F8F7FC' } : { background: '#0B0622', borderColor: '#443B5C', color: '#C8AAFF' }}>
+              {filter.label}
+            </button>
+          ))}
+        </div>
       </div>
-
-      {/* Top words breakdown */}
-      {topWords.length > 0 && (
-        <div className="mt-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#A19DAE' }}>
-            Mots-clés les plus fréquents
+      {filtered.length === 0 ? (
+        <div className="rounded-xl px-4 py-10 text-center" style={{ background: '#0B0622', border: '1px dashed #443B5C' }}>
+          <p className="text-sm font-semibold" style={{ color: '#F8F7FC' }}>{words?.length ? 'Aucun résultat pour ce filtre' : 'Aucun concept à afficher'}</p>
+          <p className="text-xs mt-1 max-w-lg mx-auto" style={{ color: '#A19DAE' }}>
+            {words?.length ? 'Essayez un autre type de concept.' : 'Les thèmes et entités apparaîtront après l’enrichissement IA des documents de la période.'}
           </p>
-          <div className="space-y-1.5">
-            {topWords.map((w, idx) => {
-              const pct = Math.round((w.value / maxVal) * 100);
-              return (
-                <div key={w.text + '-' + idx} className="flex items-center gap-3">
-                  <span className="text-xs font-medium w-28 truncate" style={{ color: '#F8F7FC' }}>
-                    {w.text}
-                  </span>
-                  <div className="flex-1 h-3 rounded-full overflow-hidden" style={{ background: '#443B5C' }}>
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${pct}%`,
-                        background: 'linear-gradient(90deg,#A577FF,#C8AAFF)',
-                      }}
-                    />
-                  </div>
-                  <span className="text-[10px] font-bold w-8 text-right" style={{ color: '#C8AAFF' }}>
-                    {w.value}
-                  </span>
-                </div>
-              );
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px]" style={{ color: '#A19DAE' }}>
+            <span>{filtered.length} concept(s) · {Math.min(filtered.length, 40)} dans le nuage</span>
+            <span>Taille = nombre de documents</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 p-4 sm:p-6 min-h-[180px] sm:min-h-[220px] rounded-xl" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+            {filtered.slice(0, 40).map((word, index) => {
+              const ratio = word.value / maxVal;
+              return <span key={`${word.type ?? 'UNKNOWN'}:${word.text}`} className="inline-block rounded-md px-1 py-0.5 transition hover:opacity-80"
+                style={{ fontSize: `${0.72 + ratio * 1.3}rem`, color: colors[index % colors.length], fontWeight: ratio > 0.5 ? 700 : 500, opacity: 0.72 + ratio * 0.28, lineHeight: 1.35 }}
+                title={`${word.type === 'TOPIC' ? 'Thème' : word.type === 'ENTITY' ? 'Entité' : 'Concept'} · ${word.value} document(s)`}>{word.text}</span>;
             })}
           </div>
-        </div>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
+            {filtered.slice(0, 6).map((word) => (
+              <div key={`${word.type ?? 'UNKNOWN'}:${word.text}`} className="flex items-center gap-3 min-w-0">
+                <span className="text-xs font-medium flex-1 truncate" style={{ color: '#F8F7FC' }} title={word.text}>{word.text}</span>
+                <span className="text-[10px] shrink-0 px-2 py-1 rounded-md" style={{ background: '#0B0622', color: '#C8AAFF' }}>{word.type === 'TOPIC' ? 'Thème' : word.type === 'ENTITY' ? 'Entité' : 'Concept'}</span>
+                <span className="text-xs font-bold w-12 text-right" style={{ color: '#F8F7FC' }}>{word.value} doc.</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 pt-3 text-[11px] leading-relaxed" style={{ color: '#A19DAE', borderTop: '1px solid #443B5C' }}>
+            Mesure : nombre de documents enrichis distincts où le concept a été extrait. Thèmes et entités restent séparés, même avec le même libellé; ce n’est pas un nombre d’occurrences lexicales.
+          </p>
+        </>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -33,14 +33,14 @@ export default function ProjectProcessedItemsPage() {
   const limit = 20;
 
   // Stats
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['processing-stats', projectId],
     queryFn: () => processingService.getStats(projectId!).then(r => r.data),
     enabled: !!projectId,
   });
 
   // Liste processed items
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError: itemsError, refetch: refetchItems } = useQuery({
     queryKey: ['processed-items', projectId, page, langFilter, typeFilter],
     queryFn: () =>
       processingService
@@ -139,11 +139,11 @@ export default function ProjectProcessedItemsPage() {
         </div>
 
         {/* Header */}
-        <div className="flex items-end justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white">Données nettoyées</h1>
-            <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
-              Résultat du processing — Sprint 4
+            <h1 className="text-2xl font-bold text-white">Documents traités</h1>
+            <p className="text-sm mt-1 max-w-2xl" style={{ color: '#A19DAE' }}>
+              Contenu nettoyé et préparé pour l’analyse. Les éléments ignorés ou en échec restent visibles dans les compteurs ci-dessous.
             </p>
           </div>
           <button
@@ -161,22 +161,34 @@ export default function ProjectProcessedItemsPage() {
           </button>
         </div>
 
-        {/* Stats Cards */}
+        {/* Compteurs issus des statuts persistés dans ProcessedItem */}
+        {statsError && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
+            style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.25)' }}>
+            <span>Impossible de charger les compteurs de traitement.</span>
+            <button type="button" onClick={() => refetchStats()} className="underline">Réessayer</button>
+          </div>
+        )}
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-3">
             {[
-              { label: 'Raw items', value: stats.total_raw, color: '#C8AAFF' },
-              { label: 'Traités', value: stats.total_processed, color: '#34d399' },
-              { label: 'En attente', value: stats.pending, color: '#fbbf24' },
-              { label: 'Complétion', value: `${stats.completion_rate}%`, color: '#B58DFF' },
+              { label: 'Documents collectés', value: stats.total_raw, color: '#C8AAFF', help: 'Nombre de RawItem du projet.' },
+              { label: 'Traités avec succès', value: stats.done, color: '#34d399', help: 'Statut ProcessedItem = DONE.' },
+              { label: 'En attente', value: stats.pending, color: '#fbbf24', help: 'Documents bruts sans ProcessedItem.' },
+              { label: 'En cours', value: stats.running, color: '#22d3ee', help: 'Traitement actif (statut ProcessedItem = RUNNING).' },
+              { label: 'Ignorés', value: stats.skipped, color: '#C8AAFF', help: 'Conservés, mais exclus du traitement exploitable.' },
+              { label: 'En échec', value: stats.failed, color: '#f87171', help: 'État FAILED persisté; relançable selon les règles de reprise.' },
             ].map((s) => (
-              <div key={s.label} style={cardStyle}>
+              <div key={s.label} title={s.help} style={cardStyle} className="!p-4">
                 <p className="text-xs mb-1" style={{ color: '#A19DAE' }}>{s.label}</p>
                 <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
               </div>
             ))}
           </div>
         )}
+        {stats && <p className="text-[11px] mb-8" style={{ color: '#A19DAE' }}>
+          Taux de complétion : {stats.completion_rate}% = {stats.done} document(s) DONE / {stats.total_raw} élément(s) brut(s). Les états ignoré et échec ne sont pas assimilés à des succès.
+        </p>}
 
         <section className="mb-8 space-y-4" aria-label="Classification du corpus">
           <div className="flex flex-wrap gap-2">
@@ -253,7 +265,12 @@ export default function ProjectProcessedItemsPage() {
           className="overflow-hidden">
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#A19DAE' }}>Chargement...</div>
+            <div className="py-16 text-center text-sm" style={{ color: '#A19DAE' }} role="status">Chargement des documents traités…</div>
+          ) : itemsError ? (
+            <div className="py-12 px-4 text-center" role="alert">
+              <p className="text-sm font-semibold text-white">La liste n’a pas pu être chargée.</p>
+              <button type="button" onClick={() => refetchItems()} className="mt-3 text-xs underline" style={{ color: '#C8AAFF' }}>Réessayer</button>
+            </div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">🧹</p>
@@ -267,7 +284,7 @@ export default function ProjectProcessedItemsPage() {
           ) : (
             <>
               {/* Header */}
-              <div className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
+              <div className="hidden sm:grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: '80px 1fr 60px 80px 100px',
                   color: '#736C85',
@@ -287,32 +304,38 @@ export default function ProjectProcessedItemsPage() {
                   <div
                     key={item.id}
                     onClick={() => setSelectedItem(item)}
-                    className="grid px-5 py-4 items-start hover:bg-white/5 transition cursor-pointer"
+                    className="grid grid-cols-1 sm:grid-cols-[80px_minmax(0,1fr)_60px_80px_100px] gap-2 sm:gap-0 px-4 sm:px-5 py-4 items-start hover:bg-white/5 transition cursor-pointer"
                     style={{
-                      gridTemplateColumns: '80px 1fr 60px 80px 100px',
                       borderBottom: '1px solid #443B5C',
                     }}>
-                    <div>
+                    <div className="hidden sm:block">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md"
                         style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}>
                         {item.source_type || '?'}
                       </span>
                     </div>
                     <div className="min-w-0 pr-4">
+                      <div className="flex sm:hidden gap-2 mb-2">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md" style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}>{item.source_type || '?'}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-md" style={{ background: '#0B0622', color: '#C8AAFF' }}>{LANG_FLAGS[item.language] || '🌐'} {item.language?.toUpperCase() || 'Langue inconnue'}</span>
+                      </div>
                       <p className="text-sm font-semibold text-white leading-snug mb-1 line-clamp-1">
                         {item.title || 'Sans titre'}
                       </p>
                       <p className="text-xs line-clamp-2" style={{ color: '#A19DAE' }}>
                         {item.content_excerpt || 'Aucun extrait'}
                       </p>
+                      <p className="sm:hidden text-[11px] mt-2" style={{ color: '#A19DAE' }}>
+                        {(item.word_count ?? 0).toLocaleString('fr-FR')} mots · Traité le {formatDate(item.processed_at)}
+                      </p>
                     </div>
-                    <div className="text-lg text-center">
+                    <div className="hidden sm:block text-lg text-center">
                       {LANG_FLAGS[item.language] || '🌐'}
                     </div>
-                    <div className="text-xs" style={{ color: '#C8AAFF' }}>
+                    <div className="hidden sm:block text-xs" style={{ color: '#C8AAFF' }}>
                       {item.word_count?.toLocaleString() || 0} mots
                     </div>
-                    <div className="text-xs" style={{ color: '#A19DAE' }}>
+                    <div className="hidden sm:block text-xs" style={{ color: '#A19DAE' }}>
                       {formatDate(item.processed_at)}
                     </div>
                   </div>
