@@ -21,7 +21,7 @@ function makeService(opts: { processingResult?: any; processingThrows?: boolean;
       ? jest.fn().mockRejectedValue(opts.enrichThrows)
       : jest.fn().mockResolvedValue({ status: 'DONE' }),
   };
-  return { service: new PipelineOrchestrationService(prisma, processing, ai), processing, ai };
+  return { service: new PipelineOrchestrationService(prisma, processing, ai, {} as any, {} as any), processing, ai };
 }
 
 describe('CH-7 — orchestration maîtrisée', () => {

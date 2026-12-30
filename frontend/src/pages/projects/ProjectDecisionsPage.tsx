@@ -6,10 +6,10 @@ import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { decisionService, formatApiError } from '../../services/api';
 
 const REC_STATUS_CFG: Record<string, { label: string; color: string; bg: string }> = {
-  PROPOSED: { label: 'Proposée', color: '#fbbf24', bg: 'rgba(251,191,36,0.12)' },
-  VALIDATED: { label: 'Validée', color: '#34d399', bg: 'rgba(16,185,129,0.12)' },
-  REJECTED: { label: 'Rejetée', color: '#f87171', bg: 'rgba(239,68,68,0.12)' },
-  IN_PROGRESS: { label: 'En cours', color: '#C8AAFF', bg: 'rgba(165,119,255,0.12)' },
+  PROPOSED: { label: 'Proposée', color: '#92400E', bg: 'rgba(251,191,36,0.12)' },
+  VALIDATED: { label: 'Validée', color: '#047857', bg: 'rgba(16,185,129,0.12)' },
+  REJECTED: { label: 'Rejetée', color: '#B91C1C', bg: 'rgba(239,68,68,0.12)' },
+  IN_PROGRESS: { label: 'En cours', color: '#4B2E9E', bg: 'rgba(165,119,255,0.12)' },
   COMPLETED: { label: 'Terminée', color: '#10b981', bg: 'rgba(16,185,129,0.18)' },
 };
 
@@ -127,14 +127,14 @@ export default function ProjectDecisionsPage() {
   });
 
   const cardStyle: React.CSSProperties = {
-    background: '#150A35',
-    border: '1px solid #443B5C',
+    background: '#FFFFFF',
+    border: '1px solid #D6CBFA',
     borderRadius: '1rem',
   };
 
   const inputStyle: React.CSSProperties = {
-    background: '#0B0622',
-    border: '1px solid #443B5C',
+    background: '#F1ECFF',
+    border: '1px solid #D6CBFA',
     color: '#fff',
     borderRadius: '0.625rem',
     padding: '0.5rem 0.75rem',
@@ -147,23 +147,23 @@ export default function ProjectDecisionsPage() {
     <Layout>
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div className="mb-4">
-          <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#34d399' }}>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#047857' }}>
             Aide à la décision
           </p>
           <h1 className="text-2xl font-bold text-white">Recommandations & Plans d’action</h1>
-          <p className="text-sm mt-1" style={{ color: '#A19DAE' }}>
+          <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
             {project?.nom} · Transformer les constats validés en décisions suivables avec KPI et responsables
           </p>
         </div>
 
         {projectId && <ProjectCycleNav projectId={projectId} />}
 
-        <div className="flex gap-1 p-1 rounded-xl mb-6 w-fit" style={{ background: '#150A35', border: '1px solid #443B5C' }}>
+        <div className="flex gap-1 p-1 rounded-xl mb-6 w-fit" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
           <button
             type="button"
             onClick={() => setTab('recommendations')}
             className="px-4 py-2 rounded-lg text-xs font-semibold"
-            style={tab === 'recommendations' ? { background: 'var(--gradient-soft)', color: '#fff' } : { color: '#C8AAFF' }}
+            style={tab === 'recommendations' ? { background: 'var(--gradient-soft)', color: '#fff' } : { color: '#4B2E9E' }}
           >
             Recommandations ({recommendations.length})
           </button>
@@ -171,7 +171,7 @@ export default function ProjectDecisionsPage() {
             type="button"
             onClick={() => setTab('plans')}
             className="px-4 py-2 rounded-lg text-xs font-semibold"
-            style={tab === 'plans' ? { background: 'var(--gradient-soft)', color: '#fff' } : { color: '#C8AAFF' }}
+            style={tab === 'plans' ? { background: 'var(--gradient-soft)', color: '#fff' } : { color: '#4B2E9E' }}
           >
             Plans d’action ({plans.length})
           </button>
@@ -201,7 +201,7 @@ export default function ProjectDecisionsPage() {
                 </select>
                 <input style={inputStyle} placeholder="Risque de non-action" value={recForm.inaction_risk} onChange={(e) => setRecForm({ ...recForm, inaction_risk: e.target.value })} />
               </div>
-              {errorMsg && <p className="text-xs" style={{ color: '#f87171' }}>{errorMsg}</p>}
+              {errorMsg && <p className="text-xs" style={{ color: '#B91C1C' }}>{errorMsg}</p>}
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -217,7 +217,7 @@ export default function ProjectDecisionsPage() {
 
             <div className="space-y-3">
               {recommendations.length === 0 ? (
-                <div className="p-10 text-center text-sm" style={{ ...cardStyle, color: '#A19DAE' }}>
+                <div className="p-10 text-center text-sm" style={{ ...cardStyle, color: '#5F5880' }}>
                   Aucune recommandation enregistrée pour ce projet.
                 </div>
               ) : (
@@ -230,11 +230,11 @@ export default function ProjectDecisionsPage() {
                           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full" style={{ color: cfg.color, background: cfg.bg }}>
                             {cfg.label}
                           </span>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: '#0B0622', color: '#C8AAFF' }}>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: '#F1ECFF', color: '#4B2E9E' }}>
                             {rec.priority}
                           </span>
                           {rec.source_risk && (
-                            <span className="text-[10px]" style={{ color: '#f87171' }}>
+                            <span className="text-[10px]" style={{ color: '#B91C1C' }}>
                               Risque lié : {rec.source_risk.title} ({rec.source_risk.criticality}/25)
                             </span>
                           )}
@@ -245,8 +245,8 @@ export default function ProjectDecisionsPage() {
                               key={st}
                               type="button"
                               onClick={() => recStatusMutation.mutate({ recId: rec.id, status: st })}
-                              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition hover:bg-white/10"
-                              style={{ background: '#0B0622', color: '#F8F7FC', border: '1px solid #443B5C' }}
+                              className="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition hover:bg-violet-500/15"
+                              style={{ background: '#F1ECFF', color: '#150A35', border: '1px solid #D6CBFA' }}
                             >
                               {REC_STATUS_CFG[st]?.label ?? st}
                             </button>
@@ -254,9 +254,9 @@ export default function ProjectDecisionsPage() {
                         </div>
                       </div>
                       <h3 className="text-sm font-bold text-white">{rec.title}</h3>
-                      <p className="text-xs" style={{ color: '#F8F7FC' }}><strong>Constat :</strong> {rec.strategic_finding}</p>
-                      <p className="text-xs" style={{ color: '#DAC6FF' }}><strong>Action :</strong> {rec.proposed_action}</p>
-                      <div className="flex flex-wrap gap-4 text-[11px]" style={{ color: '#A19DAE' }}>
+                      <p className="text-xs" style={{ color: '#150A35' }}><strong>Constat :</strong> {rec.strategic_finding}</p>
+                      <p className="text-xs" style={{ color: '#5B32B4' }}><strong>Action :</strong> {rec.proposed_action}</p>
+                      <div className="flex flex-wrap gap-4 text-[11px]" style={{ color: '#5F5880' }}>
                         {rec.proposed_owner && <span>Responsable : {rec.proposed_owner}</span>}
                         {rec.kpi && <span>KPI : {rec.kpi}</span>}
                         {rec.inaction_risk && <span>Non-action : {rec.inaction_risk}</span>}
@@ -273,11 +273,11 @@ export default function ProjectDecisionsPage() {
           <div className="space-y-6">
             <div className="p-6 flex flex-wrap gap-3 items-end" style={cardStyle}>
               <div className="flex-1 min-w-48">
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Nouveau plan d’action</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Nouveau plan d’action</label>
                 <input style={inputStyle} placeholder="Ex. Plan de réponse concurrentielle Q1" value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} />
               </div>
               <div className="flex-1 min-w-48">
-                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#C8AAFF' }}>Description</label>
+                <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Description</label>
                 <input style={inputStyle} placeholder="Objectif opérationnel" value={planDesc} onChange={(e) => setPlanDesc(e.target.value)} />
               </div>
               <button
@@ -292,7 +292,7 @@ export default function ProjectDecisionsPage() {
             </div>
 
             {plans.length === 0 ? (
-              <div className="p-10 text-center text-sm" style={{ ...cardStyle, color: '#A19DAE' }}>
+              <div className="p-10 text-center text-sm" style={{ ...cardStyle, color: '#5F5880' }}>
                 Aucun plan d’action créé. Créez-en un pour suivre vos actions opérationnelles.
               </div>
             ) : (
@@ -304,11 +304,11 @@ export default function ProjectDecisionsPage() {
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <h3 className="text-base font-bold text-white">{plan.title}</h3>
-                        {plan.description && <p className="text-xs mt-0.5" style={{ color: '#A19DAE' }}>{plan.description}</p>}
+                        {plan.description && <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>{plan.description}</p>}
                       </div>
                       <div className="text-right min-w-32">
                         <span className="text-xs font-bold text-white">{pct}%</span>
-                        <div className="h-2 rounded-full mt-1" style={{ background: '#0B0622' }}>
+                        <div className="h-2 rounded-full mt-1" style={{ background: '#F1ECFF' }}>
                           <div className="h-2 rounded-full transition-all" style={{ width: `${pct}%`, background: '#10b981' }} />
                         </div>
                       </div>
@@ -316,10 +316,10 @@ export default function ProjectDecisionsPage() {
 
                     <div className="space-y-2">
                       {(plan.items ?? []).map((it: any) => (
-                        <div key={it.id} className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-3" style={{ background: '#0B0622', border: '1px solid #443B5C' }}>
+                        <div key={it.id} className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-3" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
                           <div>
                             <p className="text-xs font-bold text-white">{it.title}</p>
-                            <p className="text-[10px] mt-0.5" style={{ color: '#A19DAE' }}>
+                            <p className="text-[10px] mt-0.5" style={{ color: '#5F5880' }}>
                               {it.owner_name || 'Responsable non défini'}
                               {it.due_date ? ` · Échéance : ${new Date(it.due_date).toLocaleDateString('fr-FR')}` : ''}
                               {it.kpi ? ` · KPI : ${it.kpi}` : ''}
@@ -330,7 +330,7 @@ export default function ProjectDecisionsPage() {
                             value={it.status}
                             onChange={(e) => updateItemStatusMutation.mutate({ itemId: it.id, status: e.target.value })}
                             className="text-[11px] px-2.5 py-1 rounded-lg text-white outline-none"
-                            style={{ background: '#150A35', border: '1px solid #443B5C' }}
+                            style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
                           >
                             {Object.entries(ACTION_STATUS_LABEL).map(([k, lbl]) => (
                               <option key={k} value={k}>{lbl}</option>
@@ -340,7 +340,7 @@ export default function ProjectDecisionsPage() {
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2 pt-3 border-t" style={{ borderColor: '#443B5C' }}>
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2 pt-3 border-t" style={{ borderColor: '#D6CBFA' }}>
                       <input style={inputStyle} placeholder="Nouvelle action *" value={f.title} onChange={(e) => setItemForms({ ...itemForms, [plan.id]: { ...f, title: e.target.value } })} />
                       <input style={inputStyle} placeholder="Responsable" value={f.owner_name} onChange={(e) => setItemForms({ ...itemForms, [plan.id]: { ...f, owner_name: e.target.value } })} />
                       <input style={inputStyle} type="date" value={f.due_date} onChange={(e) => setItemForms({ ...itemForms, [plan.id]: { ...f, due_date: e.target.value } })} />

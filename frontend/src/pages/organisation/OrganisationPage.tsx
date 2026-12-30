@@ -54,7 +54,7 @@ export default function OrganisationPage() {
   });
 
   const inputStyle = {
-    background:'#0B0622', border:'1px solid #443B5C', color:'white',
+    background:'#F1ECFF', border:'1px solid #D6CBFA', color:'white',
     borderRadius:'0.75rem', padding:'0.625rem 1rem', fontSize:'0.875rem',
     width:'100%', outline:'none'
   };
@@ -67,31 +67,31 @@ export default function OrganisationPage() {
   };
 
   const roleStyle = (role: string) => {
-    if (role === 'PROPRIETAIRE') return {background:'rgba(245,158,11,0.1)', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.2)'};
-    if (role === 'MANAGER') return {background:'rgba(165,119,255,0.1)', color:'#B58DFF', border:'1px solid rgba(165,119,255,0.2)'};
-    if (role === 'EQUIPE_VEILLE') return {background:'rgba(165,119,255,0.1)', color:'#C8AAFF', border:'1px solid rgba(165,119,255,0.2)'};
-    return {background:'rgba(107,114,128,0.1)', color:'#C8AAFF', border:'1px solid rgba(107,114,128,0.2)'};
+    if (role === 'PROPRIETAIRE') return {background:'rgba(245,158,11,0.1)', color:'#92400E', border:'1px solid rgba(245,158,11,0.2)'};
+    if (role === 'MANAGER') return {background:'rgba(165,119,255,0.1)', color:'#6D3FD9', border:'1px solid rgba(165,119,255,0.2)'};
+    if (role === 'EQUIPE_VEILLE') return {background:'rgba(165,119,255,0.1)', color:'#4B2E9E', border:'1px solid rgba(165,119,255,0.2)'};
+    return {background:'rgba(107,114,128,0.1)', color:'#4B2E9E', border:'1px solid rgba(107,114,128,0.2)'};
   };
 
   const statusStyle = (status: string) => {
-    if (status === 'ACCEPTED') return {background:'rgba(16,185,129,0.1)', color:'#34d399', border:'1px solid rgba(16,185,129,0.2)'};
-    if (status === 'EXPIRED') return {background:'rgba(239,68,68,0.1)', color:'#f87171', border:'1px solid rgba(239,68,68,0.2)'};
-    return {background:'rgba(245,158,11,0.1)', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.2)'};
+    if (status === 'ACCEPTED') return {background:'rgba(16,185,129,0.1)', color:'#047857', border:'1px solid rgba(16,185,129,0.2)'};
+    if (status === 'EXPIRED') return {background:'rgba(239,68,68,0.1)', color:'#B91C1C', border:'1px solid rgba(239,68,68,0.2)'};
+    return {background:'rgba(245,158,11,0.1)', color:'#92400E', border:'1px solid rgba(245,158,11,0.2)'};
   };
 
-  if (isLoading) return <Layout><div className="p-8 text-sm" style={{color:'#A19DAE'}}>Chargement...</div></Layout>;
+  if (isLoading) return <Layout><div className="p-8 text-sm" style={{color:'#5F5880'}}>Chargement...</div></Layout>;
 
   if (!org) return (
     <Layout>
       <div className="p-4 sm:p-8 max-w-2xl mx-auto text-center mt-20">
         <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
           style={{background:'rgba(165,119,255,0.1)'}}>
-          <svg className="w-7 h-7" style={{color:'#A577FF'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-7 h-7" style={{color:'#6D3FD9'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </div>
         <h2 className="text-xl font-bold text-white mb-2">Aucune organisation</h2>
-        <p className="text-sm" style={{color:'#A19DAE'}}>Vous n'appartenez à aucune organisation pour l'instant.</p>
+        <p className="text-sm" style={{color:'#5F5880'}}>Vous n'appartenez à aucune organisation pour l'instant.</p>
       </div>
     </Layout>
   );
@@ -100,11 +100,11 @@ export default function OrganisationPage() {
     <Layout>
       <div className="p-4 sm:p-8 max-w-5xl mx-auto">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#A577FF'}}>Gestion</p>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#6D3FD9'}}>Gestion</p>
           <div className="flex items-end justify-between">
             <div>
               <h1 className="text-2xl font-bold text-white">{org.nom}</h1>
-              <p className="text-sm mt-1" style={{color:'#A19DAE'}}>
+              <p className="text-sm mt-1" style={{color:'#5F5880'}}>
                 {org.members?.length || 0} membre(s) · {org.projects?.length || 0} projet(s)
               </p>
             </div>
@@ -126,7 +126,7 @@ export default function OrganisationPage() {
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4"
             style={{background:'rgba(0,0,0,0.8)', backdropFilter:'blur(4px)'}}>
             <div className="w-full max-w-md rounded-2xl overflow-hidden"
-              style={{background:'#150A35', border:'1px solid #443B5C'}}>
+              style={{background:'#FFFFFF', border:'1px solid #D6CBFA'}}>
               <div className="px-6 py-5 flex items-center justify-between"
                 style={{background:'var(--gradient-soft)'}}>
                 <div>
@@ -141,7 +141,7 @@ export default function OrganisationPage() {
               </div>
               <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#C8AAFF'}}>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#4B2E9E'}}>
                     Email du collaborateur
                   </label>
                   <input type="email" value={inviteForm.email}
@@ -149,7 +149,7 @@ export default function OrganisationPage() {
                     style={inputStyle} placeholder="collaborateur@exemple.com" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#C8AAFF'}}>
+                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{color:'#4B2E9E'}}>
                     Rôle
                   </label>
                   <select value={inviteForm.role}
@@ -163,7 +163,7 @@ export default function OrganisationPage() {
                 <div className="flex gap-3 pt-2">
                   <button onClick={() => setShowInviteForm(false)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-                    style={{border:'1px solid #443B5C', color:'#C8AAFF'}}>
+                    style={{border:'1px solid #D6CBFA', color:'#4B2E9E'}}>
                     Annuler
                   </button>
                   <button onClick={() => inviteMutation.mutate(inviteForm)}
@@ -175,7 +175,7 @@ export default function OrganisationPage() {
                   </button>
                 </div>
                 {inviteMutation.isSuccess && (
-                  <div className="p-3 rounded-xl text-xs font-medium" style={{background:'rgba(16,185,129,0.1)', color:'#34d399', border:'1px solid rgba(16,185,129,0.2)'}}>
+                  <div className="p-3 rounded-xl text-xs font-medium" style={{background:'rgba(16,185,129,0.1)', color:'#047857', border:'1px solid rgba(16,185,129,0.2)'}}>
                     Invitation envoyée — token disponible dans l'historique
                   </div>
                 )}
@@ -188,10 +188,10 @@ export default function OrganisationPage() {
           <div className="mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4" style={{background:'var(--va-surface)', border:'1px solid var(--va-border)'}}>
             <div>
               <p className="text-sm font-bold text-white mb-1">Codes confidentiels (adhésion)</p>
-              <p className="text-xs mb-3" style={{color:'#C8AAFF'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
+              <p className="text-xs mb-3" style={{color:'#4B2E9E'}}>Partagez ces codes avec votre équipe pour qu&apos;ils rejoignent l&apos;organisation sans créer de doublon.</p>
               <div className="flex flex-wrap gap-4 text-sm">
-                <span style={{color:'#C8AAFF'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
-                <span style={{color:'#C8AAFF'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
+                <span style={{color:'#4B2E9E'}}>Équipe veille: <strong className="text-white font-mono">{org.join_codes.equipe_veille}</strong></span>
+                <span style={{color:'#4B2E9E'}}>Lecteur: <strong className="text-white font-mono">{org.join_codes.lecteur}</strong></span>
               </div>
             </div>
             <button
@@ -203,7 +203,7 @@ export default function OrganisationPage() {
                 }
               }}
               className="text-xs font-semibold px-3.5 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-              style={{background:'rgba(245,158,11,0.1)', color:'#fbbf24', borderColor:'rgba(245,158,11,0.3)'}}>
+              style={{background:'rgba(245,158,11,0.1)', color:'#92400E', borderColor:'rgba(245,158,11,0.3)'}}>
               {regenerateCodesMutation.isPending ? 'Régénération…' : 'Régénérer les codes'}
             </button>
           </div>
@@ -216,7 +216,7 @@ export default function OrganisationPage() {
               className="px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer"
               style={activeTab === tab
                 ? {background:'#A577FF', color:'white'}
-                : {color:'#C8AAFF'}
+                : {color:'#4B2E9E'}
               }>
               {label}
             </button>
@@ -234,12 +234,12 @@ export default function OrganisationPage() {
                   style={{borderBottom: i < org.members.length-1 ? '1px solid var(--va-border)' : 'none'}}>
                   <div className="flex items-center gap-4">
                     <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"
-                      style={{background:'#150A35', border:'1px solid #736C85'}}>
+                      style={{background:'#FFFFFF', border:'1px solid #B9AEE3'}}>
                       {m.user?.nom?.charAt(0).toUpperCase()}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{m.user?.nom}</p>
-                      <p className="text-xs" style={{color:'#C8AAFF'}}>{m.user?.email}</p>
+                      <p className="text-xs" style={{color:'#4B2E9E'}}>{m.user?.email}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -248,10 +248,10 @@ export default function OrganisationPage() {
                     </span>
                     <span className="text-[11px] px-2 py-0.5 rounded-full font-medium"
                       style={m.statut === 'ACTIF'
-                        ? {background:'rgba(16,185,129,0.1)', color:'#34d399'}
+                        ? {background:'rgba(16,185,129,0.1)', color:'#047857'}
                         : m.statut === 'EN_ATTENTE'
-                          ? {background:'rgba(245,158,11,0.1)', color:'#fbbf24'}
-                          : {background:'rgba(239,68,68,0.1)', color:'#f87171'}}>
+                          ? {background:'rgba(245,158,11,0.1)', color:'#92400E'}
+                          : {background:'rgba(239,68,68,0.1)', color:'#B91C1C'}}>
                       {m.statut === 'ACTIF' ? 'Actif' : m.statut === 'EN_ATTENTE' ? 'En attente' : 'Désactivé'}
                     </span>
                     {isOwner && m.role !== 'PROPRIETAIRE' && (
@@ -262,7 +262,7 @@ export default function OrganisationPage() {
                           disabled={roleMutation.isPending}
                           title="Changer le rôle du membre"
                           className="text-xs px-2 py-1 rounded-lg outline-none"
-                          style={{ background: 'var(--va-canvas)', color: '#F8F7FC', border: '1px solid var(--va-border)' }}
+                          style={{ background: 'var(--va-canvas)', color: '#150A35', border: '1px solid var(--va-border)' }}
                         >
                           <option value="MANAGER">Manager</option>
                           <option value="EQUIPE_VEILLE">Équipe de veille</option>
@@ -274,7 +274,7 @@ export default function OrganisationPage() {
                           disabled={statusMutation.isPending}
                           title="Changer le statut du membre"
                           className="text-xs px-2 py-1 rounded-lg outline-none"
-                          style={{ background: 'var(--va-canvas)', color: '#F8F7FC', border: '1px solid var(--va-border)' }}
+                          style={{ background: 'var(--va-canvas)', color: '#150A35', border: '1px solid var(--va-border)' }}
                         >
                           <option value="ACTIF">Actif</option>
                           <option value="EN_ATTENTE">En attente</option>
@@ -282,7 +282,7 @@ export default function OrganisationPage() {
                         </select>
                         <button onClick={() => revokeMutation.mutate(m.user_id)}
                           className="text-xs px-2.5 py-1 rounded-lg font-medium transition cursor-pointer"
-                          style={{background:'rgba(239,68,68,0.1)', color:'#f87171', border:'1px solid rgba(239,68,68,0.2)'}}>
+                          style={{background:'rgba(239,68,68,0.1)', color:'#B91C1C', border:'1px solid rgba(239,68,68,0.2)'}}>
                           Révoquer
                         </button>
                       </>
@@ -295,20 +295,20 @@ export default function OrganisationPage() {
         )}
 
         {activeTab === 'invitations' && (
-          <div className="rounded-2xl overflow-hidden" style={{background:'#150A35', border:'1px solid #443B5C'}}>
-            <div className="px-6 py-4" style={{borderBottom:'1px solid #443B5C'}}>
+          <div className="rounded-2xl overflow-hidden" style={{background:'#FFFFFF', border:'1px solid #D6CBFA'}}>
+            <div className="px-6 py-4" style={{borderBottom:'1px solid #D6CBFA'}}>
               <h2 className="text-sm font-bold text-white">Historique des invitations</h2>
             </div>
             <div>
               {!invitations || invitations.length === 0 ? (
-                <p className="p-8 text-sm text-center" style={{color:'#A19DAE'}}>Aucune invitation envoyée</p>
+                <p className="p-8 text-sm text-center" style={{color:'#5F5880'}}>Aucune invitation envoyée</p>
               ) : (
                 invitations.map((inv: any, i: number) => (
                   <div key={inv.id} className="flex items-center justify-between px-6 py-4"
-                    style={{borderBottom: i < invitations.length-1 ? '1px solid #443B5C' : 'none'}}>
+                    style={{borderBottom: i < invitations.length-1 ? '1px solid #D6CBFA' : 'none'}}>
                     <div>
                       <p className="text-sm font-semibold text-white">{inv.email}</p>
-                      <p className="text-xs mt-0.5" style={{color:'#A19DAE'}}>
+                      <p className="text-xs mt-0.5" style={{color:'#5F5880'}}>
                         {roleLabel(inv.role)} · Expire le {new Date(inv.expires_at).toLocaleDateString('fr-FR')}
                       </p>
                     </div>

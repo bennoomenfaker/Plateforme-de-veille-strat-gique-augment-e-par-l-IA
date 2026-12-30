@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { robustZScore } from '../common/temporal-stats';
+
+/** Seuil usuel du Z robuste (Iglewicz et Hoaglin), non calibré ici. */
+const ROBUST_Z_THRESHOLD = 3.5;
 
 export interface Anomaly {
   type: 'VOLUME_SPIKE' | 'SENTIMENT_SHIFT' | 'VOLUME_EXPLOSION';
@@ -60,6 +64,10 @@ export class AnomalyDetectionService {
     const currentDaily = currentCount / 7;
 
     if (dailyAvg > 0 && currentDaily > dailyAvg * 1.5) {
+      // Avec assez d'historique, l'écart doit aussi être inhabituel au regard
+      // de la dispersion des semaines passées (médiane et MAD).
+      const robust = robustZScore(currentCount, await this.weeklyHistory(projectId, currentStart));
+      if (robust.value !== null && robust.value <= ROBUST_Z_THRESHOLD) return null;
       const deviation = Math.round(((currentDaily - dailyAvg) / dailyAvg) * 100);
       return {
         type: 'VOLUME_SPIKE',
@@ -73,6 +81,26 @@ export class AnomalyDetectionService {
       };
     }
     return null;
+  }
+
+  /** Volumes des 8 semaines précédentes, depuis le premier document connu. */
+  private async weeklyHistory(projectId: string, currentStart: Date): Promise<number[]> {
+    const week = 7 * 24 * 60 * 60 * 1000;
+    const items = await this.prisma.enrichedItem.findMany({
+      where: {
+        project_id: projectId,
+        enriched_at: { gte: new Date(currentStart.getTime() - 8 * week), lt: currentStart },
+      },
+      select: { enriched_at: true },
+    });
+    const counts = new Array<number>(8).fill(0);
+    let oldest = -1;
+    for (const item of items) {
+      const age = Math.min(7, Math.floor((currentStart.getTime() - 1 - item.enriched_at.getTime()) / week));
+      counts[age]++;
+      oldest = Math.max(oldest, age);
+    }
+    return counts.slice(0, oldest + 1);
   }
 
   private async detectSentimentShift(projectId: string): Promise<Anomaly | null> {

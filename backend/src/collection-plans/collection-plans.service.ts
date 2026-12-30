@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrgAccessService } from '../common/org-access.service';
 import { redactSecretsDeep } from '../common/redact';
@@ -84,6 +79,8 @@ export class CollectionPlansService {
   constructor(
     private prisma: PrismaService,
     private orgAccess: OrgAccessService,
+    // Non injectable par Nest : @Optional() laisse la valeur par défaut.
+    @Optional()
     private readonly secretsCipherFactory: () => ReturnType<
       typeof resolveSecretsCipher
     > = resolveSecretsCipher,

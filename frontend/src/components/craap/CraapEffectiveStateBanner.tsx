@@ -50,15 +50,15 @@ export default function CraapEffectiveStateBanner({
     <div
       className="rounded-2xl p-4 mb-6"
       style={{
-        background: '#150A35',
-        border: '1px solid #443B5C',
+        background: '#FFFFFF',
+        border: '1px solid #D6CBFA',
       }}
       data-testid="craap-effective-banner"
     >
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <span
           className="text-[10px] font-bold uppercase tracking-widest"
-          style={{ color: '#736C85' }}
+          style={{ color: '#6E6794' }}
         >
           État effectif
         </span>
@@ -67,22 +67,22 @@ export default function CraapEffectiveStateBanner({
       <p className="text-sm font-semibold mb-1" style={{ color: tone }}>
         {title}
       </p>
-      <p className="text-xs leading-relaxed" style={{ color: '#C8AAFF' }}>
+      <p className="text-xs leading-relaxed" style={{ color: '#4B2E9E' }}>
         {detail}
       </p>
 
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-xs">
         <div>
-          <dt style={{ color: '#736C85' }}>Évaluation d’origine</dt>
-          <dd style={{ color: '#F8F7FC' }}>{effective.originEvaluationId ?? '—'}</dd>
+          <dt style={{ color: '#6E6794' }}>Évaluation d’origine</dt>
+          <dd style={{ color: '#150A35' }}>{effective.originEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#736C85' }}>Évaluation corrigée</dt>
-          <dd style={{ color: '#F8F7FC' }}>{effective.correctedEvaluationId ?? '—'}</dd>
+          <dt style={{ color: '#6E6794' }}>Évaluation corrigée</dt>
+          <dd style={{ color: '#150A35' }}>{effective.correctedEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#736C85' }}>Dernière review</dt>
-          <dd style={{ color: '#F8F7FC' }}>
+          <dt style={{ color: '#6E6794' }}>Dernière review</dt>
+          <dd style={{ color: '#150A35' }}>
             {latestReview
               ? `${latestReview.id} · ${formatCraapDate(latestReview.createdAt)}`
               : '—'}

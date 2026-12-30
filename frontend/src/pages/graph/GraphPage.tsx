@@ -19,7 +19,7 @@ import api from '../../services/api';
    rose). Les fonds de page utilisent les tokens --va-* pour suivre le
    thème clair/sombre sans hex codé en dur. */
 const COLORS = {
-  projectBg: '#150A35',
+  projectBg: '#6D3FD9',
   projectBorder: '#A577FF',
   objectiveBg: '#A577FF',
   axeBg: '#B58DFF',
@@ -49,7 +49,7 @@ const nodeBase: CSSProperties = {
   ...wrapText,
   color: 'white',
   borderRadius: '12px',
-  boxShadow: '0 6px 18px rgba(9, 4, 24, 0.35)',
+  boxShadow: '0 6px 18px rgba(214,203,250,0.45)',
   lineHeight: 1.4,
 };
 
@@ -354,7 +354,7 @@ export default function GraphPage() {
                   navigate(`/projects/${node.data.projectId}`);
               }}
             >
-              <Background color="#736C85" gap={20} />
+              <Background color="#6E6794" gap={20} />
               <Controls />
             </ReactFlow>
           </div>

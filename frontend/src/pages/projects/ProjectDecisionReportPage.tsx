@@ -24,17 +24,17 @@ import Layout from '../../components/layout/Layout';
 import { formatApiError, insightService, reportsService } from '../../services/api';
 
 const QCV_STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  OPEN: { label: 'Ouverte', color: '#C8AAFF', bg: 'rgba(148,163,184,0.12)' },
-  PARTIALLY_SUPPORTED: { label: 'Part. supportée', color: '#fbbf24', bg: 'rgba(245,158,11,0.12)' },
-  SUPPORTED: { label: 'Supportée', color: '#34d399', bg: 'rgba(16,185,129,0.12)' },
-  CONTRADICTED: { label: 'Contredite', color: '#f87171', bg: 'rgba(239,68,68,0.12)' },
-  NEEDS_MORE_RESEARCH: { label: 'À approfondir', color: '#B58DFF', bg: 'rgba(165,119,255,0.12)' },
+  OPEN: { label: 'Ouverte', color: '#4B2E9E', bg: 'rgba(148,163,184,0.12)' },
+  PARTIALLY_SUPPORTED: { label: 'Part. supportée', color: '#92400E', bg: 'rgba(245,158,11,0.12)' },
+  SUPPORTED: { label: 'Supportée', color: '#047857', bg: 'rgba(16,185,129,0.12)' },
+  CONTRADICTED: { label: 'Contredite', color: '#B91C1C', bg: 'rgba(239,68,68,0.12)' },
+  NEEDS_MORE_RESEARCH: { label: 'À approfondir', color: '#6D3FD9', bg: 'rgba(165,119,255,0.12)' },
 };
 
 const REC_PRIORITY_META: Record<string, { label: string; color: string; border: string; bg: string }> = {
-  HIGH: { label: 'Priorité haute', color: '#f87171', border: 'rgba(239,68,68,0.35)', bg: 'rgba(239,68,68,0.08)' },
-  MEDIUM: { label: 'Priorité moyenne', color: '#fbbf24', border: 'rgba(245,158,11,0.35)', bg: 'rgba(245,158,11,0.08)' },
-  INFO: { label: 'Information', color: '#C8AAFF', border: 'rgba(165,119,255,0.35)', bg: 'rgba(165,119,255,0.08)' },
+  HIGH: { label: 'Priorité haute', color: '#B91C1C', border: 'rgba(239,68,68,0.35)', bg: 'rgba(239,68,68,0.08)' },
+  MEDIUM: { label: 'Priorité moyenne', color: '#92400E', border: 'rgba(245,158,11,0.35)', bg: 'rgba(245,158,11,0.08)' },
+  INFO: { label: 'Information', color: '#4B2E9E', border: 'rgba(165,119,255,0.35)', bg: 'rgba(165,119,255,0.08)' },
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -123,7 +123,7 @@ export default function ProjectDecisionReportPage() {
   if (isLoading) {
     return (
       <Layout>
-        <div className="p-8 max-w-6xl mx-auto text-sm" style={{ color: '#C8AAFF' }}>
+        <div className="p-8 max-w-6xl mx-auto text-sm" style={{ color: '#4B2E9E' }}>
           Chargement du rapport décisionnel…
         </div>
       </Layout>
@@ -134,7 +134,7 @@ export default function ProjectDecisionReportPage() {
     return (
       <Layout>
         <div className="p-8 max-w-4xl mx-auto">
-          <p className="text-sm mb-3" style={{ color: '#f87171' }}>
+          <p className="text-sm mb-3" style={{ color: '#B91C1C' }}>
             {formatApiError(error, 'Impossible de charger le rapport décisionnel.')}
           </p>
           <button
@@ -177,10 +177,10 @@ export default function ProjectDecisionReportPage() {
   }));
 
   const swotBuckets = [
-    { key: 'opportunities', title: 'Opportunités', color: '#34d399', bg: 'rgba(16,185,129,0.08)', items: strategic.opportunities ?? [] },
-    { key: 'threats', title: 'Menaces', color: '#f87171', bg: 'rgba(239,68,68,0.08)', items: strategic.threats ?? [] },
-    { key: 'risks', title: 'Risques', color: '#fbbf24', bg: 'rgba(245,158,11,0.08)', items: strategic.risks ?? [] },
-    { key: 'advantages', title: 'Avantages', color: '#C8AAFF', bg: 'rgba(165,119,255,0.08)', items: strategic.advantages ?? [] },
+    { key: 'opportunities', title: 'Opportunités', color: '#047857', bg: 'rgba(16,185,129,0.08)', items: strategic.opportunities ?? [] },
+    { key: 'threats', title: 'Menaces', color: '#B91C1C', bg: 'rgba(239,68,68,0.08)', items: strategic.threats ?? [] },
+    { key: 'risks', title: 'Risques', color: '#92400E', bg: 'rgba(245,158,11,0.08)', items: strategic.risks ?? [] },
+    { key: 'advantages', title: 'Avantages', color: '#4B2E9E', bg: 'rgba(165,119,255,0.08)', items: strategic.advantages ?? [] },
   ];
 
   return (
@@ -188,7 +188,7 @@ export default function ProjectDecisionReportPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto space-y-6">
         {/* Fil d'Ariane */}
         <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-          <div className="flex items-center gap-2 text-xs" style={{ color: '#C8AAFF' }}>
+          <div className="flex items-center gap-2 text-xs" style={{ color: '#4B2E9E' }}>
             <Link to="/projects" className="hover:text-white">Projets</Link>
             <span>/</span>
             <Link to={`/projects/${projectId}`} className="hover:text-white">{project.nom}</Link>
@@ -198,7 +198,7 @@ export default function ProjectDecisionReportPage() {
           <Link
             to={`/projects/${projectId}/insights`}
             className="text-xs font-medium hover:underline"
-            style={{ color: '#C8AAFF' }}
+            style={{ color: '#4B2E9E' }}
           >
             Ouvrir le dashboard insights →
           </Link>
@@ -211,15 +211,15 @@ export default function ProjectDecisionReportPage() {
         >
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: '#C8AAFF' }}>
+              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: '#4B2E9E' }}>
                 Rapport d'analyse et d'aide à la décision
               </p>
               <h1 className="text-2xl font-bold text-white print-text-dark">{project.nom}</h1>
-              <p className="text-xs mt-1 print-text-muted" style={{ color: '#C8AAFF' }}>
+              <p className="text-xs mt-1 print-text-muted" style={{ color: '#4B2E9E' }}>
                 Type : {project.monitoring_type} · Fréquence : {project.frequency} · Généré le {generatedLabel}
               </p>
               {project.problematique && (
-                <p className="text-sm mt-3 max-w-3xl leading-relaxed print-text-dark" style={{ color: '#F8F7FC' }}>
+                <p className="text-sm mt-3 max-w-3xl leading-relaxed print-text-dark" style={{ color: '#150A35' }}>
                   <strong className="text-white print-text-dark">Problématique :</strong> {project.problematique}
                 </p>
               )}
@@ -230,7 +230,7 @@ export default function ProjectDecisionReportPage() {
                 onClick={() => refreshSignalsMutation.mutate()}
                 disabled={refreshSignalsMutation.isPending}
                 className="text-xs font-semibold px-3.5 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-                style={{ background: 'var(--va-surface-elevated)', color: '#F8F7FC', borderColor: 'var(--va-border-strong)' }}
+                style={{ background: 'var(--va-surface-elevated)', color: '#150A35', borderColor: 'var(--va-border-strong)' }}
               >
                 {refreshSignalsMutation.isPending ? 'Analyse…' : 'Actualiser signaux'}
               </button>
@@ -238,7 +238,7 @@ export default function ProjectDecisionReportPage() {
                 type="button"
                 onClick={() => window.print()}
                 className="text-xs font-semibold px-3.5 py-2 rounded-lg border cursor-pointer"
-                style={{ background: 'var(--va-surface-elevated)', color: '#F8F7FC', borderColor: 'var(--va-border-strong)' }}
+                style={{ background: 'var(--va-surface-elevated)', color: '#150A35', borderColor: 'var(--va-border-strong)' }}
               >
                 Imprimer / PDF
               </button>
@@ -247,7 +247,7 @@ export default function ProjectDecisionReportPage() {
                 onClick={handleOpenHtml}
                 disabled={!!exporting}
                 className="text-xs font-semibold px-3.5 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-                style={{ background: 'rgba(165,119,255,0.12)', color: '#C8AAFF', borderColor: 'rgba(165,119,255,0.3)' }}
+                style={{ background: 'rgba(165,119,255,0.12)', color: '#4B2E9E', borderColor: 'rgba(165,119,255,0.3)' }}
               >
                 {exporting === 'html' ? 'Ouverture…' : 'Aperçu HTML'}
               </button>
@@ -266,15 +266,15 @@ export default function ProjectDecisionReportPage() {
           {/* Entonnoir du pipeline */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-5 border-t" style={{ borderColor: 'var(--va-border)' }}>
             {[
-              { label: 'Collectés', value: pipeline.total_raw, color: '#C8AAFF' },
-              { label: 'Traités', value: pipeline.total_processed, color: '#F8F7FC' },
-              { label: 'Qualifiés KEEP', value: pipeline.qualification_counts.KEEP, color: '#34d399' },
-              { label: 'Enrichis IA', value: pipeline.total_enriched, color: '#C8AAFF' },
-              { label: 'Insights SWOT', value: strategic.summary.total, color: '#fbbf24' },
-              { label: 'Signaux faibles', value: weakSignals.length, color: '#C8AAFF' },
+              { label: 'Collectés', value: pipeline.total_raw, color: '#4B2E9E' },
+              { label: 'Traités', value: pipeline.total_processed, color: '#150A35' },
+              { label: 'Qualifiés KEEP', value: pipeline.qualification_counts.KEEP, color: '#047857' },
+              { label: 'Enrichis IA', value: pipeline.total_enriched, color: '#4B2E9E' },
+              { label: 'Insights SWOT', value: strategic.summary.total, color: '#92400E' },
+              { label: 'Signaux faibles', value: weakSignals.length, color: '#4B2E9E' },
             ].map((k) => (
               <div key={k.label} className="rounded-lg p-3" style={{ background: 'var(--va-canvas)', border: '1px solid var(--va-border)' }}>
-                <p className="text-[10px] font-semibold uppercase tracking-wider print-text-muted" style={{ color: '#A19DAE' }}>
+                <p className="text-[10px] font-semibold uppercase tracking-wider print-text-muted" style={{ color: '#5F5880' }}>
                   {k.label}
                 </p>
                 <p className="text-xl font-bold mt-0.5 print-text-dark" style={{ color: k.color }}>
@@ -287,7 +287,7 @@ export default function ProjectDecisionReportPage() {
 
         {actionNotice && (
           <p className="text-xs px-4 py-2.5 rounded-lg border no-print"
-            style={{ background: 'var(--va-surface)', color: '#F8F7FC', borderColor: 'var(--va-border-strong)' }}>
+            style={{ background: 'var(--va-surface)', color: '#150A35', borderColor: 'var(--va-border-strong)' }}>
             {actionNotice}
           </p>
         )}
@@ -297,17 +297,17 @@ export default function ProjectDecisionReportPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-base font-bold text-white print-text-dark">1. Recommandations et plan d'actions</h2>
-              <p className="text-xs mt-0.5 print-text-muted" style={{ color: '#A19DAE' }}>
+              <p className="text-xs mt-0.5 print-text-muted" style={{ color: '#5F5880' }}>
                 Actions prioritaires calculées uniquement à partir des faits persistés (aucune hallucination).
               </p>
             </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'var(--va-surface-elevated)', color: '#F8F7FC' }}>
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'var(--va-surface-elevated)', color: '#150A35' }}>
               {recommendations.length} action(s)
             </span>
           </div>
 
           {recommendations.length === 0 ? (
-            <p className="text-xs py-4" style={{ color: '#C8AAFF' }}>
+            <p className="text-xs py-4" style={{ color: '#4B2E9E' }}>
               Aucune alerte prioritaire sur les données actuelles.
             </p>
           ) : (
@@ -321,14 +321,14 @@ export default function ProjectDecisionReportPage() {
                       <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: meta.color }}>
                         {meta.label}
                       </span>
-                      <span className="text-[10px]" style={{ color: '#C8AAFF' }}>{rec.category}</span>
+                      <span className="text-[10px]" style={{ color: '#4B2E9E' }}>{rec.category}</span>
                     </div>
                     <h3 className="text-sm font-semibold text-white print-text-dark">{rec.title}</h3>
-                    <p className="text-xs mt-1 leading-relaxed print-text-muted" style={{ color: '#F8F7FC' }}>{rec.rationale}</p>
-                    <p className="text-xs mt-2 print-text-dark" style={{ color: '#F8F7FC' }}>
+                    <p className="text-xs mt-1 leading-relaxed print-text-muted" style={{ color: '#150A35' }}>{rec.rationale}</p>
+                    <p className="text-xs mt-2 print-text-dark" style={{ color: '#150A35' }}>
                       <strong>Action :</strong> {rec.action}
                     </p>
-                    <Link to={link.to} className="inline-block text-[11px] font-semibold mt-2 hover:underline no-print" style={{ color: '#C8AAFF' }}>
+                    <Link to={link.to} className="inline-block text-[11px] font-semibold mt-2 hover:underline no-print" style={{ color: '#4B2E9E' }}>
                       {link.label}
                     </Link>
                   </div>
@@ -342,7 +342,7 @@ export default function ProjectDecisionReportPage() {
         <section className="rounded-xl p-6 print-card border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
           <div className="mb-4">
             <h2 className="text-base font-bold text-white print-text-dark">2. Matrice stratégique (Opportunités, Menaces, Risques, Avantages)</h2>
-            <p className="text-xs mt-0.5 print-text-muted" style={{ color: '#A19DAE' }}>
+            <p className="text-xs mt-0.5 print-text-muted" style={{ color: '#5F5880' }}>
               Chaque item est rattaché à des citations vérifiées. Indicateur qualitatif distinct du QCV et de CRAAP.
             </p>
           </div>
@@ -358,7 +358,7 @@ export default function ProjectDecisionReportPage() {
                   </span>
                 </div>
                 {bucket.items.length === 0 ? (
-                  <p className="text-xs italic" style={{ color: '#A19DAE' }}>
+                  <p className="text-xs italic" style={{ color: '#5F5880' }}>
                     Aucun élément persisté pour cette catégorie.
                   </p>
                 ) : (
@@ -367,14 +367,14 @@ export default function ProjectDecisionReportPage() {
                       <li key={item.id} className="rounded-lg p-3 border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-xs font-semibold text-white print-text-dark">{item.title}</p>
-                          <span className="text-[10px] shrink-0" style={{ color: '#C8AAFF' }}>
+                          <span className="text-[10px] shrink-0" style={{ color: '#4B2E9E' }}>
                             {STATUS_LABEL[item.status] ?? item.status}
                           </span>
                         </div>
-                        <p className="text-[11px] mt-1 print-text-muted" style={{ color: '#C8AAFF' }}>{item.description}</p>
+                        <p className="text-[11px] mt-1 print-text-muted" style={{ color: '#4B2E9E' }}>{item.description}</p>
                         {item.evidence?.[0]?.quote && (
                           <p className="text-[11px] italic mt-2 pl-2 border-l-2 print-text-muted"
-                            style={{ borderColor: bucket.color, color: '#F8F7FC' }}>
+                            style={{ borderColor: bucket.color, color: '#150A35' }}>
                             « {item.evidence[0].quote.slice(0, 160)}{item.evidence[0].quote.length > 160 ? '…' : ''} »
                           </p>
                         )}
@@ -390,12 +390,12 @@ export default function ProjectDecisionReportPage() {
         {/* Section 3 : Signaux faibles & Tendances */}
         <section className="rounded-xl p-6 print-card border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
           <h2 className="text-base font-bold text-white print-text-dark mb-1">3. Signaux faibles et tendances émergentes</h2>
-          <p className="text-xs mb-4 print-text-muted" style={{ color: '#A19DAE' }}>
+          <p className="text-xs mb-4 print-text-muted" style={{ color: '#5F5880' }}>
             Score composite de signal faible (nouveauté 30%, croissance 30%, multi-sources 25%, fréquence 15%).
           </p>
 
           {weakSignals.length === 0 ? (
-            <p className="text-xs" style={{ color: '#A19DAE' }}>
+            <p className="text-xs" style={{ color: '#5F5880' }}>
               Aucun signal faible détecté. Cliquez sur « Actualiser signaux » après l’enrichissement des documents.
             </p>
           ) : (
@@ -405,17 +405,17 @@ export default function ProjectDecisionReportPage() {
                   <div key={s.id} className="rounded-lg p-3 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-xs font-semibold text-white print-text-dark">{s.entity_name}</span>
-                      <span className="text-xs font-bold" style={{ color: '#C8AAFF' }}>{s.score.toFixed(2)}</span>
+                      <span className="text-xs font-bold" style={{ color: '#4B2E9E' }}>{s.score.toFixed(2)}</span>
                     </div>
-                    <p className="text-[11px] mb-2 print-text-muted" style={{ color: '#C8AAFF' }}>
+                    <p className="text-[11px] mb-2 print-text-muted" style={{ color: '#4B2E9E' }}>
                       {s.entity_type} · {s.mention_count} mention(s) · {s.source_count} source(s)
                     </p>
-                    <div className="grid grid-cols-4 gap-2 text-[10px]" style={{ color: '#A19DAE' }}>
+                    <div className="grid grid-cols-4 gap-2 text-[10px]" style={{ color: '#5F5880' }}>
                       {[
-                        { label: 'Nouv.', val: s.novelty_score, color: '#C8AAFF' },
-                        { label: 'Croiss.', val: s.growth_score, color: '#34d399' },
-                        { label: 'Sources', val: s.cross_source_score, color: '#fbbf24' },
-                        { label: 'Fréq.', val: s.frequency_score, color: '#C8AAFF' },
+                        { label: 'Nouv.', val: s.novelty_score, color: '#4B2E9E' },
+                        { label: 'Croiss.', val: s.growth_score, color: '#047857' },
+                        { label: 'Sources', val: s.cross_source_score, color: '#92400E' },
+                        { label: 'Fréq.', val: s.frequency_score, color: '#4B2E9E' },
                       ].map((m) => (
                         <div key={m.label}>
                           <div className="flex justify-between mb-0.5">
@@ -435,15 +435,15 @@ export default function ProjectDecisionReportPage() {
               <div className="space-y-4">
                 {signalChartData.length > 0 && (
                   <div className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#C8AAFF' }}>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#4B2E9E' }}>
                       Comparatif des principaux signaux faibles (%)
                     </p>
                     <ResponsiveContainer width="100%" height={220}>
                       <BarChart data={signalChartData} layout="vertical" margin={{ left: 10, right: 16 }}>
-                        <XAxis type="number" domain={[0, 100]} tick={{ fill: '#C8AAFF', fontSize: 10 }} axisLine={false} tickLine={false} />
-                        <YAxis type="category" dataKey="name" width={110} tick={{ fill: '#F8F7FC', fontSize: 10 }} axisLine={false} tickLine={false} />
-                        <Tooltip contentStyle={{ background: '#181f2e', border: '1px solid #736C85', borderRadius: '0.5rem', color: '#F8F7FC', fontSize: '0.75rem' }} />
-                        <Bar dataKey="score" name="Score global (%)" fill="#C8AAFF" radius={[0, 4, 4, 0]} />
+                        <XAxis type="number" domain={[0, 100]} tick={{ fill: '#4B2E9E', fontSize: 10 }} axisLine={false} tickLine={false} />
+                        <YAxis type="category" dataKey="name" width={110} tick={{ fill: '#150A35', fontSize: 10 }} axisLine={false} tickLine={false} />
+                        <Tooltip contentStyle={{ background: '#181f2e', border: '1px solid #B9AEE3', borderRadius: '0.5rem', color: '#150A35', fontSize: '0.75rem' }} />
+                        <Bar dataKey="score" name="Score global (%)" fill="#4B2E9E" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -451,14 +451,14 @@ export default function ProjectDecisionReportPage() {
 
                 {trends.length > 0 && (
                   <div className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: '#C8AAFF' }}>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: '#4B2E9E' }}>
                       Tendances récentes
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {trends.map((t: any) => (
                         <span key={`${t.entity_type}:${t.entity_name}`} className="text-[11px] px-2.5 py-1 rounded-full border"
-                          style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)', color: '#F8F7FC' }}>
-                          {t.entity_name} <strong style={{ color: '#C8AAFF' }}>{t.frequency}</strong>
+                          style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)', color: '#150A35' }}>
+                          {t.entity_name} <strong style={{ color: '#4B2E9E' }}>{t.frequency}</strong>
                         </span>
                       ))}
                     </div>
@@ -475,13 +475,13 @@ export default function ProjectDecisionReportPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
             <div className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#A19DAE' }}>
+              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#5F5880' }}>
                 Périmètres ({scoping.perimeters.length})
               </p>
               {scoping.perimeters.length === 0 ? (
-                <p className="text-xs" style={{ color: '#A19DAE' }}>Aucun périmètre défini.</p>
+                <p className="text-xs" style={{ color: '#5F5880' }}>Aucun périmètre défini.</p>
               ) : (
-                <ul className="space-y-1 text-xs" style={{ color: '#F8F7FC' }}>
+                <ul className="space-y-1 text-xs" style={{ color: '#150A35' }}>
                   {scoping.perimeters.map((p: any) => (
                     <li key={p.id}>• <strong className="text-white print-text-dark">{p.name}</strong> ({p.type})</li>
                   ))}
@@ -490,13 +490,13 @@ export default function ProjectDecisionReportPage() {
             </div>
 
             <div className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#A19DAE' }}>
+              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#5F5880' }}>
                 Parties prenantes ({scoping.stakeholders.length})
               </p>
               {scoping.stakeholders.length === 0 ? (
-                <p className="text-xs" style={{ color: '#A19DAE' }}>Aucune partie prenante assignée.</p>
+                <p className="text-xs" style={{ color: '#5F5880' }}>Aucune partie prenante assignée.</p>
               ) : (
-                <ul className="space-y-1 text-xs" style={{ color: '#F8F7FC' }}>
+                <ul className="space-y-1 text-xs" style={{ color: '#150A35' }}>
                   {scoping.stakeholders.map((s: any) => (
                     <li key={s.id}>• <strong className="text-white print-text-dark">{s.nom}</strong> ({s.role})</li>
                   ))}
@@ -505,13 +505,13 @@ export default function ProjectDecisionReportPage() {
             </div>
 
             <div className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#A19DAE' }}>
+              <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: '#5F5880' }}>
                 Concurrents ({scoping.competitors.length}) & Mots-clés
               </p>
-              <p className="text-xs mb-2" style={{ color: '#F8F7FC' }}>
+              <p className="text-xs mb-2" style={{ color: '#150A35' }}>
                 Requis : <strong>{scoping.keyword_counts.required}</strong> · Contexte : <strong>{scoping.keyword_counts.context}</strong> · Exclus : <strong>{scoping.keyword_counts.excluded}</strong>
               </p>
-              <p className="text-xs" style={{ color: '#C8AAFF' }}>
+              <p className="text-xs" style={{ color: '#4B2E9E' }}>
                 {scoping.competitors.length
                   ? scoping.competitors.map((c: any) => c.name).join(', ')
                   : 'Aucun concurrent actif configuré.'}
@@ -521,7 +521,7 @@ export default function ProjectDecisionReportPage() {
 
           <div className="space-y-3">
             {scoping.objectives.length === 0 ? (
-              <p className="text-xs" style={{ color: '#A19DAE' }}>Aucun objectif défini.</p>
+              <p className="text-xs" style={{ color: '#5F5880' }}>Aucun objectif défini.</p>
             ) : (
               scoping.objectives.map((obj: any) => (
                 <div key={obj.id} className="rounded-lg p-4 border" style={{ background: 'var(--va-canvas)', borderColor: 'var(--va-border)' }}>
@@ -530,7 +530,7 @@ export default function ProjectDecisionReportPage() {
                   </p>
                   {obj.axes.map((axe: any) => (
                     <div key={axe.id} className="ml-3 mb-2">
-                      <p className="text-xs font-semibold mb-1.5" style={{ color: '#C8AAFF' }}>Axe : {axe.name}</p>
+                      <p className="text-xs font-semibold mb-1.5" style={{ color: '#4B2E9E' }}>Axe : {axe.name}</p>
                       <div className="space-y-1.5 ml-3">
                         {axe.hypotheses.map((hyp: any) => {
                           const meta = QCV_STATUS_META[hyp.qcv_status] ?? QCV_STATUS_META.OPEN;
@@ -542,7 +542,7 @@ export default function ProjectDecisionReportPage() {
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ color: meta.color, background: meta.bg }}>
                                   {meta.label}
                                 </span>
-                                <span className="text-[11px]" style={{ color: '#C8AAFF' }}>
+                                <span className="text-[11px]" style={{ color: '#4B2E9E' }}>
                                   QCV {hyp.qcv_score != null ? hyp.qcv_score.toFixed(2) : '—'} · {hyp.exploitable_evidence_count}/{hyp.verified_evidence_count} preuve(s)
                                 </span>
                               </div>
@@ -562,34 +562,34 @@ export default function ProjectDecisionReportPage() {
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl p-5 print-card border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
             <h2 className="text-sm font-bold text-white print-text-dark mb-1">5a. Qualification & Bruit</h2>
-            <p className="text-[11px] mb-3 print-text-muted" style={{ color: '#A19DAE' }}>Indicateurs de tri documentaire distincts du QCV et de CRAAP.</p>
+            <p className="text-[11px] mb-3 print-text-muted" style={{ color: '#5F5880' }}>Indicateurs de tri documentaire distincts du QCV et de CRAAP.</p>
             <div className="grid grid-cols-3 gap-2 mb-3">
               <div className="rounded-lg p-3 text-center" style={{ background: 'rgba(16,185,129,0.08)' }}>
-                <p className="text-lg font-bold" style={{ color: '#34d399' }}>{pipeline.qualification_counts.KEEP}</p>
-                <p className="text-[10px] font-semibold" style={{ color: '#C8AAFF' }}>KEEP</p>
+                <p className="text-lg font-bold" style={{ color: '#047857' }}>{pipeline.qualification_counts.KEEP}</p>
+                <p className="text-[10px] font-semibold" style={{ color: '#4B2E9E' }}>KEEP</p>
               </div>
               <div className="rounded-lg p-3 text-center" style={{ background: 'rgba(245,158,11,0.08)' }}>
-                <p className="text-lg font-bold" style={{ color: '#fbbf24' }}>{pipeline.qualification_counts.REVIEW}</p>
-                <p className="text-[10px] font-semibold" style={{ color: '#C8AAFF' }}>REVIEW ({pipeline.pending_reviews} en att.)</p>
+                <p className="text-lg font-bold" style={{ color: '#92400E' }}>{pipeline.qualification_counts.REVIEW}</p>
+                <p className="text-[10px] font-semibold" style={{ color: '#4B2E9E' }}>REVIEW ({pipeline.pending_reviews} en att.)</p>
               </div>
               <div className="rounded-lg p-3 text-center" style={{ background: 'rgba(239,68,68,0.08)' }}>
-                <p className="text-lg font-bold" style={{ color: '#f87171' }}>{pipeline.qualification_counts.EXCLUDE}</p>
-                <p className="text-[10px] font-semibold" style={{ color: '#C8AAFF' }}>EXCLUDE</p>
+                <p className="text-lg font-bold" style={{ color: '#B91C1C' }}>{pipeline.qualification_counts.EXCLUDE}</p>
+                <p className="text-[10px] font-semibold" style={{ color: '#4B2E9E' }}>EXCLUDE</p>
               </div>
             </div>
-            <p className="text-xs print-text-muted" style={{ color: '#C8AAFF' }}>
+            <p className="text-xs print-text-muted" style={{ color: '#4B2E9E' }}>
               Ignorés au prétraitement : <strong className="text-white print-text-dark">{pipeline.total_skipped}</strong> / {pipeline.total_processed} · Pertinence doc. moy. (non QCV) : <strong className="text-white print-text-dark">{Math.round(pipeline.avg_relevance * 100)}%</strong>
             </p>
           </div>
 
           <div className="rounded-xl p-5 print-card border" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>
             <h2 className="text-sm font-bold text-white print-text-dark mb-1">5b. Crédibilité CRAAP ({craap.evaluated_count})</h2>
-            <p className="text-[11px] mb-3 print-text-muted" style={{ color: '#A19DAE' }}>5 dimensions évaluées séparément, jamais agrégées en score unique.</p>
+            <p className="text-[11px] mb-3 print-text-muted" style={{ color: '#5F5880' }}>5 dimensions évaluées séparément, jamais agrégées en score unique.</p>
             <div className="space-y-2">
               {Object.entries(craap.dimensions).map(([key, val]: [string, any]) => (
                 <div key={key} className="flex items-center justify-between text-xs">
-                  <span className="print-text-muted" style={{ color: '#F8F7FC' }}>{CRAAP_DIM_LABELS[key] ?? key}</span>
-                  <span style={{ color: '#C8AAFF' }}>
+                  <span className="print-text-muted" style={{ color: '#150A35' }}>{CRAAP_DIM_LABELS[key] ?? key}</span>
+                  <span style={{ color: '#4B2E9E' }}>
                     <strong className="text-emerald-400">{val.assessed}</strong> évalué(s) · <strong className="text-[var(--va-text)]">{val.unknown}</strong> inconnu(s)
                   </span>
                 </div>

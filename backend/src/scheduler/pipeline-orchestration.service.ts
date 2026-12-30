@@ -2,6 +2,8 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { PrismaService } from '../prisma/prisma.service';
 import { ProcessingService } from '../processing/processing.service';
 import { AiEnrichmentService } from '../ai-enrichment/ai-enrichment.service';
+import { WeakSignalService } from '../insight-engine/weak-signal.service';
+import { AlertesService } from '../alertes/alertes.service';
 
 /**
  * CH-7 — Orchestration automatique maîtrisée du pipeline par plan :
@@ -27,7 +29,7 @@ import { AiEnrichmentService } from '../ai-enrichment/ai-enrichment.service';
  *    retourné à l’appelant (et dans les logs des jobs sous-jacents).
  */
 export interface OrchestrationStepResult {
-  step: 'PROCESSING' | 'AI_ENRICHMENT';
+  step: 'PROCESSING' | 'AI_ENRICHMENT' | 'ANALYSIS';
   status: 'DONE' | 'PARTIAL' | 'FAILED' | 'SKIPPED' | 'FAILED_RETRYABLE';
   detail?: string;
   result?: unknown;
@@ -42,11 +44,13 @@ export class PipelineOrchestrationService {
     private readonly prisma: PrismaService,
     private readonly processing: ProcessingService,
     private readonly aiEnrichment: AiEnrichmentService,
+    private readonly weakSignals: WeakSignalService,
+    private readonly alertes: AlertesService,
   ) {}
 
   async orchestratePlan(
     planId: string,
-    options: { trigger?: string; runAiEnrichment?: boolean } = {},
+    options: { trigger?: string; runAiEnrichment?: boolean; runAnalysis?: boolean; userId?: string } = {},
   ): Promise<{
     plan_id: string;
     project_id: string | null;
@@ -109,6 +113,18 @@ export class PipelineOrchestrationService {
         }
       } else {
         steps.push({ step: 'AI_ENRICHMENT', status: 'SKIPPED', detail: 'runAiEnrichment non activé' });
+      }
+      // Étape 3 — analyse (optionnelle). La chaîne s'arrête ici : risques,
+      // recommandations et actions restent des décisions humaines.
+      if (options.runAnalysis && projectId) {
+        try {
+          const detected = await this.weakSignals.detectWeakSignals(projectId);
+          if (options.userId) await this.alertes.evaluateStrategicAlerts(projectId, options.userId);
+          steps.push({ step: 'ANALYSIS', status: 'DONE', result: { weak_signals: detected.length } });
+        } catch (error) {
+          steps.push({ step: 'ANALYSIS', status: 'FAILED_RETRYABLE', detail: error instanceof Error ? error.message : String(error) });
+          this.logger.warn(JSON.stringify({ event: 'orchestration.analysis.failed', planId, projectId }));
+        }
       }
     } finally {
       this.runningPlans.delete(planId);

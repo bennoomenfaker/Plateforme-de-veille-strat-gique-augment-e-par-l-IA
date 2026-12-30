@@ -49,12 +49,12 @@ interface SourceOverride {
 }
 
 const GRADE_META: Record<string, { label: string; color: string; description: string }> = {
-  A: { label: "A", color: "#34d399", description: "Source de référence, très fiable" },
-  B: { label: "B", color: "#C8AAFF", description: "Source fiable, reconnue" },
-  C: { label: "C", color: "#fbbf24", description: "Fiabilité moyenne, à recouper" },
-  D: { label: "D", color: "#fb923c", description: "Fiabilité limitée" },
-  E: { label: "E", color: "#f87171", description: "Fiabilité faible" },
-  UNKNOWN: { label: "?", color: "#A19DAE", description: "Aucune évaluation fiable" },
+  A: { label: "A", color: "#047857", description: "Source de référence, très fiable" },
+  B: { label: "B", color: "#4B2E9E", description: "Source fiable, reconnue" },
+  C: { label: "C", color: "#92400E", description: "Fiabilité moyenne, à recouper" },
+  D: { label: "D", color: "#9A3412", description: "Fiabilité limitée" },
+  E: { label: "E", color: "#B91C1C", description: "Fiabilité faible" },
+  UNKNOWN: { label: "?", color: "#5F5880", description: "Aucune évaluation fiable" },
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -69,8 +69,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#150A35",
-  border: "1px solid #443B5C",
+  background: "#FFFFFF",
+  border: "1px solid #D6CBFA",
   borderRadius: "1rem",
   padding: "1.25rem",
 };
@@ -202,12 +202,12 @@ export default function ProjectSourceReliabilityPage() {
               notification.type === "success"
                 ? {
                     background: "rgba(16,185,129,0.1)",
-                    color: "#34d399",
+                    color: "#047857",
                     border: "1px solid rgba(16,185,129,0.2)",
                   }
                 : {
                     background: "rgba(239,68,68,0.1)",
-                    color: "#f87171",
+                    color: "#B91C1C",
                     border: "1px solid rgba(239,68,68,0.2)",
                   }
             }
@@ -216,7 +216,7 @@ export default function ProjectSourceReliabilityPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#A19DAE" }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: "#5F5880" }}>
           <Link to="/projects" className="hover:text-white transition">
             Projets
           </Link>
@@ -225,15 +225,15 @@ export default function ProjectSourceReliabilityPage() {
             Projet
           </Link>
           <span>/</span>
-          <span style={{ color: "#F8F7FC" }}>Fiabilité des sources</span>
+          <span style={{ color: "#150A35" }}>Fiabilité des sources</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">Fiabilité des sources</h1>
-            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#A19DAE" }}>
+            <p className="text-sm mt-1 max-w-2xl" style={{ color: "#5F5880" }}>
               Registre global A–E utilisé pour pondérer les preuves. Une source
-              absente du registre reste <strong style={{ color: "#C8AAFF" }}>UNKNOWN</strong>{" "}
+              absente du registre reste <strong style={{ color: "#4B2E9E" }}>UNKNOWN</strong>{" "}
               (0,5) : aucune note n'est inventée, et une dérogation de projet ne
               modifie jamais le registre global.
             </p>
@@ -242,9 +242,9 @@ export default function ProjectSourceReliabilityPage() {
             to={`/projects/${projectId}/insights`}
             className="text-xs font-semibold px-3 py-2 rounded-xl"
             style={{
-              background: "#150A35",
-              color: "#C8AAFF",
-              border: "1px solid #443B5C",
+              background: "#FFFFFF",
+              color: "#4B2E9E",
+              border: "1px solid #D6CBFA",
             }}
           >
             Voir les preuves
@@ -253,7 +253,7 @@ export default function ProjectSourceReliabilityPage() {
 
         {/* Vérification d'un domaine (UNKNOWN explicite) */}
         <div style={{ ...cardStyle, marginBottom: "1.5rem" }}>
-          <p className="text-xs font-semibold mb-2" style={{ color: "#F8F7FC" }}>
+          <p className="text-xs font-semibold mb-2" style={{ color: "#150A35" }}>
             Vérifier un domaine
           </p>
           <form
@@ -269,9 +269,9 @@ export default function ProjectSourceReliabilityPage() {
               placeholder="ex. lemonde.fr ou https://www.lemonde.fr/article…"
               className="text-xs px-3 py-2 rounded-xl outline-none flex-1"
               style={{
-                background: "#0B0622",
-                color: "#F8F7FC",
-                border: "1px solid #443B5C",
+                background: "#F1ECFF",
+                color: "#150A35",
+                border: "1px solid #D6CBFA",
                 minWidth: "240px",
               }}
             />
@@ -280,9 +280,9 @@ export default function ProjectSourceReliabilityPage() {
               disabled={!lookupInput.trim() || lookupLoading}
               className="text-xs font-semibold px-3 py-2 rounded-xl"
               style={{
-                background: "#443B5C",
-                color: lookupInput.trim() ? "#C8AAFF" : "#736C85",
-                border: "1px solid #736C85",
+                background: "#D6CBFA",
+                color: lookupInput.trim() ? "#4B2E9E" : "#6E6794",
+                border: "1px solid #B9AEE3",
               }}
             >
               {lookupLoading ? "Recherche…" : "Vérifier"}
@@ -290,15 +290,15 @@ export default function ProjectSourceReliabilityPage() {
           </form>
 
           {lookupDomain && !lookupLoading && lookupError && (
-            <p className="text-xs mt-3" style={{ color: "#f87171" }}>
+            <p className="text-xs mt-3" style={{ color: "#B91C1C" }}>
               {formatApiError(lookupError, "Impossible de vérifier ce domaine.")}
             </p>
           )}
           {lookupDomain && !lookupLoading && !lookupError && lookedUp === null && (
-            <div className="flex items-center gap-3 mt-3 text-xs" style={{ color: "#C8AAFF" }}>
+            <div className="flex items-center gap-3 mt-3 text-xs" style={{ color: "#4B2E9E" }}>
               <GradeBadge grade="UNKNOWN" />
               <span>
-                <strong style={{ color: "#F8F7FC" }}>{lookupDomain}</strong> — aucune
+                <strong style={{ color: "#150A35" }}>{lookupDomain}</strong> — aucune
                 évaluation dans le registre. La pondération reste UNKNOWN (0,5), sans
                 note implicite.
               </span>
@@ -308,11 +308,11 @@ export default function ProjectSourceReliabilityPage() {
             <button
               onClick={() => setSelectedDomain(lookedUp.domain)}
               className="flex items-center gap-3 mt-3 text-xs text-left hover:underline"
-              style={{ color: "#C8AAFF" }}
+              style={{ color: "#4B2E9E" }}
             >
               <GradeBadge grade={lookedUp.reliability_grade} />
               <span>
-                <strong style={{ color: "#F8F7FC" }}>{lookedUp.name}</strong> (
+                <strong style={{ color: "#150A35" }}>{lookedUp.name}</strong> (
                 {lookedUp.domain}) · {CATEGORY_LABEL[lookedUp.category] ?? lookedUp.category} ·
                 version {lookedUp.version}
               </span>
@@ -330,7 +330,7 @@ export default function ProjectSourceReliabilityPage() {
                 style={
                   gradeFilter === ""
                     ? { background: "var(--gradient-soft)", color: "white" }
-                    : { background: "#0B0622", color: "#A19DAE", border: "1px solid #443B5C" }
+                    : { background: "#F1ECFF", color: "#5F5880", border: "1px solid #D6CBFA" }
                 }
               >
                 Toutes
@@ -347,7 +347,7 @@ export default function ProjectSourceReliabilityPage() {
                           color: GRADE_META[grade].color,
                           border: `1px solid ${GRADE_META[grade].color}40`,
                         }
-                      : { background: "#0B0622", color: "#A19DAE", border: "1px solid #443B5C" }
+                      : { background: "#F1ECFF", color: "#5F5880", border: "1px solid #D6CBFA" }
                   }
                 >
                   {GRADE_META[grade].label}
@@ -360,9 +360,9 @@ export default function ProjectSourceReliabilityPage() {
               placeholder="Rechercher un domaine ou un nom…"
               className="text-xs px-3 py-2 rounded-xl outline-none ml-auto"
               style={{
-                background: "#0B0622",
-                color: "#F8F7FC",
-                border: "1px solid #443B5C",
+                background: "#F1ECFF",
+                color: "#150A35",
+                border: "1px solid #D6CBFA",
                 minWidth: "240px",
               }}
             />
@@ -372,25 +372,25 @@ export default function ProjectSourceReliabilityPage() {
         {/* Liste */}
         <div
           style={{
-            background: "#150A35",
-            border: "1px solid #443B5C",
+            background: "#FFFFFF",
+            border: "1px solid #D6CBFA",
             borderRadius: "1rem",
           }}
           className="overflow-hidden"
         >
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: "#A19DAE" }}>
+            <div className="py-16 text-center text-sm" style={{ color: "#5F5880" }}>
               Chargement du registre…
             </div>
           ) : isError ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium mb-2" style={{ color: "#f87171" }}>
+              <p className="text-sm font-medium mb-2" style={{ color: "#B91C1C" }}>
                 {formatApiError(error, "Impossible de charger le registre des sources.")}
               </p>
               <button
                 onClick={() => refetch()}
                 className="text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: "#0B0622", color: "#C8AAFF", border: "1px solid #443B5C" }}
+                style={{ background: "#F1ECFF", color: "#4B2E9E", border: "1px solid #D6CBFA" }}
               >
                 Réessayer
               </button>
@@ -398,12 +398,12 @@ export default function ProjectSourceReliabilityPage() {
           ) : filtered.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">📚</p>
-              <p className="text-sm font-medium" style={{ color: "#C8AAFF" }}>
+              <p className="text-sm font-medium" style={{ color: "#4B2E9E" }}>
                 {sources && sources.length > 0
                   ? "Aucune source ne correspond aux filtres"
                   : "Le registre est vide"}
               </p>
-              <p className="text-xs mt-1" style={{ color: "#736C85" }}>
+              <p className="text-xs mt-1" style={{ color: "#6E6794" }}>
                 {sources && sources.length > 0
                   ? "Modifiez la recherche ou la note."
                   : "Les sources non évaluées restent UNKNOWN (0,5) ; aucune note n'est simulée par l'interface."}
@@ -415,9 +415,9 @@ export default function ProjectSourceReliabilityPage() {
                 className="grid px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: "60px 1fr 130px 110px 90px",
-                  color: "#736C85",
-                  borderBottom: "1px solid #443B5C",
-                  background: "#0B0622",
+                  color: "#6E6794",
+                  borderBottom: "1px solid #D6CBFA",
+                  background: "#F1ECFF",
                 }}
               >
                 <span>Note</span>
@@ -434,10 +434,10 @@ export default function ProjectSourceReliabilityPage() {
                     setOverrideGrade(source.reliability_grade);
                     setOverrideJustification("");
                   }}
-                  className="w-full grid px-5 py-4 items-center text-left hover:bg-white/5 transition"
+                  className="w-full grid px-5 py-4 items-center text-left hover:bg-violet-500/10 transition"
                   style={{
                     gridTemplateColumns: "60px 1fr 130px 110px 90px",
-                    borderBottom: "1px solid #443B5C",
+                    borderBottom: "1px solid #D6CBFA",
                   }}
                 >
                   <GradeBadge grade={source.reliability_grade} />
@@ -449,7 +449,7 @@ export default function ProjectSourceReliabilityPage() {
                           className="ml-2 text-[10px] px-1.5 py-0.5 rounded"
                           style={{
                             background: "rgba(165,119,255,0.12)",
-                            color: "#C8AAFF",
+                            color: "#4B2E9E",
                             border: "1px solid rgba(165,119,255,0.25)",
                           }}
                         >
@@ -457,17 +457,17 @@ export default function ProjectSourceReliabilityPage() {
                         </span>
                       )}
                     </p>
-                    <p className="text-xs truncate" style={{ color: "#A19DAE" }}>
+                    <p className="text-xs truncate" style={{ color: "#5F5880" }}>
                       {source.domain}
                     </p>
                   </div>
-                  <span className="text-xs" style={{ color: "#C8AAFF" }}>
+                  <span className="text-xs" style={{ color: "#4B2E9E" }}>
                     {CATEGORY_LABEL[source.category] ?? source.category}
                   </span>
-                  <span className="text-xs" style={{ color: "#A19DAE" }}>
+                  <span className="text-xs" style={{ color: "#5F5880" }}>
                     {formatDate(source.last_evaluated_at)}
                   </span>
-                  <span className="text-xs" style={{ color: "#A19DAE" }}>
+                  <span className="text-xs" style={{ color: "#5F5880" }}>
                     v{source.version}
                   </span>
                 </button>
@@ -476,7 +476,7 @@ export default function ProjectSourceReliabilityPage() {
           )}
         </div>
 
-        <p className="text-[11px] mt-3" style={{ color: "#736C85" }}>
+        <p className="text-[11px] mt-3" style={{ color: "#6E6794" }}>
           {filtered.length} source(s) affichée(s) sur {sources?.length ?? 0}. Le
           registre est global ; les dérogations sont propres à ce projet.
         </p>
@@ -492,8 +492,8 @@ export default function ProjectSourceReliabilityPage() {
           <div
             onClick={(event) => event.stopPropagation()}
             style={{
-              background: "#150A35",
-              border: "1px solid #443B5C",
+              background: "#FFFFFF",
+              border: "1px solid #D6CBFA",
               borderRadius: "1.25rem",
               maxWidth: "760px",
               width: "100%",
@@ -503,7 +503,7 @@ export default function ProjectSourceReliabilityPage() {
             }}
           >
             {detailLoading || !detail ? (
-              <div className="py-16 text-center text-sm" style={{ color: "#A19DAE" }}>
+              <div className="py-16 text-center text-sm" style={{ color: "#5F5880" }}>
                 Chargement de la source…
               </div>
             ) : (
@@ -512,19 +512,19 @@ export default function ProjectSourceReliabilityPage() {
                   <div className="pr-4">
                     <div className="flex items-center gap-2 mb-2">
                       <GradeBadge grade={detail.reliability_grade} large />
-                      <span className="text-[10px]" style={{ color: "#A19DAE" }}>
+                      <span className="text-[10px]" style={{ color: "#5F5880" }}>
                         score {detail.reliability_score} · version {detail.version}
                       </span>
                     </div>
                     <h2 className="text-lg font-bold text-white">{detail.name}</h2>
-                    <p className="text-xs mt-1" style={{ color: "#A19DAE" }}>
+                    <p className="text-xs mt-1" style={{ color: "#5F5880" }}>
                       {detail.domain} · {CATEGORY_LABEL[detail.category] ?? detail.category}
                       {detail.is_official ? " · source officielle" : ""}
                     </p>
                   </div>
                   <button
                     onClick={() => setSelectedDomain(null)}
-                    style={{ color: "#A19DAE", fontSize: "1.5rem", lineHeight: 1 }}
+                    style={{ color: "#5F5880", fontSize: "1.5rem", lineHeight: 1 }}
                   >
                     ×
                   </button>
@@ -532,30 +532,30 @@ export default function ProjectSourceReliabilityPage() {
 
                 <div
                   style={{
-                    background: "#0B0622",
-                    border: "1px solid #443B5C",
+                    background: "#F1ECFF",
+                    border: "1px solid #D6CBFA",
                     borderRadius: "0.75rem",
                     padding: "0.9rem 1rem",
                     marginBottom: "1rem",
                   }}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#736C85" }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: "#6E6794" }}>
                     Justification de la note
                   </p>
-                  <p className="text-xs leading-relaxed" style={{ color: "#F8F7FC" }}>
+                  <p className="text-xs leading-relaxed" style={{ color: "#150A35" }}>
                     {detail.justification}
                   </p>
                   {detail.authority && (
-                    <p className="text-xs mt-2" style={{ color: "#C8AAFF" }}>
+                    <p className="text-xs mt-2" style={{ color: "#4B2E9E" }}>
                       <strong>Autorité :</strong> {detail.authority}
                     </p>
                   )}
                   {detail.expertise && (
-                    <p className="text-xs mt-1" style={{ color: "#C8AAFF" }}>
+                    <p className="text-xs mt-1" style={{ color: "#4B2E9E" }}>
                       <strong>Expertise :</strong> {detail.expertise}
                     </p>
                   )}
-                  <p className="text-[10px] mt-2" style={{ color: "#736C85" }}>
+                  <p className="text-[10px] mt-2" style={{ color: "#6E6794" }}>
                     Dernière évaluation : {formatDate(detail.last_evaluated_at)}
                   </p>
                 </div>
@@ -563,18 +563,18 @@ export default function ProjectSourceReliabilityPage() {
                 {/* Dérogation projet */}
                 <div
                   style={{
-                    background: "#0B0622",
-                    border: "1px solid #443B5C",
+                    background: "#F1ECFF",
+                    border: "1px solid #D6CBFA",
                     borderRadius: "0.75rem",
                     padding: "0.9rem 1rem",
                     marginBottom: "1rem",
                   }}
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#736C85" }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#6E6794" }}>
                     Dérogation de ce projet
                   </p>
                   {override ? (
-                    <p className="text-xs mb-2" style={{ color: "#F8F7FC" }}>
+                    <p className="text-xs mb-2" style={{ color: "#150A35" }}>
                       Note projet : <strong>{override.reliability_grade ?? "héritée"}</strong>
                       {override.reliability_score !== null
                         ? ` · score ${override.reliability_score}`
@@ -583,7 +583,7 @@ export default function ProjectSourceReliabilityPage() {
                       {override.justification || "sans justification"}
                     </p>
                   ) : (
-                    <p className="text-xs mb-2" style={{ color: "#A19DAE" }}>
+                    <p className="text-xs mb-2" style={{ color: "#5F5880" }}>
                       Aucune dérogation : la note globale s'applique.
                     </p>
                   )}
@@ -593,9 +593,9 @@ export default function ProjectSourceReliabilityPage() {
                       onChange={(event) => setOverrideGrade(event.target.value)}
                       className="text-xs px-2 py-1.5 rounded-lg"
                       style={{
-                        background: "#150A35",
-                        color: "#F8F7FC",
-                        border: "1px solid #443B5C",
+                        background: "#FFFFFF",
+                        color: "#150A35",
+                        border: "1px solid #D6CBFA",
                       }}
                     >
                       {(["A", "B", "C", "D", "E"] as const).map((grade) => (
@@ -610,9 +610,9 @@ export default function ProjectSourceReliabilityPage() {
                       placeholder="Justification (20 caractères min.)"
                       className="text-xs px-2 py-1.5 rounded-lg outline-none flex-1"
                       style={{
-                        background: "#150A35",
-                        color: "#F8F7FC",
-                        border: "1px solid #443B5C",
+                        background: "#FFFFFF",
+                        color: "#150A35",
+                        border: "1px solid #D6CBFA",
                         minWidth: "220px",
                       }}
                     />
@@ -626,15 +626,15 @@ export default function ProjectSourceReliabilityPage() {
                         background:
                           overrideJustification.trim().length >= 20
                             ? "var(--gradient-soft)"
-                            : "#443B5C",
+                            : "#D6CBFA",
                         color:
-                          overrideJustification.trim().length >= 20 ? "white" : "#736C85",
+                          overrideJustification.trim().length >= 20 ? "white" : "#6E6794",
                       }}
                     >
                       {overrideMutation.isPending ? "Enregistrement…" : "Déroger"}
                     </button>
                   </div>
-                  <p className="text-[10px] mt-1" style={{ color: "#736C85" }}>
+                  <p className="text-[10px] mt-1" style={{ color: "#6E6794" }}>
                     La dérogation est stockée pour ce projet uniquement ; le registre
                     global n'est pas modifié.
                   </p>
@@ -642,7 +642,7 @@ export default function ProjectSourceReliabilityPage() {
 
                 {/* Historique */}
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#736C85" }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#6E6794" }}>
                     Historique des notes ({detail.history?.length ?? 0} version(s))
                   </p>
                   <div className="space-y-1.5">
@@ -650,19 +650,19 @@ export default function ProjectSourceReliabilityPage() {
                       <div
                         key={entry.id}
                         className="flex items-start justify-between gap-3 text-xs px-3 py-2 rounded-lg"
-                        style={{ background: "#0B0622", border: "1px solid #443B5C" }}
+                        style={{ background: "#F1ECFF", border: "1px solid #D6CBFA" }}
                       >
                         <div className="flex items-center gap-2">
                           <GradeBadge grade={entry.reliability_grade} />
-                          <span style={{ color: "#C8AAFF" }}>{entry.justification}</span>
+                          <span style={{ color: "#4B2E9E" }}>{entry.justification}</span>
                         </div>
-                        <span className="whitespace-nowrap" style={{ color: "#736C85" }}>
+                        <span className="whitespace-nowrap" style={{ color: "#6E6794" }}>
                           v{entry.version} · {formatDate(entry.created_at)}
                         </span>
                       </div>
                     ))}
                     {(detail.history?.length ?? 0) === 0 && (
-                      <p className="text-xs" style={{ color: "#A19DAE" }}>
+                      <p className="text-xs" style={{ color: "#5F5880" }}>
                         Aucun historique enregistré.
                       </p>
                     )}

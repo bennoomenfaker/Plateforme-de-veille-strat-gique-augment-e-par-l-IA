@@ -13,6 +13,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgAccessService } from '../common/org-access.service';
 import { DecisionService } from './decision.service';
+import { PipelineStatusService } from './pipeline-status.service';
 
 @Controller('projects/:projectId')
 @UseGuards(JwtAuthGuard)
@@ -20,7 +21,14 @@ export class DecisionController {
   constructor(
     private readonly decision: DecisionService,
     private readonly orgAccess: OrgAccessService,
+    private readonly pipeline: PipelineStatusService,
   ) {}
+
+  @Get('pipeline-status')
+  async getPipelineStatus(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.pipeline.getStatus(projectId);
+  }
 
   @Get('validation/history')
   async getValidationHistory(

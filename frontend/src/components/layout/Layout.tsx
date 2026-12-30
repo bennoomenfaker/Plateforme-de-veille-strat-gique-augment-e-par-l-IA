@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { alertsService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { getStoredTheme, toggleTheme, type ThemeMode } from '../../utils/theme';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z' },
@@ -25,7 +24,7 @@ function Logo() {
       </div>
       <div className="leading-tight">
         <span className="font-bold text-[var(--va-text)] text-sm tracking-tight block group-hover:text-white">VeilleAI</span>
-        <span className="text-[10px] font-medium block" style={{ color: '#A19DAE' }}>Veille stratégique IA</span>
+        <span className="text-[10px] font-medium block" style={{ color: '#5F5880' }}>Veille stratégique IA</span>
       </div>
     </Link>
   );
@@ -36,16 +35,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
 
-  useEffect(() => {
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<ThemeMode>).detail;
-      if (detail === 'dark' || detail === 'light') setTheme(detail);
-    };
-    window.addEventListener('veilleai-theme-changed', onChange);
-    return () => window.removeEventListener('veilleai-theme-changed', onChange);
-  }, []);
 
   const { data: unreadData } = useQuery({
     queryKey: ['alerts-unread'],
@@ -81,8 +71,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Fermer le menu"
-          className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition"
-          style={{ color: '#C8AAFF' }}>
+          className="lg:hidden p-1.5 rounded-lg hover:bg-violet-500/15 transition"
+          style={{ color: '#4B2E9E' }}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -91,18 +81,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Nav principal */}
       <nav className="px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Navigation principale">
-        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#A19DAE' }}>Espace de travail</p>
+        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#5F5880' }}>Espace de travail</p>
         {navItems.map(item => {
           const active = isActive(item.path);
           return (
             <Link key={item.path} to={item.path}
               aria-current={active ? 'page' : undefined}
               className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition ${
-                active ? 'text-white' : 'hover:bg-white/5 hover:text-[var(--va-text)]'
+                active ? 'text-white' : 'hover:bg-violet-500/10 hover:text-[var(--va-text)]'
               }`}
               style={active
                 ? { background: 'var(--va-accent-soft)', color: 'var(--va-text)', boxShadow: 'inset 2px 0 0 var(--va-accent)' }
-                : { color: '#C8AAFF' }
+                : { color: '#4B2E9E' }
               }>
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={item.icon} />
@@ -124,25 +114,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* User + logout */}
       <div className="px-3 py-4 border-t" style={{ borderColor: 'var(--va-border)' }}>
-        <button
-          type="button"
-          onClick={() => setTheme(toggleTheme(theme))}
-          aria-pressed={theme === 'light'}
-          aria-label={theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition hover:bg-white/5 mb-1"
-          style={{ color: 'var(--va-text-secondary)' }}>
-          <span aria-hidden="true" className="w-4 h-4 shrink-0 flex items-center justify-center">
-            {theme === 'dark' ? (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 3v1m0 16v1m8.66-17.66l-.71.71M4.34 19.66l-.71.71M21 12h-1M4 12H3m17.66 5.66l-.71-.71M4.34 4.34l-.71-.71M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-            ) : (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
-            )}
-          </span>
-          <span className="flex-1 text-left">Thème {theme === 'dark' ? 'sombre' : 'clair'}</span>
-          <span className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>{theme === 'dark' ? '→ clair' : '→ sombre'}</span>
-        </button>
         <Link to="/profile"
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition hover:bg-white/5">
+          className="flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition hover:bg-violet-500/10">
           <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden"
             style={{ background: 'var(--gradient-soft)' }}>
             {user?.photo_url
@@ -197,8 +170,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(true)}
             aria-label="Ouvrir le menu"
             aria-expanded={mobileOpen}
-            className="p-2 -ml-1 rounded-lg hover:bg-white/10 transition"
-            style={{ color: '#C8AAFF' }}>
+            className="p-2 -ml-1 rounded-lg hover:bg-violet-500/15 transition"
+            style={{ color: '#4B2E9E' }}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -206,7 +179,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Logo />
           {unreadCount > 0 && (
             <Link to="/alertes" className="ml-auto flex items-center gap-1.5 text-xs font-semibold"
-              style={{ color: '#f87171' }}>
+              style={{ color: '#B91C1C' }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#ef4444' }} />
               {unreadCount > 99 ? '99+' : unreadCount}
             </Link>

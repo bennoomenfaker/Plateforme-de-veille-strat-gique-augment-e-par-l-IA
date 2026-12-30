@@ -124,8 +124,12 @@ export class LlmProviderService {
     await sleep(this.delayMs);
     const res = await axios.post(
       `${this.ollamaUrl}/api/generate`,
-      { model: this.ollamaModel, prompt, stream: false, keep_alive: '5m', options: { temperature: 0.3, num_predict: 1000 } },
-      { timeout: 120000 },
+      { model: this.ollamaModel, prompt, stream: false, keep_alive: '5m', options: {
+        temperature: 0.3,
+        num_predict: Number(process.env.OLLAMA_NUM_PREDICT) || 2500,
+        num_ctx: Number(process.env.OLLAMA_NUM_CTX) || 8192,
+      } },
+      { timeout: Number(process.env.OLLAMA_TIMEOUT_MS) || 300000 },
     );
     return res.data.response || '';
   }

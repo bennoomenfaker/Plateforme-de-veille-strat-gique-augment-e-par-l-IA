@@ -88,22 +88,22 @@ export const CRAAP_STATE_STYLE: Record<
   { color: string; bg: string; border: string }
 > = {
   NO_REVIEWS: {
-    color: '#C8AAFF',
+    color: '#4B2E9E',
     bg: 'rgba(156,163,175,0.1)',
     border: 'rgba(156,163,175,0.25)',
   },
   VALIDATED: {
-    color: '#34d399',
+    color: '#047857',
     bg: 'rgba(16,185,129,0.12)',
     border: 'rgba(16,185,129,0.3)',
   },
   REJECTED: {
-    color: '#f87171',
+    color: '#B91C1C',
     bg: 'rgba(239,68,68,0.12)',
     border: 'rgba(239,68,68,0.3)',
   },
   CORRECTED: {
-    color: '#fbbf24',
+    color: '#92400E',
     bg: 'rgba(251,191,36,0.12)',
     border: 'rgba(251,191,36,0.3)',
   },
@@ -377,7 +377,7 @@ export function getDimensionDisplay(dimension: CraapDimension): CraapDimensionDi
     return {
       statusLabel: CRAAP_STATUS_LABEL.KNOWN,
       scoreText: score,
-      color: '#F8F7FC',
+      color: '#150A35',
       isScored: true,
     };
   }
@@ -385,14 +385,14 @@ export function getDimensionDisplay(dimension: CraapDimension): CraapDimensionDi
     return {
       statusLabel: CRAAP_STATUS_LABEL.NOT_APPLICABLE,
       scoreText: 'Non applicable',
-      color: '#C8AAFF',
+      color: '#4B2E9E',
       isScored: false,
     };
   }
   return {
     statusLabel: CRAAP_STATUS_LABEL.UNKNOWN,
     scoreText: 'Non évalué',
-    color: '#fbbf24',
+    color: '#92400E',
     isScored: false,
   };
 }

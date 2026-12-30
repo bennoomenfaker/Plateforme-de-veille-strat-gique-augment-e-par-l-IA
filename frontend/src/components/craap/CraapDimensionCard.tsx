@@ -26,13 +26,13 @@ export default function CraapDimensionCard({
   return (
     <section
       className="rounded-2xl p-4"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
       data-testid={`craap-dimension-${name}`}
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div>
           <h3 className="text-sm font-bold text-white">{meta.label}</h3>
-          <p className="text-[11px] mt-0.5" style={{ color: '#A19DAE' }}>
+          <p className="text-[11px] mt-0.5" style={{ color: '#5F5880' }}>
             {meta.description}
           </p>
         </div>
@@ -44,29 +44,29 @@ export default function CraapDimensionCard({
           >
             {display.scoreText}
           </p>
-          <p className="text-[10px] mt-1" style={{ color: '#A19DAE' }}>
+          <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>
             {dimension.status} · {CRAAP_STATUS_LABEL[dimension.status]}
           </p>
         </div>
       </div>
 
-      <p className="text-xs leading-relaxed mb-3" style={{ color: '#F8F7FC' }}>
+      <p className="text-xs leading-relaxed mb-3" style={{ color: '#150A35' }}>
         {dimension.rationale || 'Aucune justification fournie.'}
       </p>
 
-      <p className="text-[10px] mb-2" style={{ color: '#736C85' }}>
+      <p className="text-[10px] mb-2" style={{ color: '#6E6794' }}>
         Origine : {CRAAP_ORIGIN_LABEL[dimension.origin] ?? dimension.origin}
       </p>
 
       <div>
         <p
           className="text-[10px] font-bold uppercase tracking-widest mb-1"
-          style={{ color: '#736C85' }}
+          style={{ color: '#6E6794' }}
         >
           Ancrages et citations
         </p>
         {anchors.length === 0 ? (
-          <p className="text-[11px]" style={{ color: '#A19DAE' }}>
+          <p className="text-[11px]" style={{ color: '#5F5880' }}>
             Aucun ancrage.
           </p>
         ) : (
@@ -75,21 +75,21 @@ export default function CraapDimensionCard({
               <li
                 key={`${anchor.field}-${index}`}
                 className="rounded-lg px-2.5 py-2 text-[11px]"
-                style={{ background: '#0B0622', border: '1px solid #443B5C' }}
+                style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}
               >
-                <p style={{ color: '#C8AAFF' }}>
-                  Champ : <span style={{ color: '#F8F7FC' }}>{anchor.field}</span>
+                <p style={{ color: '#4B2E9E' }}>
+                  Champ : <span style={{ color: '#150A35' }}>{anchor.field}</span>
                   {anchor.verificationStatus
                     ? ` · ${VERIFICATION_LABEL[anchor.verificationStatus] ?? anchor.verificationStatus}`
                     : ''}
                 </p>
                 {anchor.quote && (
-                  <p className="mt-1 italic" style={{ color: '#F8F7FC' }}>
+                  <p className="mt-1 italic" style={{ color: '#150A35' }}>
                     « {anchor.quote} »
                   </p>
                 )}
                 {anchor.note && (
-                  <p className="mt-1" style={{ color: '#A19DAE' }}>
+                  <p className="mt-1" style={{ color: '#5F5880' }}>
                     Note : {anchor.note}
                   </p>
                 )}

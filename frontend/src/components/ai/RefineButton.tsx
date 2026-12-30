@@ -38,7 +38,7 @@ export default function RefineButton({ hypothesis, question, onHypothesisRefined
     <span className="inline-flex flex-col items-start shrink-0">
       <button onClick={handleRefine} disabled={loading}
         className="p-1.5 rounded-lg transition shrink-0"
-        style={{ background: 'rgba(165,119,255,0.1)', color: '#B58DFF', border: '1px solid rgba(165,119,255,0.2)' }}
+        style={{ background: 'rgba(165,119,255,0.1)', color: '#6D3FD9', border: '1px solid rgba(165,119,255,0.2)' }}
         title="Améliorer avec l'IA">
         <svg className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           {loading ? (
@@ -52,7 +52,7 @@ export default function RefineButton({ hypothesis, question, onHypothesisRefined
         </svg>
       </button>
       {error && (
-        <span className="mt-1 text-[10px] max-w-[220px]" style={{ color: '#f87171' }}>
+        <span className="mt-1 text-[10px] max-w-[220px]" style={{ color: '#B91C1C' }}>
           {error}
         </span>
       )}

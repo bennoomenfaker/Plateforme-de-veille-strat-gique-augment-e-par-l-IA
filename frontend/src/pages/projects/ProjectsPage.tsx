@@ -47,9 +47,9 @@ export default function ProjectsPage() {
       <div className="p-4 sm:p-8 max-w-5xl mx-auto">
         <div className="flex items-end justify-between mb-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#A577FF'}}>Gestion</p>
+            <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'#6D3FD9'}}>Gestion</p>
             <h1 className="text-2xl font-bold text-white">Projets de veille</h1>
-            <p className="text-sm mt-1" style={{color:'#A19DAE'}}>{allProjects.length} projet(s)</p>
+            <p className="text-sm mt-1" style={{color:'#5F5880'}}>{allProjects.length} projet(s)</p>
           </div>
           {canCreateOrModify && tab === 'active' && (
             <button
@@ -70,7 +70,7 @@ export default function ProjectsPage() {
             className="px-4 py-2 rounded-xl text-sm font-semibold transition"
             style={tab === 'active'
               ? { background: 'var(--gradient-soft)', color: 'white' }
-              : { background: '#150A35', color: '#A19DAE', border: '1px solid #443B5C' }
+              : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }
             }>
             Actifs
           </button>
@@ -78,25 +78,25 @@ export default function ProjectsPage() {
             className="px-4 py-2 rounded-xl text-sm font-semibold transition"
             style={tab === 'closed'
               ? { background: 'linear-gradient(135deg,#f59e0b,#B58DFF)', color: 'white' }
-              : { background: '#150A35', color: '#A19DAE', border: '1px solid #443B5C' }
+              : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }
             }>
             Clôturés / Archivés
           </button>
         </div>
 
         {isLoading ? (
-          <div className="text-center py-16 text-sm" style={{color:'#A19DAE'}}>Chargement...</div>
+          <div className="text-center py-16 text-sm" style={{color:'#5F5880'}}>Chargement...</div>
         ) : allProjects.length === 0 ? (
-          <div className="rounded-2xl py-20 text-center" style={{background:'#150A35', border:'1px solid #443B5C'}}>
+          <div className="rounded-2xl py-20 text-center" style={{background:'#FFFFFF', border:'1px solid #D6CBFA'}}>
             <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5" style={{background:'rgba(165,119,255,0.1)'}}>
-              <svg className="w-6 h-6" style={{color:'#A577FF'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-6 h-6" style={{color:'#6D3FD9'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
               </svg>
             </div>
             <p className="font-semibold mb-1 text-white">
               {tab === 'active' ? "Aucun projet actif" : "Aucun projet clôturé ou archivé"}
             </p>
-            <p className="text-sm mb-6" style={{color:'#A19DAE'}}>
+            <p className="text-sm mb-6" style={{color:'#5F5880'}}>
               {tab === 'active'
                 ? (canCreateOrModify ? 'Créez votre premier projet de veille' : 'Aucun projet disponible pour le moment')
                 : 'Les projets clôturés et archivés apparaîtront ici'}
@@ -113,39 +113,39 @@ export default function ProjectsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {allProjects.map(project => (
               <div key={project.id} className="rounded-2xl overflow-hidden transition group hover:scale-[1.01]"
-                style={{background:'#150A35', border:'1px solid #443B5C'}}>
-                <div className="h-1" style={{background: project.isActive ? 'linear-gradient(90deg,#A577FF,#C8AAFF)' : project.end_date ? 'linear-gradient(90deg,#f59e0b,#B58DFF)' : 'linear-gradient(90deg,#736C85,#443B5C)'}}></div>
+                style={{background:'#FFFFFF', border:'1px solid #D6CBFA'}}>
+                <div className="h-1" style={{background: project.isActive ? 'linear-gradient(90deg,#A577FF,#C8AAFF)' : project.end_date ? 'linear-gradient(90deg,#f59e0b,#B58DFF)' : 'linear-gradient(90deg,#B9AEE3,#D6CBFA)'}}></div>
                 <div className="p-5">
                   <div className="flex items-start justify-between mb-4">
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                       style={{background:'linear-gradient(135deg,rgba(165,119,255,0.2),rgba(165,119,255,0.2))'}}>
-                      <svg className="w-5 h-5" style={{color:'#C8AAFF'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg className="w-5 h-5" style={{color:'#4B2E9E'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                       </svg>
                     </div>
                     <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                       style={project.isActive
-                        ? {background:'rgba(16,185,129,0.1)', color:'#34d399', border:'1px solid rgba(16,185,129,0.2)'}
+                        ? {background:'rgba(16,185,129,0.1)', color:'#047857', border:'1px solid rgba(16,185,129,0.2)'}
                         : project.end_date
-                          ? {background:'rgba(251,191,36,0.1)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.2)'}
-                          : {background:'rgba(107,114,128,0.1)', color:'#C8AAFF', border:'1px solid rgba(107,114,128,0.2)'}
+                          ? {background:'rgba(251,191,36,0.1)', color:'#92400E', border:'1px solid rgba(251,191,36,0.2)'}
+                          : {background:'rgba(107,114,128,0.1)', color:'#4B2E9E', border:'1px solid rgba(107,114,128,0.2)'}
                       }>
                       {project.isActive ? 'Actif' : project.end_date ? 'Clôturé' : 'Archivé'}
                     </span>
                   </div>
                   <h3 className="font-bold text-white mb-1 group-hover:text-[var(--va-text-secondary)] transition text-sm">{project.nom}</h3>
-                  <p className="text-xs mb-3 line-clamp-2" style={{color:'#A19DAE', lineHeight:'1.6'}}>
+                  <p className="text-xs mb-3 line-clamp-2" style={{color:'#5F5880', lineHeight:'1.6'}}>
                     {project.description || 'Aucune description'}
                   </p>
                   <div className="flex flex-wrap gap-1.5 mb-4 min-h-5">
                     {project.keywords?.slice(0, 3).map((kw: string) => (
                       <span key={kw} className="text-xs px-2 py-0.5 rounded-md font-medium"
-                        style={{background:'rgba(165,119,255,0.1)', color:'#DAC6FF', border:'1px solid rgba(165,119,255,0.15)'}}>
+                        style={{background:'rgba(165,119,255,0.1)', color:'#5B32B4', border:'1px solid rgba(165,119,255,0.15)'}}>
                         {kw}
                       </span>
                     ))}
                   </div>
-                  <div className="flex gap-2 pt-3" style={{borderTop:'1px solid #443B5C'}}>
+                  <div className="flex gap-2 pt-3" style={{borderTop:'1px solid #D6CBFA'}}>
                     <button onClick={() => navigate(`/projects/${project.id}`)}
                       className="flex-1 text-center py-2 rounded-xl text-sm font-bold transition"
                       style={{background:'var(--gradient-soft)', color:'white'}}>
@@ -154,7 +154,7 @@ export default function ProjectsPage() {
                     {canCreateOrModify && project.isActive && (
                       <button onClick={() => archiveMutation.mutate(project.id)}
                         className="px-3 py-2 rounded-xl transition"
-                        style={{border:'1px solid #443B5C', color:'#A19DAE'}}>
+                        style={{border:'1px solid #D6CBFA', color:'#5F5880'}}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
                         </svg>

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
 import { useAuth } from '../../context/AuthContext';
 import { notificationsService, orgService } from '../../services/api';
-import { applyTheme, getStoredTheme, type ThemeMode } from '../../utils/theme';
 
 const ROLE_LABELS: Record<string, string> = {
   PROPRIETAIRE: 'Propriétaire',
@@ -27,18 +26,9 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
 export default function SettingsPage() {
   const { user, isOrganisation, isIndividuel } = useAuth();
   const queryClient = useQueryClient();
-  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [prefForm, setPrefForm] = useState<any | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    const onChange = (e: Event) => {
-      const detail = (e as CustomEvent<ThemeMode>).detail;
-      if (detail === 'dark' || detail === 'light') setTheme(detail);
-    };
-    window.addEventListener('veilleai-theme-changed', onChange);
-    return () => window.removeEventListener('veilleai-theme-changed', onChange);
-  }, []);
 
   const { data: prefs, isLoading: prefsLoading } = useQuery({
     queryKey: ['my-notification-preferences'],
@@ -65,10 +55,6 @@ export default function SettingsPage() {
     },
   });
 
-  const chooseTheme = (mode: ThemeMode) => {
-    applyTheme(mode);
-    setTheme(mode);
-  };
 
   const cardStyle: React.CSSProperties = {
     background: 'var(--va-surface)',
@@ -92,49 +78,6 @@ export default function SettingsPage() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <section className="p-5 sm:p-6" style={cardStyle} aria-labelledby="settings-theme-title">
-            <h2 id="settings-theme-title" className="text-sm font-bold" style={{ color: 'var(--va-text)' }}>
-              Apparence
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed" style={muted}>
-              Thème sombre Cetacean ou thème clair Ghost, avec accents Lavender. Votre choix est conservé sur cet appareil.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3" role="group" aria-label="Choisir le thème">
-              <button
-                type="button"
-                onClick={() => chooseTheme('dark')}
-                aria-pressed={theme === 'dark'}
-                className="rounded-2xl border p-4 text-left"
-                style={{
-                  background: '#150A35',
-                  borderColor: theme === 'dark' ? 'var(--va-accent)' : 'var(--va-border)',
-                  color: '#F8F7FC',
-                }}
-              >
-                <span className="block text-sm font-bold">Sombre</span>
-                <span className="mt-1 block text-xs opacity-80">Cetacean Blue #150A35</span>
-                <span className="mt-3 block h-2 rounded-full" style={{ background: 'var(--gradient-soft)' }} />
-              </button>
-              <button
-                type="button"
-                onClick={() => chooseTheme('light')}
-                aria-pressed={theme === 'light'}
-                className="rounded-2xl border p-4 text-left"
-                style={{
-                  background: '#F8F7FC',
-                  borderColor: theme === 'light' ? 'var(--va-accent)' : 'var(--va-border)',
-                  color: '#150A35',
-                }}
-              >
-                <span className="block text-sm font-bold">Clair</span>
-                <span className="mt-1 block text-xs opacity-80">Ghost White #F8F7FC</span>
-                <span className="mt-3 block h-2 rounded-full" style={{ background: 'var(--gradient-soft)' }} />
-              </button>
-            </div>
-            <p className="mt-3 text-xs" style={muted} aria-live="polite">
-              Thème actuel : {theme === 'dark' ? 'sombre' : 'clair'}
-            </p>
-          </section>
 
           <section className="p-5 sm:p-6" style={cardStyle} aria-labelledby="settings-account-title">
             <h2 id="settings-account-title" className="text-sm font-bold" style={{ color: 'var(--va-text)' }}>

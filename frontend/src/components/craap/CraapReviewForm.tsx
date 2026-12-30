@@ -22,9 +22,9 @@ import { craapService, describeCraapError } from '../../services/craapService';
 import { CraapPermissionDenied } from './CraapStates';
 
 const INPUT_STYLE: React.CSSProperties = {
-  background: '#0B0622',
-  color: '#F8F7FC',
-  border: '1px solid #443B5C',
+  background: '#F1ECFF',
+  color: '#150A35',
+  border: '1px solid #D6CBFA',
 };
 
 function DimensionEditor({
@@ -39,14 +39,14 @@ function DimensionEditor({
   return (
     <div
       className="rounded-xl p-3"
-      style={{ background: '#0B0622', border: '1px solid #443B5C' }}
+      style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}
       data-testid={`craap-correction-dimension-${name}`}
     >
       <p className="text-xs font-semibold text-white mb-2">
         {CRAAP_DIMENSION_META[name].label}
       </p>
       <div className="grid grid-cols-2 gap-2 mb-2">
-        <label className="text-[11px]" style={{ color: '#C8AAFF' }}>
+        <label className="text-[11px]" style={{ color: '#4B2E9E' }}>
           Statut
           <select
             value={value.status}
@@ -68,7 +68,7 @@ function DimensionEditor({
             ))}
           </select>
         </label>
-        <label className="text-[11px]" style={{ color: '#C8AAFF' }}>
+        <label className="text-[11px]" style={{ color: '#4B2E9E' }}>
           Score
           <select
             value={value.score === null ? '' : String(value.score)}
@@ -89,7 +89,7 @@ function DimensionEditor({
           </select>
         </label>
       </div>
-      <label className="text-[11px]" style={{ color: '#C8AAFF' }}>
+      <label className="text-[11px]" style={{ color: '#4B2E9E' }}>
         Justification
         <textarea
           value={value.rationale}
@@ -196,7 +196,7 @@ export default function CraapReviewForm({
         style={{
           background: 'rgba(251,191,36,0.08)',
           border: '1px solid rgba(251,191,36,0.25)',
-          color: '#fcd34d',
+          color: '#92400E',
         }}
         data-testid="craap-review-blocked"
       >
@@ -233,11 +233,11 @@ export default function CraapReviewForm({
   return (
     <section
       className="rounded-2xl p-4"
-      style={{ background: '#150A35', border: '1px solid #443B5C' }}
+      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
       data-testid="craap-review-form"
     >
       <h2 className="text-sm font-bold text-white mb-0.5">Actions humaines</h2>
-      <p className="text-[11px] mb-3" style={{ color: '#A19DAE' }}>
+      <p className="text-[11px] mb-3" style={{ color: '#5F5880' }}>
         Évaluation ciblée : {evaluation.id} ({evaluation.origin}). Rôles
         autorisés : PROPRIETAIRE, MANAGER.
       </p>
@@ -246,7 +246,7 @@ export default function CraapReviewForm({
         style={{
           background: 'rgba(165,119,255,0.08)',
           border: '1px solid rgba(165,119,255,0.2)',
-          color: '#DAC6FF',
+          color: '#5B32B4',
         }}
         data-testid="craap-qualification-notice"
       >
@@ -261,10 +261,10 @@ export default function CraapReviewForm({
           <button
             type="button"
             onClick={() => setAction('VALIDATED')}
-            className="text-xs font-semibold px-3 py-2 rounded-xl"
+            className="text-sm font-semibold px-5 py-2.5 rounded-xl min-w-32"
             style={{
               background: 'rgba(16,185,129,0.15)',
-              color: '#34d399',
+              color: '#047857',
               border: '1px solid rgba(16,185,129,0.3)',
             }}
             data-testid="craap-action-validate"
@@ -274,10 +274,10 @@ export default function CraapReviewForm({
           <button
             type="button"
             onClick={() => setAction('REJECTED')}
-            className="text-xs font-semibold px-3 py-2 rounded-xl"
+            className="text-sm font-semibold px-5 py-2.5 rounded-xl min-w-32"
             style={{
               background: 'rgba(239,68,68,0.12)',
-              color: '#f87171',
+              color: '#B91C1C',
               border: '1px solid rgba(239,68,68,0.3)',
             }}
             data-testid="craap-action-reject"
@@ -290,10 +290,10 @@ export default function CraapReviewForm({
               setDraft(draftFromEvaluation(evaluation));
               setAction('CORRECTED');
             }}
-            className="text-xs font-semibold px-3 py-2 rounded-xl"
+            className="text-sm font-semibold px-5 py-2.5 rounded-xl min-w-32"
             style={{
               background: 'rgba(251,191,36,0.12)',
-              color: '#fbbf24',
+              color: '#92400E',
               border: '1px solid rgba(251,191,36,0.3)',
             }}
             data-testid="craap-action-correct"
@@ -318,7 +318,7 @@ export default function CraapReviewForm({
 
           {action === 'CORRECTED' && (
             <>
-              <p className="text-[11px] mb-2" style={{ color: '#C8AAFF' }}>
+              <p className="text-[11px] mb-2" style={{ color: '#4B2E9E' }}>
                 La correction crée une nouvelle évaluation HUMAN_CORRECTION.
                 Après correction, la validation devra cibler cette nouvelle
                 évaluation ; l’évaluation d’origine ne pourra plus recevoir de
@@ -339,7 +339,7 @@ export default function CraapReviewForm({
             </>
           )}
 
-          <label className="text-[11px] block mb-3" style={{ color: '#C8AAFF' }}>
+          <label className="text-[11px] block mb-3" style={{ color: '#4B2E9E' }}>
             Commentaire {action === 'REJECTED' ? '(obligatoire)' : '(facultatif)'}
             <textarea
               value={comment}
@@ -354,7 +354,7 @@ export default function CraapReviewForm({
           {errors.length > 0 && (
             <ul
               className="mb-3 space-y-1 text-[11px]"
-              style={{ color: '#f87171' }}
+              style={{ color: '#B91C1C' }}
               data-testid="craap-form-errors"
             >
               {errors.map((e) => (
@@ -369,7 +369,7 @@ export default function CraapReviewForm({
               style={{
                 background: 'rgba(16,185,129,0.1)',
                 border: '1px solid rgba(16,185,129,0.3)',
-                color: '#6ee7b7',
+                color: '#047857',
               }}
               data-testid="craap-form-notice"
             >
@@ -378,7 +378,7 @@ export default function CraapReviewForm({
           )}
 
           {mutation.isPending && (
-            <p className="mb-3 text-[11px]" style={{ color: '#DAC6FF' }}>
+            <p className="mb-3 text-[11px]" style={{ color: '#5B32B4' }}>
               Enregistrement en cours…
             </p>
           )}
@@ -399,11 +399,11 @@ export default function CraapReviewForm({
             <button
               type="button"
               onClick={reset}
-              className="text-xs font-semibold px-3 py-2 rounded-xl"
+              className="text-sm font-semibold px-5 py-2.5 rounded-xl min-w-32"
               style={{
-                background: '#0B0622',
-                color: '#C8AAFF',
-                border: '1px solid #443B5C',
+                background: '#F1ECFF',
+                color: '#4B2E9E',
+                border: '1px solid #D6CBFA',
               }}
             >
               Annuler
