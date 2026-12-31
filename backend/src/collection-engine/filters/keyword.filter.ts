@@ -21,8 +21,16 @@ export interface CollectionKeywordTerm {
 export type KeywordInput = string | CollectionKeywordTerm;
 
 interface PreparedKeyword {
+  label: string;
   needle: string;
   matchMode: 'CONTAINS' | 'WORD';
+}
+
+export interface KeywordFilterEvaluation {
+  decision: 'KEEP' | 'REJECT';
+  matchedInclude: string[];
+  matchedExclude: string[];
+  includeConfigured: boolean;
 }
 
 /**
@@ -56,6 +64,54 @@ export class KeywordFilter {
     });
   }
 
+  /** Évaluation explicable d’un item, avec les termes effectivement déclenchés. */
+  evaluateItem(
+    item: any,
+    includeKeywords: KeywordInput[] = [],
+    excludeKeywords: KeywordInput[] = [],
+  ): KeywordFilterEvaluation {
+    return this.evaluatePrepared(
+      item,
+      this.prepareKeywords(includeKeywords, 'WORD'),
+      this.prepareKeywords(excludeKeywords, 'WORD'),
+    );
+  }
+
+  /** Batch variant: normalizes configured terms once per source batch. */
+  evaluateItems(
+    items: any[],
+    includeKeywords: KeywordInput[] = [],
+    excludeKeywords: KeywordInput[] = [],
+  ): Array<{ item: any; evaluation: KeywordFilterEvaluation }> {
+    const includes = this.prepareKeywords(includeKeywords, 'WORD');
+    const excludes = this.prepareKeywords(excludeKeywords, 'WORD');
+    return items.map((item) => ({
+      item,
+      evaluation: this.evaluatePrepared(item, includes, excludes),
+    }));
+  }
+
+  private evaluatePrepared(
+    item: any,
+    includes: PreparedKeyword[],
+    excludes: PreparedKeyword[],
+  ): KeywordFilterEvaluation {
+    const text = this.prepareText(item);
+    const matchedInclude = includes
+      .filter((keyword) => this.matches(text, keyword))
+      .map((keyword) => keyword.label);
+    const matchedExclude = excludes
+      .filter((keyword) => this.matches(text, keyword))
+      .map((keyword) => keyword.label);
+    const includePassed = includes.length === 0 || matchedInclude.length > 0;
+    return {
+      decision: includePassed && matchedExclude.length === 0 ? 'KEEP' : 'REJECT',
+      matchedInclude,
+      matchedExclude,
+      includeConfigured: includes.length > 0,
+    };
+  }
+
   /** Méthode legacy (compatibilité). */
   filter(items: any[], keywords: KeywordInput[]): any[] {
     return this.filterInclude(items, keywords);
@@ -79,7 +135,7 @@ export class KeywordFilter {
       const key = `${matchMode}:${needle}`;
       if (seen.has(key)) return;
       seen.add(key);
-      prepared.push({ needle, matchMode });
+      prepared.push({ label: rawPhrase.trim(), needle, matchMode });
     };
 
     for (const keyword of keywords) {

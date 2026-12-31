@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { Line, LineChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Layout from '../../components/layout/Layout';
 import CraapStateBadge from '../../components/craap/CraapStateBadge';
 import {
@@ -55,6 +56,11 @@ export default function ProjectCraapPage() {
     queryKey: ['craap-evaluations', projectId, filters, page],
     queryFn: () =>
       craapService.listEvaluations(projectId ?? '', filters, page, PAGE_LIMIT),
+    enabled: !!projectId,
+  });
+  const { data: reliability } = useQuery({
+    queryKey: ['craap-reliability', projectId],
+    queryFn: () => craapService.getReliability(projectId!).then((response) => response.data),
     enabled: !!projectId,
   });
 
@@ -115,6 +121,22 @@ export default function ProjectCraapPage() {
             </div>
           ))}
         </div>
+
+        <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+          <div className="p-5 rounded-2xl" style={cardStyle}>
+            <h2 className="text-sm font-bold" style={{ color: '#150A35' }}>Fiabilité inter-juges · kappa pondéré</h2>
+            <p className="text-[11px] mt-1" style={{ color: '#5F5880' }}>Calculé sur les documents avec deux évaluations humaines par des comptes différents; les notes 0, 1, 2 sont traitées comme ordinales.</p>
+            <div className="grid grid-cols-2 gap-2 mt-3">{Object.entries(reliability?.interRater?.dimensions ?? {}).map(([name, value]: [string, any]) => <div key={name} className="p-2 rounded-lg" style={{ background: '#F1ECFF' }}><p className="text-[10px] uppercase" style={{ color: '#6E6794' }}>{name}</p><p className="text-sm font-bold" style={{ color: '#150A35' }}>{value.kappa === null ? 'Données insuffisantes' : `κ = ${Number(value.kappa).toFixed(2)}`}</p><p className="text-[10px]" style={{ color: '#5F5880' }}>{value.pairedDocuments} paire(s)</p></div>)}</div>
+            <p className="text-[10px] mt-2" style={{ color: '#6E6794' }}>Kappa moyen : {reliability?.interRater?.meanKappa == null ? 'indisponible' : Number(reliability.interRater.meanKappa).toFixed(2)} · Documents appariés : {reliability?.interRater?.pairedDocuments ?? 0}</p>
+          </div>
+          <div className="p-5 rounded-2xl" style={cardStyle}>
+            <h2 className="text-sm font-bold" style={{ color: '#150A35' }}>Calibrage Brier et péremption</h2>
+            <p className="text-[11px] mt-1" style={{ color: '#5F5880' }}>Brier prédit l’acceptation de la revue humaine à partir du score CRAAP normalisé; il ne mesure pas la vérité factuelle.</p>
+            <p className="text-xs mt-2" style={{ color: '#150A35' }}>Score de Brier : <strong>{reliability?.brier?.score == null ? 'indisponible' : Number(reliability.brier.score).toFixed(3)}</strong> · n = {reliability?.brier?.samples ?? 0}</p>
+            {reliability?.decayCurves?.length > 0 && <div className="h-44 mt-2"><ResponsiveContainer width="100%" height="100%"><LineChart data={reliability.decayCurves[0].points.map((point: any, index: number) => ({ days: point.days, ...Object.fromEntries(reliability.decayCurves.map((curve: any) => [curve.type, curve.points[index]?.residual])) }))}><XAxis dataKey="days" tick={{ fontSize: 9 }} /><YAxis domain={[0, 1]} tick={{ fontSize: 9 }} /><Tooltip /><Legend wrapperStyle={{ fontSize: 9 }} />{reliability.decayCurves.map((curve: any, index: number) => <Line key={curve.type} type="monotone" dataKey={curve.type} dot={false} stroke={['#6D3FD9', '#047857', '#B91C1C', '#D97706', '#0E7490'][index % 5]} />)}</LineChart></ResponsiveContainer></div>}
+            <p className="text-[10px] mt-1" style={{ color: '#6E6794' }}>{reliability?.methodology}</p>
+          </div>
+        </section>
 
         {/* Filtres */}
         <div style={{ ...cardStyle, marginBottom: '1.5rem' }}>

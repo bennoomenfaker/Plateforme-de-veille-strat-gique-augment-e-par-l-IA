@@ -22,6 +22,10 @@ interface TopicFreq {
    * aucun taux n'est calculable et aucun 100 % arbitraire n'est fabriqué.
    * Le sujet est alors porté par isEmerging, pas par un faux pourcentage. */
   variationPercent: number | null;
+  /** Domaines éditeurs distincts parmi les documents qui portent ce sujet. */
+  distinctSourceDomainCount: number;
+  /** Part des mentions ayant une URL source exploitable pour compter les domaines. */
+  sourceDomainCoverage: number;
   sourceCount: number;
   isEmerging: boolean;
 }
@@ -41,7 +45,14 @@ export class TrendDetectionService {
         processing_status: 'DONE',
         OR: [{ published_at: { gte: previousStart } }, { processed_at: { gte: previousStart } }],
       },
-      select: { id: true, source_name: true, published_at: true, processed_at: true },
+      select: {
+        id: true,
+        source_name: true,
+        source_url: true,
+        article_url: true,
+        published_at: true,
+        processed_at: true,
+      },
     });
     const enrichedItems = corpus.length
       ? await this.prisma.enrichedItem.findMany({
@@ -118,7 +129,6 @@ export class TrendDetectionService {
       }
     }
 
-    const sourceByProcessedId = new Map(corpus.map((item) => [item.id, item.source_name]));
     const currentCorpusVolume = new Set(currentDocuments.map((item) => item.id)).size;
     const previousCorpusVolume = new Set(previousDocuments.map((item) => item.id)).size;
 
@@ -144,9 +154,16 @@ export class TrendDetectionService {
           ? Math.round((variation / previousFreq) * 10000) / 100
           : null;
       const sourceNames = new Set<string>();
+      const independentDomains = new Set<string>();
+      let documentsWithKnownDomain = 0;
       for (const pid of data.currentProcessedIds) {
-        const s = sourceByProcessedId.get(pid);
-        if (s) sourceNames.add(s);
+        const source = corpusById.get(pid);
+        if (source?.source_name) sourceNames.add(source.source_name);
+        const domain = sourceDomain(source?.article_url) ?? sourceDomain(source?.source_url);
+        if (domain) {
+          independentDomains.add(domain);
+          documentsWithKnownDomain++;
+        }
       }
       const sourceCount = sourceNames.size;
       const isEmerging = previousFreq === 0 && currentFreq > 0;
@@ -163,6 +180,10 @@ export class TrendDetectionService {
         variation,
         normalizedVariationPercent,
         variationPercent,
+        distinctSourceDomainCount: independentDomains.size,
+        sourceDomainCoverage: data.currentProcessedIds.size
+          ? documentsWithKnownDomain / data.currentProcessedIds.size
+          : 0,
         sourceCount,
         isEmerging,
       });
@@ -337,6 +358,15 @@ function tsInRange(d: Date, start: Date, end: Date): boolean {
 function tsInHalfOpenRange(d: Date, start: Date, end: Date): boolean {
   const t = new Date(d).getTime();
   return t >= start.getTime() && t < end.getTime();
+}
+
+function sourceDomain(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase().replace(/^www\./, '') || null;
+  } catch {
+    return null;
+  }
 }
 
 export interface TrendDetectionResult {

@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import api from '../../services/api';
+import api, { collectionPlansService } from '../../services/api';
 
 const CARD: React.CSSProperties = {
   background: '#FFFFFF',
@@ -96,7 +96,7 @@ function SectionTitle({ eyebrow, title, description }: { eyebrow: string; title:
   return (
     <div className="mb-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: '#4B2E9E' }}>{eyebrow}</p>
-      <h2 className="text-lg font-bold text-white mt-1">{title}</h2>
+      <h2 className="text-lg font-bold mt-1" style={{ color: '#150A35' }}>{title}</h2>
       {description && <p className="text-xs mt-1 leading-relaxed" style={{ color: '#4B2E9E' }}>{description}</p>}
     </div>
   );
@@ -109,6 +109,12 @@ export default function ProjectWorkflowPage() {
     queryFn: () => api.get(`/projects/${projectId}`).then((response) => response.data),
     enabled: !!projectId,
   });
+  const { data: plans = [] } = useQuery({
+    queryKey: ['collection-plans', projectId],
+    queryFn: () => collectionPlansService.getByProject(projectId!).then((response) => response.data),
+    enabled: !!projectId,
+  });
+  const firstPlan = plans[0];
 
   return (
     <Layout>
@@ -121,12 +127,44 @@ export default function ProjectWorkflowPage() {
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] mt-4" style={{ color: '#4B2E9E' }}>
               Guide de lecture · {project?.nom ?? 'VeilleAI'}
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">Comprendre le pipeline de veille</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold mt-1" style={{ color: '#150A35' }}>Comprendre le pipeline de veille</h1>
             <p className="text-sm mt-2 max-w-3xl leading-relaxed" style={{ color: '#4B2E9E' }}>
               Qui fait quoi entre règles métier, LLM et analyste ? Quels passages sont automatiques, lesquels sont lancés manuellement, et où peut-on réellement configurer le cycle ?
             </p>
           </div>
         </div>
+
+        <section className="p-5 sm:p-6 mb-6" style={{ ...CARD, borderColor: '#A577FF', background: 'linear-gradient(135deg,#F1ECFF,#FFFFFF 68%)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: '#5B32B4' }}>Démarrer simplement</p>
+          <h2 className="text-lg font-bold mt-1" style={{ color: '#150A35' }}>Votre parcours en 5 actions</h2>
+          <ol className="grid grid-cols-1 md:grid-cols-5 gap-3 mt-4 text-xs">
+            {[
+              ['1. Cadrer', 'Définissez objectif, hypothèses, sources et plan.', `/projects/${projectId}`],
+              ['2. Collecter', 'Ouvrez le plan et lancez une collecte ou branchez n8n.', firstPlan ? `/projects/${projectId}/plans/${firstPlan.id}` : `/projects/${projectId}`],
+              ['3. Qualifier', 'Traitez les documents, puis examinez les cas REVIEW.', `/projects/${projectId}/review`],
+              ['4. Analyser', 'Évaluez CRAAP, lancez l’enrichissement, examinez les preuves.', `/projects/${projectId}/craap`],
+              ['5. Décider', 'Validez les constats utiles et suivez les recommandations.', `/projects/${projectId}/decisions`],
+            ].map(([title, text, href]) => (
+              <li key={title} className="rounded-xl p-3" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+                <Link to={href} className="font-bold hover:underline" style={{ color: '#5B32B4' }}>{title} →</Link>
+                <p className="mt-1 leading-relaxed" style={{ color: '#3D3558' }}>{text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4 rounded-xl p-3 text-xs" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA', color: '#3D3558' }}>
+            <strong style={{ color: '#150A35' }}>Où trouver n8n ?</strong> Ouvrez le plan de collecte (étape 2), puis l’onglet <strong>Vue d’ensemble</strong> : le panneau « Intégration n8n » s’y trouve. Créez un compte d’ingestion, copiez son jeton une seule fois, puis configurez dans n8n un nœud HTTP Request vers l’URL affichée. Une URL d’éditeur n8n n’apparaît que si l’administrateur a configuré l’instance.
+            {!firstPlan && <span> Aucun plan n’est encore associé au projet : créez-en un dans le cadrage pour afficher ici le raccourci direct.</span>}
+          </div>
+        </section>
+
+        <section className="p-5 sm:p-6 mb-6" style={CARD}>
+          <SectionTitle eyebrow="Le mot ‘valider’ a plusieurs sens" title="Que se passe-t-il quand je clique ?" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs leading-relaxed" style={{ color: '#3D3558' }}>
+            <div className="rounded-xl p-3" style={{ background: '#F1ECFF' }}><strong style={{ color: '#150A35' }}>Approuver un document REVIEW</strong><p className="mt-1">Vous confirmez sa qualification pour ce document. Il devient éligible à l’enrichissement IA; l’analyse ne démarre pas toute seule.</p></div>
+            <div className="rounded-xl p-3" style={{ background: '#F1ECFF' }}><strong style={{ color: '#150A35' }}>Accepter une proposition IA</strong><p className="mt-1">Vous retenez ou rejetez un constat suggéré dans l’analyse guidée. Ce clic ne lance aucune action dans le monde réel.</p></div>
+            <div className="rounded-xl p-3" style={{ background: '#F1ECFF' }}><strong style={{ color: '#150A35' }}>Valider un risque / recommandation</strong><p className="mt-1">Vous confirmez l’objet dans VeilleAI pour le suivi décisionnel. Pour un risque élevé ou critique, il faut une preuve primaire vérifiée et deux sources indépendantes évaluées Amirauté (score composite ≥ 0,48). <Link className="font-semibold underline" style={{ color: '#5B32B4' }} to={`/projects/${projectId}/sources`}>Évaluer les sources</Link>. Cela ne déclenche pas automatiquement un plan d’action ni une exécution externe.</p></div>
+          </div>
+        </section>
 
 
         <section className="p-5 sm:p-6 mb-6" style={{ ...CARD, borderColor: 'rgba(251,191,36,0.35)', background: 'linear-gradient(135deg,rgba(245,158,11,0.08),#FFFFFF 58%)' }}>
@@ -146,6 +184,8 @@ export default function ProjectWorkflowPage() {
 
         <section className="mb-8">
           <SectionTitle eyebrow="De l’information à l’aide à la décision" title="Les étapes réellement branchées" description="Une étape peut être automatique sans que tout le cycle le soit. Les liens ouvrent les écrans existants de ce projet." />
+          <Link to={`/projects/${projectId}/triangulation`} className="inline-flex mb-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#5B32B4' }}>Comparer les preuves · triangulation →</Link>
+          <div className="flex flex-wrap gap-2 mb-3"><Link to={`/projects/${projectId}/decision-tools`} className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#5B32B4' }}>Comparer options & préparer l’action →</Link><Link to={`/projects/${projectId}/strategic-map`} className="rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#5B32B4' }}>Cartographie stratégique →</Link></div>
           <div className="space-y-3">
             {phases.map((phase) => (
               <article key={phase.number} className="p-4 sm:p-5" style={CARD}>
@@ -153,7 +193,7 @@ export default function ProjectWorkflowPage() {
                   <span className="text-sm font-black px-2.5 py-1 rounded-lg shrink-0 w-fit" style={{ color: phase.color, background: `${phase.color}18` }}>{phase.number}</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-bold text-white">{phase.title}</h3>
+                      <h3 className="text-sm font-bold" style={{ color: '#150A35' }}>{phase.title}</h3>
                       <span className="text-[9px] uppercase font-bold tracking-wider px-2 py-1 rounded-full" style={{ color: phase.color, background: `${phase.color}12`, border: `1px solid ${phase.color}35` }}>{phase.kind}</span>
                     </div>
                     <p className="text-xs mt-2 leading-relaxed" style={{ color: '#150A35' }}>{phase.text}</p>

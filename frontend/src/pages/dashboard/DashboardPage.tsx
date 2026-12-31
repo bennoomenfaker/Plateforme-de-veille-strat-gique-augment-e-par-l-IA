@@ -233,7 +233,17 @@ Réponds en français, format concis, avec ces sections :
             <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
               Vue consolidée de votre activité de veille
             </p>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed" style={{ color: '#5F5880' }}>
+              Le nuage résume les thèmes et acteurs les plus présents. Le réseau relie les entités citées dans les mêmes documents. Ces vues orientent l’exploration; elles ne prouvent ni causalité ni importance stratégique à elles seules.
+            </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+          <Link to="/graph" className="rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: '#FFFFFF', color: '#4B2E9E', border: '1px solid #B9AEE3' }}>
+            Comprendre le cadrage →
+          </Link>
+          <Link to="/alertes" className="rounded-xl px-3 py-2 text-xs font-semibold" style={{ background: '#FFFFFF', color: '#4B2E9E', border: '1px solid #B9AEE3' }}>
+            Alertes et e-mails →
+          </Link>
           <button
             onClick={() => setShowSettings(!showSettings)}
             className="p-2 rounded-xl transition"
@@ -245,6 +255,7 @@ Réponds en français, format concis, avec ces sections :
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </button>
+          </div>
         </div>
 
         {/* Widget settings panel */}
@@ -823,13 +834,27 @@ function EntityNetworkWidget({ network }: { network: any }) {
       }));
   }, [network]);
 
-  if (!network?.nodes?.length) return null;
+  if (!network?.nodes?.length) return (
+    <div className="rounded-2xl p-5" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+      <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: '#150A35' }}>Réseau de relations entre entités</h2>
+      <p className="mt-2 text-sm" style={{ color: '#5F5880' }}>Pas encore assez d’entités extraites sur cette période pour calculer des cooccurrences.</p>
+      <p className="mt-1 text-xs" style={{ color: '#6E6794' }}>Le réseau se remplit après l’enrichissement des documents.</p>
+    </div>
+  );
 
   return (
     <div className="rounded-2xl p-6" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
       <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#5F5880' }}>
         Réseau de relations entre entités
       </p>
+      <p className="-mt-2 mb-3 text-xs leading-relaxed" style={{ color: '#5F5880' }}>
+        Deux entités sont reliées si elles apparaissent dans le même document enrichi. Une ligne plus épaisse signifie davantage de documents partagés. Cela aide à repérer des acteurs ou sujets souvent associés; ce n’est pas une preuve de relation directe ou de causalité.
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2 text-[11px]" style={{ color: '#4B2E9E' }}>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>{network.nodes.length} entités affichées</span>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>{network.edges.length} associations documentaires</span>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>Taille du nœud = fréquence d’extraction</span>
+      </div>
       <div className="h-[500px] rounded-xl overflow-hidden" style={{ background: '#D6CBFA' }}>
         <ReactFlow
           nodes={nodes}

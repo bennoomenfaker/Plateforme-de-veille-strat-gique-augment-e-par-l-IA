@@ -82,8 +82,9 @@ export class CollectionController {
 
   // ─── CH-1 : ingestion externe via webhook (n8n, relais Feedly/Google Alerts)
   // Authentification par jeton de compte connecté (en-tête X-VeilleAI-Token
-  // ou Authorization: Bearer). Aucun accès base direct : les éléments sont
-  // normalisés puis persistés comme les items des connecteurs natifs.
+  // ou Authorization: Bearer). L’écriture exige le rôle projet adéquat.
+  // Aucun accès base direct : les éléments sont normalisés puis persistés
+  // comme les items des connecteurs natifs.
   @Post('collection-engine/ingest')
   async ingestExternal(
     @Body() body: any,
@@ -106,7 +107,7 @@ export class CollectionController {
         connectedAccountId: account.id,
         correlationId: body?.correlation_id ?? null,
       },
-      { userId: account.user_id, requireWrite: false },
+      { userId: account.user_id, requireWrite: true },
     );
     await this.connectedAccounts.recordIngestion(account.id);
     return result;

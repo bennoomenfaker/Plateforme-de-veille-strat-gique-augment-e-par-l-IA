@@ -495,11 +495,15 @@ export class CollectionManager {
           keep: 0,
           review: 0,
           reject: 0,
+          configured_include_terms: includeKeywordTerms.flatMap((term) => [term.phrase, ...(term.aliases ?? [])]),
+          configured_exclude_terms: excludeKeywordTerms.flatMap((term) => [term.phrase, ...(term.aliases ?? [])]),
           rejected_sample: [] as Array<{
             title: string | null;
             url: string | null;
             reasons: string[];
             rules: string[];
+            matched_include?: string[];
+            matched_exclude?: string[];
           }>,
         };
 
@@ -546,19 +550,52 @@ export class CollectionManager {
           }
           sourceLog.filtering = filterSummary;
         } else {
-          filtered =
-            includeKeywordTerms.length > 0
-              ? this.keywordFilter.filterInclude(rawItems, includeKeywordTerms)
-              : rawItems;
-
-          if (excludeKeywordTerms.length > 0) {
-            filtered = this.keywordFilter.filterExclude(
-              filtered,
-              excludeKeywordTerms,
-            );
+          filtered = [];
+          const evaluations = this.keywordFilter.evaluateItems(
+            rawItems,
+            includeKeywordTerms,
+            excludeKeywordTerms,
+          );
+          for (const { item: candidate, evaluation } of evaluations) {
+            const trace = {
+              mode: 'legacy',
+              decision: evaluation.decision,
+              rulesTriggered: [
+                ...(evaluation.includeConfigured
+                  ? [evaluation.matchedInclude.length ? 'INCLUDE_MATCH' : 'INCLUDE_MISSING']
+                  : ['NO_INCLUDE_FILTER']),
+                ...(evaluation.matchedExclude.length ? ['EXCLUDE_MATCH'] : []),
+              ],
+              matchedTerms: [...evaluation.matchedInclude, ...evaluation.matchedExclude],
+              reasons: [
+                ...(evaluation.includeConfigured
+                  ? [evaluation.matchedInclude.length
+                    ? `Terme(s) inclus détecté(s) : ${evaluation.matchedInclude.join(', ')}.`
+                    : 'Aucun terme inclus détecté.']
+                  : ['Aucun filtre inclus configuré : item conservé sur ce critère.']),
+                ...(evaluation.matchedExclude.length
+                  ? [`Exclusion(s) détectée(s) : ${evaluation.matchedExclude.join(', ')}.`]
+                  : []),
+              ],
+            };
+            traceByItem.set(candidate, trace as any);
+            if (evaluation.decision === 'KEEP') {
+              filterSummary.keep++;
+              filtered.push(candidate);
+            } else {
+              filterSummary.reject++;
+              if (filterSummary.rejected_sample.length < 30) {
+                filterSummary.rejected_sample.push({
+                  title: candidate.title || null,
+                  url: candidate.url || null,
+                  reasons: trace.reasons,
+                  rules: trace.rulesTriggered,
+                  matched_include: evaluation.matchedInclude,
+                  matched_exclude: evaluation.matchedExclude,
+                });
+              }
+            }
           }
-          filterSummary.keep = filtered.length;
-          filterSummary.reject = Math.max(0, rawItems.length - filtered.length);
           sourceLog.filtering = filterSummary;
         }
 

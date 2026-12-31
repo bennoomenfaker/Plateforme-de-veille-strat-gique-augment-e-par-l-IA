@@ -24,7 +24,7 @@ export class DiffusionExplanationService {
       where: { id: alertId, projectId },
       include: {
         project: { select: { nom: true } },
-        notifications: { orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, type: true, status: true, createdAt: true } },
+        notifications: { orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, type: true, isRead: true, createdAt: true } },
         deliveries: { orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, channel: true, status: true, attempts: true, sent_at: true, createdAt: true } },
       },
     });

@@ -138,6 +138,19 @@ export default function AlertesPage() {
           )}
         </div>
 
+        <aside className="mb-5 rounded-2xl border p-4" style={{ background: '#F1ECFF', borderColor: '#D6CBFA' }} aria-label="Fonctionnement des alertes et e-mails">
+          <h2 className="text-xs font-bold uppercase tracking-wide" style={{ color: '#4B2E9E' }}>Quand une alerte est-elle envoyée ?</h2>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: '#443B5C' }}>
+            Les alertes stratégiques sont évaluées pendant l’orchestration du pipeline ou à la demande : risque critique (P×I ≥ 15), hypothèse QCV contredite, opportunité/menace validée, ou signal faible non rejeté (score ≥ 0,50 et au moins 2 sources). Les tendances seules et chaque action créée ne déclenchent pas automatiquement un e-mail.
+          </p>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: '#443B5C' }}>
+            Le contrôle horaire historique ajoute aussi des alertes simples de pertinence documentaire, mais n’envoie directement un e-mail que pour son seuil élevé (≥ 0,80). Pour les alertes stratégiques, l’e-mail dépend des préférences, de l’adresse et de la configuration SMTP. Ouvrez une alerte pour consulter l’historique de diffusion et son statut; « envoyé au fournisseur » ne garantit pas la réception dans la boîte.
+          </p>
+          <button type="button" onClick={() => setTab('preferences')} className="mt-2 inline-flex text-xs font-semibold underline" style={{ color: '#4B2E9E' }}>
+            Vérifier mes préférences de notification
+          </button>
+        </aside>
+
         {errorMsg && (
           <p className="text-xs p-3 rounded-xl mb-4" style={{ background: 'rgba(248,113,113,0.1)', color: '#B91C1C', border: '1px solid rgba(248,113,113,0.3)' }}>
             {errorMsg}

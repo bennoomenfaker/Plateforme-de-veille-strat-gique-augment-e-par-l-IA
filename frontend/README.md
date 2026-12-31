@@ -44,7 +44,10 @@ Fichier de dev : **`.env.development`**
 
 ```env
 VITE_API_PROXY_TARGET=http://localhost:3000
+VITE_N8N_EDITOR_URL=https://n8n.example.com
 ```
+
+`VITE_N8N_EDITOR_URL` est facultative. Si elle est renseignée, les pages de plans de collecte affichent un lien vers l’éditeur n8n. Les identifiants n8n restent dans n8n; le jeton VeilleAI est créé dans l’écran du plan, affiché une seule fois, puis à stocker dans un credential n8n.
 
 ---
 

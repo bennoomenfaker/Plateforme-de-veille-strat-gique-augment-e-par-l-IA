@@ -1,6 +1,6 @@
 import { useCriticality, ZONES } from '../../components/criticality/criticality.data';
 import { ZonePill } from '../../components/criticality/criticality';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
@@ -25,6 +25,8 @@ const CONFIDENCE_LABEL: Record<string, string> = {
   MOYENNE: 'Moyenne',
   ELEVEE: 'Élevée',
 };
+const AHP_LABELS: Record<string, string> = { financial: 'Financier', legal: 'Juridique', reputational: 'Réputationnel', operational: 'Opérationnel', strategic: 'Stratégique' };
+const DEFAULT_WEIGHTS = { financial: 0.25, legal: 0.15, reputational: 0.2, operational: 0.2, strategic: 0.2 };
 
 export default function ProjectRisksPage() {
   const { id: projectId } = useParams<{ id: string }>();
@@ -37,14 +39,18 @@ export default function ProjectRisksPage() {
 
   const [selectedCell, setSelectedCell] = useState<{ p: number; i: number } | null>(null);
   const [selectedRiskId, setSelectedRiskId] = useState<string | null>(null);
+  const [riskDetailTab, setRiskDetailTab] = useState<'overview' | 'amdec'>('overview');
+  const [amdecDraft, setAmdecDraft] = useState({ severity: 5, occurrence: 5, detection: 5 });
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState('');
+  const [weightsDraft, setWeightsDraft] = useState(DEFAULT_WEIGHTS);
   const [form, setForm] = useState({
     title: '',
     description: '',
     probability: 3,
     probability_justification: '',
     impact: 4,
+    impact_dimensions: { financial: 3, legal: 3, reputational: 3, operational: 3, strategic: 3 },
     impact_justification: '',
     time_horizon: 'MEDIUM_TERM',
     consequences: '',
@@ -65,6 +71,13 @@ export default function ProjectRisksPage() {
     queryFn: () => decisionService.getRiskMatrix(projectId!).then((r) => r.data),
     enabled: !!projectId,
   });
+  const { data: ahpData } = useQuery({ queryKey: ['ahp', projectId], queryFn: () => decisionService.getAHP(projectId!).then((r) => r.data), enabled: !!projectId });
+  const ahpWeights = ahpData?.weights ?? DEFAULT_WEIGHTS;
+  useEffect(() => { setWeightsDraft(ahpWeights); }, [ahpData]);
+  const saveWeights = useMutation({
+    mutationFn: (weights: Record<string, number>) => decisionService.saveAHP(projectId!, weights),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ahp', projectId] }),
+  });
 
   const { data: allRisks = [] } = useQuery({
     queryKey: ['risks-list', projectId],
@@ -77,6 +90,9 @@ export default function ProjectRisksPage() {
     queryFn: () => decisionService.getRiskDetail(projectId!, selectedRiskId!).then((r) => r.data),
     enabled: !!projectId && !!selectedRiskId,
   });
+  useEffect(() => {
+    if (riskDetail) setAmdecDraft({ severity: riskDetail.amdec_severity ?? 5, occurrence: riskDetail.amdec_occurrence ?? 5, detection: riskDetail.amdec_detection ?? 5 });
+  }, [riskDetail?.id]);
 
   const { data: weakSignals = [] } = useQuery({
     queryKey: ['weak-signals', projectId],
@@ -98,6 +114,7 @@ export default function ProjectRisksPage() {
         probability: 3,
         probability_justification: '',
         impact: 4,
+        impact_dimensions: { financial: 3, legal: 3, reputational: 3, operational: 3, strategic: 3 },
         impact_justification: '',
         time_horizon: 'MEDIUM_TERM',
         consequences: '',
@@ -121,6 +138,10 @@ export default function ProjectRisksPage() {
       queryClient.invalidateQueries({ queryKey: ['risks-list', projectId] });
       queryClient.invalidateQueries({ queryKey: ['risk-detail', projectId, selectedRiskId] });
     },
+  });
+  const saveAMDEC = useMutation({
+    mutationFn: ({ riskId, severity, occurrence, detection }: { riskId: string; severity: number; occurrence: number; detection: number }) => decisionService.saveAMDEC(projectId!, riskId, { severity, occurrence, detection }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['risk-detail', projectId, selectedRiskId] }); queryClient.invalidateQueries({ queryKey: ['risks-list', projectId] }); },
   });
 
   const cellRisks = selectedCell
@@ -197,6 +218,12 @@ export default function ProjectRisksPage() {
           ))}
         </div>
 
+        <section className="p-4 mb-6 rounded-2xl" style={cardStyle}>
+          <div className="flex flex-wrap justify-between gap-2"><div><h2 className="text-sm font-bold" style={{ color: '#150A35' }}>Poids d’impact MCDA (AHP)</h2><p className="text-[11px] mt-1" style={{ color: '#5F5880' }}>Ajustez les priorités du projet. Les cinq poids sont normalisés à 100 %.</p></div><button type="button" disabled={saveWeights.isPending} onClick={() => { const total = Object.values(weightsDraft).reduce((sum, value) => sum + value, 0) || 1; saveWeights.mutate(Object.fromEntries(Object.entries(weightsDraft).map(([key, value]) => [key, value / total]))); }} className="px-3 py-2 rounded-lg text-xs font-semibold text-white" style={{ background: '#6D3FD9' }}>{saveWeights.isPending ? 'Enregistrement…' : 'Enregistrer les poids'}</button></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-3">{Object.entries(weightsDraft).map(([key, value]) => <label key={key} className="text-[11px]" style={{ color: '#3D3558' }}>{AHP_LABELS[key]} · {Math.round(value * 100)}%<input aria-label={`Poids ${AHP_LABELS[key]}`} className="block w-full" type="range" min="0" max="100" value={Math.round(value * 100)} onChange={(event) => setWeightsDraft({ ...weightsDraft, [key]: Number(event.target.value) / 100 })} /></label>)}</div>
+          <p className="text-[10px] mt-2" style={{ color: '#6E6794' }}>CR = {Number(ahpData?.consistencyRatio ?? 0).toFixed(2)} : la matrice de comparaisons est dérivée des poids saisis et cohérente par construction. Ce CR ne mesure pas l’accord d’un comité.</p>
+        </section>
+
         {/* Formulaire création */}
         {showForm && (
           <div className="p-6 mb-6 space-y-4" style={cardStyle}>
@@ -233,6 +260,11 @@ export default function ProjectRisksPage() {
                     <option key={s.value} value={s.value}>{s.value} — {s.label} ({s.definition})</option>
                   ))}
                 </select>
+              </div>
+              <div className="md:col-span-2 rounded-xl p-3" style={{ background: '#F1ECFF' }}>
+                <p className="text-[11px] font-bold mb-2" style={{ color: '#150A35' }}>Décomposition multicritère (1–5)</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{Object.entries(form.impact_dimensions).map(([key, value]) => <label key={key} className="text-[10px]" style={{ color: '#4B2E9E' }}>{AHP_LABELS[key]} · {value}<input className="block w-full" type="range" min="1" max="5" value={value} onChange={(event) => setForm({ ...form, impact_dimensions: { ...form.impact_dimensions, [key]: Number(event.target.value) } })} /></label>)}</div>
+                <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>L’impact pondéré arrondi alimente P×I; le score décimal est conservé pour expliquer le calcul.</p>
               </div>
               <div>
                 <label className="block text-[11px] font-semibold mb-1" style={{ color: '#4B2E9E' }}>Justification de la probabilité *</label>
@@ -406,6 +438,10 @@ export default function ProjectRisksPage() {
 
             {riskDetail && (
               <div className="pt-4 border-t space-y-2.5" style={{ borderColor: '#D6CBFA' }}>
+                <div className="flex gap-1 rounded-lg p-1 w-fit" style={{ background: '#F1ECFF' }}>
+                  <button type="button" onClick={() => setRiskDetailTab('overview')} className="text-[10px] px-3 py-1.5 rounded-md font-semibold" style={{ background: riskDetailTab === 'overview' ? '#FFFFFF' : 'transparent', color: '#4B2E9E' }}>Détail P×I</button>
+                  <button type="button" onClick={() => setRiskDetailTab('amdec')} className="text-[10px] px-3 py-1.5 rounded-md font-semibold" style={{ background: riskDetailTab === 'amdec' ? '#FFFFFF' : 'transparent', color: '#4B2E9E' }}>AMDEC · RPN</button>
+                </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white">{riskDetail.title}</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: LEVEL_CFG[riskDetail.level]?.bg, color: LEVEL_CFG[riskDetail.level]?.color }}>
@@ -430,6 +466,15 @@ export default function ProjectRisksPage() {
                 <p className="text-[11px]" style={{ color: '#4B2E9E' }}>
                   <strong>I{riskDetail.impact} :</strong> {riskDetail.impact_justification}
                 </p>
+                {riskDetailTab === 'amdec' && <section className="rounded-xl p-3 space-y-2" style={{ background: '#F1ECFF' }}>
+                  <p className="text-xs font-bold" style={{ color: '#150A35' }}>Analyse AMDEC · RPN = Gravité × Occurrence × Difficulté de détection</p>
+                  <p className="text-[10px]" style={{ color: '#5F5880' }}>Échelles de 1 à 10; une détection difficile reçoit une note élevée. RPN complète la matrice P×I sans la remplacer.</p>
+                  {Object.entries({ severity: 'Gravité', occurrence: 'Occurrence', detection: 'Difficulté de détection' }).map(([key, label]) => <label key={key} className="block text-[10px]" style={{ color: '#4B2E9E' }}>{label} · {amdecDraft[key as keyof typeof amdecDraft]}<input className="block w-full" type="range" min="1" max="10" value={amdecDraft[key as keyof typeof amdecDraft]} onChange={(event) => setAmdecDraft({ ...amdecDraft, [key]: Number(event.target.value) })} /></label>)}
+                  <p className="text-sm font-bold" style={{ color: '#150A35' }}>RPN calculé : {amdecDraft.severity * amdecDraft.occurrence * amdecDraft.detection} / 1000 {riskDetail.amdec_rpn != null && `(enregistré ${riskDetail.amdec_rpn})`}</p>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]" style={{ color: '#5F5880' }}>{(['severity', 'occurrence', 'detection'] as const).flatMap((key) => [-1, 1].map((delta) => { const next = { ...amdecDraft, [key]: Math.max(1, Math.min(10, amdecDraft[key] + delta)) }; const nextRpn = next.severity * next.occurrence * next.detection; const base = amdecDraft.severity * amdecDraft.occurrence * amdecDraft.detection; return <p key={`${key}-${delta}`}>{AHP_LABELS[key] ?? ({ severity: 'Gravité', occurrence: 'Occurrence', detection: 'Détection' } as any)[key]} {delta > 0 ? '+1' : '−1'} → {nextRpn} ({base ? Math.round((nextRpn - base) / base * 100) : 0} %)</p>; }))}</div>
+                  <button type="button" disabled={saveAMDEC.isPending} onClick={() => saveAMDEC.mutate({ riskId: riskDetail.id, ...amdecDraft })} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50" style={{ background: '#6D3FD9' }}>{saveAMDEC.isPending ? 'Enregistrement…' : 'Enregistrer le RPN'}</button>
+                  {saveAMDEC.error && <p role="alert" className="text-[10px]" style={{ color: '#B91C1C' }}>{formatApiError(saveAMDEC.error, 'Enregistrement AMDEC impossible.')}</p>}
+                </section>}
                 {riskDetail.sourceWeakSignal && (
                   <div className="p-3 rounded-lg" style={{ background: 'rgba(165,119,255,0.08)', border: '1px solid rgba(165,119,255,0.25)' }}>
                     <p className="text-[11px] font-bold" style={{ color: '#4B2E9E' }}>

@@ -216,9 +216,16 @@ model Project {
   craapEvaluationReviews CraapEvaluationReview[]
   /// Seuils configurables de criticité P×I : { lowMax: 4, moderateMax: 9, highMax: 14, criticalMax: 25 }.
   risk_thresholds Json?
+  ahp_weights Json?
 
   insights      Insight[]
   risks         Risk[]
+  sourceReliability SourceReliability[]
+  bayesianHistory BayesianHistory[]
+  contradictionReviews ContradictionReview[]
+  decisionTrees DecisionTree[]
+  preMortems PreMortem[]
+  strategicClassifications StrategicClassification[]
   recommendations Recommendation[]
   actionPlans   ActionPlan[]
   strategicReports StrategicReport[]
@@ -263,6 +270,7 @@ model ProjectHypothesis {
 
   collection_plans      CollectionPlan[]
   hypothesis_perimeters HypothesisPerimeter[]
+  bayesianHistory       BayesianHistory[]
 }
 
 model ProjectPerimeter {
@@ -880,6 +888,8 @@ model Evidence {
   reliability_grade String          @default("UNKNOWN")
   relevance        Float            @default(0.5)
   verified         Boolean          @default(false)
+  evidence_level   EvidenceLevel    @default(SECONDARY)
+  level_rationale  String?          @db.Text
 
   // Photographie du registre au moment de l'analyse : une modification
   // ultérieure du registre ne doit pas recalculer silencieusement cette preuve.
@@ -903,6 +913,9 @@ model Evidence {
 
   information_tags InformationTag[]
   insightEvidenceLinks InsightEvidence[]
+  bayesianHistory BayesianHistory[]
+  contradictionAsA ContradictionReview[] @relation("ContradictionEvidenceA")
+  contradictionAsB ContradictionReview[] @relation("ContradictionEvidenceB")
 
   @@unique([enriched_item_id, analysis_version, quote_hash])
   // FK composite cible : garantit en base que l'étiquette et la preuve
@@ -912,6 +925,80 @@ model Evidence {
   @@index([project_id])
   @@index([verified])
   @@index([enriched_item_id, paragraph_index])
+}
+
+enum ContradictionStatus {
+  TO_REVIEW
+  CONFIRMED
+  DISMISSED
+}
+
+model BayesianHistory {
+  id              String   @id @default(uuid())
+  project_id      String
+  hypothesis_id   String
+  evidence_id     String
+  prior           Float
+  posterior       Float
+  bayes_factor    Float
+  interpretation  String
+  created_at      DateTime @default(now())
+
+  @@index([project_id, hypothesis_id, created_at])
+  @@index([evidence_id])
+  @@unique([hypothesis_id, evidence_id])
+
+  project    Project          @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  hypothesis ProjectHypothesis @relation(fields: [hypothesis_id], references: [id], onDelete: Cascade)
+  evidence   Evidence         @relation(fields: [evidence_id], references: [id], onDelete: Cascade)
+}
+
+model ContradictionReview {
+  id            String              @id @default(uuid())
+  project_id    String
+  evidence_a_id String
+  evidence_b_id String
+  topic         String
+  similarity    Float
+  posture_a     String
+  posture_b     String
+  explanation   String              @db.Text
+  status        ContradictionStatus @default(TO_REVIEW)
+  reviewed_by   String?
+  reviewed_at   DateTime?
+  created_at    DateTime            @default(now())
+  updated_at    DateTime            @updatedAt
+
+  @@unique([project_id, evidence_a_id, evidence_b_id])
+  @@index([project_id, status])
+
+  project   Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  evidenceA Evidence @relation("ContradictionEvidenceA", fields: [evidence_a_id], references: [id], onDelete: Cascade)
+  evidenceB Evidence @relation("ContradictionEvidenceB", fields: [evidence_b_id], references: [id], onDelete: Cascade)
+}
+
+enum EvidenceLevel {
+  PRIMARY
+  SECONDARY
+  TERTIARY
+}
+
+/// Évaluation Amirauté d'une source dans le contexte d'un projet.
+model SourceReliability {
+  id           String   @id @default(uuid())
+  project_id   String
+  project      Project  @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  source_name  String
+  reliability  String   // A-F
+  credibility  Int      // 1-6
+  rationale    String   @db.Text
+  evaluated_by String
+  evaluated_at DateTime @default(now())
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@unique([project_id, source_name])
+  @@index([project_id])
 }
 
 /// Valeurs d'étiquetage autorisées, définies par projet (T-5.10, convention §3.4).
@@ -1608,6 +1695,12 @@ model Risk {
   impact_justification      String               @db.Text
   criticality               Int
   level                     RiskLevel
+  impact_dimensions         Json?
+  weighted_impact           Float?
+  amdec_severity            Int?
+  amdec_occurrence          Int?
+  amdec_detection           Int?
+  amdec_rpn                 Int?
 
   /// Axe séparé de P×I, calculé à partir des preuves vérifiées liées au risque.
   information_confidence_level String?
@@ -1703,6 +1796,7 @@ model Recommendation {
   project     Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
   source_risk Risk?        @relation(fields: [source_risk_id], references: [id], onDelete: SetNull)
   actionItems ActionItem[]
+  decisionTree DecisionTree?
 
   @@index([project_id, status])
   @@index([project_id, priority])
@@ -1722,8 +1816,64 @@ model ActionPlan {
 
   project Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
   items   ActionItem[]
+  preMortem PreMortem?
 
   @@index([project_id])
+}
+
+model DecisionTree {
+  id                String   @id @default(uuid())
+  project_id        String
+  recommendation_id String   @unique
+  options           Json
+  selected_option   String?
+  created_by        String
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  project        Project        @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  recommendation Recommendation @relation(fields: [recommendation_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+}
+
+model PreMortem {
+  id              String   @id @default(uuid())
+  project_id      String
+  action_plan_id  String   @unique
+  failure_modes   Json
+  mitigation_plan String   @db.Text
+  stop_criteria   Json
+  review_date     DateTime
+  created_by      String
+  last_alert_at   DateTime?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  project    Project   @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  actionPlan ActionPlan @relation(fields: [action_plan_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id, review_date])
+}
+
+model StrategicClassification {
+  id            String   @id @default(uuid())
+  project_id    String
+  object_type   String
+  object_id     String
+  pestel        String[] @default([])
+  porter        String[] @default([])
+  swot          String[] @default([])
+  confidence    Float    @default(0)
+  rationale     String   @db.Text
+  classified_by String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, object_type, object_id])
+  @@index([project_id, object_type])
 }
 
 /// Action individuelle dans un plan d'action.

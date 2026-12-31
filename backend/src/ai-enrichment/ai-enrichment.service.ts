@@ -10,6 +10,7 @@ import {
 import { describeConnectorError } from '../common/sanitize-error';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { detectEvidenceLevel } from '../source-registry/admiralty';
 import { LlmProviderService } from './llm-provider.service';
 import { SourceRegistryService } from '../source-registry/source-registry.service';
 import { CraapPipelineBridgeService } from '../qualification/craap/craap-pipeline-bridge.service';
@@ -1291,6 +1292,12 @@ export class AiEnrichmentService implements OnModuleInit {
     const reliability = source.score;
     const independenceKey =
       this.domainOf(sourceUrl) || item.source_name || null;
+    const evidenceLevel = detectEvidenceLevel({
+      sourceCategory: source.category,
+      isOfficial: source.is_official,
+      sourceUrl,
+      content,
+    });
 
     // T-5.10 — index de paragraphes (stocké s'il est cohérent, sinon recalcul).
     // Il sert à localiser chaque citation vérifiée sans réécrire le document.
@@ -1324,6 +1331,8 @@ export class AiEnrichmentService implements OnModuleInit {
         reliability_grade: source.grade,
         relevance,
         verified: true,
+        evidence_level: evidenceLevel.level,
+        level_rationale: evidenceLevel.rationale,
         source_url: sourceUrl,
         independence_key: independenceKey,
         source_registry_id: source.registry_id,

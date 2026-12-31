@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AiAssistPanel from '../../components/ai/AiAssistPanel';
 import Layout from '../../components/layout/Layout';
@@ -154,6 +154,11 @@ export default function ProjectDecisionsPage() {
           <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
             {project?.nom} · Transformer les constats validés en décisions suivables avec KPI et responsables
           </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2 mb-5">
+          <Link to={`/projects/${projectId}/decision-tools`} className="text-xs font-semibold px-3 py-2 rounded-xl" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#5B32B4' }}>Arbres de décision & pré-mortems →</Link>
+          <Link to={`/projects/${projectId}/strategic-map`} className="text-xs font-semibold px-3 py-2 rounded-xl" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#5B32B4' }}>Cartographie PESTEL / Porter / SWOT →</Link>
         </div>
 
         {projectId && <AiAssistPanel projectId={projectId} />}

@@ -32,8 +32,8 @@ describe('TrendDetectionService — correctifs typage, N+1 et baisses à zéro',
         },
       ],
       [
-        { id: 'p1', source_name: 'Source A', published_at: daysAgo(2), processed_at: daysAgo(2) },
-        { id: 'p2', source_name: 'Source B', published_at: daysAgo(3), processed_at: daysAgo(3) },
+        { id: 'p1', source_name: 'Source A', article_url: 'https://www.media-a.test/a', published_at: daysAgo(2), processed_at: daysAgo(2) },
+        { id: 'p2', source_name: 'Source B', article_url: 'https://media-a.test/reprise', published_at: daysAgo(3), processed_at: daysAgo(3) },
         // Corpus traité sans enrichissement : il doit compter dans la part.
         { id: 'p3', source_name: 'Source C', published_at: daysAgo(4), processed_at: daysAgo(4) },
       ],
@@ -47,6 +47,8 @@ describe('TrendDetectionService — correctifs typage, N+1 et baisses à zéro',
     expect(topicItem?.currentCorpusVolume).toBe(3);
     expect(topicItem?.currentShare).toBeCloseTo(2 / 3);
     expect(topicItem?.sourceCount).toBe(2);
+    expect(topicItem?.distinctSourceDomainCount).toBe(1);
+    expect(topicItem?.sourceDomainCoverage).toBe(1);
     expect(entityItem?.currentFreq).toBe(1);
     expect(entityItem?.sourceCount).toBe(1);
     // Dédoublonné avant upsert DB (contrainte unique project_id, entity_name, date)

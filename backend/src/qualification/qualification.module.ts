@@ -20,6 +20,8 @@ import { TaggingController } from './tagging/tagging.controller';
 import { TaggingService } from './tagging/tagging.service';
 import { ClassificationController } from './classification/classification.controller';
 import { ClassificationService } from './classification/classification.service';
+import { CraapReliabilityController } from './craap/craap-reliability.controller';
+import { CraapReliabilityService } from './craap/craap-reliability.service';
 
 /**
  * Module de qualification.
@@ -43,6 +45,7 @@ import { ClassificationService } from './classification/classification.service';
     ProjectConfigurationController,
     CraapController,
     ClassificationController,
+    CraapReliabilityController,
   ],
   providers: [
     QualificationAiService,
@@ -55,6 +58,7 @@ import { ClassificationService } from './classification/classification.service';
     CraapSignalsService,
     CraapPipelineBridgeService,
     CraapLlmService,
+    CraapReliabilityService,
     LlmProviderService,
     EvidenceTaggingBridgeService,
     ClassificationService,

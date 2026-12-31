@@ -29,6 +29,18 @@ export class SourceRegistryController {
     return this.registry.list();
   }
 
+  @Get('admiralty/projects/:projectId')
+  async listAdmiralty(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.registry.listAdmiralty(projectId);
+  }
+
+  @Put('admiralty/projects/:projectId')
+  async evaluateAdmiralty(@Param('projectId') projectId: string, @Body() body: any, @Request() req: any) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.registry.evaluateAdmiralty(projectId, { ...body, userId: req.user.userId });
+  }
+
   @Get(':domain')
   get(@Param('domain') domain: string) {
     return this.registry.getByDomain(domain);

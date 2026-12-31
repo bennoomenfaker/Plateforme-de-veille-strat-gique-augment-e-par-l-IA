@@ -62,4 +62,27 @@ describe('Lot 3 — KeywordFilter normalisé', () => {
     expect(filter.filterExclude(items, [])).toHaveLength(2);
     expect(filter.filterInclude(items, [])).toHaveLength(2);
   });
+
+  it('explique chaque décision avec les termes d’inclusion et d’exclusion déclenchés', () => {
+    expect(filter.evaluateItem(
+      { title: 'Hydrogène vert en Tunisie', content: '' },
+      [{ phrase: 'hydrogène', aliases: ['hydrogen'] }],
+      ['emploi'],
+    )).toEqual({
+      decision: 'KEEP',
+      matchedInclude: ['hydrogène'],
+      matchedExclude: [],
+      includeConfigured: true,
+    });
+
+    expect(filter.evaluateItem(
+      { title: 'Offre emploi hydrogène', content: '' },
+      ['hydrogène'],
+      ['emploi'],
+    )).toMatchObject({
+      decision: 'REJECT',
+      matchedInclude: ['hydrogène'],
+      matchedExclude: ['emploi'],
+    });
+  });
 });

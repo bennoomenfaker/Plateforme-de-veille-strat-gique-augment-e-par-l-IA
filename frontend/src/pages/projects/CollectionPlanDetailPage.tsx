@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
 import FilterRulesSimulatorPanel from '../../components/collection/FilterRulesSimulatorPanel';
+import N8nIntegrationPanel from '../../components/collection/N8nIntegrationPanel';
 import { aiEnrichmentService, collectionPlanService, formatApiError, uploadService } from '../../services/api';
 
 import type { CollectionJob, RawItem } from '../../types';
@@ -1369,6 +1370,10 @@ export default function CollectionPlanDetailPage() {
                   })
                 )}
               </div>
+            </div>
+
+            <div className="lg:col-span-2">
+              <N8nIntegrationPanel planId={planId ?? ''} sources={plan.sources ?? []} />
             </div>
 
             {/* Mots-cles — avec ajout inline */}

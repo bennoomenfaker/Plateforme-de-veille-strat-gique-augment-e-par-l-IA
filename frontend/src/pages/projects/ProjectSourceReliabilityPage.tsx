@@ -48,6 +48,8 @@ interface SourceOverride {
   updated_at: string;
 }
 
+interface AdmiraltyRow { id: string; source_name: string; reliability: string; credibility: number; rationale: string; evaluated_at: string }
+
 const GRADE_META: Record<string, { label: string; color: string; description: string }> = {
   A: { label: "A", color: "#047857", description: "Source de référence, très fiable" },
   B: { label: "B", color: "#4B2E9E", description: "Source fiable, reconnue" },
@@ -114,6 +116,9 @@ export default function ProjectSourceReliabilityPage() {
   const [lookupDomain, setLookupDomain] = useState("");
   const [overrideGrade, setOverrideGrade] = useState<string>("");
   const [overrideJustification, setOverrideJustification] = useState("");
+  const [admiraltyGrade, setAdmiraltyGrade] = useState("C");
+  const [admiraltyCredibility, setAdmiraltyCredibility] = useState(3);
+  const [admiraltyRationale, setAdmiraltyRationale] = useState("");
   const [notification, setNotification] = useState<{ type: "success" | "error"; msg: string } | null>(
     null,
   );
@@ -158,6 +163,23 @@ export default function ProjectSourceReliabilityPage() {
           throw err;
         }),
     enabled: !!projectId && !!selectedDomain,
+  });
+  const { data: admiralties = [] } = useQuery<AdmiraltyRow[]>({
+    queryKey: ["admiralty-sources", projectId],
+    queryFn: () => sourceRegistryService.listAdmiralty(projectId!).then((r) => r.data),
+    enabled: !!projectId,
+  });
+  const currentAdmiralty = admiralties.find((row) => row.source_name === selectedDomain);
+  const admiralityMutation = useMutation({
+    mutationFn: () => sourceRegistryService.evaluateAdmiralty(projectId!, {
+      sourceName: selectedDomain!, reliability: admiraltyGrade, credibility: admiraltyCredibility, rationale: admiraltyRationale.trim(),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admiralty-sources", projectId] });
+      setAdmiraltyRationale("");
+      notify("success", "Évaluation Amirauté enregistrée pour ce projet.");
+    },
+    onError: (err) => notify("error", formatApiError(err, "Impossible d’enregistrer l’évaluation Amirauté.")),
   });
 
   const { data: lookedUp, isFetching: lookupLoading, error: lookupError } = useQuery<
@@ -433,6 +455,9 @@ export default function ProjectSourceReliabilityPage() {
                     setSelectedDomain(source.domain);
                     setOverrideGrade(source.reliability_grade);
                     setOverrideJustification("");
+                    setAdmiraltyGrade(admiralties.find((row) => row.source_name === source.domain)?.reliability ?? "C");
+                    setAdmiraltyCredibility(admiralties.find((row) => row.source_name === source.domain)?.credibility ?? 3);
+                    setAdmiraltyRationale("");
                   }}
                   className="w-full grid px-5 py-4 items-center text-left hover:bg-violet-500/10 transition"
                   style={{
@@ -638,6 +663,24 @@ export default function ProjectSourceReliabilityPage() {
                     La dérogation est stockée pour ce projet uniquement ; le registre
                     global n'est pas modifié.
                   </p>
+                </div>
+
+                {/* Historique */}
+                <div className="mt-4 rounded-xl p-4" style={{ background: "#F1ECFF", border: "1px solid #D6CBFA" }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: "#6E6794" }}>Amirauté OSINT · évaluation propre au projet</p>
+                  {currentAdmiralty && <p className="text-xs mb-2" style={{ color: "#150A35" }}>Enregistré : <strong>{currentAdmiralty.reliability} × {currentAdmiralty.credibility}</strong> · {currentAdmiralty.rationale}</p>}
+                  <p className="text-[11px] mb-2" style={{ color: "#5F5880" }}>Notez séparément la fiabilité habituelle de la source (A–F) et la crédibilité de l’information examinée (1–6). Le score composite est fiabilité × crédibilité.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label className="text-[11px]" style={{ color: "#3D3558" }}>Fiabilité de la source
+                      <select value={admiraltyGrade} onChange={(event) => setAdmiraltyGrade(event.target.value)} className="block w-full mt-1 text-xs px-2 py-2 rounded-lg" style={{ background: "#FFFFFF", color: "#150A35", border: "1px solid #D6CBFA" }}>{["A", "B", "C", "D", "E", "F"].map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select>
+                    </label>
+                    <label className="text-[11px]" style={{ color: "#3D3558" }}>Crédibilité de l’information
+                      <select value={admiraltyCredibility} onChange={(event) => setAdmiraltyCredibility(Number(event.target.value))} className="block w-full mt-1 text-xs px-2 py-2 rounded-lg" style={{ background: "#FFFFFF", color: "#150A35", border: "1px solid #D6CBFA" }}>{[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value}</option>)}</select>
+                    </label>
+                  </div>
+                  <textarea value={admiraltyRationale} onChange={(event) => setAdmiraltyRationale(event.target.value)} placeholder="Justification (10 caractères minimum)" className="w-full mt-2 text-xs px-3 py-2 rounded-lg" rows={2} style={{ background: "#FFFFFF", color: "#150A35", border: "1px solid #D6CBFA" }} />
+                  <button type="button" onClick={() => admiralityMutation.mutate()} disabled={admiralityMutation.isPending || admiraltyRationale.trim().length < 10} className="mt-2 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#6D3FD9", color: "#FFFFFF" }}>{admiralityMutation.isPending ? "Enregistrement…" : `Enregistrer · score ${({ A: 1, B: 0.8, C: 0.6, D: 0.4, E: 0.2, F: 0 } as Record<string, number>)[admiraltyGrade] * ((admiraltyCredibility - 1) / 5)}`}</button>
+                  <p className="text-[10px] mt-2" style={{ color: "#6E6794" }}>La confirmation stratégique exige deux domaines indépendants notés, chacun avec un score composite ≥ 0,48, et une preuve primaire vérifiée.</p>
                 </div>
 
                 {/* Historique */}

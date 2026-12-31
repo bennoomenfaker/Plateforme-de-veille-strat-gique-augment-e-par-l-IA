@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import Layout from '../../components/layout/Layout';
 import { insightService, formatApiError } from '../../services/api';
 
@@ -20,6 +21,14 @@ function Hypothesis({ projectId, h }: { projectId: string; h: any }) {
     client.invalidateQueries({ queryKey: ['pipeline-status', projectId] });
   };
   const analyze = useMutation({ mutationFn: () => insightService.analyzeHypothesis(projectId, h.id), onSuccess: refresh });
+  const { data: bayesianHistory = [] } = useQuery({
+    queryKey: ['bayesian-history', projectId, h.id],
+    queryFn: () => insightService.getBayesianHistory(projectId, h.id).then((response) => response.data),
+  });
+  const updateBayesian = useMutation({
+    mutationFn: () => insightService.updateBayesian(projectId, h.id),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['bayesian-history', projectId, h.id] }),
+  });
   const decide = useMutation({
     mutationFn: (v: { id: string; accept: boolean }) => insightService.decideProposal(projectId, v.id, v.accept),
     onSuccess: refresh,
@@ -49,6 +58,13 @@ function Hypothesis({ projectId, h }: { projectId: string; h: any }) {
           </li>
         ))}
       </ol>
+      <section className="rounded-xl p-3 space-y-2" style={{ border: '1px solid var(--va-border)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Évolution bayésienne</strong><button type="button" disabled={updateBayesian.isPending || !m.evidence} onClick={() => updateBayesian.mutate()} className="px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50" style={primary}>{updateBayesian.isPending ? 'Calcul…' : 'Intégrer les nouvelles preuves'}</button></div>
+        <p className="text-[11px]" style={{ color: 'var(--va-text-secondary)' }}>Probabilité indicative, initialisée à 50 %. Les vraisemblances sont des paramètres heuristiques non calibrés; ce résultat ne constitue pas une probabilité validée de vérité.</p>
+        {bayesianHistory.length > 0 && <div className="h-32 w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={bayesianHistory.map((row: any, index: number) => ({ index: index + 1, probability: row.posterior }))}><XAxis dataKey="index" tick={{ fontSize: 10 }} /><YAxis domain={[0, 1]} tick={{ fontSize: 10 }} /><Tooltip formatter={(value) => `${Math.round(Number(value) * 100)} %`} /><Line type="monotone" dataKey="probability" name="P(H|preuves)" stroke="#6D3FD9" strokeWidth={2} dot /></LineChart></ResponsiveContainer></div>}
+        {updateBayesian.data && <p className="text-[11px]">Dernier recalcul : {Math.round(updateBayesian.data.data.probability * 100)} % · {updateBayesian.data.data.newEvidenceCount} nouvelle(s) preuve(s).</p>}
+        {updateBayesian.error && <p role="alert" className="text-xs" style={{ color: 'var(--va-danger)' }}>{formatApiError(updateBayesian.error, 'Calcul bayésien impossible.')}</p>}
+      </section>
       {h.next && <p className="text-xs" style={{ color: 'var(--va-warning)' }}>Maillon manquant : {h.next}.</p>}
 
       {h.proposals.map((p: any) => (

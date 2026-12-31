@@ -18,6 +18,9 @@ import ProjectCraapPage from './pages/projects/ProjectCraapPage';
 import ProjectCraapDetailPage from './pages/projects/ProjectCraapDetailPage';
 import ProjectNoisePage from './pages/projects/ProjectNoisePage';
 import ProjectSourceReliabilityPage from './pages/projects/ProjectSourceReliabilityPage';
+import ProjectTriangulationPage from './pages/projects/ProjectTriangulationPage';
+import ProjectDecisionToolsPage from './pages/projects/ProjectDecisionToolsPage';
+import ProjectStrategicMapPage from './pages/projects/ProjectStrategicMapPage';
 import ProjectTagDefinitionsPage from './pages/projects/ProjectTagDefinitionsPage';
 import CollectionPlanDetailPage from './pages/projects/CollectionPlanDetailPage';
 import ProjectEnrichedItemsPage from './pages/projects/ProjectEnrichedItemsPage';
@@ -110,6 +113,9 @@ export default function App() {
         {/* P7 / P8 — bruit et fiabilité des sources */}
         <Route path="/projects/:id/noise" element={<PrivateRoute><ProjectNoisePage /></PrivateRoute>} />
         <Route path="/projects/:id/sources" element={<PrivateRoute><ProjectSourceReliabilityPage /></PrivateRoute>} />
+        <Route path="/projects/:id/triangulation" element={<PrivateRoute><ProjectTriangulationPage /></PrivateRoute>} />
+        <Route path="/projects/:id/decision-tools" element={<PrivateRoute><ProjectDecisionToolsPage /></PrivateRoute>} />
+        <Route path="/projects/:id/strategic-map" element={<PrivateRoute><ProjectStrategicMapPage /></PrivateRoute>} />
         <Route path="/projects/:id/tags" element={<PrivateRoute><ProjectTagDefinitionsPage /></PrivateRoute>} />
 
         {/* Sprint 5 & 6 */}

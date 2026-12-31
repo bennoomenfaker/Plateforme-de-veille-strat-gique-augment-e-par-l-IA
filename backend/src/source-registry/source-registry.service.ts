@@ -52,9 +52,34 @@ export interface OverrideSourceInput {
   justification?: string;
 }
 
+export interface AdmiraltyInput {
+  sourceName: string;
+  reliability: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+  credibility: 1 | 2 | 3 | 4 | 5 | 6;
+  rationale: string;
+  userId: string;
+}
+
 @Injectable()
 export class SourceRegistryService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listAdmiralty(projectId: string) {
+    return this.prisma.sourceReliability.findMany({ where: { project_id: projectId }, orderBy: { source_name: 'asc' } });
+  }
+
+  async evaluateAdmiralty(projectId: string, input: AdmiraltyInput) {
+    const sourceName = this.normalizeDomain(input.sourceName) ?? input.sourceName.trim().toLowerCase();
+    if (!sourceName) throw new BadRequestException('Nom de source requis.');
+    if (!['A', 'B', 'C', 'D', 'E', 'F'].includes(input.reliability)) throw new BadRequestException('Fiabilité attendue : A à F.');
+    if (!Number.isInteger(input.credibility) || input.credibility < 1 || input.credibility > 6) throw new BadRequestException('Crédibilité attendue : 1 à 6.');
+    if (!input.rationale?.trim() || input.rationale.trim().length < 10) throw new BadRequestException('Ajoutez une justification (10 caractères minimum).');
+    return this.prisma.sourceReliability.upsert({
+      where: { project_id_source_name: { project_id: projectId, source_name: sourceName } },
+      create: { project_id: projectId, source_name: sourceName, reliability: input.reliability, credibility: input.credibility, rationale: input.rationale.trim(), evaluated_by: input.userId },
+      update: { reliability: input.reliability, credibility: input.credibility, rationale: input.rationale.trim(), evaluated_by: input.userId, evaluated_at: new Date() },
+    });
+  }
 
   /** Extrait un domaine normalisé (sans `www.`) d'une URL ou d'un domaine. */
   normalizeDomain(input?: string | null): string | null {

@@ -28,6 +28,15 @@ const pipeline = [
   },
 ];
 
+const analysisMethods = [
+  { name: 'Nettoyage et déduplication', detail: 'Normalisation et rapprochement des documents pour réduire les répétitions avant analyse.' },
+  { name: 'CRAAP et qualification', detail: 'Fraîcheur, pertinence, autorité, exactitude et intention; les règles conservent les cas à revoir au lieu de les masquer.' },
+  { name: 'Preuves et triangulation', detail: 'Les citations restent rattachées à leurs documents. Les sources indépendantes et contradictions aident à qualifier le niveau de preuve.' },
+  { name: 'Tendances et signaux faibles', detail: 'Les volumes et évolutions temporelles servent à repérer des changements possibles. Un signal est une piste à vérifier, pas une prédiction certaine.' },
+  { name: 'Criticité et décision', detail: 'La matrice Probabilité × Impact (P×I) hiérarchise les risques; les dimensions détaillées et hypothèses restent visibles pour l’analyste.' },
+  { name: 'Nuage et réseau d’entités', detail: 'Le nuage compte les documents associés à un thème ou une entité. Le réseau compte les documents où deux entités coapparaissent.' },
+];
+
 const modes = [
   {
     title: 'Compte individuel',
@@ -157,6 +166,31 @@ export default function HomePage() {
                 </li>
               ))}
             </ol>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6" aria-labelledby="methods-title">
+          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--va-accent)' }}>Méthodes d’analyse</p>
+          <h2 id="methods-title" className="mt-2 text-xl font-bold sm:text-2xl">Comment VeilleAI transforme l’information</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed" style={{ color: 'var(--va-text-secondary)' }}>
+            Les calculs organisent et priorisent les éléments disponibles. Ils ne remplacent pas la vérification des sources ni la validation humaine; chaque résultat doit être lu avec ses preuves, sa période et ses limites.
+          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {analysisMethods.map((method) => (
+              <article key={method.name} className="rounded-2xl border p-5" style={{ borderColor: 'var(--va-border)', background: 'var(--va-surface)' }}>
+                <h3 className="text-sm font-bold">{method.name}</h3>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--va-text-secondary)' }}>{method.detail}</p>
+              </article>
+            ))}
+          </div>
+          <div className="mt-5 rounded-2xl border p-5" style={{ borderColor: 'var(--va-border)', background: 'var(--va-surface)' }}>
+            <h3 className="text-sm font-bold">Ce que signifient les scores</h3>
+            <ul className="mt-2 grid gap-2 text-sm leading-relaxed sm:grid-cols-2" style={{ color: 'var(--va-text-secondary)' }}>
+              <li><strong>P×I</strong> est un classement ordinal de criticité, pas une probabilité de perte.</li>
+              <li><strong>Une cooccurrence</strong> signifie « présent dans les mêmes documents », pas « cause » ou « partenariat ».</li>
+              <li><strong>Une tendance</strong> ou un signal faible est un indice calculé à partir de la collecte observée, sensible au volume et aux sources.</li>
+              <li><strong>Une recommandation IA</strong> reste à examiner et valider par une personne habilitée.</li>
+            </ul>
           </div>
         </section>
 

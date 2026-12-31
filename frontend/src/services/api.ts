@@ -198,6 +198,19 @@ export const collectionService = {
     api.get(`/collection-plans/${planId}/jobs`),
 };
 
+/** Comptes n8n/webhook : jeton renvoyé uniquement à la création/rotation. */
+export const connectedAccountsService = {
+  list: () => api.get('/collection-engine/connected-accounts'),
+  create: (data: { provider: 'N8N'; label: string }) =>
+    api.post('/collection-engine/connected-accounts', data),
+  setActive: (id: string, is_active: boolean) =>
+    api.patch(`/collection-engine/connected-accounts/${id}`, { is_active }),
+  rotateToken: (id: string) =>
+    api.post(`/collection-engine/connected-accounts/${id}/rotate-token`),
+  remove: (id: string) =>
+    api.delete(`/collection-engine/connected-accounts/${id}`),
+};
+
 // --- 7. RAW ITEMS ---
 export const rawItemsService = {
   getByProject: (projectId: string, page = 1, limit = 20) =>
@@ -397,6 +410,9 @@ export const sourceRegistryService = {
       `/source-registry/projects/${projectId}/override/${encodeURIComponent(domain)}`,
       data,
     ),
+  listAdmiralty: (projectId: string) => api.get(`/source-registry/admiralty/projects/${projectId}`),
+  evaluateAdmiralty: (projectId: string, data: { sourceName: string; reliability: string; credibility: number; rationale: string }) =>
+    api.put(`/source-registry/admiralty/projects/${projectId}`, data),
 };
 
 // --- 8e. DÉFINITIONS D'ÉTIQUETTES (T-5.10) ---
@@ -755,6 +771,22 @@ export const decisionService = {
     api.get(`/projects/${projectId}/validation/history`, { params: { limit } }),
   getRiskMatrix: (projectId: string) =>
     api.get(`/projects/${projectId}/risks/matrix`),
+  getAHP: (projectId: string) => api.get(`/projects/${projectId}/ahp`),
+  saveAHP: (projectId: string, weights: Record<string, number>) => api.put(`/projects/${projectId}/ahp`, { weights }),
+  saveAMDEC: (projectId: string, riskId: string, scores: { severity: number; occurrence: number; detection: number }) =>
+    api.patch(`/projects/${projectId}/risks/${riskId}/amdec`, scores),
+  getDecisionTree: (projectId: string, recommendationId: string) => api.get(`/projects/${projectId}/recommendations/${recommendationId}/decision-tree`),
+  saveDecisionTree: (projectId: string, recommendationId: string, options: unknown[]) => api.put(`/projects/${projectId}/recommendations/${recommendationId}/decision-tree`, { options }),
+  getPreMortem: (projectId: string, planId: string) => api.get(`/projects/${projectId}/action-plans/${planId}/pre-mortem`),
+  getPreMortemCheck: (projectId: string, planId: string) => api.get(`/projects/${projectId}/action-plans/${planId}/pre-mortem/check`),
+  generateFailureModes: (projectId: string, planId: string) => api.put(`/projects/${projectId}/action-plans/${planId}/pre-mortem/generate`),
+  savePreMortem: (projectId: string, planId: string, body: Record<string, unknown>) => api.put(`/projects/${projectId}/action-plans/${planId}/pre-mortem`, body),
+  getStrategicMap: (projectId: string) => api.get(`/projects/${projectId}/strategic-map`),
+  classifyStrategicMap: (projectId: string) => api.post(`/projects/${projectId}/strategic-map/classify`),
+  getTriangulation: (projectId: string) => api.get(`/projects/${projectId}/triangulation`),
+  detectTriangulation: (projectId: string) => api.post(`/projects/${projectId}/triangulation/detect`),
+  reviewContradiction: (projectId: string, id: string, status: 'CONFIRMED' | 'DISMISSED') =>
+    api.patch(`/projects/${projectId}/triangulation/${id}`, { status }),
   updateRiskThresholds: (
     projectId: string,
     data: { lowMax: number; moderateMax: number; highMax: number },
@@ -853,6 +885,8 @@ export const insightService = {
   askQualificationAiOpinion: (projectId: string, qualificationId: string) =>
     api.post(`/projects/${projectId}/qualifications/${qualificationId}/ai-opinion`),
   getGuidedAnalysis: (projectId: string) => api.get(`/projects/${projectId}/guided-analysis`),
+  updateBayesian: (projectId: string, hypothesisId: string) => api.post(`/projects/${projectId}/guided-analysis/hypotheses/${hypothesisId}/bayesian-update`),
+  getBayesianHistory: (projectId: string, hypothesisId: string) => api.get(`/projects/${projectId}/guided-analysis/hypotheses/${hypothesisId}/bayesian-history`),
   analyzeHypothesis: (projectId: string, hypothesisId: string) =>
     api.post(`/projects/${projectId}/guided-analysis/hypotheses/${hypothesisId}`, {}, { timeout: 320000 }),
   decideProposal: (projectId: string, insightId: string, accept: boolean) =>

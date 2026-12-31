@@ -20,6 +20,8 @@ import {
   type RiskThresholds,
 } from './risk-math';
 import { assessRiskConfidence, type RiskConfidence } from './risk-confidence';
+import { canConfirmFact, canDecide } from '../source-registry/admiralty';
+import { ahpImpact, DEFAULT_AHP_WEIGHTS, type AHPImpactScores, type AHPWeights } from './strategic-methods.service';
 
 const VALID_VALIDATION_STATUSES: readonly RiskValidationStatus[] = [
   'PROPOSED',
@@ -57,6 +59,7 @@ export interface CreateRiskInput {
   probability: number;
   probability_justification: string;
   impact: number;
+  impact_dimensions?: AHPImpactScores;
   impact_justification: string;
   time_horizon?: string;
   consequences?: string;
@@ -321,10 +324,14 @@ export class DecisionService {
     }
 
     const thresholds = await this.getProjectThresholds(projectId);
+    const projectWeightsRow = await this.prisma.project.findUnique({ where: { id: projectId }, select: { ahp_weights: true } });
+    const ahpWeights = (projectWeightsRow?.ahp_weights as AHPWeights | null) ?? DEFAULT_AHP_WEIGHTS;
+    const weightedImpact = input.impact_dimensions ? ahpImpact(input.impact_dimensions, ahpWeights) : null;
+    const effectiveImpact = weightedImpact === null ? Number(input.impact) : Math.max(1, Math.min(5, Math.round(weightedImpact)));
     const confidence = await this.computeRiskConfidence(projectId, input.evidence_ids ?? []);
     const { criticality, level } = computeCriticality(
       input.probability,
-      input.impact,
+      effectiveImpact,
       thresholds,
     );
 
@@ -337,10 +344,12 @@ export class DecisionService {
           origin: input.origin?.trim() || 'ANALYST',
           probability: Number(input.probability),
           probability_justification: input.probability_justification.trim(),
-          impact: Number(input.impact),
+          impact: effectiveImpact,
           impact_justification: input.impact_justification.trim(),
           criticality,
           level,
+          impact_dimensions: input.impact_dimensions ? (input.impact_dimensions as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          weighted_impact: weightedImpact,
           ...this.confidenceFields(confidence),
           time_horizon: input.time_horizon?.trim() || null,
           consequences: input.consequences?.trim() || null,
@@ -500,7 +509,16 @@ export class DecisionService {
     }
 
     const nextProb = input.probability ?? existing.probability;
-    const nextImpact = input.impact ?? existing.impact;
+    let nextImpact = input.impact ?? existing.impact;
+    let weightedImpact: number | null = existing.weighted_impact;
+    let impactDimensions: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput = existing.impact_dimensions as Prisma.InputJsonValue ?? Prisma.JsonNull;
+    if (input.impact_dimensions) {
+      const projectWeightsRow = await this.prisma.project.findUnique({ where: { id: projectId }, select: { ahp_weights: true } });
+      const weights = (projectWeightsRow?.ahp_weights as AHPWeights | null) ?? DEFAULT_AHP_WEIGHTS;
+      weightedImpact = ahpImpact(input.impact_dimensions, weights);
+      nextImpact = Math.max(1, Math.min(5, Math.round(weightedImpact)));
+      impactDimensions = input.impact_dimensions as unknown as Prisma.InputJsonValue;
+    }
     const nextProbJust =
       input.probability_justification?.trim() ??
       existing.probability_justification;
@@ -539,6 +557,8 @@ export class DecisionService {
           probability: Number(nextProb),
           probability_justification: nextProbJust,
           impact: Number(nextImpact),
+          impact_dimensions: impactDimensions,
+          weighted_impact: weightedImpact,
           impact_justification: nextImpactJust,
           criticality,
           level,
@@ -611,6 +631,35 @@ export class DecisionService {
       where: { id: riskId, project_id: projectId },
     });
     if (!existing) throw new NotFoundException('Risque introuvable pour ce projet.');
+
+    if (status === 'VALIDATED' && ['HIGH', 'CRITICAL'].includes(existing.level)) {
+      const evidence = existing.evidence_ids.length
+        ? await this.prisma.evidence.findMany({
+            where: { project_id: projectId, id: { in: existing.evidence_ids }, verified: true },
+            select: { evidence_level: true, independence_key: true, source_url: true },
+          })
+        : [];
+      const proofCheck = canDecide(evidence.map((row) => ({
+        level: row.evidence_level,
+        verified: true,
+        group: row.independence_key,
+      })), 'STRATEGIC');
+      if (!proofCheck.allowed) throw new BadRequestException(proofCheck.reason);
+
+      const sourceNames = [...new Set(evidence.map((row) => row.independence_key).filter((key): key is string => !!key))];
+      const ratings = await this.prisma.sourceReliability.findMany({
+        where: { project_id: projectId, source_name: { in: sourceNames } },
+        select: { source_name: true, reliability: true, credibility: true },
+      });
+      const ratedSources = canConfirmFact(ratings.map((rating) => ({
+        group: rating.source_name,
+        reliability: rating.reliability as 'A' | 'B' | 'C' | 'D' | 'E' | 'F',
+        credibility: rating.credibility as 1 | 2 | 3 | 4 | 5 | 6,
+      })));
+      if (!ratedSources.confirmed) {
+        throw new BadRequestException('Risque élevé ou critique : évaluez au moins deux sources indépendantes (Amirauté A–F × crédibilité 1–6, score composite ≥ 0,48) avant validation.');
+      }
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.risk.update({

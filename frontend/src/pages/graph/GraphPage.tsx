@@ -288,7 +288,7 @@ export default function GraphPage() {
                 : 'Arborescence des projets'}
             </h1>
             <p className="text-sm mt-1" style={{ color: 'var(--va-text-muted)' }}>
-              Visualisation du cadrage : Projet → Objectif → Axe → Hypothèse. Cliquez sur un nœud pour ouvrir le projet.
+              Carte du cadrage : Projet → Objectif → Axe → Hypothèse, avec les périmètres. Cliquez sur un élément pour ouvrir son projet.
             </p>
           </div>
           <div className="flex gap-2" role="group" aria-label="Périmètre d'affichage du graphe">
@@ -310,6 +310,20 @@ export default function GraphPage() {
               Tous les projets
             </button>
           </div>
+        </div>
+
+        <div className="mb-4 grid gap-3 sm:grid-cols-3" aria-label="Résumé du graphe">
+          {[
+            ['Éléments du cadrage', nodes.length, 'Projets, objectifs, axes, hypothèses et périmètres'],
+            ['Relations', edges.length, 'Liens enregistrés dans le cadrage'],
+            ['Utilité', 'Repérer', 'Objectifs et hypothèses mal reliés'],
+          ].map(([label, value, hint]) => (
+            <div key={String(label)} className="rounded-xl px-4 py-3" style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
+              <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'var(--va-text-muted)' }}>{label}</p>
+              <p className="mt-1 text-lg font-bold" style={{ color: 'var(--va-text)' }}>{value}</p>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--va-text-secondary)' }}>{hint}</p>
+            </div>
+          ))}
         </div>
 
         {loading ? (
@@ -373,6 +387,9 @@ export default function GraphPage() {
             </div>
           ))}
         </div>
+        <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>
+          Cette carte représente les liens enregistrés dans le cadrage. Elle ne montre pas les relations entre entités extraites des articles : celles-ci sont dans le tableau de bord et représentent des cooccurrences documentaires.
+        </p>
       </div>
     </Layout>
   );

@@ -97,9 +97,9 @@ export class ExternalIngestionService {
   /**
    * Ingère un lot d'éléments externes dans le pipeline natif.
    *
-   * L'autorisation est vérifiée sur le projet du plan (lecture org pour un
-   * webhook authentifié par compte connecté, écriture pour un déclenchement
-   * utilisateur) via `OrgAccessService` — jamais d'écriture hors périmètre.
+   * L'autorisation d'écriture est vérifiée sur le projet du plan via
+   * `OrgAccessService`, que l'appel vienne d'un compte connecté ou d'un
+   * déclenchement utilisateur — jamais d'écriture hors périmètre.
    */
   async ingest(
     input: ExternalIngestionInput,

@@ -152,6 +152,7 @@ export interface CraapReviewResponse {
 }
 
 export const craapService = {
+  getReliability: (projectId: string) => api.get(`/projects/${projectId}/craap/reliability`),
   /**
    * Documents du projet ayant au moins une évaluation CRAAP, avec pagination,
    * filtres et compteurs calculés par le serveur (P0.2).
