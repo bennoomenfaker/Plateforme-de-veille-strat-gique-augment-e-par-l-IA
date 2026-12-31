@@ -773,10 +773,17 @@ export class CraapService {
    * (project_id, processed_item_id, input_fingerprint) et par payload :
    * même clé + même contenu => existant ; même clé + contenu différent => 409.
    */
-  async createEvaluation(raw: unknown, actorUserId: string): Promise<CreateCraapEvaluationResult> {
+  async createEvaluation(
+    raw: unknown,
+    actorUserId: string,
+    // Renseigné uniquement par le serveur pour une proposition issue du LLM.
+    llm?: { operationId: string },
+  ): Promise<CreateCraapEvaluationResult> {
     const actor = this.assertActor(actorUserId);
-    // N15 : en V1, une évaluation proposée est toujours déterministe.
-    const input = normalizeCraapEvaluationInput(raw, { origin: 'PROPOSED_RULE' });
+    // N15 : l'origine est imposée par le serveur, jamais lue du payload.
+    const input = normalizeCraapEvaluationInput(raw, {
+      origin: llm ? 'PROPOSED_MIXED' : 'PROPOSED_RULE',
+    });
     await this.assertProjectWriteAccess(input.projectId, actor);
     // Une seule date de référence pour le calcul et l'empreinte (N8b).
     const referenceDate = new Date();
@@ -788,7 +795,7 @@ export class CraapService {
         // C1.2 : advisory lock en première instruction (ordre anti-deadlock).
         await this.lockQualificationWrite(tx, input.projectId, input.processedItemId);
         const context = await this.buildEvaluationContext(tx, input, referenceDate);
-        const serverValues = this.buildServerValues(input, context, null);
+        const serverValues = this.buildServerValues(input, context, llm?.operationId ?? null);
         const comparable: CraapEvaluationCandidate = { ...input, ...serverValues };
         candidate = comparable;
 

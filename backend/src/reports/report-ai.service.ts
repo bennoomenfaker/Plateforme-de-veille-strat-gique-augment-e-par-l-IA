@@ -1,5 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
+import { summarize } from '../criticality/criticality.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportsService } from './reports.service';
 import { TrendDetectionService } from '../insight-engine/trend-detection.service';
@@ -18,7 +19,7 @@ export class ReportAiService {
   ) {}
 
   async createAiSnapshot(projectId: string, userId: string) {
-    const [signals, risks, recommendations] = await Promise.all([
+    const [signals, risks, recommendations, criticalities] = await Promise.all([
       this.prisma.weakSignal.findMany({
         where: { project_id: projectId, review_status: 'VALIDATED' },
         select: {
@@ -45,6 +46,10 @@ export class ReportAiService {
         },
         select: { title: true, priority: true, status: true },
       }),
+      this.prisma.informationCriticality.findMany({
+        where: { project_id: projectId, status: { not: 'DISMISSED' } },
+        select: { impact: true, urgency: true, status: true },
+      }),
     ]);
     // Mann-Kendall / CUSUM des signaux validés (5 au plus).
     const trends = await Promise.all(
@@ -60,7 +65,13 @@ export class ReportAiService {
         ),
     );
     const metrics = JSON.stringify(
-      { signals, risks, recommendations, trends },
+      {
+        signals,
+        risks,
+        recommendations,
+        trends,
+        criticality: summarize(criticalities),
+      },
       null,
       2,
     ).slice(0, 12000);

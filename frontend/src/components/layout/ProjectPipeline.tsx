@@ -85,6 +85,11 @@ const phases = (id: string): Phase[] => {
           help: "Décidez des documents douteux : tant qu’ils attendent, l’IA ne les analyse pas.",
         },
         {
+          to: `${p}/criticality`,
+          label: "Matrice de criticité",
+          help: "Classez les informations par impact et urgence.",
+        },
+        {
           to: `${p}/craap`,
           label: "CRAAP",
           help: "Évaluez actualité, pertinence, autorité, exactitude et intention de chaque document.",
