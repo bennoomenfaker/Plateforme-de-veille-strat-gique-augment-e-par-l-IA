@@ -63,6 +63,7 @@ export class AnalyseController {
     @Query('endDate') endDate?: string,
     @Query('compareStart') compareStart?: string,
     @Query('compareEnd') compareEnd?: string,
+    @Query('projectId') projectId?: string,
   ) {
     return this.analyseService.getUserDashboard(
       req.user.userId,
@@ -71,6 +72,7 @@ export class AnalyseController {
       endDate,
       compareStart,
       compareEnd,
+      projectId,
     );
   }
 }

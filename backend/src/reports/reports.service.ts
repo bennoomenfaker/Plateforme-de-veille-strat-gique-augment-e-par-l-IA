@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StrategicReportStatus } from '../../generated/prisma';
 import PDFDocument = require('pdfkit');
 import { PrismaService } from '../prisma/prisma.service';
 import { CrossDocumentService } from '../insight-engine/cross-document.service';
+import { NoiseService } from '../noise/noise.service';
 import {
   DEFAULT_RISK_THRESHOLDS,
   normalizeRiskThresholds,
@@ -251,6 +252,7 @@ export class ReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crossDocument: CrossDocumentService,
+    @Optional() private readonly noiseService?: NoiseService,
   ) {}
 
   async getProjectName(projectId: string) {
@@ -828,6 +830,7 @@ export class ReportsService {
       questionAnswers,
       crossDoc,
       sourcesRegistry,
+      noiseStats,
     ] = await Promise.all([
       this.prisma.rawItem.count({ where: { project_id: projectId } }),
       this.prisma.processedItem.count({ where: { project_id: projectId } }),
@@ -881,15 +884,17 @@ export class ReportsService {
         select: { domain: true, name: true, reliability_grade: true, category: true },
         take: 50,
       }),
+      this.noiseService?.getStats(projectId) ?? Promise.resolve(null),
     ]);
 
     const keepCount = latestQuals.filter((q) => q.decision === 'KEEP').length;
     const reviewCount = latestQuals.filter((q) => q.decision === 'REVIEW').length;
     const excludeCount = latestQuals.filter((q) => q.decision === 'EXCLUDE').length;
-    const noiseRate =
-      rawCount > 0
-        ? Math.round(((skippedCount + excludeCount) / rawCount) * 1000) / 10
-        : null;
+    // Partage le calcul de référence de la page /noise : doublons exacts,
+    // quasi-doublons, incomplets, publicités et documents hors périmètre.
+    const noiseRate = noiseStats
+      ? Math.round(noiseStats.noise.rate * 1000) / 10
+      : null;
 
     const objectives = options.axisId
       ? project.objectives

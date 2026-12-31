@@ -652,6 +652,7 @@ export const analyseService = {
     endDate?: string;
     compareStart?: string;
     compareEnd?: string;
+    projectId?: string;
   }) => api.get('/analyse/user-dashboard', { params }),
 };
 

@@ -47,6 +47,16 @@ export class DashboardService {
       weakSignalsByReview,
       activeTrendPoints,
       pendingDocumentReviews,
+      processedDocuments,
+      qualifiedDocuments,
+      unverifiedEvidence,
+      verifiedEvidence,
+      craapAggregate,
+      activeWeakSignals,
+      actionItemsByStatus,
+      overdueActions,
+      recommendationsByStatus,
+      validatedReports,
     ] = await Promise.all([
       (this.prisma as any).alert.groupBy({
         by: ['severity'],
@@ -95,10 +105,55 @@ export class DashboardService {
       (this.prisma as any).documentQualificationReview?.count
         ? (this.prisma as any).documentQualificationReview.count({ where: { project_id: projectId } })
         : Promise.resolve(0),
+      (this.prisma as any).processedItem.count({ where: { project_id: projectId } }),
+      // Group by document id so requalification history does not inflate the KPI.
+      (this.prisma as any).documentQualification.groupBy({
+        by: ['processed_item_id'],
+        where: { project_id: projectId },
+      }),
+      (this.prisma as any).evidence.count({ where: { project_id: projectId, verified: false } }),
+      (this.prisma as any).evidence.count({ where: { project_id: projectId, verified: true } }),
+      (this.prisma as any).craapEvaluation.aggregate({
+        where: { project_id: projectId },
+        _avg: {
+          currency_score: true,
+          relevance_score: true,
+          authority_score: true,
+          accuracy_score: true,
+          purpose_score: true,
+        },
+        _count: { _all: true },
+      }),
+      (this.prisma as any).weakSignal.count({ where: { project_id: projectId, stale_since: null } }),
+      (this.prisma as any).actionItem.groupBy({
+        by: ['status'],
+        where: { project_id: projectId },
+        _count: { _all: true },
+      }),
+      (this.prisma as any).actionItem.count({
+        where: { project_id: projectId, status: { in: ['TODO', 'IN_PROGRESS'] }, due_date: { lt: new Date() } },
+      }),
+      (this.prisma as any).recommendation.groupBy({
+        by: ['status'],
+        where: { project_id: projectId },
+        _count: { _all: true },
+      }),
+      (this.prisma as any).strategicReport.count({
+        where: { project_id: projectId, status: 'VALIDATED' },
+      }),
     ]);
 
     const toMap = (rows: any[], key: string) =>
       Object.fromEntries(rows.map((r: any) => [r[key] ?? 'UNKNOWN', r._count?._all ?? 0]));
+    const craapAvg = craapAggregate?._avg
+      ? Object.values(craapAggregate._avg as Record<string, number | null>)
+          .filter((value): value is number => typeof value === 'number')
+      : [];
+    const craapMean = craapAvg.length
+      ? Math.round((craapAvg.reduce((sum, value) => sum + value, 0) / craapAvg.length) * 100) / 100
+      : null;
+    const actionsByStatus = toMap(actionItemsByStatus, 'status');
+    const recommendations = toMap(recommendationsByStatus, 'status');
 
     const base: any = {
       projectId,
@@ -122,6 +177,20 @@ export class DashboardService {
         weakSignalsByReview: toMap(weakSignalsByReview, 'review_status'),
         activeTrendPoints,
         documentReviewDecisions: pendingDocumentReviews,
+        processedDocuments,
+        qualifiedDocuments: qualifiedDocuments.length,
+        pendingQualifications: Math.max(0, processedDocuments - qualifiedDocuments.length),
+        unverifiedEvidence,
+        verifiedEvidence,
+        activeWeakSignals,
+        craapEvaluations: craapAggregate?._count?._all ?? 0,
+        craapMean,
+      },
+      decisions: {
+        actionsByStatus,
+        overdueActions,
+        recommendationsByStatus: recommendations,
+        validatedReports,
       },
     };
 
@@ -132,6 +201,10 @@ export class DashboardService {
         highAlerts: base.alerts.bySeverity['HIGH'] ?? 0,
         pendingValidation,
         failedDeliveries,
+        validatedRisks: base.risks.byValidation['VALIDATED'] ?? 0,
+        totalRisks: Object.values(base.risks.byValidation).reduce((sum: number, count: any) => sum + Number(count), 0),
+        actionsInProgress: actionsByStatus.IN_PROGRESS ?? 0,
+        overdueActions,
       };
     }
     if (role === 'ANALYSTE' || role === 'RESPONSABLE_VEILLE') {

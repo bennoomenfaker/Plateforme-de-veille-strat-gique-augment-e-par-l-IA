@@ -409,6 +409,10 @@ export default function ProjectInsightDashboardPage() {
             </div>
           ))}
         </div>
+        <p className="-mt-2 mb-5 text-[10px] leading-relaxed" style={{ color: '#5F5880' }}>
+          Le taux de bruit reprend le même calcul que la page Mesure du bruit : documents bruités uniques ÷ documents vus (doublons exacts inclus). Les erreurs techniques sont affichées séparément.
+          {' '}<Link to={`/projects/${projectId}/noise`} className="font-semibold underline" style={{ color: '#6D3FD9' }}>Voir les catégories et le détail du calcul →</Link>
+        </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-8">
           {[

@@ -1,10 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NoiseService } from '../noise/noise.service';
 
 @Injectable()
 export class AnalyseService {
   private readonly logger = new Logger(AnalyseService.name);
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private readonly noiseService?: NoiseService,
+  ) {}
 
   async getProjectDashboard(projectId: string) {
     const [
@@ -14,6 +18,7 @@ export class AnalyseService {
       enrichedItems,
       hypothesisEvals,
       project,
+      noiseStats,
     ] = await Promise.all([
       this.prisma.rawItem.count({ where: { project_id: projectId } }),
       this.prisma.processedItem.count({ where: { project_id: projectId } }),
@@ -47,6 +52,7 @@ export class AnalyseService {
           perimeters: true,
         },
       }),
+      this.noiseService?.getStats(projectId) ?? Promise.resolve(null),
     ]);
 
     // Sentiments
@@ -182,7 +188,6 @@ export class AnalyseService {
       risksByLevelRows,
       recommendationsByStatusRows,
       actionItemsByStatusRows,
-      skippedProcessedCount,
       latestQualifications,
     ] = await Promise.all([
       this.prisma.evidence.count({
@@ -217,9 +222,6 @@ export class AnalyseService {
         where: { project_id: projectId },
         _count: { id: true },
       }),
-      this.prisma.processedItem.count({
-        where: { project_id: projectId, processing_status: 'SKIPPED' },
-      }),
       this.prisma.documentQualification.findMany({
         where: { project_id: projectId },
         orderBy: { evaluated_at: 'desc' },
@@ -243,12 +245,12 @@ export class AnalyseService {
     const reviewCount = latestQualifications.filter(
       (q) => q.decision === 'REVIEW',
     ).length;
-    const noiseRate =
-      rawItemsCount > 0
-        ? Math.round(
-            ((skippedProcessedCount + excludedCount) / rawItemsCount) * 1000,
-          ) / 10
-        : null;
+    // Même formule canonique que /projects/:id/noise-stats. Les anciens KPI
+    // ne comptaient que les éléments SKIPPED/EXCLUDE et sous-estimaient
+    // quasi-doublons, contenus incomplets, publicités et doublons exacts.
+    const noiseRate = noiseStats
+      ? Math.round(noiseStats.noise.rate * 1000) / 10
+      : null;
 
     const contradictionsCount = hypothesesWithEval.filter(
       (h) => h.support_count > 0 && h.against_count > 0,
@@ -466,6 +468,7 @@ export class AnalyseService {
     endDate?: string,
     compareStart?: string,
     compareEnd?: string,
+    projectId?: string,
   ) {
     const now = endDate ? new Date(endDate) : new Date();
     let currentStart: Date;
@@ -477,7 +480,12 @@ export class AnalyseService {
       currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
     }
 
-    const projectIds = await this.getUserProjectIds(userId);
+    const accessibleProjectIds = await this.getUserProjectIds(userId);
+    // A selected project is accepted only when it belongs to the caller's
+    // existing project scope. An invalid ID produces an empty result.
+    const projectIds = projectId
+      ? accessibleProjectIds.includes(projectId) ? [projectId] : []
+      : accessibleProjectIds;
     const current = await this.computeDashboardData(projectIds, currentStart, now);
 
     let previous = null;
