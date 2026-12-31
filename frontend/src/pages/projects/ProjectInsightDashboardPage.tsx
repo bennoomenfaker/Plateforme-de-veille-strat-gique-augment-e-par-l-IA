@@ -6,7 +6,6 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import EvidenceTagPanel from '../../components/EvidenceTagPanel';
 import StrategicInsightsPanel from '../../components/StrategicInsightsPanel';
 import api, {
@@ -357,7 +356,6 @@ export default function ProjectInsightDashboardPage() {
           </div>
         </div>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
 
         {snapshotNotice && (
           <div className="mb-4 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between gap-3"

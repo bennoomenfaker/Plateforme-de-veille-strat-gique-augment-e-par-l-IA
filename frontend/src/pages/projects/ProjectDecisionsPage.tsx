@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AiAssistPanel from '../../components/ai/AiAssistPanel';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { decisionService, formatApiError } from '../../services/api';
 
 const REC_STATUS_CFG: Record<string, { label: string; color: string; bg: string }> = {
@@ -157,7 +156,6 @@ export default function ProjectDecisionsPage() {
           </p>
         </div>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
         {projectId && <AiAssistPanel projectId={projectId} />}
 
         <div className="flex gap-1 p-1 rounded-xl mb-6 w-fit" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>

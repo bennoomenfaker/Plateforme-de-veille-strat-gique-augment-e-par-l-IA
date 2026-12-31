@@ -1,7 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api from '../../services/api';
 
 const CARD: React.CSSProperties = {
@@ -129,7 +128,6 @@ export default function ProjectWorkflowPage() {
           </div>
         </div>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
 
         <section className="p-5 sm:p-6 mb-6" style={{ ...CARD, borderColor: 'rgba(251,191,36,0.35)', background: 'linear-gradient(135deg,rgba(245,158,11,0.08),#FFFFFF 58%)' }}>
           <div className="flex items-start gap-3">

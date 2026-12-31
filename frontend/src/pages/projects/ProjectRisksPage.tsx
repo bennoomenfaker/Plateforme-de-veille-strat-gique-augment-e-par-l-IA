@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { decisionService, formatApiError, insightService } from '../../services/api';
 
 const LEVEL_CFG: Record<string, { label: string; bg: string; color: string; cellBg: string }> = {
@@ -174,12 +173,11 @@ export default function ProjectRisksPage() {
           </div>
         </div>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
 
         {/* KPIs */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           {[
-            { label: 'Total risques', value: matrix?.summary?.total_risks ?? 0, color: '#fff' },
+            { label: 'Total risques', value: matrix?.summary?.total_risks ?? 0, color: '#150A35' },
             { label: `Critiques (${thresholds.highMax + 1}–25)`, value: matrix?.summary?.by_level?.CRITICAL ?? 0, color: '#B91C1C' },
             { label: `Élevés (${thresholds.moderateMax + 1}–${thresholds.highMax})`, value: matrix?.summary?.by_level?.HIGH ?? 0, color: '#9A3412' },
             { label: `Modérés (${thresholds.lowMax + 1}–${thresholds.moderateMax})`, value: matrix?.summary?.by_level?.MODERATE ?? 0, color: '#92400E' },

@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "../../components/layout/Layout";
-import ProjectCycleNav from "../../components/layout/ProjectCycleNav";
 import { formatApiError, qualificationService } from "../../services/api";
 
 type Decision = "KEEP" | "REVIEW" | "EXCLUDE";
@@ -332,7 +331,6 @@ export default function ProjectQualificationsPage() {
   return (
     <Layout>
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
-        {projectId && <ProjectCycleNav projectId={projectId} />}
         {notification && (
           <div
             className="mb-4 px-4 py-3 rounded-xl text-sm font-medium"
@@ -394,49 +392,6 @@ export default function ProjectQualificationsPage() {
               data-testid="qualifications-craap-link"
             >
               Évaluations CRAAP
-            </Link>
-            <Link
-              to={`/projects/${projectId}/review`}
-              className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
-              style={{
-                background: 'rgba(251,191,36,0.1)',
-                color: '#92400E',
-                border: '1px solid rgba(251,191,36,0.25)',
-              }}
-            >
-              Examiner les REVIEW
-            </Link>
-            <Link
-              to={`/projects/${projectId}/qualification-config`}
-              className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
-              style={{
-                background: "var(--gradient-soft)",
-                color: "white",
-              }}
-            >
-              Configurer les mots-clés
-            </Link>
-            <Link
-              to={`/projects/${projectId}/tags`}
-              className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
-              style={{
-                background: "#FFFFFF",
-                color: "#4B2E9E",
-                border: "1px solid #D6CBFA",
-              }}
-            >
-              Définitions d'étiquettes
-            </Link>
-            <Link
-              to={`/projects/${projectId}/noise`}
-              className="text-xs font-semibold px-3 py-2.5 rounded-xl transition"
-              style={{
-                background: "#FFFFFF",
-                color: "#4B2E9E",
-                border: "1px solid #D6CBFA",
-              }}
-            >
-              Voir le bruit
             </Link>
             <button
               onClick={() => runMutation.mutate(true)}

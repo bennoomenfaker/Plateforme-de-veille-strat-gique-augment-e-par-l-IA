@@ -1,7 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import { decisionService, formatApiError } from '../../services/api';
 
 type ValidationDomain = 'QUALIFICATION' | 'CRAAP' | 'RISK';
@@ -103,7 +102,6 @@ export default function ProjectValidationPage() {
           </p>
         </header>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
 
         <section className="grid gap-3 sm:grid-cols-2 mb-6" aria-label="Modules de validation">
           {modules.map((module) => (

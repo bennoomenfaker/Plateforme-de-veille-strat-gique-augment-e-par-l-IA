@@ -3,7 +3,6 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import WeakSignalDetail from '../../components/WeakSignalDetail';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { insightService, formatApiError } from '../../services/api';
 
 const VERDICT_CFG: Record<string, { label: string; color: string; bg: string; border: string }> = {
@@ -238,7 +237,6 @@ export default function ProjectSynthesisPage() {
           </div>
         </div>
 
-        {projectId && <ProjectCycleNav projectId={projectId} />}
 
         {/* KPI summary */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
