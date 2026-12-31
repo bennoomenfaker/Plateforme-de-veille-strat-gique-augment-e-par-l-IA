@@ -9,10 +9,10 @@ import {
   groupIndependentDocuments,
   INDEPENDENCE_VERSION,
 } from '../common/independence';
-import { CRAAP_GAMMA, CRAAP_MIN, craapScoresByDocument, mean } from '../common/craap-weight';
+import { CRAAP_GAMMA, CRAAP_MAX, CRAAP_MIN, craapScoresByDocument, mean } from '../common/craap-weight';
 import { robustZScore, RobustZ, shareGrowth } from '../common/temporal-stats';
 
-export const SIGNAL_METHOD_VERSION = `${INDEPENDENCE_VERSION}+corpus-share-v1+craap-quality-v1`;
+export const SIGNAL_METHOD_VERSION = `${INDEPENDENCE_VERSION}+corpus-share-v1+craap-quality-v2`;
 
 export interface WeakSignalCandidate {
   name: string;
@@ -632,11 +632,11 @@ export class WeakSignalService {
       );
 
       const rawScore = noveltyScore * 0.3 + growthScore * 0.3 + crossSourceScore * 0.25 + frequencyScore * 0.15;
-      // Pondération qualité : S × (CRAAP moyen / 5)^1,5, si au moins un document est évalué.
+      // Pondération qualité : S × (CRAAP moyen / 2)^1,5, si au moins un document est évalué.
       const meanCraap = mean(
         currentIds.map((id) => craap.get(id)).filter((v): v is number => v !== undefined),
       );
-      const score = meanCraap === null ? rawScore : rawScore * Math.pow(meanCraap / 5, CRAAP_GAMMA);
+      const score = meanCraap === null ? rawScore : rawScore * Math.pow(meanCraap / CRAAP_MAX, CRAAP_GAMMA);
       const legacyScore =
         score +
         (legacyCrossSource - crossSourceScore) * 0.25 +
@@ -646,7 +646,7 @@ export class WeakSignalService {
         const dataLimitations: string[] = [];
         if (meanCraap !== null) {
           dataLimitations.push(
-            `Score pondéré par la qualité CRAAP (moyenne ${meanCraap.toFixed(2)}/5, brut ${rawScore.toFixed(2)}).`,
+            `Score pondéré par la qualité CRAAP (moyenne ${meanCraap.toFixed(2)}/${CRAAP_MAX}, brut ${rawScore.toFixed(2)}).`,
           );
         }
         if (growthRate === null && previousCount > 0) {

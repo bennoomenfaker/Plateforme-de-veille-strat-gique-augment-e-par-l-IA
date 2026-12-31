@@ -33,6 +33,7 @@ describe('InsightEngineController — diffusion des signaux faibles', () => {
       orgAccess as any,
       alertes as any,
       {} as any,
+      {} as any,
     );
     return { controller, weakSignal, alertes, orgAccess, order };
   }

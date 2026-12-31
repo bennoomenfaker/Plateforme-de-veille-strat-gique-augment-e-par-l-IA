@@ -15,6 +15,7 @@ import { InsightGeneratorService } from './insight-generator.service';
 import { StrategicInsightService } from './strategic-insight.service';
 import { TrendDetectionService } from './trend-detection.service';
 import { WeakSignalService } from './weak-signal.service';
+import { AnalysisMetricsService } from './analysis-metrics.service';
 import { SignalProvenanceService } from './signal-provenance.service';
 import { AnomalyDetectionService } from './anomaly-detection.service';
 import { CrossDocumentService } from './cross-document.service';
@@ -36,6 +37,7 @@ export class InsightEngineController {
     private readonly orgAccess: OrgAccessService,
     private readonly alertes: AlertesService,
     private readonly provenance: SignalProvenanceService,
+    private readonly metrics: AnalysisMetricsService,
   ) {}
 
   @Post('generate/:projectId')
@@ -320,6 +322,20 @@ export class InsightEngineController {
   async getWeakSignalMatrix(@Param('projectId') projectId: string, @Request() req: any) {
     await this.orgAccess.assertProjectRead(projectId, req.user.userId);
     return this.provenance.getMatrix(projectId, req.user.userId);
+  }
+
+  /** Notes CRAAP par document, avec justification de chaque critère. */
+  @Get('craap-summary/:projectId')
+  async getCraapSummary(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.metrics.craapSummary(projectId);
+  }
+
+  /** Méthodes d'analyse réellement exécutées et leurs résultats. */
+  @Get('methods/:projectId')
+  async getMethods(@Param('projectId') projectId: string, @Request() req: any) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.metrics.methods(projectId);
   }
 
   @Get('weak-signals/:projectId')

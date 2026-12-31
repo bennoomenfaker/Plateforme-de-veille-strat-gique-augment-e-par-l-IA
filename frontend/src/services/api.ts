@@ -848,6 +848,8 @@ export const insightService = {
   getWeakSignals: (projectId: string) => api.get(`/insight-engine/weak-signals/${projectId}`),
   getWeakSignalProvenance: (projectId: string, signalId: string) =>
     api.get(`/insight-engine/weak-signals/${projectId}/${signalId}/provenance`),
+  getCraapSummary: (projectId: string) => api.get(`/insight-engine/craap-summary/${projectId}`),
+  getAnalysisMethods: (projectId: string) => api.get(`/insight-engine/methods/${projectId}`),
   getWeakSignalMatrix: (projectId: string) =>
     api.get(`/insight-engine/weak-signals/${projectId}/matrix`),
   detectAnomalies: (projectId: string) => api.post(`/insight-engine/anomalies/detect/${projectId}`),

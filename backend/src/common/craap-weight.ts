@@ -1,6 +1,9 @@
 /** Score CRAAP global d'un document : seules les dimensions KNOWN comptent
  * (pondérations renormalisées). null = non évalué, jamais de valeur inventée. */
-export const CRAAP_MIN = 2.5;
+// Les notes CRAAP vont de 0 à 2 (voir craap-validation). Seuil = moitié de
+// l'échelle : choix heuristique, non calibré.
+export const CRAAP_MAX = 2;
+export const CRAAP_MIN = 1;
 export const CRAAP_GAMMA = 1.5;
 const WEIGHTS = {
   currency: 0.25,

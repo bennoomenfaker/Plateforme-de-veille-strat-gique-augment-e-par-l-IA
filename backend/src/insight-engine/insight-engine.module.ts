@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AlertesModule } from '../alertes/alertes.module';
 import { SourceRegistryModule } from '../source-registry/source-registry.module';
 import { SignalProvenanceService } from './signal-provenance.service';
+import { AnalysisMetricsService } from './analysis-metrics.service';
 import { QualificationModule } from '../qualification/qualification.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { QualificationModule } from '../qualification/qualification.module';
     CrossDocumentService,
     WatchQuestionService,
     SignalProvenanceService,
+    AnalysisMetricsService,
   ],
   exports: [
     InsightGeneratorService,
