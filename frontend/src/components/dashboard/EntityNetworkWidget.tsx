@@ -83,7 +83,7 @@ export function EntityNetworkWidget({ network }: { network: any }) {
   }, [network]);
 
   if (!network?.nodes?.length) return (
-    <div className="rounded-2xl p-5" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+    <div className="rounded-2xl p-5" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
       <h2 className="text-xs font-bold uppercase tracking-widest" style={{ color: '#150A35' }}>Réseau de relations entre entités</h2>
       <p className="mt-2 text-sm" style={{ color: '#5F5880' }}>Pas encore assez d’entités extraites sur cette période pour calculer des cooccurrences.</p>
       <p className="mt-1 text-xs" style={{ color: '#6E6794' }}>Le réseau se remplit après l’enrichissement des documents.</p>
@@ -91,7 +91,7 @@ export function EntityNetworkWidget({ network }: { network: any }) {
   );
 
   return (
-    <div className="rounded-2xl p-6" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+    <div className="rounded-2xl p-6" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
       <p className="text-xs font-bold uppercase tracking-widest mb-4" style={{ color: '#5F5880' }}>
         Réseau de relations entre entités
       </p>
@@ -99,11 +99,11 @@ export function EntityNetworkWidget({ network }: { network: any }) {
         Deux entités sont reliées si elles apparaissent dans le même document enrichi. Une ligne plus épaisse signifie davantage de documents partagés. Cela aide à repérer des acteurs ou sujets souvent associés; ce n’est pas une preuve de relation directe ou de causalité.
       </p>
       <div className="mb-3 flex flex-wrap gap-2 text-xs" style={{ color: '#4B2E9E' }}>
-        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>{network.nodes.length} entités affichées</span>
-        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>{network.edges.length} associations documentaires</span>
-        <span className="rounded-lg px-2.5 py-1" style={{ background: '#F1ECFF' }}>Taille du nœud = fréquence d’extraction</span>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: 'var(--va-surface-sunken)' }}>{network.nodes.length} entités affichées</span>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: 'var(--va-surface-sunken)' }}>{network.edges.length} associations documentaires</span>
+        <span className="rounded-lg px-2.5 py-1" style={{ background: 'var(--va-surface-sunken)' }}>Taille du nœud = fréquence d’extraction</span>
       </div>
-      <div className="h-[500px] rounded-xl overflow-hidden" style={{ background: '#D6CBFA' }}>
+      <div className="h-[500px] rounded-xl overflow-hidden" style={{ background: 'var(--va-border)' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -120,7 +120,7 @@ export function EntityNetworkWidget({ network }: { network: any }) {
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
           {topConnections.map((c, i) => (
             <div key={i} className="rounded-xl p-2.5 text-center"
-              style={{ background: '#D6CBFA', border: '1px solid #B9AEE3' }}>
+              style={{ background: 'var(--va-border)', border: '1px solid #B9AEE3' }}>
               <p className="text-xs leading-tight" style={{ color: '#4B2E9E' }}>
                 {c.source} ↔ {c.target}
               </p>

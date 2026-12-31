@@ -39,8 +39,8 @@ const actionLabels: Record<string, string> = {
 };
 
 const panelStyle: React.CSSProperties = {
-  background: '#FFFFFF',
-  border: '1px solid #D6CBFA',
+  background: 'var(--va-surface)',
+  border: '1px solid var(--va-border)',
   borderRadius: '1rem',
 };
 
@@ -93,11 +93,11 @@ export default function ProjectValidationPage() {
     <Layout>
       <main className="p-4 sm:p-8 max-w-6xl mx-auto">
         <header className="mb-5">
-          <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#4B2E9E' }}>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: 'var(--va-text-secondary)' }}>
             Gouvernance des décisions
           </p>
           <h1 className="text-2xl font-bold text-white">Validation transversale</h1>
-          <p className="text-sm mt-2" style={{ color: '#4B2E9E' }}>
+          <p className="text-sm mt-2" style={{ color: 'var(--va-text-secondary)' }}>
             Journaux humains disponibles pour ce projet. Les décisions automatiques et les validations humaines restent séparées.
           </p>
         </header>
@@ -109,22 +109,22 @@ export default function ProjectValidationPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-sm font-bold text-white">{module.title}</h2>
-                  <p className="text-xs mt-2" style={{ color: '#4B2E9E' }}>{module.description}</p>
+                  <p className="text-xs mt-2" style={{ color: 'var(--va-text-secondary)' }}>{module.description}</p>
                 </div>
                 {module.count !== undefined && (
-                  <span className="text-xs px-2 py-1 rounded-lg" style={{ background: '#F1ECFF', color: '#5B32B4' }}>
+                  <span className="text-xs px-2 py-1 rounded-lg" style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-accent-text)' }}>
                     {module.count} événement(s)
                   </span>
                 )}
               </div>
-              <span className="block text-xs mt-3 font-semibold" style={{ color: '#4B2E9E' }}>Ouvrir le module →</span>
+              <span className="block text-xs mt-3 font-semibold" style={{ color: 'var(--va-text-secondary)' }}>Ouvrir le module →</span>
             </Link>
           ))}
         </section>
 
-        {history.isLoading && <p className="text-sm" style={{ color: '#4B2E9E' }}>Chargement de l’historique…</p>}
+        {history.isLoading && <p className="text-sm" style={{ color: 'var(--va-text-secondary)' }}>Chargement de l’historique…</p>}
         {history.isError && (
-          <div className="p-4 mb-4 text-sm" role="alert" style={{ ...panelStyle, color: '#B91C1C' }}>
+          <div className="p-4 mb-4 text-sm" role="alert" style={{ ...panelStyle, color: 'var(--va-danger)' }}>
             {formatApiError(history.error, 'Impossible de charger l’historique de validation.')}
           </div>
         )}
@@ -132,7 +132,7 @@ export default function ProjectValidationPage() {
         {history.data && (
           <>
             {history.data.not_covered.length > 0 && (
-              <aside className="p-4 mb-5 text-xs" style={{ ...panelStyle, color: '#92400E' }}>
+              <aside className="p-4 mb-5 text-xs" style={{ ...panelStyle, color: 'var(--va-warning)' }}>
                 <strong className="block mb-1">Limites de l’historique transversal</strong>
                 <p>{history.data.not_covered.join(' ')}</p>
               </aside>
@@ -140,10 +140,10 @@ export default function ProjectValidationPage() {
             <section className="p-5" style={panelStyle} aria-labelledby="validation-history-title">
               <div className="flex items-center justify-between gap-3 mb-4">
                 <h2 id="validation-history-title" className="text-base font-bold text-white">Événements récents</h2>
-                <span className="text-[11px]" style={{ color: '#5F5880' }}>Maximum {history.data.limit} par domaine</span>
+                <span className="text-[11px]" style={{ color: 'var(--va-text-muted)' }}>Maximum {history.data.limit} par domaine</span>
               </div>
               {history.data.events.length === 0 ? (
-                <p className="text-sm" style={{ color: '#4B2E9E' }}>Aucun événement historisé dans ces modules pour ce projet.</p>
+                <p className="text-sm" style={{ color: 'var(--va-text-secondary)' }}>Aucun événement historisé dans ces modules pour ce projet.</p>
               ) : (
                 <ol className="divide-y" style={{ borderColor: '#252d3d' }}>
                   {history.data.events.map((event) => (
@@ -152,12 +152,12 @@ export default function ProjectValidationPage() {
                         <p className="text-sm font-semibold text-white">
                           {domainLabels[event.domain]} · {actionLabels[event.action] ?? event.action}
                         </p>
-                        <p className="text-[11px] mt-1" style={{ color: '#5F5880' }}>
+                        <p className="text-[11px] mt-1" style={{ color: 'var(--va-text-muted)' }}>
                           Référence : <code>{event.item_id}</code>
                         </p>
-                        {event.note && <p className="text-xs mt-1" style={{ color: '#4B2E9E' }}>{event.note}</p>}
+                        {event.note && <p className="text-xs mt-1" style={{ color: 'var(--va-text-secondary)' }}>{event.note}</p>}
                       </div>
-                      <time className="text-[11px] whitespace-nowrap" dateTime={event.created_at} style={{ color: '#5F5880' }}>
+                      <time className="text-[11px] whitespace-nowrap" dateTime={event.created_at} style={{ color: 'var(--va-text-muted)' }}>
                         {displayDate(event.created_at)}
                       </time>
                     </li>

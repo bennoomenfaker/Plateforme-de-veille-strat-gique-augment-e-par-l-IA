@@ -9,18 +9,18 @@ import { aiEnrichmentService, collectionPlanService, formatApiError, uploadServi
 import type { CollectionJob, RawItem } from '../../types';
 
 const SOURCE_TYPE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
-  RSS:    { bg: 'rgba(165,119,255,0.1)',  color: '#4B2E9E', border: 'rgba(165,119,255,0.2)' },
-  WEB:    { bg: 'rgba(16,185,129,0.1)', color: '#047857', border: 'rgba(16,185,129,0.2)' },
-  PDF:    { bg: 'rgba(239,68,68,0.1)',  color: '#B91C1C', border: 'rgba(239,68,68,0.2)'  },
-  UPLOAD: { bg: 'rgba(251,191,36,0.1)', color: '#92400E', border: 'rgba(251,191,36,0.2)' },
+  RSS:    { bg: 'rgba(165,119,255,0.1)',  color: 'var(--va-text-secondary)', border: 'rgba(165,119,255,0.2)' },
+  WEB:    { bg: 'rgba(16,185,129,0.1)', color: 'var(--va-success)', border: 'rgba(16,185,129,0.2)' },
+  PDF:    { bg: 'rgba(239,68,68,0.1)',  color: 'var(--va-danger)', border: 'rgba(239,68,68,0.2)'  },
+  UPLOAD: { bg: 'rgba(251,191,36,0.1)', color: 'var(--va-warning)', border: 'rgba(251,191,36,0.2)' },
 };
 
 const JOB_STATUS_STYLE: Record<string, { bg: string; color: string; border: string; label: string }> = {
-  PENDING: { bg: 'rgba(251,191,36,0.1)',  color: '#92400E', border: 'rgba(251,191,36,0.2)',  label: 'En attente'  },
-  RUNNING: { bg: 'rgba(165,119,255,0.1)',  color: '#4B2E9E', border: 'rgba(165,119,255,0.2)',  label: 'En cours'    },
-  DONE:    { bg: 'rgba(16,185,129,0.1)',  color: '#047857', border: 'rgba(16,185,129,0.2)',  label: 'Terminé'     },
-  PARTIAL: { bg: 'rgba(245,158,11,0.1)', color: '#92400E', border: 'rgba(245,158,11,0.25)', label: 'Partiel'     },
-  FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: '#B91C1C', border: 'rgba(239,68,68,0.2)',   label: 'Échoué'      },
+  PENDING: { bg: 'rgba(251,191,36,0.1)',  color: 'var(--va-warning)', border: 'rgba(251,191,36,0.2)',  label: 'En attente'  },
+  RUNNING: { bg: 'rgba(165,119,255,0.1)',  color: 'var(--va-text-secondary)', border: 'rgba(165,119,255,0.2)',  label: 'En cours'    },
+  DONE:    { bg: 'rgba(16,185,129,0.1)',  color: 'var(--va-success)', border: 'rgba(16,185,129,0.2)',  label: 'Terminé'     },
+  PARTIAL: { bg: 'rgba(245,158,11,0.1)', color: 'var(--va-warning)', border: 'rgba(245,158,11,0.25)', label: 'Partiel'     },
+  FAILED:  { bg: 'rgba(239,68,68,0.1)',   color: 'var(--va-danger)', border: 'rgba(239,68,68,0.2)',   label: 'Échoué'      },
 };
 
 // ─── Lot 2 : état de synchronisation incrémentale par source ────────────────
@@ -47,7 +47,7 @@ function syncBadge(state: SyncStateView | null): { label: string; color: string;
     const n = state.consecutive_failures ?? 0;
     return {
       label: n > 1 ? `Échec ×${n}` : 'Échec',
-      color: '#B91C1C',
+      color: 'var(--va-danger)',
       bg: 'rgba(239,68,68,0.1)',
       border: 'rgba(239,68,68,0.25)',
     };
@@ -55,7 +55,7 @@ function syncBadge(state: SyncStateView | null): { label: string; color: string;
   if (state.last_outcome === 'NOT_MODIFIED') {
     return {
       label: 'Inchangé (304)',
-      color: '#4B2E9E',
+      color: 'var(--va-text-secondary)',
       bg: 'rgba(148,163,184,0.1)',
       border: 'rgba(148,163,184,0.25)',
     };
@@ -63,7 +63,7 @@ function syncBadge(state: SyncStateView | null): { label: string; color: string;
   if (state.last_outcome === 'SUCCESS') {
     return {
       label: 'Synchronisé',
-      color: '#047857',
+      color: 'var(--va-success)',
       bg: 'rgba(16,185,129,0.1)',
       border: 'rgba(16,185,129,0.25)',
     };
@@ -677,7 +677,7 @@ export default function CollectionPlanDetailPage() {
   if (planLoading) {
     return (
       <Layout>
-        <div className="p-8 text-sm" style={{ color: '#5F5880' }}>Chargement...</div>
+        <div className="p-8 text-sm" style={{ color: 'var(--va-text-muted)' }}>Chargement...</div>
       </Layout>
     );
   }
@@ -685,7 +685,7 @@ export default function CollectionPlanDetailPage() {
   if (!plan) {
     return (
       <Layout>
-        <div className="p-8 text-sm" style={{ color: '#B91C1C' }}>Plan introuvable</div>
+        <div className="p-8 text-sm" style={{ color: 'var(--va-danger)' }}>Plan introuvable</div>
       </Layout>
     );
   }
@@ -695,12 +695,12 @@ export default function CollectionPlanDetailPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#5F5880' }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--va-text-muted)' }}>
           <Link to="/projects" className="hover:text-white transition">Projets</Link>
           <span>/</span>
           <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#150A35' }}>Plan de collecte</span>
+          <span style={{ color: 'var(--va-text)' }}>Plan de collecte</span>
         </div>
 
         {/* Header */}
@@ -750,7 +750,7 @@ export default function CollectionPlanDetailPage() {
                     type="button"
                     onClick={() => setEditingPlan(false)}
                     className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
-                    style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                    style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                   >
                     Annuler
                   </button>
@@ -763,13 +763,13 @@ export default function CollectionPlanDetailPage() {
                 </h1>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                    style={{ background: 'rgba(165,119,255,0.12)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.25)' }}>
+                    style={{ background: 'rgba(165,119,255,0.12)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.25)' }}>
                     {plan.frequency}
                   </span>
                   <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                     style={plan.is_active
-                      ? { background: 'rgba(16,185,129,0.1)', color: '#047857', border: '1px solid rgba(16,185,129,0.2)' }
-                      : { background: 'rgba(107,114,128,0.1)', color: '#4B2E9E', border: '1px solid rgba(107,114,128,0.2)' }
+                      ? { background: 'rgba(16,185,129,0.1)', color: 'var(--va-success)', border: '1px solid rgba(16,185,129,0.2)' }
+                      : { background: 'rgba(107,114,128,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(107,114,128,0.2)' }
                     }>
                     {plan.is_active ? 'Actif' : 'Inactif'}
                   </span>
@@ -784,17 +784,17 @@ export default function CollectionPlanDetailPage() {
                       setEditingPlan(true);
                     }}
                     className="text-xs font-medium px-2.5 py-1 rounded-lg border cursor-pointer hover:text-white"
-                    style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                    style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                   >
                     Modifier le plan
                   </button>
                   {plan.last_run_at && (
-                    <span className="text-xs" style={{ color: '#4B2E9E' }}>
+                    <span className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                       Dernier run : {formatDate(plan.last_run_at)}
                     </span>
                   )}
                   {plan.next_run_at && (
-                    <span className="text-xs" style={{ color: '#4B2E9E' }}>
+                    <span className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                       Prochain : {formatDate(plan.next_run_at)}
                     </span>
                   )}
@@ -813,7 +813,7 @@ export default function CollectionPlanDetailPage() {
                 className="flex items-center gap-2 text-sm font-semibold px-4 py-2.5 rounded-xl border transition cursor-pointer disabled:opacity-50"
                 style={{
                   background: 'rgba(16,185,129,0.1)',
-                  color: '#047857',
+                  color: 'var(--va-success)',
                   borderColor: 'rgba(16,185,129,0.3)',
                 }}>
                 {enrichPlanMutation.isPending ? 'Enrichissement…' : 'Enrichir ce plan (IA)'}
@@ -823,8 +823,8 @@ export default function CollectionPlanDetailPage() {
                 disabled={running}
                 className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl transition"
                 style={{
-                  background: running ? '#D6CBFA' : '#A577FF',
-                  color: running ? '#5F5880' : 'white',
+                  background: running ? 'var(--va-border)' : '#A577FF',
+                  color: running ? 'var(--va-text-muted)' : 'white',
                   cursor: running ? 'not-allowed' : 'pointer',
                 }}>
                 {running ? (
@@ -850,13 +850,13 @@ export default function CollectionPlanDetailPage() {
             </div>
             {runMsg && (
               <p className="text-xs text-right max-w-xs"
-                style={{ color: /Erreur|ATTENTION|échec/i.test(runMsg) ? '#B91C1C' : '#047857' }}>
+                style={{ color: /Erreur|ATTENTION|échec/i.test(runMsg) ? 'var(--va-danger)' : 'var(--va-success)' }}>
                 {runMsg}
               </p>
             )}
             {enrichMsg && (
               <p className="text-xs text-right max-w-xs"
-                style={{ color: enrichMsg.includes('Erreur') ? '#B91C1C' : '#047857' }}>
+                style={{ color: enrichMsg.includes('Erreur') ? 'var(--va-danger)' : 'var(--va-success)' }}>
                 {enrichMsg}
               </p>
             )}
@@ -865,18 +865,18 @@ export default function CollectionPlanDetailPage() {
 
         {/* Progress bar collecte */}
         {running && collectionProgress && collectionProgress.totalSources > 0 && (
-          <div className="mb-6 rounded-2xl p-5" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+          <div className="mb-6 rounded-2xl p-5" style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold" style={{ color: '#4B2E9E' }}>
+              <p className="text-xs font-semibold" style={{ color: 'var(--va-text-secondary)' }}>
                 Collecte en cours... {collectionProgress.currentSource && (
-                  <span style={{ color: '#5F5880' }}>— {collectionProgress.currentSource}</span>
+                  <span style={{ color: 'var(--va-text-muted)' }}>— {collectionProgress.currentSource}</span>
                 )}
               </p>
-              <span className="text-xs font-bold" style={{ color: '#4B2E9E' }}>
+              <span className="text-xs font-bold" style={{ color: 'var(--va-text-secondary)' }}>
                 {Math.round((collectionProgress.processedSources / collectionProgress.totalSources) * 100)}%
               </span>
             </div>
-            <div className="h-3 rounded-full overflow-hidden" style={{ background: '#D6CBFA' }}>
+            <div className="h-3 rounded-full overflow-hidden" style={{ background: 'var(--va-border)' }}>
               <div className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.round((collectionProgress.processedSources / collectionProgress.totalSources) * 100)}%`,
@@ -884,7 +884,7 @@ export default function CollectionPlanDetailPage() {
                 }} />
             </div>
             <div className="flex items-center justify-between mt-2">
-              <div className="flex gap-4 text-[10px]" style={{ color: '#5F5880' }}>
+              <div className="flex gap-4 text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                 <span>{collectionProgress.processedSources}/{collectionProgress.totalSources} sources</span>
                 <span>{collectionProgress.collected} collectés</span>
                 <span>{collectionProgress.duplicates} doublons</span>
@@ -896,19 +896,19 @@ export default function CollectionPlanDetailPage() {
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
-            { label: 'Sources',            value: plan.sources?.length || 0,  color: '#4B2E9E', bg: 'rgba(165,119,255,0.1)'  },
-            { label: 'Mots-cles',          value: plan.keywords?.length || 0, color: '#4B2E9E', bg: 'rgba(165,119,255,0.1)'  },
-            { label: 'Jobs executes',      value: jobs.length,                color: '#92400E', bg: 'rgba(251,191,36,0.1)'  },
-            { label: 'Donnees collectees', value: rawData?.total || 0,        color: '#047857', bg: 'rgba(16,185,129,0.1)'  },
+            { label: 'Sources',            value: plan.sources?.length || 0,  color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.1)'  },
+            { label: 'Mots-cles',          value: plan.keywords?.length || 0, color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.1)'  },
+            { label: 'Jobs executes',      value: jobs.length,                color: 'var(--va-warning)', bg: 'rgba(251,191,36,0.1)'  },
+            { label: 'Donnees collectees', value: rawData?.total || 0,        color: 'var(--va-success)', bg: 'rgba(16,185,129,0.1)'  },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl flex items-center gap-4"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold"
                 style={{ background: stat.bg, color: stat.color }}>
                 {stat.value}
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#5F5880' }}>
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--va-text-muted)' }}>
                   {stat.label}
                 </p>
                 <p className="text-sm font-semibold text-white">Total</p>
@@ -928,7 +928,7 @@ export default function CollectionPlanDetailPage() {
               className="va-tab-button px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
                 ? { background: 'var(--gradient-soft)', color: 'white' }
-                : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }
+                : { background: 'var(--va-surface)', color: 'var(--va-text-muted)', border: '1px solid var(--va-border)' }
               }>
               {tab.label}
             </button>
@@ -948,11 +948,11 @@ export default function CollectionPlanDetailPage() {
             {/* Sources */}
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4 flex items-center justify-between"
-                style={{ borderBottom: '1px solid #D6CBFA' }}>
+                style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Sources configurees</h2>
                 <div className="flex items-center gap-2">
                   <span className="text-xs px-2 py-0.5 rounded-full"
-                    style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                    style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                     {plan.sources?.length || 0}
                   </span>
                   <button
@@ -966,8 +966,8 @@ export default function CollectionPlanDetailPage() {
 
               {/* Formulaire ajout source */}
               {showAddSource && (
-                <div className="p-4" style={{ borderBottom: '1px solid #D6CBFA', background: 'rgba(165,119,255,0.03)' }}>
-                  <p className="text-xs font-semibold mb-3" style={{ color: '#4B2E9E' }}>
+                <div className="p-4" style={{ borderBottom: '1px solid var(--va-border)', background: 'rgba(165,119,255,0.03)' }}>
+                  <p className="text-xs font-semibold mb-3" style={{ color: 'var(--va-text-secondary)' }}>
                     Nouvelle source
                   </p>
                   <div className="space-y-2 mb-3">
@@ -1020,24 +1020,24 @@ export default function CollectionPlanDetailPage() {
                               autoComplete="off"
                               aria-label="Secret API"
                             />
-                            <button type="button" onClick={() => setShowApiSecret(v => !v)} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: '#B9AEE3', color: '#4B2E9E' }} aria-pressed={showApiSecret}>
+                            <button type="button" onClick={() => setShowApiSecret(v => !v)} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: 'var(--va-border-strong)', color: 'var(--va-text-secondary)' }} aria-pressed={showApiSecret}>
                               {showApiSecret ? 'Masquer' : 'Afficher'}
                             </button>
                           </div>
                         )}
-                        <p className="text-[10px]" style={{ color: '#5F5880' }}>
+                        <p className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                           Le secret est enregistré côté serveur et n’est jamais renvoyé par l’API.
                         </p>
                         {newSource.api_custom_headers.map((row, idx) => (
                           <div key={idx} className="flex gap-2">
                             <input value={row.name} onChange={e => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.map((r, i) => i === idx ? { ...r, name: e.target.value } : r) }))} placeholder="X-Client-ID" style={inputStyle} aria-label="Nom du header personnalisé" />
                             <input value={row.value} onChange={e => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.map((r, i) => i === idx ? { ...r, value: e.target.value } : r) }))} placeholder="Valeur" style={inputStyle} aria-label="Valeur du header personnalisé" />
-                            <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.filter((_, i) => i !== idx) }))} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: '#B9AEE3', color: '#4B2E9E' }} aria-label="Supprimer ce header">
+                            <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: s.api_custom_headers.filter((_, i) => i !== idx) }))} className="text-[11px] px-2 rounded-lg border shrink-0 cursor-pointer" style={{ borderColor: 'var(--va-border-strong)', color: 'var(--va-text-secondary)' }} aria-label="Supprimer ce header">
                               ×
                             </button>
                           </div>
                         ))}
-                        <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: [...s.api_custom_headers, { name: '', value: '' }] }))} className="text-[11px] px-2 py-1 rounded-lg border self-start cursor-pointer" style={{ borderColor: '#B9AEE3', color: '#4B2E9E' }}>
+                        <button type="button" onClick={() => setNewSource(s => ({ ...s, api_custom_headers: [...s.api_custom_headers, { name: '', value: '' }] }))} className="text-[11px] px-2 py-1 rounded-lg border self-start cursor-pointer" style={{ borderColor: 'var(--va-border-strong)', color: 'var(--va-text-secondary)' }}>
                           + Header personnalisé
                         </button>
                       </>
@@ -1049,7 +1049,7 @@ export default function CollectionPlanDetailPage() {
                       type="button"
                       onClick={() => setShowAdvancedSource(v => !v)}
                       className="text-[10px] px-2 py-1 rounded-lg transition hover:opacity-80 self-start"
-                      style={{ background: '#D6CBFA', color: '#4B2E9E', border: '1px solid #B9AEE3' }}>
+                      style={{ background: 'var(--va-border)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border-strong)' }}>
                       {showAdvancedSource ? 'Masquer les paramètres avancés' : 'Paramètres avancés (administrateur)'}
                     </button>
                     {showAdvancedSource && newSource.source_type === 'WEB' && (
@@ -1069,14 +1069,14 @@ export default function CollectionPlanDetailPage() {
                         </select>
                         <input value={newSource.api_page_size} onChange={e => setNewSource({ ...newSource, api_page_size: e.target.value })} placeholder="Taille de page (optionnel)" inputMode="numeric" style={inputStyle} />
                         <input value={newSource.api_max_pages} onChange={e => setNewSource({ ...newSource, api_max_pages: e.target.value })} placeholder="Pages maximum (optionnel)" inputMode="numeric" style={inputStyle} />
-                        <label className="flex items-center gap-2 text-xs" style={{ color: '#4B2E9E' }}>
+                        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                           <input type="checkbox" checked={newSource.api_resume} onChange={e => setNewSource({ ...newSource, api_resume: e.target.checked })} />
                           Reprendre depuis la dernière page/curseur collecté
                         </label>
                       </>
                     )}
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#4B2E9E' }}>Fréquence</label>
+                      <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: 'var(--va-text-secondary)' }}>Fréquence</label>
                       <select value={newSource.frequency} onChange={e => setNewSource({ ...newSource, frequency: e.target.value })} style={inputStyle}>
                         <option value="ON_DEMAND">À la demande</option>
                         <option value="DAILY">Quotidienne</option>
@@ -1088,7 +1088,7 @@ export default function CollectionPlanDetailPage() {
 
                   {/* Suggestions */}
                   <div className="mb-3">
-                    <p className="text-[10px] font-semibold mb-2" style={{ color: '#6E6794' }}>
+                    <p className="text-[10px] font-semibold mb-2" style={{ color: 'var(--va-text-muted)' }}>
                       Suggestions (cliquez pour remplir) :
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -1097,7 +1097,7 @@ export default function CollectionPlanDetailPage() {
                           key={s.url}
                           onClick={() => setNewSource({ ...newSource, source_label: s.label, source_url: s.url })}
                           className="text-[10px] px-2 py-1 rounded-lg transition hover:opacity-80"
-                          style={{ background: '#D6CBFA', color: '#4B2E9E', border: '1px solid #B9AEE3' }}>
+                          style={{ background: 'var(--va-border)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border-strong)' }}>
                           {s.label}
                         </button>
                       ))}
@@ -1106,7 +1106,7 @@ export default function CollectionPlanDetailPage() {
 
                   {addSourceMsg && (
                     <p className="text-xs mb-2"
-                      style={{ color: addSourceMsg.includes('succes') ? '#047857' : '#B91C1C' }}>
+                      style={{ color: addSourceMsg.includes('succes') ? 'var(--va-success)' : 'var(--va-danger)' }}>
                       {addSourceMsg}
                     </p>
                   )}
@@ -1122,7 +1122,7 @@ export default function CollectionPlanDetailPage() {
                     <button
                       onClick={() => { setShowAddSource(false); setAddSourceMsg(''); }}
                       className="px-4 py-2 rounded-lg text-xs font-medium transition"
-                      style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+                      style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
                       Annuler
                     </button>
                   </div>
@@ -1131,8 +1131,8 @@ export default function CollectionPlanDetailPage() {
 
               {/* Message succes */}
               {!showAddSource && addSourceMsg.includes('succes') && (
-                <div className="px-4 py-2" style={{ background: 'rgba(16,185,129,0.08)', borderBottom: '1px solid #D6CBFA' }}>
-                  <p className="text-xs" style={{ color: '#047857' }}>{addSourceMsg}</p>
+                <div className="px-4 py-2" style={{ background: 'rgba(16,185,129,0.08)', borderBottom: '1px solid var(--va-border)' }}>
+                  <p className="text-xs" style={{ color: 'var(--va-success)' }}>{addSourceMsg}</p>
                 </div>
               )}
 
@@ -1140,7 +1140,7 @@ export default function CollectionPlanDetailPage() {
               <div className="p-4 space-y-2">
                 {(!plan.sources || plan.sources.length === 0) ? (
                   <div className="py-8 text-center">
-                    <p className="text-xs mb-3" style={{ color: '#5F5880' }}>Aucune source configuree</p>
+                    <p className="text-xs mb-3" style={{ color: 'var(--va-text-muted)' }}>Aucune source configuree</p>
                     <button
                       onClick={() => setShowAddSource(true)}
                       className="text-xs font-bold px-4 py-2 rounded-lg text-white"
@@ -1206,7 +1206,7 @@ export default function CollectionPlanDetailPage() {
                                         onClick={() => setShowNewSecret(v => !v)}
                                         aria-label={showNewSecret ? 'Masquer le nouveau secret' : 'Afficher le nouveau secret'}
                                         className="text-[11px] px-2 rounded-lg border cursor-pointer shrink-0"
-                                        style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                                        style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                                       >
                                         {showNewSecret ? 'Masquer' : 'Afficher'}
                                       </button>
@@ -1221,7 +1221,7 @@ export default function CollectionPlanDetailPage() {
                                       style={inputStyle}
                                     />
                                     {newSecretValue && confirmSecretValue && newSecretValue !== confirmSecretValue && (
-                                      <p className="text-[11px]" style={{ color: '#B91C1C' }}>
+                                      <p className="text-[11px]" style={{ color: 'var(--va-danger)' }}>
                                         Les deux secrets ne correspondent pas.
                                       </p>
                                     )}
@@ -1248,7 +1248,7 @@ export default function CollectionPlanDetailPage() {
                                           setShowNewSecret(false);
                                         }}
                                         className="text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer"
-                                        style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                                        style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                                       >
                                         Annuler
                                       </button>
@@ -1264,7 +1264,7 @@ export default function CollectionPlanDetailPage() {
                                       setShowNewSecret(false);
                                     }}
                                     className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer"
-                                    style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                                    style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                                   >
                                     Remplacer le secret
                                   </button>
@@ -1302,7 +1302,7 @@ export default function CollectionPlanDetailPage() {
                                 type="button"
                                 onClick={() => setEditingSourceId(null)}
                                 className="text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer"
-                                style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}
+                                style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}
                               >
                                 Annuler
                               </button>
@@ -1333,7 +1333,7 @@ export default function CollectionPlanDetailPage() {
                                 const st = syncStateOf(src);
                                 return detail ? (
                                   <p className="text-[10px] truncate mt-0.5"
-                                    style={{ color: st?.last_outcome === 'FAILED' ? '#B91C1C' : '#5F5880' }}
+                                    style={{ color: st?.last_outcome === 'FAILED' ? 'var(--va-danger)' : 'var(--va-text-muted)' }}
                                     title={st?.last_error || undefined}>
                                     {detail}
                                   </p>
@@ -1351,14 +1351,14 @@ export default function CollectionPlanDetailPage() {
                                 });
                               }}
                               className="text-[11px] font-medium px-2 py-1 rounded-lg border shrink-0 cursor-pointer hover:text-white"
-                              style={{ borderColor: 'var(--va-border)', color: '#4B2E9E' }}>
+                              style={{ borderColor: 'var(--va-border)', color: 'var(--va-text-secondary)' }}>
                               Modifier
                             </button>
                             <button
                               onClick={() => removeSourceMutation.mutate(src.id)}
                               title="Supprimer la source"
                               className="p-1 rounded-lg shrink-0 transition hover:bg-red-500/10 cursor-pointer"
-                              style={{ color: '#4B2E9E' }}>
+                              style={{ color: 'var(--va-text-secondary)' }}>
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
                               </svg>
@@ -1379,10 +1379,10 @@ export default function CollectionPlanDetailPage() {
             {/* Mots-cles — avec ajout inline */}
             <div style={cardStyle} className="overflow-hidden">
               <div className="px-5 py-4 flex items-center justify-between"
-                style={{ borderBottom: '1px solid #D6CBFA' }}>
+                style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Mots-cles</h2>
                 <span className="text-xs px-2 py-0.5 rounded-full"
-                  style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                  style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                   {plan.keywords?.length || 0}
                 </span>
               </div>
@@ -1408,7 +1408,7 @@ export default function CollectionPlanDetailPage() {
                     disabled={addingKeyword || !newKeyword.trim()}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold text-white transition"
                     style={{
-                      background: !newKeyword.trim() ? '#D6CBFA' : 'var(--gradient-soft)',
+                      background: !newKeyword.trim() ? 'var(--va-border)' : 'var(--gradient-soft)',
                       opacity: addingKeyword ? 0.5 : 1,
                     }}>
                     +
@@ -1417,14 +1417,14 @@ export default function CollectionPlanDetailPage() {
 
                 {/* Inclus */}
                 <div className="mb-4">
-                  <p className="text-xs font-semibold mb-2" style={{ color: '#047857' }}>Inclus</p>
+                  <p className="text-xs font-semibold mb-2" style={{ color: 'var(--va-success)' }}>Inclus</p>
                   <div className="flex flex-wrap gap-1.5 min-h-8">
                     {plan.keywords
                       ?.filter((k: any) => k.keyword_type === 'INCLUDE' || k.keyword_type === 'PRINCIPAL')
                       .map((kw: any) => (
                         <span key={kw.id}
                           className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg"
-                          style={{ background: 'rgba(16,185,129,0.15)', color: '#047857', border: '1px solid rgba(16,185,129,0.2)' }}>
+                          style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--va-success)', border: '1px solid rgba(16,185,129,0.2)' }}>
                           {kw.keyword}
                           <button onClick={() => removeKeywordMutation.mutate(kw.id)}
                             className="ml-0.5 hover:text-red-400 transition">
@@ -1433,21 +1433,21 @@ export default function CollectionPlanDetailPage() {
                         </span>
                       ))}
                     {!plan.keywords?.some((k: any) => k.keyword_type === 'INCLUDE' || k.keyword_type === 'PRINCIPAL') && (
-                      <span className="text-xs" style={{ color: '#6E6794' }}>Aucun</span>
+                      <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun</span>
                     )}
                   </div>
                 </div>
 
                 {/* Exclus */}
                 <div>
-                  <p className="text-xs font-semibold mb-2" style={{ color: '#B91C1C' }}>Exclus</p>
+                  <p className="text-xs font-semibold mb-2" style={{ color: 'var(--va-danger)' }}>Exclus</p>
                   <div className="flex flex-wrap gap-1.5 min-h-8">
                     {plan.keywords
                       ?.filter((k: any) => k.keyword_type === 'EXCLUDE')
                       .map((kw: any) => (
                         <span key={kw.id}
                           className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg"
-                          style={{ background: 'rgba(239,68,68,0.15)', color: '#B91C1C', border: '1px solid rgba(239,68,68,0.2)' }}>
+                          style={{ background: 'rgba(239,68,68,0.15)', color: 'var(--va-danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
                           {kw.keyword}
                           <button onClick={() => removeKeywordMutation.mutate(kw.id)}
                             className="ml-0.5 hover:text-red-400 transition">
@@ -1456,7 +1456,7 @@ export default function CollectionPlanDetailPage() {
                         </span>
                       ))}
                     {!plan.keywords?.some((k: any) => k.keyword_type === 'EXCLUDE') && (
-                      <span className="text-xs" style={{ color: '#6E6794' }}>Aucun</span>
+                      <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun</span>
                     )}
                   </div>
                 </div>
@@ -1465,7 +1465,7 @@ export default function CollectionPlanDetailPage() {
 
             {/* Temporalite */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Temporalite</h2>
               </div>
               <div className="p-4 space-y-3">
@@ -1477,8 +1477,8 @@ export default function CollectionPlanDetailPage() {
                   { label: 'Prochain run',       value: formatDate(plan.next_run_at)           },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center justify-between py-2"
-                    style={{ borderBottom: i < 4 ? '1px solid #D6CBFA' : 'none' }}>
-                    <p className="text-xs font-medium" style={{ color: '#5F5880' }}>{item.label}</p>
+                    style={{ borderBottom: i < 4 ? '1px solid var(--va-border)' : 'none' }}>
+                    <p className="text-xs font-medium" style={{ color: 'var(--va-text-muted)' }}>{item.label}</p>
                     <p className="text-xs font-semibold text-white">{item.value}</p>
                   </div>
                 ))}
@@ -1487,13 +1487,13 @@ export default function CollectionPlanDetailPage() {
 
             {/* Dernier job */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Dernier job</h2>
               </div>
               <div className="p-4">
                 {jobs.length === 0 ? (
                   <div className="py-8 text-center">
-                    <p className="text-xs mb-4" style={{ color: '#5F5880' }}>Aucun job execute</p>
+                    <p className="text-xs mb-4" style={{ color: 'var(--va-text-muted)' }}>Aucun job execute</p>
                     <button onClick={handleRun} disabled={running}
                       className="px-4 py-2 rounded-xl text-xs font-bold text-white"
                       style={{ background: 'var(--gradient-soft)' }}>
@@ -1510,7 +1510,7 @@ export default function CollectionPlanDetailPage() {
                           style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}>
                           {s.label}
                         </span>
-                        <span className="text-xs" style={{ color: '#5F5880' }}>
+                        <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                           {formatDate(lastJob.created_at)}
                         </span>
                       </div>
@@ -1522,34 +1522,34 @@ export default function CollectionPlanDetailPage() {
                           { label: 'Trigger', value: lastJob.trigger_type            },
                         ].map((item, i) => (
                           <div key={i} className="flex justify-between py-1.5"
-                            style={{ borderBottom: '1px solid #D6CBFA' }}>
-                            <span className="text-xs" style={{ color: '#5F5880' }}>{item.label}</span>
+                            style={{ borderBottom: '1px solid var(--va-border)' }}>
+                            <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>{item.label}</span>
                             <span className="text-xs font-semibold text-white">{item.value}</span>
                           </div>
                         ))}
                       </div>
                       {lastJob.logs && typeof lastJob.logs === 'object' && (
-                        <div className="mt-3 p-3 rounded-xl" style={{ background: '#F1ECFF' }}>
-                          <p className="text-[10px] font-semibold mb-1.5" style={{ color: '#5F5880' }}>RESUME</p>
+                        <div className="mt-3 p-3 rounded-xl" style={{ background: 'var(--va-surface-sunken)' }}>
+                          <p className="text-[10px] font-semibold mb-1.5" style={{ color: 'var(--va-text-muted)' }}>RESUME</p>
                           <div className="flex gap-4">
                             {(lastJob.logs as any).collected !== undefined && (
                               <div className="text-center">
-                                <p className="text-lg font-bold" style={{ color: '#047857' }}>
+                                <p className="text-lg font-bold" style={{ color: 'var(--va-success)' }}>
                                   {(lastJob.logs as any).collected}
                                 </p>
-                                <p className="text-[10px]" style={{ color: '#5F5880' }}>Collectes</p>
+                                <p className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>Collectes</p>
                               </div>
                             )}
                             {(lastJob.logs as any).duplicates !== undefined && (
                               <div className="text-center">
-                                <p className="text-lg font-bold" style={{ color: '#92400E' }}>
+                                <p className="text-lg font-bold" style={{ color: 'var(--va-warning)' }}>
                                   {(lastJob.logs as any).duplicates}
                                 </p>
-                                <p className="text-[10px]" style={{ color: '#5F5880' }}>Doublons</p>
+                                <p className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>Doublons</p>
                               </div>
                             )}
                             {(lastJob.logs as any).error && (
-                              <p className="text-xs" style={{ color: '#B91C1C' }}>
+                              <p className="text-xs" style={{ color: 'var(--va-danger)' }}>
                                 {(lastJob.logs as any).error}
                               </p>
                             )}
@@ -1568,18 +1568,18 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'jobs' && (
           <div key="jobs" style={cardStyle} className="va-tab-panel overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
-              style={{ borderBottom: '1px solid #D6CBFA' }}>
+              style={{ borderBottom: '1px solid var(--va-border)' }}>
               <h2 className="text-sm font-bold text-white">Historique des jobs</h2>
               <button onClick={() => refetchJobs()}
                 className="text-xs px-3 py-1.5 rounded-lg transition"
-                style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.2)' }}>
+                style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
                 Actualiser
               </button>
             </div>
             {jobs.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="text-sm font-medium" style={{ color: '#4B2E9E' }}>Aucun job execute</p>
-                <p className="text-xs mt-1" style={{ color: '#6E6794' }}>
+                <p className="text-sm font-medium" style={{ color: 'var(--va-text-secondary)' }}>Aucun job execute</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                   Lancez une collecte pour voir les jobs ici
                 </p>
               </div>
@@ -1590,7 +1590,7 @@ export default function CollectionPlanDetailPage() {
                   const logs = job.logs as any;
                   return (
                     <div key={job.id} className="px-5 py-4"
-                      style={{ borderBottom: '1px solid #D6CBFA' }}>
+                      style={{ borderBottom: '1px solid var(--va-border)' }}>
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-3">
                           <span className="text-xs font-bold px-2.5 py-1 rounded-full"
@@ -1598,10 +1598,10 @@ export default function CollectionPlanDetailPage() {
                             {s.label}
                           </span>
                           <div>
-                            <p className="text-xs font-mono" style={{ color: '#5F5880' }}>
+                            <p className="text-xs font-mono" style={{ color: 'var(--va-text-muted)' }}>
                               #{job.id.slice(0, 8)}...
                             </p>
-                            <p className="text-[10px] mt-0.5" style={{ color: '#6E6794' }}>
+                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                               {job.trigger_type} · {formatDate(job.created_at)}
                             </p>
                           </div>
@@ -1611,17 +1611,17 @@ export default function CollectionPlanDetailPage() {
                             Duree : {formatDuration(job.started_at, job.finished_at)}
                           </p>
                           {logs?.collected !== undefined && (
-                            <p className="text-xs mt-0.5" style={{ color: '#047857' }}>
+                            <p className="text-xs mt-0.5" style={{ color: 'var(--va-success)' }}>
                               {logs.collected} collecte(s), {logs.duplicates || 0} doublon(s), {logs.failed || 0} échec(s)
                             </p>
                           )}
                           {logs?.retry_of_job_id && (
-                            <p className="text-[10px] mt-0.5" style={{ color: '#92400E' }}>
+                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--va-warning)' }}>
                               Relance du job #{String(logs.retry_of_job_id).slice(0, 8)} · {logs.retry_scope === 'FULL_PLAN' ? 'plan complet' : logs.retry_scope === 'TARGETED' ? 'ciblée' : 'périmètre non enregistré'}
                             </p>
                           )}
                           {logs?.error && (
-                            <p className="text-xs mt-0.5" style={{ color: '#B91C1C' }}>
+                            <p className="text-xs mt-0.5" style={{ color: 'var(--va-danger)' }}>
                               {logs.error}
                             </p>
                           )}
@@ -1631,7 +1631,7 @@ export default function CollectionPlanDetailPage() {
                               onClick={() => handleRetryJob(job.id)}
                               disabled={running}
                               className="mt-1.5 text-xs px-3 py-1.5 rounded-lg transition disabled:opacity-50"
-                              style={{ background: 'rgba(245,158,11,0.1)', color: '#92400E', border: '1px solid rgba(245,158,11,0.3)' }}
+                              style={{ background: 'rgba(245,158,11,0.1)', color: 'var(--va-warning)', border: '1px solid rgba(245,158,11,0.3)' }}
                               title="Relance les sources en échec; si le détail manque, le résultat signalera une relance complète. Les demandes répétées réutilisent le même job."
                             >
                               {running ? 'Relance…' : 'Relancer les échecs'}
@@ -1652,7 +1652,7 @@ export default function CollectionPlanDetailPage() {
                               : null;
                             return (
                               <div key={i} className="text-[11px] px-2.5 py-1.5 rounded-md"
-                                style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}>
+                                style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}>
                                 <span className="font-medium text-white">{src.source}</span>
                                 {' · '}{src.items ?? 0} items
                                 {src.fetched !== undefined && src.fetched !== src.items ? ` (${src.fetched} récupérés)` : ''}
@@ -1666,10 +1666,10 @@ export default function CollectionPlanDetailPage() {
                                   </span>
                                 ) : null}
                                 {src.error ? (
-                                  <span className="block mt-0.5" style={{ color: '#B91C1C' }}>{src.error}</span>
+                                  <span className="block mt-0.5" style={{ color: 'var(--va-danger)' }}>{src.error}</span>
                                 ) : null}
                                 {src.last_success_at ? (
-                                  <span className="block mt-0.5" style={{ color: '#5F5880' }}>
+                                  <span className="block mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                                     Dernier succès : {formatDate(src.last_success_at)}
                                   </span>
                                 ) : null}
@@ -1690,24 +1690,24 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'rawdata' && (
           <div key="rawdata" style={cardStyle} className="va-tab-panel overflow-hidden">
             <div className="px-5 py-4 flex items-center justify-between"
-              style={{ borderBottom: '1px solid #D6CBFA' }}>
+              style={{ borderBottom: '1px solid var(--va-border)' }}>
               <div>
                 <h2 className="text-sm font-bold text-white">Donnees brutes collectees</h2>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   {rawData?.total || 0} item(s) au total
                 </p>
               </div>
               <button onClick={() => refetchRaw()}
                 className="text-xs px-3 py-1.5 rounded-lg transition"
-                style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.2)' }}>
+                style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
                 Actualiser
               </button>
             </div>
 
             {rawItems.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="text-sm font-medium" style={{ color: '#4B2E9E' }}>Aucune donnee collectee</p>
-                <p className="text-xs mt-1 mb-6" style={{ color: '#6E6794' }}>
+                <p className="text-sm font-medium" style={{ color: 'var(--va-text-secondary)' }}>Aucune donnee collectee</p>
+                <p className="text-xs mt-1 mb-6" style={{ color: 'var(--va-text-muted)' }}>
                   Ajoutez une source puis lancez la collecte
                 </p>
                 <button onClick={() => { setActiveTab('overview'); setShowAddSource(true); }}
@@ -1723,7 +1723,7 @@ export default function CollectionPlanDetailPage() {
                     const style = SOURCE_TYPE_COLORS[item.source_type?.toUpperCase()] || SOURCE_TYPE_COLORS.RSS;
                     return (
                       <div key={item.id} className="px-5 py-4 hover:bg-violet-500/10 transition"
-                        style={{ borderBottom: '1px solid #D6CBFA' }}>
+                        style={{ borderBottom: '1px solid var(--va-border)' }}>
                         <div className="flex items-start gap-3">
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 mt-0.5"
                             style={{ background: style.bg, color: style.color, border: `1px solid ${style.border}` }}>
@@ -1736,20 +1736,20 @@ export default function CollectionPlanDetailPage() {
                             {item.article_url && (
                               <a href={item.article_url} target="_blank" rel="noopener noreferrer"
                                 className="text-xs truncate block hover:underline"
-                                style={{ color: '#4B2E9E' }}>
+                                style={{ color: 'var(--va-text-secondary)' }}>
                                 {item.article_url}
                               </a>
                             )}
                             {(item.file_name || item.file_path) && (
-                              <p className="text-xs truncate" style={{ color: '#5F5880' }}>
+                              <p className="text-xs truncate" style={{ color: 'var(--va-text-muted)' }}>
                                 {item.file_name || item.file_path?.split('/').pop()}
                               </p>
                             )}
                             <div className="flex items-center gap-3 mt-1.5">
-                              <span className="text-[10px]" style={{ color: '#6E6794' }}>
+                              <span className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                                 Source : {item.source_name || '—'}
                               </span>
-                              <span className="text-[10px]" style={{ color: '#6E6794' }}>
+                              <span className="text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                                 Collecte : {formatDate(item.fetched_at)}
                               </span>
                             </div>
@@ -1762,19 +1762,19 @@ export default function CollectionPlanDetailPage() {
 
                 {rawData && rawData.totalPages > 1 && (
                   <div className="px-5 py-4 flex items-center justify-between"
-                    style={{ borderTop: '1px solid #D6CBFA' }}>
+                    style={{ borderTop: '1px solid var(--va-border)' }}>
                     <button
                       onClick={() => setRawPage(p => Math.max(1, p - 1))}
                       disabled={rawPage === 1}
                       className="text-xs px-3 py-1.5 rounded-lg transition"
                       style={{
-                        background: rawPage === 1 ? '#D6CBFA' : 'rgba(165,119,255,0.1)',
-                        color: rawPage === 1 ? '#6E6794' : '#4B2E9E',
-                        border: '1px solid #D6CBFA',
+                        background: rawPage === 1 ? 'var(--va-border)' : 'rgba(165,119,255,0.1)',
+                        color: rawPage === 1 ? 'var(--va-text-muted)' : 'var(--va-text-secondary)',
+                        border: '1px solid var(--va-border)',
                       }}>
                       Precedent
                     </button>
-                    <span className="text-xs" style={{ color: '#5F5880' }}>
+                    <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                       Page {rawData.page} / {rawData.totalPages}
                     </span>
                     <button
@@ -1782,9 +1782,9 @@ export default function CollectionPlanDetailPage() {
                       disabled={rawPage === rawData.totalPages}
                       className="text-xs px-3 py-1.5 rounded-lg transition"
                       style={{
-                        background: rawPage === rawData.totalPages ? '#D6CBFA' : 'rgba(165,119,255,0.1)',
-                        color: rawPage === rawData.totalPages ? '#6E6794' : '#4B2E9E',
-                        border: '1px solid #D6CBFA',
+                        background: rawPage === rawData.totalPages ? 'var(--va-border)' : 'rgba(165,119,255,0.1)',
+                        color: rawPage === rawData.totalPages ? 'var(--va-text-muted)' : 'var(--va-text-secondary)',
+                        border: '1px solid var(--va-border)',
                       }}>
                       Suivant
                     </button>
@@ -1799,16 +1799,16 @@ export default function CollectionPlanDetailPage() {
         {activeTab === 'upload' && (
           <div key="upload" className="va-tab-panel space-y-6">
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Importer un document</h2>
-                <p className="text-xs mt-1" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                   PDF, DOCX, XLSX, PPTX, HTML ou TXT. Le fichier sera ajoute aux donnees brutes du plan, avec le texte extrait (OCR automatique pour les PDF scannes).
                 </p>
               </div>
               <div className="p-6">
                 <div
                   className="rounded-2xl p-8 text-center transition"
-                  style={{ border: '2px dashed #D6CBFA', background: '#F1ECFF' }}
+                  style={{ border: '2px dashed var(--va-border)', background: 'var(--va-surface-sunken)' }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -1824,7 +1824,7 @@ export default function CollectionPlanDetailPage() {
                   }}>
                   <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
                     style={{ background: 'rgba(239,68,68,0.1)' }}>
-                    <svg className="w-8 h-8" style={{ color: '#B91C1C' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-8 h-8" style={{ color: 'var(--va-danger)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                         d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
@@ -1832,18 +1832,18 @@ export default function CollectionPlanDetailPage() {
                   {uploadFile ? (
                     <div>
                       <p className="text-sm font-semibold text-white mb-1">{uploadFile.name}</p>
-                      <p className="text-xs" style={{ color: '#5F5880' }}>
+                      <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                         {(uploadFile.size / 1024 / 1024).toFixed(2)} MB
                       </p>
                       <button onClick={() => setUploadFile(null)}
-                        className="mt-2 text-xs" style={{ color: '#B91C1C' }}>
+                        className="mt-2 text-xs" style={{ color: 'var(--va-danger)' }}>
                         Retirer
                       </button>
                     </div>
                   ) : (
                     <div>
                       <p className="text-sm font-semibold text-white mb-1">Glissez un document ici</p>
-                      <p className="text-xs mb-4" style={{ color: '#5F5880' }}>ou</p>
+                      <p className="text-xs mb-4" style={{ color: 'var(--va-text-muted)' }}>ou</p>
                       <label className="cursor-pointer">
                         <input type="file" accept=".pdf,.docx,.xlsx,.pptx,.html,.htm,.txt,.md,.csv" className="hidden"
                           onChange={(e) => {
@@ -1862,7 +1862,7 @@ export default function CollectionPlanDetailPage() {
 
                 {uploadMsg && (
                   <p className="mt-3 text-xs text-center"
-                    style={{ color: uploadMsgType === 'success' ? '#047857' : uploadMsgType === 'warning' ? '#92400E' : '#B91C1C' }}>
+                    style={{ color: uploadMsgType === 'success' ? 'var(--va-success)' : uploadMsgType === 'warning' ? 'var(--va-warning)' : 'var(--va-danger)' }}>
                     {uploadMsg}
                   </p>
                 )}
@@ -1870,8 +1870,8 @@ export default function CollectionPlanDetailPage() {
                 <button onClick={handleUpload} disabled={!uploadFile || uploading}
                   className="w-full mt-4 py-2.5 rounded-xl text-sm font-bold transition"
                   style={{
-                    background: !uploadFile || uploading ? '#D6CBFA' : 'var(--gradient-soft)',
-                    color: !uploadFile || uploading ? '#6E6794' : 'white',
+                    background: !uploadFile || uploading ? 'var(--va-border)' : 'var(--gradient-soft)',
+                    color: !uploadFile || uploading ? 'var(--va-text-muted)' : 'white',
                     cursor: !uploadFile || uploading ? 'not-allowed' : 'pointer',
                   }}>
                   {uploading ? 'Upload en cours...' : 'Importer le document'}
@@ -1881,33 +1881,33 @@ export default function CollectionPlanDetailPage() {
 
             {/* Liste des documents importés */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Documents importes ({uploads.length})</h2>
               </div>
               {uploads.length === 0 ? (
                 <div className="py-10 text-center">
-                  <p className="text-xs" style={{ color: '#5F5880' }}>Aucun document importe pour ce plan</p>
+                  <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun document importe pour ce plan</p>
                 </div>
               ) : (
                 <div>
                   {uploads.map((item) => (
                     <div key={item.id} className="px-5 py-3 flex items-center gap-3"
-                      style={{ borderBottom: '1px solid #D6CBFA' }}>
+                      style={{ borderBottom: '1px solid var(--va-border)' }}>
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                         style={{ background: 'rgba(239,68,68,0.1)' }}>
-                        <svg className="w-4 h-4" style={{ color: '#B91C1C' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4" style={{ color: 'var(--va-danger)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                             d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                         </svg>
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-white truncate">{item.title}</p>
-                        <p className="text-xs" style={{ color: '#5F5880' }}>
+                        <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                           Uploade le {formatDate(item.fetched_at)}
                         </p>
                       </div>
                       <span className="text-[10px] px-2 py-0.5 rounded-md font-bold"
-                        style={{ background: 'rgba(251,191,36,0.1)', color: '#92400E', border: '1px solid rgba(251,191,36,0.2)' }}>
+                        style={{ background: 'rgba(251,191,36,0.1)', color: 'var(--va-warning)', border: '1px solid rgba(251,191,36,0.2)' }}>
                         UPLOAD
                       </span>
                       <button
@@ -1916,7 +1916,7 @@ export default function CollectionPlanDetailPage() {
                         disabled={deletingPdfId === item.id}
                         className="text-xs px-2.5 py-1 rounded-lg font-semibold shrink-0 transition"
                         style={{
-                          color: '#B91C1C',
+                          color: 'var(--va-danger)',
                           border: '1px solid rgba(239,68,68,0.3)',
                           opacity: deletingPdfId === item.id ? 0.5 : 1,
                         }}>

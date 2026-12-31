@@ -1,4 +1,4 @@
-import { assess, deadlineOf, summarize } from './criticality.rules';
+import { assess, csvCell, deadlineOf, DEFAULT_THRESHOLDS, parseThresholds, summarize, zoneOf } from './criticality.rules';
 import { CriticalityService } from './criticality.service';
 
 describe('Criticité de l’information', () => {
@@ -56,6 +56,7 @@ describe('Criticité de l’information', () => {
     };
     const prisma = {
       processedItem: { findFirst: jest.fn().mockResolvedValue({ id: 'x' }) },
+      project: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn((callback) => callback(tx)),
     };
     const service = new CriticalityService(prisma as any, {} as any, {} as any);
@@ -74,5 +75,16 @@ describe('Criticité de l’information', () => {
       ),
     ).rejects.toThrow('déjà validée');
     expect(tx.informationCriticality.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('Seuils, export et signaux', () => {
+  it('applique des seuils de projet et ignore des seuils incohérents', () => {
+    expect(zoneOf(10, parseThresholds({ red: 10, orange: 8, yellow: 4 }))).toBe('RED');
+    expect(parseThresholds({ red: 3, orange: 8, yellow: 4 })).toEqual(DEFAULT_THRESHOLDS);
+  });
+
+  it('neutralise les formules dans le CSV', () => {
+    expect(csvCell('=1+1')).toBe(`"'=1+1"`);
   });
 });

@@ -87,8 +87,8 @@ interface ReviewDetail {
 }
 
 const cardStyle: React.CSSProperties = {
-  background: '#FFFFFF',
-  border: '1px solid #D6CBFA',
+  background: 'var(--va-surface)',
+  border: '1px solid var(--va-border)',
   borderRadius: '1rem',
 };
 
@@ -106,19 +106,19 @@ const formatDate = (value?: string | null) => {
 const statusStyle: Record<HumanStatus, { label: string; color: string; bg: string; border: string }> = {
   PENDING: {
     label: 'En attente de décision',
-    color: '#92400E',
+    color: 'var(--va-warning)',
     bg: 'rgba(251,191,36,0.1)',
     border: 'rgba(251,191,36,0.25)',
   },
   APPROVED: {
     label: 'Approuvé par l’analyste',
-    color: '#047857',
+    color: 'var(--va-success)',
     bg: 'rgba(16,185,129,0.1)',
     border: 'rgba(16,185,129,0.25)',
   },
   REJECTED: {
     label: 'Refusé par l’analyste',
-    color: '#B91C1C',
+    color: 'var(--va-danger)',
     bg: 'rgba(239,68,68,0.1)',
     border: 'rgba(239,68,68,0.25)',
   },
@@ -140,7 +140,7 @@ function Chips({ label, values }: { label: string; values?: string[] }) {
   if (!values || values.length === 0) return null;
   return (
     <div>
-      <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+      <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
         {label}
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -148,7 +148,7 @@ function Chips({ label, values }: { label: string; values?: string[] }) {
           <span
             key={value}
             className="text-xs px-2 py-0.5 rounded-md"
-            style={{ background: '#F1ECFF', color: '#150A35', border: '1px solid #D6CBFA' }}
+            style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text)', border: '1px solid var(--va-border)' }}
           >
             {value}
           </span>
@@ -290,12 +290,12 @@ export default function ProjectReviewPage() {
               notification.type === 'success'
                 ? {
                     background: 'rgba(16,185,129,0.1)',
-                    color: '#047857',
+                    color: 'var(--va-success)',
                     border: '1px solid rgba(16,185,129,0.2)',
                   }
                 : {
                     background: 'rgba(239,68,68,0.1)',
-                    color: '#B91C1C',
+                    color: 'var(--va-danger)',
                     border: '1px solid rgba(239,68,68,0.2)',
                   }
             }
@@ -304,18 +304,18 @@ export default function ProjectReviewPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#5F5880' }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--va-text-muted)' }}>
           <Link to="/projects" className="hover:text-white transition">Projets</Link>
           <span>/</span>
           <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
           <span>/</span>
-          <span style={{ color: '#150A35' }}>Validation des documents</span>
+          <span style={{ color: 'var(--va-text)' }}>Validation des documents</span>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Documents à examiner</h1>
-            <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
+            <p className="text-sm mt-1" style={{ color: 'var(--va-text-muted)' }}>
               La qualification automatique (REVIEW) est conservée. Votre décision humaine est
               enregistrée séparément et historisée. Un document approuvé peut ensuite être analysé par l’IA.
             </p>
@@ -324,21 +324,21 @@ export default function ProjectReviewPage() {
             <Link
               to={`/projects/${projectId}/qualifications`}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl"
-              style={{ background: '#FFFFFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+              style={{ background: 'var(--va-surface)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
             >
               Toutes les qualifications
             </Link>
             <Link
               to={`/projects/${projectId}/enriched`}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl"
-              style={{ background: '#FFFFFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+              style={{ background: 'var(--va-surface)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
             >
               Enrichissement IA
             </Link>
             <button
               onClick={() => refetch()}
               className="text-xs font-semibold px-3 py-2.5 rounded-xl"
-              style={{ background: '#FFFFFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+              style={{ background: 'var(--va-surface)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
             >
               Actualiser
             </button>
@@ -347,20 +347,20 @@ export default function ProjectReviewPage() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div style={{ ...cardStyle, padding: '1rem' }}>
-            <p className="text-xs mb-1" style={{ color: '#5F5880' }}>À examiner (total)</p>
-            <p className="text-2xl font-bold" style={{ color: '#92400E' }}>{data?.total ?? '—'}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--va-text-muted)' }}>À examiner (total)</p>
+            <p className="text-2xl font-bold" style={{ color: 'var(--va-warning)' }}>{data?.total ?? '—'}</p>
           </div>
           <div style={{ ...cardStyle, padding: '1rem' }}>
-            <p className="text-xs mb-1" style={{ color: '#5F5880' }}>En attente (page)</p>
-            <p className="text-2xl font-bold" style={{ color: '#92400E' }}>{counters.PENDING}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--va-text-muted)' }}>En attente (page)</p>
+            <p className="text-2xl font-bold" style={{ color: 'var(--va-warning)' }}>{counters.PENDING}</p>
           </div>
           <div style={{ ...cardStyle, padding: '1rem' }}>
-            <p className="text-xs mb-1" style={{ color: '#5F5880' }}>Approuvés (page)</p>
-            <p className="text-2xl font-bold" style={{ color: '#047857' }}>{counters.APPROVED}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--va-text-muted)' }}>Approuvés (page)</p>
+            <p className="text-2xl font-bold" style={{ color: 'var(--va-success)' }}>{counters.APPROVED}</p>
           </div>
           <div style={{ ...cardStyle, padding: '1rem' }}>
-            <p className="text-xs mb-1" style={{ color: '#5F5880' }}>Refusés (page)</p>
-            <p className="text-2xl font-bold" style={{ color: '#B91C1C' }}>{counters.REJECTED}</p>
+            <p className="text-xs mb-1" style={{ color: 'var(--va-text-muted)' }}>Refusés (page)</p>
+            <p className="text-2xl font-bold" style={{ color: 'var(--va-danger)' }}>{counters.REJECTED}</p>
           </div>
         </div>
 
@@ -378,12 +378,12 @@ export default function ProjectReviewPage() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Rechercher un titre, une source, une URL…"
               className="text-xs px-3 py-2 rounded-xl outline-none flex-1 min-w-[220px]"
-              style={{ background: '#F1ECFF', color: '#150A35', border: '1px solid #D6CBFA' }}
+              style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text)', border: '1px solid var(--va-border)' }}
             />
             <button
               type="submit"
               className="text-xs font-semibold px-4 py-2 rounded-xl"
-              style={{ background: '#D6CBFA', color: '#4B2E9E', border: '1px solid #B9AEE3' }}
+              style={{ background: 'var(--va-border)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border-strong)' }}
             >
               Rechercher
             </button>
@@ -396,7 +396,7 @@ export default function ProjectReviewPage() {
                   setPage(1);
                 }}
                 className="text-xs px-2 py-2"
-                style={{ color: '#5F5880' }}
+                style={{ color: 'var(--va-text-muted)' }}
               >
                 Réinitialiser
               </button>
@@ -406,18 +406,18 @@ export default function ProjectReviewPage() {
 
         <div style={{ ...cardStyle, overflow: 'hidden' }}>
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#5F5880' }}>
+            <div className="py-16 text-center text-sm" style={{ color: 'var(--va-text-muted)' }}>
               Chargement des documents à examiner…
             </div>
           ) : isError ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium mb-2" style={{ color: '#B91C1C' }}>
+              <p className="text-sm font-medium mb-2" style={{ color: 'var(--va-danger)' }}>
                 {formatApiError(error, 'Impossible de charger la file de validation.')}
               </p>
               <button
                 onClick={() => refetch()}
                 className="text-xs px-3 py-1.5 rounded-lg"
-                style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+                style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
               >
                 Réessayer
               </button>
@@ -425,10 +425,10 @@ export default function ProjectReviewPage() {
           ) : rows.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-4xl mb-3">✅</p>
-              <p className="text-sm font-medium" style={{ color: '#4B2E9E' }}>
+              <p className="text-sm font-medium" style={{ color: 'var(--va-text-secondary)' }}>
                 {search ? 'Aucun document ne correspond à la recherche' : 'Aucun document à examiner'}
               </p>
-              <p className="text-xs mt-1" style={{ color: '#6E6794' }}>
+              <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                 {search
                   ? 'Modifiez ou réinitialisez la recherche.'
                   : 'Les documents qualifiés REVIEW apparaîtront ici après le traitement.'}
@@ -444,7 +444,7 @@ export default function ProjectReviewPage() {
                     setComment('');
                   }}
                   className="w-full text-left px-5 py-4 hover:bg-violet-500/10 transition"
-                  style={{ borderBottom: '1px solid #D6CBFA' }}
+                  style={{ borderBottom: '1px solid var(--va-border)' }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -452,7 +452,7 @@ export default function ProjectReviewPage() {
                         <StatusBadge status={row.human_status} />
                         <span
                           className="text-[10px] px-2 py-0.5 rounded-md"
-                          style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+                          style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
                         >
                           Qualification auto : REVIEW
                         </span>
@@ -461,7 +461,7 @@ export default function ProjectReviewPage() {
                             className="text-[10px] px-2 py-0.5 rounded-md"
                             style={{
                               background: 'rgba(16,185,129,0.1)',
-                              color: '#047857',
+                              color: 'var(--va-success)',
                               border: '1px solid rgba(16,185,129,0.25)',
                             }}
                           >
@@ -472,7 +472,7 @@ export default function ProjectReviewPage() {
                       <p className="text-sm font-semibold text-white leading-snug line-clamp-1">
                         {row.document?.title || row.document?.file_name || 'Sans titre'}
                       </p>
-                      <p className="text-xs mt-0.5 line-clamp-1" style={{ color: '#5F5880' }}>
+                      <p className="text-xs mt-0.5 line-clamp-1" style={{ color: 'var(--va-text-muted)' }}>
                         {row.document?.source_name || 'Source inconnue'}
                         {row.document?.pages ? ` · ${row.document.pages} page(s)` : ''}
                         {row.document?.extraction_status
@@ -481,16 +481,16 @@ export default function ProjectReviewPage() {
                         {` · importé le ${formatDate(row.document?.published_at)}`}
                       </p>
                       {row.reasons?.[0]?.message && (
-                        <p className="text-xs mt-1 line-clamp-1" style={{ color: '#4B2E9E' }}>
+                        <p className="text-xs mt-1 line-clamp-1" style={{ color: 'var(--va-text-secondary)' }}>
                           Motif automatique : {row.reasons[0].message}
                         </p>
                       )}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-semibold" style={{ color: '#150A35' }}>
+                      <p className="text-xs font-semibold" style={{ color: 'var(--va-text)' }}>
                         Score de qualification : {Math.round((row.relevance_score ?? 0) * 100)} %
                       </p>
-                      <p className="text-[10px] mt-1" style={{ color: '#6E6794' }}>
+                      <p className="text-[10px] mt-1" style={{ color: 'var(--va-text-muted)' }}>
                         {formatDate(row.evaluated_at)}
                       </p>
                     </div>
@@ -504,14 +504,14 @@ export default function ProjectReviewPage() {
                     disabled={page === 1}
                     className="text-xs px-3 py-1.5 rounded-lg"
                     style={{
-                      background: '#F1ECFF',
-                      color: page === 1 ? '#6E6794' : '#4B2E9E',
-                      border: '1px solid #D6CBFA',
+                      background: 'var(--va-surface-sunken)',
+                      color: page === 1 ? 'var(--va-text-muted)' : 'var(--va-text-secondary)',
+                      border: '1px solid var(--va-border)',
                     }}
                   >
                     Précédent
                   </button>
-                  <span className="text-xs" style={{ color: '#5F5880' }}>
+                  <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                     Page {data.page} / {data.pages} · {data.total} document(s)
                   </span>
                   <button
@@ -519,9 +519,9 @@ export default function ProjectReviewPage() {
                     disabled={page === data.pages}
                     className="text-xs px-3 py-1.5 rounded-lg"
                     style={{
-                      background: '#F1ECFF',
-                      color: page === data.pages ? '#6E6794' : '#4B2E9E',
-                      border: '1px solid #D6CBFA',
+                      background: 'var(--va-surface-sunken)',
+                      color: page === data.pages ? 'var(--va-text-muted)' : 'var(--va-text-secondary)',
+                      border: '1px solid var(--va-border)',
                     }}
                   >
                     Suivant
@@ -536,7 +536,7 @@ export default function ProjectReviewPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-white">Enrichissement IA</p>
-              <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                 Seuls les documents KEEP et les REVIEW approuvés sont analysés. Les REVIEW refusés,
                 EXCLUDE et non qualifiés restent bloqués.
               </p>
@@ -550,7 +550,7 @@ export default function ProjectReviewPage() {
                   enrichMutation.isPending || runningJob
                     ? '#D6CBFA'
                     : 'var(--gradient-soft)',
-                color: enrichMutation.isPending || runningJob ? '#5F5880' : 'white',
+                color: enrichMutation.isPending || runningJob ? 'var(--va-text-muted)' : 'white',
                 cursor: enrichMutation.isPending || runningJob ? 'not-allowed' : 'pointer',
               }}
             >
@@ -560,7 +560,7 @@ export default function ProjectReviewPage() {
             </button>
           </div>
           {runningJob && (
-            <p className="text-xs mt-2" style={{ color: '#6D3FD9' }}>
+            <p className="text-xs mt-2" style={{ color: 'var(--va-accent-text)' }}>
               Job en cours : {runningJob.processed ?? 0}/{runningJob.total ?? 0} traité(s) ·{' '}
               {runningJob.skipped ?? 0} ignoré(s) · {runningJob.failed ?? 0} erreur(s)
             </p>
@@ -577,8 +577,8 @@ export default function ProjectReviewPage() {
           <div
             onClick={(event) => event.stopPropagation()}
             style={{
-              background: '#FFFFFF',
-              border: '1px solid #D6CBFA',
+              background: 'var(--va-surface)',
+              border: '1px solid var(--va-border)',
               borderRadius: '1.25rem',
               maxWidth: '900px',
               width: '100%',
@@ -588,18 +588,18 @@ export default function ProjectReviewPage() {
             }}
           >
             {detailLoading ? (
-              <div className="py-16 text-center text-sm" style={{ color: '#5F5880' }}>
+              <div className="py-16 text-center text-sm" style={{ color: 'var(--va-text-muted)' }}>
                 Chargement du document…
               </div>
             ) : detailError || !detail ? (
               <div className="py-16 text-center">
-                <p className="text-sm" style={{ color: '#B91C1C' }}>
+                <p className="text-sm" style={{ color: 'var(--va-danger)' }}>
                   {formatApiError(detailErrorObj, 'Impossible de charger le détail du document.')}
                 </p>
                 <button
                   onClick={() => setSelectedId(null)}
                   className="mt-4 text-xs px-3 py-1.5 rounded-lg"
-                  style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+                  style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
                 >
                   Fermer
                 </button>
@@ -613,7 +613,7 @@ export default function ProjectReviewPage() {
                         className="text-[10px] font-bold px-2 py-0.5 rounded-md"
                         style={{
                           background: 'rgba(251,191,36,0.12)',
-                          color: '#92400E',
+                          color: 'var(--va-warning)',
                           border: '1px solid rgba(251,191,36,0.25)',
                         }}
                       >
@@ -625,7 +625,7 @@ export default function ProjectReviewPage() {
                           className="text-[10px] font-bold px-2 py-0.5 rounded-md"
                           style={{
                             background: 'rgba(16,185,129,0.1)',
-                            color: '#047857',
+                            color: 'var(--va-success)',
                             border: '1px solid rgba(16,185,129,0.25)',
                           }}
                         >
@@ -636,7 +636,7 @@ export default function ProjectReviewPage() {
                     <h2 className="text-lg font-bold text-white leading-tight">
                       {detail.document?.title || detail.document?.file_name || 'Sans titre'}
                     </h2>
-                    <p className="text-xs mt-1" style={{ color: '#5F5880' }}>
+                    <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                       {detail.document?.source_name || 'Source inconnue'} · importé le{' '}
                       {formatDate(detail.document?.published_at)} · config v
                       {detail.qualification.config_version}
@@ -644,7 +644,7 @@ export default function ProjectReviewPage() {
                   </div>
                   <button
                     onClick={() => setSelectedId(null)}
-                    style={{ color: '#5F5880', fontSize: '1.5rem', lineHeight: 1 }}
+                    style={{ color: 'var(--va-text-muted)', fontSize: '1.5rem', lineHeight: 1 }}
                   >
                     ×
                   </button>
@@ -659,7 +659,7 @@ export default function ProjectReviewPage() {
                       className="text-xs font-semibold px-3 py-2 rounded-xl"
                       style={{
                         background: 'rgba(165,119,255,0.1)',
-                        color: '#4B2E9E',
+                        color: 'var(--va-text-secondary)',
                         border: '1px solid rgba(165,119,255,0.25)',
                       }}
                     >
@@ -673,9 +673,9 @@ export default function ProjectReviewPage() {
                       rel="noopener noreferrer"
                       className="text-xs font-semibold px-3 py-2 rounded-xl break-all"
                       style={{
-                        background: '#F1ECFF',
-                        color: '#4B2E9E',
-                        border: '1px solid #D6CBFA',
+                        background: 'var(--va-surface-sunken)',
+                        color: 'var(--va-text-secondary)',
+                        border: '1px solid var(--va-border)',
                       }}
                     >
                       Source d’origine
@@ -684,38 +684,38 @@ export default function ProjectReviewPage() {
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3 mb-5">
-                  <div style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', borderRadius: '0.75rem', padding: '0.9rem' }}>
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#6E6794' }}>
+                  <div style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', borderRadius: '0.75rem', padding: '0.9rem' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--va-text-muted)' }}>
                       Qualification automatique (moteur)
                     </p>
-                    <p className="text-sm font-semibold" style={{ color: '#92400E' }}>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--va-warning)' }}>
                       REVIEW — à examiner
                     </p>
-                    <p className="text-xs mt-1" style={{ color: '#4B2E9E' }}>
+                    <p className="text-xs mt-1" style={{ color: 'var(--va-text-secondary)' }}>
                       Score de qualification : {Math.round((detail.qualification.relevance_score ?? 0) * 100)} %
                       {' '}(score descriptif, distinct de la pertinence LLM)
                     </p>
-                    <p className="text-xs mt-1" style={{ color: '#5F5880' }}>
+                    <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                       {detail.qualification.reasons?.[0]?.message || 'Aucun motif enregistré.'}
                     </p>
                     <AiSecondOpinion projectId={projectId!} qualificationId={detail.qualification.id} />
                   </div>
-                  <div style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', borderRadius: '0.75rem', padding: '0.9rem' }}>
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#6E6794' }}>
+                  <div style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', borderRadius: '0.75rem', padding: '0.9rem' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--va-text-muted)' }}>
                       Décision de l’analyste
                     </p>
                     <p className="text-sm font-semibold" style={{ color: statusStyle[detail.review.status].color }}>
                       {statusStyle[detail.review.status].label}
                     </p>
                     {detail.review.current && (
-                      <p className="text-xs mt-1" style={{ color: '#4B2E9E' }}>
+                      <p className="text-xs mt-1" style={{ color: 'var(--va-text-secondary)' }}>
                         Par {detail.review.current.reviewer?.nom || 'analyste'} le{' '}
                         {formatDate(detail.review.current.created_at)}
                         {detail.review.current.comment ? ` — « ${detail.review.current.comment} »` : ''}
                       </p>
                     )}
                     {!detail.review.is_current && (
-                      <p className="text-xs mt-1" style={{ color: '#92400E' }}>
+                      <p className="text-xs mt-1" style={{ color: 'var(--va-warning)' }}>
                         Cette qualification n’est plus la décision courante : rechargez la file.
                       </p>
                     )}
@@ -724,10 +724,10 @@ export default function ProjectReviewPage() {
 
                 {detail.enriched_summary && (
                   <div className="mb-4">
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
                       Résumé du contenu
                     </p>
-                    <p className="text-xs leading-relaxed" style={{ color: '#150A35' }}>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--va-text)' }}>
                       {detail.enriched_summary}
                     </p>
                   </div>
@@ -735,17 +735,17 @@ export default function ProjectReviewPage() {
 
                 {detail.document?.content_excerpt && (
                   <div className="mb-4">
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
                       Extrait
                     </p>
-                    <p className="text-xs leading-relaxed" style={{ color: '#4B2E9E' }}>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--va-text-secondary)' }}>
                       {detail.document.content_excerpt}
                     </p>
                   </div>
                 )}
 
                 <div className="mb-4">
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
                     Motifs du classement REVIEW
                   </p>
                   <div className="space-y-1.5">
@@ -753,16 +753,16 @@ export default function ProjectReviewPage() {
                       <div
                         key={`${reason.code}-${index}`}
                         className="text-xs px-3 py-2 rounded-lg"
-                        style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#4B2E9E' }}
+                        style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}
                       >
-                        <span className="font-semibold" style={{ color: '#150A35' }}>
+                        <span className="font-semibold" style={{ color: 'var(--va-text)' }}>
                           {reason.code}
                         </span>{' '}
                         — {reason.message}
                       </div>
                     ))}
                     {(!detail.qualification.reasons || detail.qualification.reasons.length === 0) && (
-                      <p className="text-xs" style={{ color: '#5F5880' }}>Aucun motif enregistré.</p>
+                      <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun motif enregistré.</p>
                     )}
                   </div>
                 </div>
@@ -777,12 +777,12 @@ export default function ProjectReviewPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4 mb-4">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
                       Périmètre du projet
                     </p>
                     <p className="text-xs font-semibold text-white">{detail.project?.nom || '—'}</p>
                     {detail.project?.problematique && (
-                      <p className="text-xs mt-1" style={{ color: '#4B2E9E' }}>
+                      <p className="text-xs mt-1" style={{ color: 'var(--va-text-secondary)' }}>
                         {detail.project.problematique}
                       </p>
                     )}
@@ -791,7 +791,7 @@ export default function ProjectReviewPage() {
                         <span
                           key={p.id}
                           className="text-[10px] px-2 py-0.5 rounded-md"
-                          style={{ background: '#F1ECFF', color: '#150A35', border: '1px solid #D6CBFA' }}
+                          style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text)', border: '1px solid var(--va-border)' }}
                         >
                           {p.type === 'GEOGRAPHIC' ? 'Géo' : 'Sectoriel'} : {p.name || p.value}
                         </span>
@@ -799,33 +799,33 @@ export default function ProjectReviewPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#6E6794' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--va-text-muted)' }}>
                       Hypothèse / question de veille
                     </p>
                     {detail.context.hypothesis && (
-                      <p className="text-xs" style={{ color: '#150A35' }}>
+                      <p className="text-xs" style={{ color: 'var(--va-text)' }}>
                         Hypothèse : {detail.context.hypothesis.content}
                       </p>
                     )}
                     {detail.context.plan_question && (
-                      <p className="text-xs mt-1" style={{ color: '#4B2E9E' }}>
+                      <p className="text-xs mt-1" style={{ color: 'var(--va-text-secondary)' }}>
                         Question : {detail.context.plan_question}
                       </p>
                     )}
                     {!detail.context.hypothesis && !detail.context.plan_question && (
-                      <p className="text-xs" style={{ color: '#5F5880' }}>Non disponible.</p>
+                      <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Non disponible.</p>
                     )}
                   </div>
                 </div>
 
                 {detail.document?.content_clean && (
                   <details className="mb-4">
-                    <summary className="text-xs font-semibold cursor-pointer" style={{ color: '#4B2E9E' }}>
+                    <summary className="text-xs font-semibold cursor-pointer" style={{ color: 'var(--va-text-secondary)' }}>
                       Texte extrait ({detail.document.content_clean.length} caractères)
                     </summary>
                     <pre
                       className="mt-2 text-xs whitespace-pre-wrap max-h-64 overflow-auto p-3 rounded-lg"
-                      style={{ background: '#F1ECFF', color: '#4B2E9E', border: '1px solid #D6CBFA' }}
+                      style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }}
                     >
                       {detail.document.content_clean}
                     </pre>
@@ -833,26 +833,26 @@ export default function ProjectReviewPage() {
                 )}
 
                 <div className="mb-5">
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6E6794' }}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--va-text-muted)' }}>
                     Historique des décisions humaines ({detail.review.history.length})
                   </p>
                   {detail.review.history.length === 0 ? (
-                    <p className="text-xs" style={{ color: '#5F5880' }}>Aucune décision humaine enregistrée.</p>
+                    <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucune décision humaine enregistrée.</p>
                   ) : (
                     <div className="space-y-1.5">
                       {detail.review.history.map((entry) => (
                         <div
                           key={entry.id}
                           className="text-xs px-3 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2"
-                          style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}
+                          style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}
                         >
-                          <span style={{ color: entry.decision === 'APPROVED' ? '#047857' : '#B91C1C' }}>
+                          <span style={{ color: entry.decision === 'APPROVED' ? 'var(--va-success)' : 'var(--va-danger)' }}>
                             {entry.decision === 'APPROVED' ? 'Approuvé' : 'Refusé'} par{' '}
                             {entry.reviewer?.nom || 'analyste'}
                           </span>
-                          <span style={{ color: '#5F5880' }}>{formatDate(entry.created_at)}</span>
+                          <span style={{ color: 'var(--va-text-muted)' }}>{formatDate(entry.created_at)}</span>
                           {entry.comment && (
-                            <span className="w-full" style={{ color: '#4B2E9E' }}>
+                            <span className="w-full" style={{ color: 'var(--va-text-secondary)' }}>
                               Motif : {entry.comment}
                             </span>
                           )}
@@ -863,8 +863,8 @@ export default function ProjectReviewPage() {
                 </div>
 
                 {detail.review.can_review && canDecide && (
-                  <div className="border-t border-[#D6CBFA] pt-4">
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: '#4B2E9E' }}>
+                  <div className="border-t border-[var(--va-border)] pt-4">
+                    <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--va-text-secondary)' }}>
                       Motif / commentaire (obligatoire pour un refus)
                     </label>
                     <textarea
@@ -874,9 +874,9 @@ export default function ProjectReviewPage() {
                       placeholder="Ex. : document pertinent pour l’hypothèse H1 malgré un score faible."
                       className="w-full text-xs px-3 py-2 rounded-xl outline-none"
                       style={{
-                        background: '#F1ECFF',
-                        color: '#150A35',
-                        border: '1px solid #D6CBFA',
+                        background: 'var(--va-surface-sunken)',
+                        color: 'var(--va-text)',
+                        border: '1px solid var(--va-border)',
                         resize: 'vertical',
                       }}
                     />
@@ -886,8 +886,8 @@ export default function ProjectReviewPage() {
                         disabled={busy}
                         className="text-xs font-semibold px-4 py-2.5 rounded-xl"
                         style={{
-                          background: busy ? '#D6CBFA' : 'linear-gradient(135deg,#059669,#34d399)',
-                          color: busy ? '#5F5880' : 'white',
+                          background: busy ? 'var(--va-border)' : 'linear-gradient(135deg,#059669,#34d399)',
+                          color: busy ? 'var(--va-text-muted)' : 'white',
                           cursor: busy ? 'not-allowed' : 'pointer',
                         }}
                       >
@@ -898,8 +898,8 @@ export default function ProjectReviewPage() {
                         disabled={busy}
                         className="text-xs font-semibold px-4 py-2.5 rounded-xl"
                         style={{
-                          background: busy ? '#D6CBFA' : 'rgba(239,68,68,0.12)',
-                          color: busy ? '#5F5880' : '#B91C1C',
+                          background: busy ? 'var(--va-border)' : 'rgba(239,68,68,0.12)',
+                          color: busy ? 'var(--va-text-muted)' : 'var(--va-danger)',
                           border: '1px solid rgba(239,68,68,0.3)',
                           cursor: busy ? 'not-allowed' : 'pointer',
                         }}
@@ -910,13 +910,13 @@ export default function ProjectReviewPage() {
                   </div>
                 )}
                 {detail.review.can_review && !canDecide && (
-                  <p className="text-xs border-t border-[#D6CBFA] pt-4" style={{ color: '#92400E' }}>
+                  <p className="text-xs border-t border-[var(--va-border)] pt-4" style={{ color: 'var(--va-warning)' }}>
                     Votre rôle est en lecture seule : vous pouvez consulter le document mais pas
                     enregistrer de décision.
                   </p>
                 )}
                 {!detail.review.can_review && detail.qualification.decision === 'EXCLUDE' && (
-                  <p className="text-xs border-t border-[#D6CBFA] pt-4" style={{ color: '#92400E' }}>
+                  <p className="text-xs border-t border-[var(--va-border)] pt-4" style={{ color: 'var(--va-warning)' }}>
                     Document EXCLUDE : aucune validation directe n’est possible. Utilisez la
                     re-qualification explicite depuis l’écran Qualification pour le réexaminer.
                   </p>

@@ -801,7 +801,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                     </div>
                   )}
                   {sourceForm.source_type === 'DOCUMENT' && (
-                    <div className="rounded-lg p-3 text-xs" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', color: '#92400E' }}>
+                    <div className="rounded-lg p-3 text-xs" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', color: 'var(--va-warning)' }}>
                       Les documents PDF peuvent être uploadés depuis la page du plan de collecte après la création du projet.
                     </div>
                   )}

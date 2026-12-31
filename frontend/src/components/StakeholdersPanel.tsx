@@ -7,9 +7,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatApiError, orgService, stakeholdersService } from '../services/api';
 
 const ROLE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  DECIDEUR: { label: 'Décideur', color: '#92400E', bg: 'rgba(245,158,11,0.12)' },
-  ANALYSTE: { label: 'Analyste', color: '#4B2E9E', bg: 'rgba(165,119,255,0.12)' },
-  OBSERVATEUR: { label: 'Observateur', color: '#4B2E9E', bg: 'rgba(148,163,184,0.12)' },
+  DECIDEUR: { label: 'Décideur', color: 'var(--va-warning)', bg: 'rgba(245,158,11,0.12)' },
+  ANALYSTE: { label: 'Analyste', color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.12)' },
+  OBSERVATEUR: { label: 'Observateur', color: 'var(--va-text-secondary)', bg: 'rgba(148,163,184,0.12)' },
 };
 
 export default function StakeholdersPanel({
@@ -86,13 +86,13 @@ export default function StakeholdersPanel({
       >
         <div>
           <h3 className="text-sm font-semibold text-white">Parties prenantes</h3>
-          <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
             Décideurs, analystes et observateurs associés au cadrage du projet
           </p>
         </div>
         <span
           className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-          style={{ background: 'var(--va-surface-elevated)', color: '#4B2E9E' }}
+          style={{ background: 'var(--va-surface-elevated)', color: 'var(--va-text-secondary)' }}
         >
           {(stakeholders as any[]).length}
         </span>
@@ -100,7 +100,7 @@ export default function StakeholdersPanel({
 
       <div className="p-5 space-y-4">
         {!organisationId ? (
-          <p className="text-xs" style={{ color: '#5F5880' }}>
+          <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
             Les parties prenantes s’appliquent aux projets rattachés à une organisation.
           </p>
         ) : (
@@ -114,7 +114,7 @@ export default function StakeholdersPanel({
                   style={{
                     background: 'var(--va-canvas)',
                     borderColor: 'var(--va-border)',
-                    color: '#150A35',
+                    color: 'var(--va-text)',
                   }}
                 >
                   <option value="">
@@ -137,7 +137,7 @@ export default function StakeholdersPanel({
                   style={{
                     background: 'var(--va-canvas)',
                     borderColor: 'var(--va-border)',
-                    color: '#150A35',
+                    color: 'var(--va-text)',
                   }}
                 >
                   <option value="DECIDEUR">Décideur</option>
@@ -157,20 +157,20 @@ export default function StakeholdersPanel({
             )}
 
             {errorMsg && (
-              <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C' }}>
+              <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)' }}>
                 {errorMsg}
               </p>
             )}
             {successMsg && (
-              <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)', color: '#047857' }}>
+              <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--va-success)' }}>
                 {successMsg}
               </p>
             )}
 
             {isLoading ? (
-              <p className="text-xs" style={{ color: '#5F5880' }}>Chargement…</p>
+              <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Chargement…</p>
             ) : (stakeholders as any[]).length === 0 ? (
-              <p className="text-xs" style={{ color: '#5F5880' }}>
+              <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>
                 Aucune partie prenante assignée pour le moment.
               </p>
             ) : (
@@ -183,7 +183,7 @@ export default function StakeholdersPanel({
                         <p className="text-sm font-medium text-white truncate">
                           {s.user?.nom ?? 'Utilisateur'}
                         </p>
-                        <p className="text-xs truncate" style={{ color: '#5F5880' }}>
+                        <p className="text-xs truncate" style={{ color: 'var(--va-text-muted)' }}>
                           {s.user?.email}
                         </p>
                       </div>
@@ -200,7 +200,7 @@ export default function StakeholdersPanel({
                             onClick={() => removeMutation.mutate(s.id)}
                             disabled={removeMutation.isPending}
                             className="text-xs px-2.5 py-1 rounded-lg border cursor-pointer hover:bg-red-500/10"
-                            style={{ color: '#B91C1C', borderColor: 'rgba(239,68,68,0.25)' }}
+                            style={{ color: 'var(--va-danger)', borderColor: 'rgba(239,68,68,0.25)' }}
                           >
                             Retirer
                           </button>

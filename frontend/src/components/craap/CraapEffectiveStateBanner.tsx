@@ -50,15 +50,15 @@ export default function CraapEffectiveStateBanner({
     <div
       className="rounded-2xl p-4 mb-6"
       style={{
-        background: '#FFFFFF',
-        border: '1px solid #D6CBFA',
+        background: 'var(--va-surface)',
+        border: '1px solid var(--va-border)',
       }}
       data-testid="craap-effective-banner"
     >
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <span
           className="text-[10px] font-bold uppercase tracking-widest"
-          style={{ color: '#6E6794' }}
+          style={{ color: 'var(--va-text-muted)' }}
         >
           État effectif
         </span>
@@ -67,22 +67,22 @@ export default function CraapEffectiveStateBanner({
       <p className="text-sm font-semibold mb-1" style={{ color: tone }}>
         {title}
       </p>
-      <p className="text-xs leading-relaxed" style={{ color: '#4B2E9E' }}>
+      <p className="text-xs leading-relaxed" style={{ color: 'var(--va-text-secondary)' }}>
         {detail}
       </p>
 
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-xs">
         <div>
-          <dt style={{ color: '#6E6794' }}>Évaluation d’origine</dt>
-          <dd style={{ color: '#150A35' }}>{effective.originEvaluationId ?? '—'}</dd>
+          <dt style={{ color: 'var(--va-text-muted)' }}>Évaluation d’origine</dt>
+          <dd style={{ color: 'var(--va-text)' }}>{effective.originEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#6E6794' }}>Évaluation corrigée</dt>
-          <dd style={{ color: '#150A35' }}>{effective.correctedEvaluationId ?? '—'}</dd>
+          <dt style={{ color: 'var(--va-text-muted)' }}>Évaluation corrigée</dt>
+          <dd style={{ color: 'var(--va-text)' }}>{effective.correctedEvaluationId ?? '—'}</dd>
         </div>
         <div>
-          <dt style={{ color: '#6E6794' }}>Dernière review</dt>
-          <dd style={{ color: '#150A35' }}>
+          <dt style={{ color: 'var(--va-text-muted)' }}>Dernière review</dt>
+          <dd style={{ color: 'var(--va-text)' }}>
             {latestReview
               ? `${latestReview.id} · ${formatCraapDate(latestReview.createdAt)}`
               : '—'}

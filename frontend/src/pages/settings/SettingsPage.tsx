@@ -218,7 +218,7 @@ export default function SettingsPage() {
                     disabled={!prefForm || savePrefsMutation.isPending}
                     onClick={() => savePrefsMutation.mutate()}
                     className="w-full rounded-xl px-4 py-3 text-xs font-bold sm:w-auto"
-                    style={{ background: 'var(--gradient-soft)', color: '#150A35', opacity: prefForm ? 1 : 0.5 }}
+                    style={{ background: 'var(--gradient-soft)', color: 'var(--va-text)', opacity: prefForm ? 1 : 0.5 }}
                   >
                     {savePrefsMutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
                   </button>

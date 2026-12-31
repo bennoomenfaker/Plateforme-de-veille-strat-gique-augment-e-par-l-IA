@@ -1,6 +1,6 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
-import { summarize } from '../criticality/criticality.rules';
+import { parseThresholds, summarize } from '../criticality/criticality.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportsService } from './reports.service';
 import { TrendDetectionService } from '../insight-engine/trend-detection.service';
@@ -70,7 +70,7 @@ export class ReportAiService {
         risks,
         recommendations,
         trends,
-        criticality: summarize(criticalities),
+        criticality: summarize(criticalities, parseThresholds((await this.prisma.project.findUnique({ where: { id: projectId }, select: { criticality_thresholds: true } }))?.criticality_thresholds)),
       },
       null,
       2,

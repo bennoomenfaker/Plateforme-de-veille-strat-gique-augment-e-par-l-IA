@@ -12,6 +12,15 @@ import {
   ZONES,
 } from "../../components/criticality/criticality.data";
 import { ZonePill } from "../../components/criticality/criticality";
+import type { Query } from "../../components/criticality/criticality.data";
+import {
+  Deadlines,
+  Executive,
+  History,
+  SourceReliability,
+  ThresholdSettings,
+  Timeline,
+} from "../../components/criticality/CriticalityInsights";
 
 const IMPACT = ["Faible (bruit)", "Modéré", "Majeur", "Critique"];
 const URGENCY = [
@@ -26,20 +35,22 @@ const NATURE: Record<string, string> = {
   THREAT: "Menace",
   WEAK_SIGNAL: "Signal faible",
 };
-const zoneOf = (s: number): Zone =>
-  s >= 12 ? "RED" : s >= 8 ? "ORANGE" : s >= 4 ? "YELLOW" : "GREEN";
+const zoneOf = (s: number, t = { red: 12, orange: 8, yellow: 4 }): Zone =>
+  s >= t.red ? "RED" : s >= t.orange ? "ORANGE" : s >= t.yellow ? "YELLOW" : "GREEN";
 const box = {
-  background: "#FFFFFF",
-  border: "1px solid #D6CBFA",
-  color: "#150A35",
+  background: "var(--va-surface)",
+  border: "1px solid var(--va-border)",
+  color: "var(--va-text)",
 };
 
 function Editor({
   projectId,
   doc,
+  thresholds,
 }: {
   projectId: string;
   doc: CriticalityDoc;
+  thresholds?: { red: number; orange: number; yellow: number };
 }) {
   const client = useQueryClient();
   const c = doc.criticality;
@@ -114,7 +125,7 @@ function Editor({
             </option>
           ))}
         </select>
-        <ZonePill zone={zoneOf(score)} text={`Score ${score}`} />
+        <ZonePill zone={zoneOf(score, thresholds)} text={`Score ${score}`} />
         {doc.craap !== null && (
           <span>Ajusté CRAAP : {((score * doc.craap) / 2).toFixed(1)}</span>
         )}
@@ -151,12 +162,27 @@ export default function ProjectCriticalityPage() {
   const { id: projectId = "" } = useParams();
   const [params] = useSearchParams();
   const client = useQueryClient();
-  const { data, isLoading, isError } = useCriticality(projectId);
   const [open, setOpen] = useState(params.get("doc") ?? "");
-  const [cell, setCell] = useState<string | null>(null);
-  const [zone, setZone] = useState<Zone | null>(null);
-  const [amdec, setAmdec] = useState(false);
+  const [filters, setFilters] = useState<Query>({ doc: params.get("doc") ?? undefined });
+  const [table, setTable] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const { data, isLoading, isError } = useCriticality(projectId, filters);
+  // Tout changement de filtre revient à la page 1 et vide la sélection.
+  const set = (patch: Query) => {
+    setSelected([]);
+    setFilters({ ...filters, doc: undefined, page: 1, ...patch });
+  };
+  const sortBy = (sort: string) =>
+    set({ sort, dir: filters.sort === sort && filters.dir === "asc" ? "desc" : "asc" });
+  const download = async () => {
+    const res = await api.get(`/projects/${projectId}/criticality/export`, { params: filters, responseType: "blob" });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "criticite.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const review = useMutation({
     mutationFn: (status: string) =>
       api.post(`/projects/${projectId}/criticality/review`, {
@@ -169,27 +195,13 @@ export default function ProjectCriticalityPage() {
     },
   });
 
-  const docs = data?.documents ?? [];
-  const zoneFor = (d: CriticalityDoc) =>
-    amdec
-      ? (d.criticality?.adjusted_zone ?? d.criticality?.zone)
-      : d.criticality?.zone;
-  const active = docs.filter(
-    (d) => d.criticality && d.criticality.status !== "DISMISSED",
-  );
-  const shown = docs
-    .filter(
-      (d) =>
-        !cell ||
-        (d.criticality &&
-          `${d.criticality.urgency}-${d.criticality.impact}` === cell),
-    )
-    .filter((d) => !zone || zoneFor(d) === zone)
-    .sort((a, b) => (b.criticality?.score ?? 0) - (a.criticality?.score ?? 0));
+  const shown = data?.documents ?? [];
+  const toggle = (id: string, on: boolean) =>
+    setSelected(on ? [...selected, id] : selected.filter((x) => x !== id));
 
   return (
     <Layout>
-      <div className="p-4 space-y-4" style={{ color: "#150A35" }}>
+      <div className="p-4 space-y-4" style={{ color: "var(--va-text)" }}>
         <h1 className="text-xl font-bold">
           Matrice de criticité de l’information
         </h1>
@@ -199,6 +211,8 @@ export default function ProjectCriticalityPage() {
         </p>
         {isLoading && <p>Chargement…</p>}
         {isError && <p role="alert">Impossible de charger la matrice.</p>}
+
+        {data && <Executive data={data} />}
 
         <div className="rounded-2xl p-3 overflow-x-auto" style={box}>
           <table className="w-full text-center text-xs">
@@ -220,22 +234,18 @@ export default function ProjectCriticalityPage() {
                   </th>
                   {[1, 2, 3, 4].map((i) => {
                     const key = `${u}-${i}`;
-                    const z = ZONES[zoneOf(u * i)];
-                    const count = active.filter(
-                      (d) =>
-                        d.criticality!.urgency === u &&
-                        d.criticality!.impact === i,
-                    ).length;
+                    const z = ZONES[zoneOf(u * i, data?.thresholds)];
+                    const count = data?.cells[key] ?? 0;
                     return (
                       <td key={key}>
                         <button
-                          onClick={() => setCell(cell === key ? null : key)}
+                          onClick={() => set({ cell: filters.cell === key ? undefined : key })}
                           className="w-full rounded-lg py-3 font-bold"
                           style={{
                             background: z.bg,
                             color: z.color,
                             outline:
-                              cell === key ? "2px solid #4B2E9E" : "none",
+                              filters.cell === key ? "2px solid #4B2E9E" : "none",
                           }}
                         >
                           {count}
@@ -253,60 +263,82 @@ export default function ProjectCriticalityPage() {
         </div>
 
         <div className="flex flex-wrap gap-2 items-center text-xs">
-          <button
-            onClick={() => {
-              setZone(null);
-              setCell(null);
-            }}
-            className="rounded px-3 py-1"
-            style={box}
-          >
+          <button onClick={() => { setSelected([]); setFilters({}); }} className="rounded px-3 py-1" style={box}>
             Tous
           </button>
           {(Object.keys(ZONES) as Zone[]).map((z) => (
-            <button
-              key={z}
-              onClick={() => setZone(zone === z ? null : z)}
-              aria-pressed={zone === z}
-            >
-              <ZonePill
-                zone={z}
-                text={`${ZONES[z].label} : ${active.filter((d) => zoneFor(d) === z).length}`}
-              />
+            <button key={z} onClick={() => set({ zone: filters.zone === z ? undefined : z })} aria-pressed={filters.zone === z}>
+              <ZonePill zone={z} text={`${ZONES[z].label} : ${data?.summary[z] ?? 0}`} />
             </button>
           ))}
           <label>
-            <input
-              type="checkbox"
-              checked={amdec}
-              onChange={(e) => setAmdec(e.target.checked)}
-            />{" "}
-            Mode AMDEC
+            <input type="checkbox" checked={filters.amdec === "1"} onChange={(e) => set({ amdec: e.target.checked ? "1" : undefined })} />{" "}
+            Filtrer en mode AMDEC
           </label>
+        </div>
+
+        <div className="flex flex-wrap gap-2 items-center text-xs">
+          <select aria-label="Nature" value={filters.nature ?? ""} onChange={(e) => set({ nature: e.target.value || undefined })} className="rounded p-1" style={box}>
+            <option value="">Toutes natures</option>
+            {Object.entries(NATURE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select aria-label="Source" value={filters.source ?? ""} onChange={(e) => set({ source: e.target.value || undefined })} className="rounded p-1 max-w-48" style={box}>
+            <option value="">Toutes sources</option>
+            {data?.sources.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <label>Du <input type="date" value={filters.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} className="rounded p-1" style={box} /></label>
+          <label>au <input type="date" value={filters.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} className="rounded p-1" style={box} /></label>
+          <select aria-label="CRAAP minimal" value={filters.minCraap ?? ""} onChange={(e) => set({ minCraap: e.target.value || undefined })} className="rounded p-1" style={box}>
+            <option value="">Tout CRAAP</option>
+            <option value="1">CRAAP ≥ 1</option>
+            <option value="1.5">CRAAP ≥ 1,5</option>
+          </select>
+          <button onClick={() => setTable(!table)} className="rounded px-3 py-1" style={box}>{table ? "Vue cartes" : "Vue tableau"}</button>
+          <button onClick={download} className="rounded px-3 py-1" style={box}>Exporter CSV</button>
           {selected.length > 0 && (
             <>
-              <button
-                onClick={() => review.mutate("VALIDATED")}
-                className="rounded px-3 py-1"
-                style={box}
-              >
-                Valider ({selected.length})
-              </button>
-              <button
-                onClick={() => review.mutate("DISMISSED")}
-                className="rounded px-3 py-1"
-                style={box}
-              >
-                Écarter
-              </button>
+              <button onClick={() => review.mutate("VALIDATED")} className="rounded px-3 py-1" style={box}>Valider ({selected.length})</button>
+              <button onClick={() => review.mutate("DISMISSED")} className="rounded px-3 py-1" style={box}>Écarter</button>
             </>
           )}
         </div>
 
-        {!isLoading && !shown.length && (
-          <p className="text-sm">Aucun document dans cette sélection.</p>
+        {!isLoading && !shown.length && <p className="text-sm">Aucun document dans cette sélection.</p>}
+        {table && shown.length > 0 && (
+          <div className="rounded-2xl p-3 overflow-x-auto" style={box}>
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr>
+                  <th />
+                  {([["title", "Titre"], ["source", "Source"], ["craap", "CRAAP"], ["score", "Score"]] as const).map(([k, l]) => (
+                    <th key={k}><button onClick={() => sortBy(k)}>{l} ↕</button></th>
+                  ))}
+                  <th>I × U</th><th>Zone</th><th>Action</th>
+                  <th><button onClick={() => sortBy("deadline")}>Échéance ↕</button></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((d) => {
+                  const c = d.criticality;
+                  return (
+                    <tr key={d.id}>
+                      <td>{c && <input type="checkbox" aria-label="Sélectionner" checked={selected.includes(d.id)} onChange={(e) => toggle(d.id, e.target.checked)} />}</td>
+                      <td><button className="text-left" onClick={() => { setTable(false); setOpen(d.id); }}>{d.title ?? "Sans titre"}</button></td>
+                      <td>{d.source ?? "—"}</td>
+                      <td>{d.craap?.toFixed(1) ?? "—"}</td>
+                      <td>{c?.score ?? "—"}</td>
+                      <td>{c ? `${c.impact} × ${c.urgency}` : "—"}</td>
+                      <td>{c ? <ZonePill zone={c.zone} /> : "—"}</td>
+                      <td>{c?.action ?? "À évaluer"}</td>
+                      <td>{c?.action_deadline ? new Date(c.action_deadline).toLocaleString("fr-FR") : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-        {shown.map((d) => {
+        {!table && shown.map((d) => {
           const c = d.criticality;
           return (
             <div key={d.id} className="rounded-2xl p-3" style={box}>
@@ -357,11 +389,29 @@ export default function ProjectCriticalityPage() {
                 </p>
               )}
               {open === d.id && (
-                <Editor key={d.id} projectId={projectId} doc={d} />
+                <>
+                  <Editor key={d.id} projectId={projectId} doc={d} thresholds={data?.thresholds} />
+                  <History projectId={projectId} itemId={d.id} />
+                </>
               )}
             </div>
           );
         })}
+        {data && data.pages > 1 && (
+          <nav className="flex gap-3 items-center text-xs">
+            <button disabled={data.page <= 1} onClick={() => set({ page: data.page - 1 })} className="rounded px-3 py-1" style={box}>Précédent</button>
+            <span>Page {data.page}/{data.pages} · {data.total} document(s)</span>
+            <button disabled={data.page >= data.pages} onClick={() => set({ page: data.page + 1 })} className="rounded px-3 py-1" style={box}>Suivant</button>
+          </nav>
+        )}
+        {data && (
+          <>
+            <Timeline data={data} />
+            <Deadlines data={data} onOpen={(docId) => { setTable(false); setOpen(docId); setSelected([]); setFilters({ doc: docId }); }} />
+            <SourceReliability data={data} />
+            <ThresholdSettings key={JSON.stringify(data.thresholds)} projectId={projectId} data={data} />
+          </>
+        )}
       </div>
     </Layout>
   );

@@ -1,3 +1,5 @@
+import { CollectionOverviewController } from './collection-overview.controller';
+import { CollectionOverviewService } from './collection-overview.service';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { getJwtSecret } from '../auth/jwt-secret';
@@ -30,8 +32,9 @@ import {
       signOptions: { expiresIn: '1d' },
     }),
   ],
-  controllers: [CollectionController],
+  controllers: [CollectionOverviewController, CollectionController],
   providers: [
+    CollectionOverviewService,
     CollectionManager,
     CollectionSimulationService,
     ExternalSourcesService,

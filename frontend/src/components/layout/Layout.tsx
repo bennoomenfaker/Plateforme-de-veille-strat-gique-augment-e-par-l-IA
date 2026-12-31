@@ -1,3 +1,4 @@
+import ThemeToggle from "./ThemeToggle";
 import { useEffect, useState } from 'react';
 import ProjectPipeline from './ProjectPipeline';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -25,7 +26,7 @@ function Logo() {
       </div>
       <div className="leading-tight">
         <span className="font-bold text-[var(--va-text)] text-sm tracking-tight block group-hover:text-white">VeilleAI</span>
-        <span className="text-[10px] font-medium block" style={{ color: '#5F5880' }}>Veille stratégique IA</span>
+        <span className="text-[10px] font-medium block" style={{ color: 'var(--va-text-muted)' }}>Veille stratégique IA</span>
       </div>
     </Link>
   );
@@ -76,7 +77,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen(false)}
           aria-label="Fermer le menu"
           className="lg:hidden p-1.5 rounded-lg hover:bg-violet-500/15 transition"
-          style={{ color: '#4B2E9E' }}>
+          style={{ color: 'var(--va-text-secondary)' }}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -85,7 +86,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Nav principal */}
       <nav className="px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Navigation principale">
-        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: '#5F5880' }}>Espace de travail</p>
+        <p className="text-[10px] font-semibold uppercase tracking-widest px-3 mb-2" style={{ color: 'var(--va-text-muted)' }}>Espace de travail</p>
         {navItems.map(item => {
           const active = isActive(item.path);
           return (
@@ -96,7 +97,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               }`}
               style={active
                 ? { background: 'var(--va-accent-soft)', color: 'var(--va-text)', boxShadow: 'inset 2px 0 0 var(--va-accent)' }
-                : { color: '#4B2E9E' }
+                : { color: 'var(--va-text-secondary)' }
               }>
               <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d={item.icon} />
@@ -132,6 +133,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <p className="text-xs truncate" style={{ color: 'var(--va-text-muted)' }}>{user?.email}</p>
           </div>
         </Link>
+        <ThemeToggle />
         <button onClick={async () => { await logout(); navigate('/login'); }}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition"
           style={{ color: '#ef4444' }}>
@@ -175,7 +177,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             aria-label="Ouvrir le menu"
             aria-expanded={mobileOpen}
             className="p-2 -ml-1 rounded-lg hover:bg-violet-500/15 transition"
-            style={{ color: '#4B2E9E' }}>
+            style={{ color: 'var(--va-text-secondary)' }}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -183,12 +185,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Logo />
           {unreadCount > 0 && (
             <Link to="/alertes" className="ml-auto flex items-center gap-1.5 text-xs font-semibold"
-              style={{ color: '#B91C1C' }}>
+              style={{ color: 'var(--va-danger)' }}>
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#ef4444' }} />
               {unreadCount > 99 ? '99+' : unreadCount}
             </Link>
           )}
-        </header>
+          <span className="ml-auto"><ThemeToggle /></span>
+          </header>
 
         <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: 'transparent' }}>
           {projectId && <ProjectPipeline projectId={projectId} />}

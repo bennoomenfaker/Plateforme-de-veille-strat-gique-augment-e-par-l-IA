@@ -32,21 +32,21 @@ interface SynonymEntry {
 }
 
 const DECISION_STYLE: Record<string, { color: string; bg: string; label: string }> = {
-  KEEP: { color: '#047857', bg: 'rgba(16,185,129,0.12)', label: 'Retenu (KEEP)' },
-  REVIEW: { color: '#92400E', bg: 'rgba(245,158,11,0.12)', label: 'À vérifier (REVIEW)' },
-  REJECT: { color: '#B91C1C', bg: 'rgba(239,68,68,0.12)', label: 'Rejeté (REJECT)' },
+  KEEP: { color: 'var(--va-success)', bg: 'rgba(16,185,129,0.12)', label: 'Retenu (KEEP)' },
+  REVIEW: { color: 'var(--va-warning)', bg: 'rgba(245,158,11,0.12)', label: 'À vérifier (REVIEW)' },
+  REJECT: { color: 'var(--va-danger)', bg: 'rgba(239,68,68,0.12)', label: 'Rejeté (REJECT)' },
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#FFFFFF',
-  border: '1px solid #D6CBFA',
+  background: 'var(--va-surface)',
+  border: '1px solid var(--va-border)',
   borderRadius: '1rem',
 };
 
 const inputStyle: React.CSSProperties = {
-  background: '#F1ECFF',
-  border: '1px solid #D6CBFA',
-  color: '#150A35',
+  background: 'var(--va-surface-sunken)',
+  border: '1px solid var(--va-border)',
+  color: 'var(--va-text)',
   borderRadius: '0.5rem',
   padding: '0.5rem 0.75rem',
   fontSize: '0.8125rem',
@@ -277,13 +277,13 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
   return (
     <div className="space-y-6">
       {rulesLoading && (
-        <p className="text-xs py-3 text-center" style={{ color: '#4B2E9E' }} role="status">
+        <p className="text-xs py-3 text-center" style={{ color: 'var(--va-text-secondary)' }} role="status">
           Chargement des règles du plan…
         </p>
       )}
       {rulesError && (
         <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg text-xs"
-          style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C' }} role="alert">
+          style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)' }} role="alert">
           <span>{formatApiError(rulesError, 'Impossible de charger les règles du plan.')}</span>
           <button type="button" onClick={() => refetchRules()} className="underline">Réessayer</button>
         </div>
@@ -294,7 +294,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-white">Requête avancée (style Google Alerts)</h2>
-            <p className="text-xs mt-0.5" style={{ color: '#4B2E9E' }}>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-secondary)' }}>
               Supporte <code className="text-[var(--va-text-secondary)]">AND</code>, <code className="text-[var(--va-text-secondary)]">OR</code>, <code className="text-[var(--va-text-secondary)]">NOT</code>, <code className="text-[var(--va-text-secondary)]">&quot;expression exacte&quot;</code>, <code className="text-[var(--va-text-secondary)]">-exclusion</code>, <code className="text-[var(--va-text-secondary)]">site:domaine.com</code>, multilingue FR/EN/AR.
             </p>
           </div>
@@ -302,7 +302,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             type="button"
             onClick={() => setShowCatalog((v) => !v)}
             className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer"
-            style={{ borderColor: '#B9AEE3', color: '#5B32B4', background: 'rgba(165,119,255,0.08)' }}
+            style={{ borderColor: 'var(--va-border-strong)', color: 'var(--va-accent-text)', background: 'rgba(165,119,255,0.08)' }}
           >
             {showCatalog ? 'Masquer catalogue API' : 'Sources & API externes'}
           </button>
@@ -318,7 +318,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Champs recherchés */}
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold" style={{ color: '#4B2E9E' }}>Champs analysés :</span>
+          <span className="font-semibold" style={{ color: 'var(--va-text-secondary)' }}>Champs analysés :</span>
           {[
             { key: 'title', label: 'Titre' },
             { key: 'summary', label: 'Résumé' },
@@ -333,7 +333,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Groupes de mots-clés */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="md:col-span-2 p-3 rounded-lg" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+          <div className="md:col-span-2 p-3 rounded-lg" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
             <p className="text-[11px] font-semibold text-[var(--va-text)] mb-2">Activer ou désactiver les groupes</p>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {([
@@ -429,7 +429,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         </div>
 
         {/* Exclusions typées */}
-        <div className="p-3 rounded-lg space-y-2" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+        <div className="p-3 rounded-lg space-y-2" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
           <p className="text-xs font-semibold text-white">Exclusions typées (STRICT / SOFT / CONTEXTUAL)</p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -480,7 +480,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             <div className="space-y-1.5 pt-1">
               {exclusions.map((ex, i) => (
                 <div key={`${ex.term}-${i}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-3 py-2 rounded-lg"
-                  style={{ background: ex.severity === 'STRICT' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)', color: ex.severity === 'STRICT' ? '#B91C1C' : '#92400E' }}>
+                  style={{ background: ex.severity === 'STRICT' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)', color: ex.severity === 'STRICT' ? 'var(--va-danger)' : 'var(--va-warning)' }}>
                   <span>
                     {ex.term} ({ex.severity})
                     {ex.contextTerms?.length ? ` · si ${ex.contextTerms.join(', ')}` : ''}
@@ -497,7 +497,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
         </div>
 
         {/* Synonymes / acronymes */}
-        <div className="p-3 rounded-lg space-y-2" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+        <div className="p-3 rounded-lg space-y-2" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
           <p className="text-xs font-semibold text-white">Synonymes, acronymes et variantes (FR/EN/AR)</p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -525,7 +525,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             <div className="flex flex-wrap gap-1.5 pt-1">
               {synonyms.map((s, i) => (
                 <span key={`${s.canonical}-${i}`} className="text-[11px] px-2.5 py-0.5 rounded-full flex items-center gap-1.5"
-                  style={{ background: 'rgba(165,119,255,0.14)', color: '#5B32B4' }}>
+                  style={{ background: 'rgba(165,119,255,0.14)', color: 'var(--va-accent-text)' }}>
                   <span>{s.canonical} = {s.aliases || '—'}</span>
                   <button type="button" onClick={() => { setNewSynCanon(s.canonical); setNewSynAliases(s.aliases); setEditingSynonymIndex(i); }} className="cursor-pointer underline">Modifier</button>
                   <button type="button" onClick={() => setSynonyms((prev) => prev.filter((_, idx) => idx !== i))} className="cursor-pointer underline">Supprimer</button>
@@ -537,7 +537,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
         {/* Adaptation connecteurs */}
         {Array.isArray(rulesData?.connector_adaptations) && rulesData.connector_adaptations.length > 0 && (
-          <div className="p-3 rounded-lg space-y-1 text-xs" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+          <div className="p-3 rounded-lg space-y-1 text-xs" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
             <p className="font-semibold text-[var(--va-text)] mb-1">Capacités réelles des connecteurs du plan :</p>
             {rulesData.connector_adaptations.map((a: any) => (
               <p key={a.connector}>
@@ -563,7 +563,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             disabled={simMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => simMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-            style={{ background: 'rgba(16,185,129,0.1)', color: '#047857', borderColor: 'rgba(16,185,129,0.3)' }}
+            style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--va-success)', borderColor: 'rgba(16,185,129,0.3)' }}
           >
             {simMutation.isPending ? 'Simulation…' : 'Simuler sur les documents collectés'}
           </button>
@@ -572,7 +572,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             disabled={compareMutation.isPending || rulesLoading || !!rulesError}
             onClick={() => compareMutation.mutate()}
             className="text-xs font-semibold px-4 py-2 rounded-lg border cursor-pointer disabled:opacity-50"
-            style={{ background: 'rgba(165,119,255,0.1)', color: '#5B32B4', borderColor: 'rgba(165,119,255,0.3)' }}
+            style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-accent-text)', borderColor: 'rgba(165,119,255,0.3)' }}
             title="Compare les règles enregistrées (avant) au brouillon courant (après) sur les mêmes documents"
           >
             {compareMutation.isPending ? 'Comparaison…' : 'Comparer avant / après'}
@@ -583,7 +583,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <p className="text-xs px-3 py-2 rounded-lg"
             style={{
               background: notice.type === 'err' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
-              color: notice.type === 'err' ? '#B91C1C' : '#047857',
+              color: notice.type === 'err' ? 'var(--va-danger)' : 'var(--va-success)',
             }}>
             {notice.text}
           </p>
@@ -596,15 +596,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white">Catalogue vérifié des API & sources externes</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {catalogData.map((s: any) => (
-              <div key={s.id} className="p-3 rounded-lg border text-xs space-y-1" style={{ background: '#F1ECFF', borderColor: '#D6CBFA' }}>
+              <div key={s.id} className="p-3 rounded-lg border text-xs space-y-1" style={{ background: 'var(--va-surface-sunken)', borderColor: 'var(--va-border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-white">{s.name}</strong>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(165,119,255,0.12)', color: '#5B32B4' }}>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'rgba(165,119,255,0.12)', color: 'var(--va-accent-text)' }}>
                     {s.recommendedConnector}
                   </span>
                 </div>
-                <p style={{ color: '#4B2E9E' }}><strong>API publique officielle :</strong> {s.hasOfficialPublicApi ? 'Oui' : 'Non'} · {s.costAndQuota}</p>
-                <p style={{ color: '#150A35' }}>{s.integrationNote}</p>
+                <p style={{ color: 'var(--va-text-secondary)' }}><strong>API publique officielle :</strong> {s.hasOfficialPublicApi ? 'Oui' : 'Non'} · {s.costAndQuota}</p>
+                <p style={{ color: 'var(--va-text)' }}>{s.integrationNote}</p>
               </div>
             ))}
           </div>
@@ -617,15 +617,15 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white">Résultats de la simulation ({simResult.total_evaluated} document(s))</h3>
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(16,185,129,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#047857' }}>{simResult.counts?.KEEP ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-success)' }}>{simResult.counts?.KEEP ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">Retenus (KEEP)</p>
             </div>
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(245,158,11,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#92400E' }}>{simResult.counts?.REVIEW ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-warning)' }}>{simResult.counts?.REVIEW ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">À vérifier (REVIEW)</p>
             </div>
             <div className="p-3 rounded-lg text-center" style={{ background: 'rgba(239,68,68,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#B91C1C' }}>{simResult.counts?.REJECT ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-danger)' }}>{simResult.counts?.REJECT ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">Rejetés (REJECT)</p>
             </div>
           </div>
@@ -635,9 +635,9 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
               <p className="text-xs font-semibold text-[var(--va-text)] mb-2">Sources générant du bruit</p>
               <div className="space-y-1.5">
                 {simResult.noise_by_source.map((src: any) => (
-                  <div key={src.source_name} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+                  <div key={src.source_name} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
                     <span className="text-white font-medium">{src.source_name}</span>
-                    <span style={{ color: '#4B2E9E' }}>
+                    <span style={{ color: 'var(--va-text-secondary)' }}>
                       {src.keep} KEEP · {src.review} REVIEW · {src.reject} REJECT ({Math.round(src.noise_ratio * 100)}% bruit)
                     </span>
                   </div>
@@ -650,36 +650,36 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
             {(simResult.items || []).slice(0, 40).map((it: any) => {
               const st = DECISION_STYLE[it.trace?.decision] ?? DECISION_STYLE.KEEP;
               return (
-                <div key={it.id} className="p-3 rounded-lg text-xs border" style={{ background: '#F1ECFF', borderColor: '#D6CBFA' }}>
+                <div key={it.id} className="p-3 rounded-lg text-xs border" style={{ background: 'var(--va-surface-sunken)', borderColor: 'var(--va-border)' }}>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-semibold text-white truncate">{it.title || 'Sans titre'}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ color: st.color, background: st.bg }}>
                       {st.label}
                     </span>
                   </div>
-                  <p style={{ color: '#4B2E9E' }}>
+                  <p style={{ color: 'var(--va-text-secondary)' }}>
                     {it.source_name} {it.trace?.matchedTerms?.length ? `· Termes : ${it.trace.matchedTerms.join(', ')}` : ''}
                   </p>
-                  <p className="mt-1" style={{ color: '#150A35' }}>{(it.trace?.reasons || []).join(' · ')}</p>
+                  <p className="mt-1" style={{ color: 'var(--va-text)' }}>{(it.trace?.reasons || []).join(' · ')}</p>
                   {/* Explications détaillées de la décision (trace renvoyée par le moteur) */}
                   {it.trace?.matchedGroups?.length > 0 && (
-                    <p className="mt-1" style={{ color: '#4B2E9E' }}>
+                    <p className="mt-1" style={{ color: 'var(--va-text-secondary)' }}>
                       Groupes déclenchés : {it.trace.matchedGroups.join(', ')}
                       {it.trace?.matchedFields?.length ? ` · Champs : ${it.trace.matchedFields.join(', ')}` : ''}
                     </p>
                   )}
                   {it.trace?.priorityTerms?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#4B2E9E' }}>
+                    <p className="mt-0.5" style={{ color: 'var(--va-text-secondary)' }}>
                       Termes prioritaires : {it.trace.priorityTerms.join(', ')}
                     </p>
                   )}
                   {it.trace?.contextTerms?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#4B2E9E' }}>
+                    <p className="mt-0.5" style={{ color: 'var(--va-text-secondary)' }}>
                       Contexte : {it.trace.contextTerms.join(', ')}
                     </p>
                   )}
                   {it.trace?.excludedTerms?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#B91C1C' }}>
+                    <p className="mt-0.5" style={{ color: 'var(--va-danger)' }}>
                       Exclusions :{' '}
                       {it.trace.excludedTerms
                         .map((ex: any) => `${ex.term} (${ex.severity}${ex.field ? `, ${ex.field}` : ''})`)
@@ -687,7 +687,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                     </p>
                   )}
                   {it.trace?.suppressedExclusions?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#047857' }}>
+                    <p className="mt-0.5" style={{ color: 'var(--va-success)' }}>
                       Exclusions neutralisées :{' '}
                       {it.trace.suppressedExclusions
                         .map((ex: any) => `${ex.term} (par ${(ex.suppressedBy || []).join(', ')})`)
@@ -695,7 +695,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                     </p>
                   )}
                   {it.trace?.rulesTriggered?.length > 0 && (
-                    <p className="mt-0.5" style={{ color: '#5F5880' }}>
+                    <p className="mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                       Règles déclenchées : {it.trace.rulesTriggered.join(', ')}
                     </p>
                   )}
@@ -708,7 +708,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
       {/* Historique du filtrage */}
       {historyError && (
-        <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C' }} role="alert">
+        <p className="text-xs px-3 py-2 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)' }} role="alert">
           {formatApiError(historyError, 'Impossible de charger l’historique de filtrage.')}
         </p>
       )}
@@ -717,7 +717,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
       {compareResult && (
         <div style={cardStyle} className="p-5 space-y-4">
           <h3 className="text-sm font-bold text-white">Comparaison avant / après</h3>
-          <p className="text-xs" style={{ color: '#4B2E9E' }}>
+          <p className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
             Avant : règles enregistrées{compareResult.before_rules_version ? ` (v${compareResult.before_rules_version})` : ''}
             {' '}· Après : brouillon courant{compareResult.after_rules_version ? ` (v${compareResult.after_rules_version})` : ''}
             {' '}· {compareResult.comparison?.total_evaluated ?? 0} document(s) évalué(s),{' '}
@@ -725,26 +725,26 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           </p>
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="p-3 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#047857' }}>{compareResult.comparison?.newly_kept ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-success)' }}>{compareResult.comparison?.newly_kept ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">Nouveaux KEEP</p>
             </div>
             <div className="p-3 rounded-lg" style={{ background: 'rgba(245,158,11,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#92400E' }}>{compareResult.comparison?.newly_reviewed ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-warning)' }}>{compareResult.comparison?.newly_reviewed ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">Nouveaux REVIEW</p>
             </div>
             <div className="p-3 rounded-lg" style={{ background: 'rgba(239,68,68,0.1)' }}>
-              <p className="text-xl font-bold" style={{ color: '#B91C1C' }}>{compareResult.comparison?.newly_rejected ?? 0}</p>
+              <p className="text-xl font-bold" style={{ color: 'var(--va-danger)' }}>{compareResult.comparison?.newly_rejected ?? 0}</p>
               <p className="text-[11px] text-[var(--va-text)]">Nouveaux REJECT</p>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="p-3 rounded-lg space-y-1" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+            <div className="p-3 rounded-lg space-y-1" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
               <p className="font-semibold text-[var(--va-text)]">Avant — KEEP {compareResult.comparison?.before_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.before_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.before_counts?.REJECT ?? 0}</p>
-              <p style={{ color: '#4B2E9E' }}>Empreinte : {(compareResult.before_rules_hash || '').slice(0, 12)}…</p>
+              <p style={{ color: 'var(--va-text-secondary)' }}>Empreinte : {(compareResult.before_rules_hash || '').slice(0, 12)}…</p>
             </div>
-            <div className="p-3 rounded-lg space-y-1" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+            <div className="p-3 rounded-lg space-y-1" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
               <p className="font-semibold text-[var(--va-text)]">Après — KEEP {compareResult.comparison?.after_counts?.KEEP ?? 0} · REVIEW {compareResult.comparison?.after_counts?.REVIEW ?? 0} · REJECT {compareResult.comparison?.after_counts?.REJECT ?? 0}</p>
-              <p style={{ color: '#4B2E9E' }}>Empreinte : {(compareResult.after_rules_hash || '').slice(0, 12)}…</p>
+              <p style={{ color: 'var(--va-text-secondary)' }}>Empreinte : {(compareResult.after_rules_hash || '').slice(0, 12)}…</p>
             </div>
           </div>
           {Array.isArray(compareResult.comparison?.changes) && compareResult.comparison.changes.length > 0 && (
@@ -754,21 +754,21 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
                 const beforeSt = DECISION_STYLE[ch.before_decision] ?? DECISION_STYLE.KEEP;
                 const afterSt = DECISION_STYLE[ch.after_decision] ?? DECISION_STYLE.KEEP;
                 return (
-                  <div key={ch.id} className="p-3 rounded-lg text-xs border" style={{ background: '#F1ECFF', borderColor: '#D6CBFA' }}>
+                  <div key={ch.id} className="p-3 rounded-lg text-xs border" style={{ background: 'var(--va-surface-sunken)', borderColor: 'var(--va-border)' }}>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="font-semibold text-white truncate">{ch.title || 'Sans titre'}</span>
                       <span className="flex items-center gap-1.5 shrink-0">
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: beforeSt.color, background: beforeSt.bg }}>{beforeSt.label}</span>
-                        <span style={{ color: '#5F5880' }}>→</span>
+                        <span style={{ color: 'var(--va-text-muted)' }}>→</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: afterSt.color, background: afterSt.bg }}>{afterSt.label}</span>
                       </span>
                     </div>
-                    <p style={{ color: '#4B2E9E' }}>{ch.source_name || 'Source inconnue'}</p>
+                    <p style={{ color: 'var(--va-text-secondary)' }}>{ch.source_name || 'Source inconnue'}</p>
                     {ch.before_reasons?.length > 0 && (
-                      <p className="mt-1" style={{ color: '#4B2E9E' }}>Avant : {ch.before_reasons.join(' · ')}</p>
+                      <p className="mt-1" style={{ color: 'var(--va-text-secondary)' }}>Avant : {ch.before_reasons.join(' · ')}</p>
                     )}
                     {ch.after_reasons?.length > 0 && (
-                      <p className="mt-0.5" style={{ color: '#150A35' }}>Après : {ch.after_reasons.join(' · ')}</p>
+                      <p className="mt-0.5" style={{ color: 'var(--va-text)' }}>Après : {ch.after_reasons.join(' · ')}</p>
                     )}
                   </div>
                 );
@@ -780,7 +780,7 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
 
       {/* Versions des règles */}
       {versionsError && (
-        <p className="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-2" style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C' }} role="alert">
+        <p className="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-2" style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)' }} role="alert">
           <span>{formatApiError(versionsError, 'Impossible de charger les versions des règles.')}</span>
           <button type="button" onClick={() => refetchVersions()} className="underline shrink-0">Réessayer</button>
         </p>
@@ -790,12 +790,12 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white mb-2">Versions des règles enregistrées</h3>
           <div className="space-y-1.5 max-h-56 overflow-y-auto">
             {versionsData.map((v: any) => (
-              <div key={v.version} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+              <div key={v.version} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
                 <span className="text-[var(--va-text)]">
                   v{v.version} · {v.saved_at ? new Date(v.saved_at).toLocaleString('fr-FR') : '—'}
                   {v.saved_by ? ` · par ${v.saved_by}` : ''}
                 </span>
-                <span style={{ color: '#4B2E9E' }}>empreinte {(v.rules_hash || '').slice(0, 12)}…</span>
+                <span style={{ color: 'var(--va-text-secondary)' }}>empreinte {(v.rules_hash || '').slice(0, 12)}…</span>
               </div>
             ))}
           </div>
@@ -807,9 +807,9 @@ export default function FilterRulesSimulatorPanel({ planId }: { planId: string }
           <h3 className="text-sm font-bold text-white mb-2">Historique des exécutions de filtrage</h3>
           <div className="space-y-1.5 max-h-56 overflow-y-auto">
             {historyData.map((h: any) => (
-              <div key={h.job_id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+              <div key={h.job_id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
                 <span className="text-[var(--va-text)]">{h.status} · {h.trigger_type} · {h.started_at ? new Date(h.started_at).toLocaleString('fr-FR') : '—'}</span>
-                <span style={{ color: '#4B2E9E' }}>
+                <span style={{ color: 'var(--va-text-secondary)' }}>
                   {h.collected} collectés · {h.duplicates} doublons · {h.failed} erreurs
                 </span>
               </div>

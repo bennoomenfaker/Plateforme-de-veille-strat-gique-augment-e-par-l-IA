@@ -65,7 +65,7 @@ export default function HomePage() {
           <Link to="/" className="flex items-center gap-2.5" aria-label="VeilleAI — Falta.tn, accueil">
             <span
               className="flex h-9 w-9 items-center justify-center rounded-xl border text-sm font-bold"
-              style={{ background: 'var(--gradient-soft)', borderColor: 'var(--va-border)', color: '#150A35' }}
+              style={{ background: 'var(--gradient-soft)', borderColor: 'var(--va-border)', color: 'var(--va-text)' }}
             >
               V
             </span>
@@ -80,7 +80,7 @@ export default function HomePage() {
               <Link
                 to={getRedirectPath()}
                 className="rounded-xl px-4 py-2 text-xs font-bold"
-                style={{ background: 'var(--gradient-soft)', color: '#150A35' }}
+                style={{ background: 'var(--gradient-soft)', color: 'var(--va-text)' }}
               >
                 Ouvrir mon espace
               </Link>
@@ -96,7 +96,7 @@ export default function HomePage() {
                 <Link
                   to="/register"
                   className="rounded-xl px-4 py-2 text-xs font-bold"
-                  style={{ background: 'var(--gradient-soft)', color: '#150A35' }}
+                  style={{ background: 'var(--gradient-soft)', color: 'var(--va-text)' }}
                 >
                   S’inscrire
                 </Link>
@@ -123,7 +123,7 @@ export default function HomePage() {
               <Link
                 to={getRedirectPath()}
                 className="rounded-xl px-5 py-3 text-sm font-bold"
-                style={{ background: 'var(--gradient-soft)', color: '#150A35' }}
+                style={{ background: 'var(--gradient-soft)', color: 'var(--va-text)' }}
               >
                 Accéder à mon espace
               </Link>
@@ -132,7 +132,7 @@ export default function HomePage() {
                 <Link
                   to="/register"
                   className="rounded-xl px-5 py-3 text-sm font-bold"
-                  style={{ background: 'var(--gradient-soft)', color: '#150A35' }}
+                  style={{ background: 'var(--gradient-soft)', color: 'var(--va-text)' }}
                 >
                   Créer un compte
                 </Link>

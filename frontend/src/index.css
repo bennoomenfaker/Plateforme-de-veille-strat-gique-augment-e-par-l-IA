@@ -40,9 +40,10 @@
   --va-surface-sunken: #F1ECFF;
   --va-border: #D6CBFA;
   --va-border-strong: #B9AEE3;
-  --va-text: #150A35;
-  --va-text-secondary: #4B2E9E;
-  --va-text-muted: #5F5880;
+  --va-text: #111018;
+  --va-text-secondary: #2E2350;
+  --va-text-muted: #4D4766;
+  --va-accent-text: #5B2EC4;
   --va-accent: #6D3FD9;
   --va-accent-soft: rgba(165, 119, 255, 0.16);
   --va-success: #047857;
@@ -61,7 +62,7 @@ button[style*="background: rgb(109, 63, 217)"].text-white { color: #FFFFFF; }
 @layer base {
   html {
     color-scheme: light;
-    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--va-canvas);
     color: var(--va-text);
     -webkit-font-smoothing: antialiased;
@@ -177,4 +178,43 @@ button[style*="background: rgb(109, 63, 217)"].text-white { color: #FFFFFF; }
   .print-text-muted {
     color: #475569 !important;
   }
+}
+
+/* Mode sombre violet. Les écrans lisent les variables --va-*. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --va-canvas: #140A2A;
+  --va-surface: #1F123F;
+  --va-surface-elevated: #271850;
+  --va-surface-sunken: #2B1B55;
+  --va-border: #433074;
+  --va-border-strong: #5E479C;
+  --va-text: #F4F0FF;
+  --va-text-secondary: #D3C5FF;
+  --va-text-muted: #B0A3D6;
+  --va-accent: #8B5CF6;
+  --va-accent-text: #C4A8FF;
+  --va-accent-soft: rgba(165, 119, 255, 0.24);
+  --va-success: #6EE7B7;
+  --va-warning: #FCD34D;
+  --va-danger: #FCA5A5;
+}
+:root[data-theme="dark"] body {
+  background-color: var(--va-canvas);
+  background-image: linear-gradient(160deg, #1B0E37 0%, #140A2A 60%, #100722 100%);
+}
+:root[data-theme="dark"] .bg-white { background-color: var(--va-surface); }
+:root[data-theme="dark"] :is(input, select, textarea) { background-color: var(--va-surface-sunken); color: var(--va-text); }
+
+/* Lisibilité : pas de libellés minuscules ni de capitales espacées. */
+.text-\[9px\], .text-\[10px\] { font-size: 0.72rem; }
+.text-\[11px\] { font-size: 0.75rem; }
+.uppercase.tracking-widest { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+table td, .tabular { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--va-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Pastilles de zone et d'alerte : fond clair conservé, donc texte sombre. */
+:root[data-theme="dark"] .bg-red-50 { background-color: rgba(239, 68, 68, 0.14); }
+:root[data-theme="dark"] {
+  --gradient-glow: radial-gradient(circle at 85% 0%, rgba(139, 92, 246, 0.22) 0%, rgba(20, 10, 42, 0) 70%);
 }

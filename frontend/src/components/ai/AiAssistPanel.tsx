@@ -76,28 +76,28 @@ export default function AiAssistPanel({ projectId }: { projectId: string }) {
   return (
     <section
       className="rounded-2xl p-5 mb-6"
-      style={{ background: "#FFFFFF", border: "1px solid #D6CBFA" }}
+      style={{ background: "var(--va-surface)", border: "1px solid var(--va-border)" }}
       aria-labelledby="ai-assist-title"
     >
       <h2
         id="ai-assist-title"
         className="text-sm font-bold"
-        style={{ color: "#4B2E9E" }}
+        style={{ color: "var(--va-text-secondary)" }}
       >
         Assistant IA
       </h2>
-      <p className="text-xs mt-1 mb-4" style={{ color: "#5F5880" }}>
+      <p className="text-xs mt-1 mb-4" style={{ color: "var(--va-text-muted)" }}>
         Les générations restent des propositions à relire. Seuls les éléments
         déjà validés alimentent l’étape suivante.
       </p>
 
       {isLoading && (
-        <p className="text-xs" style={{ color: "#5F5880" }}>
+        <p className="text-xs" style={{ color: "var(--va-text-muted)" }}>
           Chargement des éléments validés…
         </p>
       )}
       {hasError && (
-        <p className="text-xs mb-3" role="alert" style={{ color: "#4B2E9E" }}>
+        <p className="text-xs mb-3" role="alert" style={{ color: "var(--va-text-secondary)" }}>
           Certains éléments n’ont pas pu être chargés. Vous pouvez réessayer en
           actualisant la page.
         </p>
@@ -109,11 +109,11 @@ export default function AiAssistPanel({ projectId }: { projectId: string }) {
             <div
               key={`${group.path}-${row.id}`}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2"
-              style={{ background: "#F1ECFF", border: "1px solid #D6CBFA" }}
+              style={{ background: "var(--va-surface-sunken)", border: "1px solid var(--va-border)" }}
             >
               <span
                 className="text-xs font-medium"
-                style={{ color: "#150A35" }}
+                style={{ color: "var(--va-text)" }}
               >
                 {row.title ?? row.entity_name ?? "Élément validé"}
               </span>
@@ -138,7 +138,7 @@ export default function AiAssistPanel({ projectId }: { projectId: string }) {
       {!isLoading &&
         !hasError &&
         groups.every((group) => !group.rows?.length) && (
-          <p className="text-xs py-2" style={{ color: "#5F5880" }}>
+          <p className="text-xs py-2" style={{ color: "var(--va-text-muted)" }}>
             Validez un signal, un risque ou une recommandation pour générer la
             suite.
           </p>
@@ -156,7 +156,7 @@ export default function AiAssistPanel({ projectId }: { projectId: string }) {
         Générer le rapport IA
       </button>
       {generate.isPending && (
-        <p className="text-xs mt-2" style={{ color: "#5F5880" }}>
+        <p className="text-xs mt-2" style={{ color: "var(--va-text-muted)" }}>
           Génération en cours…
         </p>
       )}
@@ -165,7 +165,7 @@ export default function AiAssistPanel({ projectId }: { projectId: string }) {
           role="status"
           aria-live="polite"
           className="text-xs mt-2"
-          style={{ color: "#4B2E9E" }}
+          style={{ color: "var(--va-text-secondary)" }}
         >
           {message}
         </p>

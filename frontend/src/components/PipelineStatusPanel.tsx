@@ -19,12 +19,12 @@ export default function PipelineStatusPanel({ projectId }: { projectId: string }
             <p className="text-xs text-slate-400">{stage.label}</p>
             <p className="text-lg font-semibold text-white">{stage.total}</p>
             {stage.pending > 0 && (
-              <p className="text-xs" style={{ color: '#92400E' }}>{stage.pending} {stage.pendingLabel}</p>
+              <p className="text-xs" style={{ color: 'var(--va-warning)' }}>{stage.pending} {stage.pendingLabel}</p>
             )}
           </li>
         ))}
       </ol>
-      <p className="text-sm" style={{ color: '#4B2E9E' }}>
+      <p className="text-sm" style={{ color: 'var(--va-text-secondary)' }}>
         {data.next_steps.length ? `Prochaine étape : ${data.next_steps[0].message}` : 'Aucune action en attente.'}
       </p>
     </section>

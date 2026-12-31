@@ -16,16 +16,16 @@ export default function CraapLlmButton({
   });
 
   return (
-    <div className="mb-4 text-xs" style={{ color: "#150A35" }}>
+    <div className="mb-4 text-xs" style={{ color: "var(--va-text)" }}>
       <button
         type="button"
         disabled={propose.isPending}
         onClick={() => propose.mutate()}
         className="font-semibold px-3 py-2 rounded-lg"
         style={{
-          background: "#F1ECFF",
-          color: "#4B2E9E",
-          border: "1px solid #D6CBFA",
+          background: "var(--va-surface-sunken)",
+          color: "var(--va-text-secondary)",
+          border: "1px solid var(--va-border)",
         }}
       >
         {propose.isPending

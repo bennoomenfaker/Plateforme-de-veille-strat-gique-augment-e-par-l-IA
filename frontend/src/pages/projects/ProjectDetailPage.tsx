@@ -300,9 +300,9 @@ export default function ProjectDetailPage() {
 
   // ── Styles helpers ───────────────────────────────────────────────────────────
   const sentimentStyle = (s: string) => {
-    if (s === 'POSITIF') return { background: 'rgba(16,185,129,0.1)',  color: '#047857', border: '1px solid rgba(16,185,129,0.2)'  };
-    if (s === 'NEGATIF') return { background: 'rgba(239,68,68,0.1)',   color: '#B91C1C', border: '1px solid rgba(239,68,68,0.2)'   };
-    return                       { background: 'rgba(107,114,128,0.1)', color: '#4B2E9E', border: '1px solid rgba(107,114,128,0.2)' };
+    if (s === 'POSITIF') return { background: 'rgba(16,185,129,0.1)',  color: 'var(--va-success)', border: '1px solid rgba(16,185,129,0.2)'  };
+    if (s === 'NEGATIF') return { background: 'rgba(239,68,68,0.1)',   color: 'var(--va-danger)', border: '1px solid rgba(239,68,68,0.2)'   };
+    return                       { background: 'rgba(107,114,128,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(107,114,128,0.2)' };
   };
 
   const trendIcon  = (t: string) => t === 'HAUSSE' ? '↑' : t === 'BAISSE' ? '↓' : '→';
@@ -323,7 +323,7 @@ export default function ProjectDetailPage() {
 
   if (isLoading) return (
     <Layout>
-      <div className="p-8 text-sm" style={{ color: '#5F5880' }}>Chargement...</div>
+      <div className="p-8 text-sm" style={{ color: 'var(--va-text-muted)' }}>Chargement...</div>
     </Layout>
   );
 
@@ -333,7 +333,7 @@ export default function ProjectDetailPage() {
 
         {/* Fil d'ariane */}
         <div className="mb-1">
-          <Link to="/projects" className="text-xs font-medium" style={{ color: '#5F5880' }}>
+          <Link to="/projects" className="text-xs font-medium" style={{ color: 'var(--va-text-muted)' }}>
             ← Retour aux projets
           </Link>
         </div>
@@ -345,17 +345,17 @@ export default function ProjectDetailPage() {
               <h1 className="text-2xl font-bold text-white">{project?.nom}</h1>
               {project?.monitoring_type && (
                 <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
-                  style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.2)' }}>
+                  style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
                   {MONITORING_LABELS[project.monitoring_type] || project.monitoring_type}
                 </span>
               )}
             </div>
-            <p className="text-sm" style={{ color: '#5F5880' }}>
+            <p className="text-sm" style={{ color: 'var(--va-text-muted)' }}>
               {project?.description || 'Aucune description'}
             </p>
             {project?.problematique && (
               <div className="mt-3 p-3 rounded-xl" style={{ background: 'rgba(165,119,255,0.05)', border: '1px solid rgba(165,119,255,0.15)' }}>
-                <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#4B2E9E' }}>
+                <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--va-text-secondary)' }}>
                   Problématique
                 </p>
                 <p className="text-sm leading-relaxed" style={{ color: '#3730A3' }}>{project.problematique}</p>
@@ -366,7 +366,7 @@ export default function ProjectDetailPage() {
             <div className="flex flex-wrap gap-2 mt-2">
               {project?.keywords?.map((kw: string) => (
                 <span key={kw} className="text-xs px-2.5 py-1 rounded-lg font-medium"
-                  style={{ background: 'rgba(165,119,255,0.1)', color: '#5B32B4', border: '1px solid rgba(165,119,255,0.15)' }}>
+                  style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-accent-text)', border: '1px solid rgba(165,119,255,0.15)' }}>
                   {kw}
                 </span>
               ))}
@@ -376,13 +376,13 @@ export default function ProjectDetailPage() {
             <div className="flex flex-wrap gap-2 mt-3">
               {geoPerimeters.map((p: any) => (
                 <span key={p.id} className="text-[10px] px-2 py-0.5 rounded-md font-medium"
-                  style={{ background: 'rgba(251,191,36,0.1)', color: '#92400E', border: '1px solid rgba(251,191,36,0.2)' }}>
+                  style={{ background: 'rgba(251,191,36,0.1)', color: 'var(--va-warning)', border: '1px solid rgba(251,191,36,0.2)' }}>
                   {p.name || p.value}
                 </span>
               ))}
               {sectorPerimeters.map((p: any) => (
                 <span key={p.id} className="text-[10px] px-2 py-0.5 rounded-md font-medium"
-                  style={{ background: 'rgba(167,139,250,0.1)', color: '#6D3FD9', border: '1px solid rgba(167,139,250,0.2)' }}>
+                  style={{ background: 'rgba(167,139,250,0.1)', color: 'var(--va-accent-text)', border: '1px solid rgba(167,139,250,0.2)' }}>
                   {p.name || p.value}
                 </span>
               ))}
@@ -391,8 +391,8 @@ export default function ProjectDetailPage() {
 
           {/* ── Boutons action ──────────────────────────────────────────────── */}
           <div className="mt-6 space-y-3 max-w-3xl">
-            <div className="border-t border-[#D6CBFA] pt-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6E6794' }}>
+            <div className="border-t border-[var(--va-border)] pt-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--va-text-muted)' }}>
                 Gérer
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -475,18 +475,18 @@ export default function ProjectDetailPage() {
                     >
                       {analysing ? 'Vérification...' : 'Vérifier l’état de l’analyse'}
                     </button>
-                    <span className="text-[10px] mt-1" style={{ color: '#5F5880' }}>
+                    <span className="text-[10px] mt-1" style={{ color: 'var(--va-text-muted)' }}>
                       Ce contrôle ne lance pas l’enrichissement LLM.
                     </span>
                     {analyseMsg && (
-                      <span className="text-[10px] mt-1" style={{ color: analyseMsg.includes('Erreur') ? '#B91C1C' : '#047857' }}>
+                      <span className="text-[10px] mt-1" style={{ color: analyseMsg.includes('Erreur') ? 'var(--va-danger)' : 'var(--va-success)' }}>
                         {analyseMsg}
                       </span>
                     )}
                   </div>
                 )}
                 {canCreateOrModify && (
-                  <span className="mx-0.5 h-5 w-px" style={{ background: '#D6CBFA' }} aria-hidden="true" />
+                  <span className="mx-0.5 h-5 w-px" style={{ background: 'var(--va-border)' }} aria-hidden="true" />
                 )}
                 {canCreateOrModify && (
                   <button
@@ -511,7 +511,7 @@ export default function ProjectDetailPage() {
             style={{ background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)' }}
           >
             <div className="w-full max-w-2xl max-h-[90vh] overflow-auto rounded-2xl"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
 
               <div className="px-6 py-5 flex items-center justify-between"
                 style={{ background: 'var(--gradient-soft)' }}>
@@ -531,7 +531,7 @@ export default function ProjectDetailPage() {
               <div className="p-6 space-y-4">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Nom du projet *</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Nom du projet *</label>
                   <input
                     value={editForm.nom}
                     onChange={e => setEditForm({ ...editForm, nom: e.target.value })}
@@ -542,7 +542,7 @@ export default function ProjectDetailPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Description</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Description</label>
                   <textarea
                     value={editForm.description}
                     onChange={e => setEditForm({ ...editForm, description: e.target.value })}
@@ -554,7 +554,7 @@ export default function ProjectDetailPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Problématique</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Problématique</label>
                   <textarea
                     value={editForm.problematique}
                     onChange={e => setEditForm({ ...editForm, problematique: e.target.value })}
@@ -566,7 +566,7 @@ export default function ProjectDetailPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Type de veille</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Type de veille</label>
                   <select
                     value={editForm.monitoring_type}
                     onChange={e => setEditForm({ ...editForm, monitoring_type: e.target.value })}
@@ -580,29 +580,29 @@ export default function ProjectDetailPage() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Mots-clés du projet</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Mots-clés du projet</label>
                   <input
                     value={editForm.keywords}
                     onChange={e => setEditForm({ ...editForm, keywords: e.target.value })}
                     style={inputStyle}
                     placeholder="Ex: Land’Or, export agroalimentaire, Afrique subsaharienne (séparés par des virgules)"
                   />
-                  <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>Séparés par des virgules. Affichés sur la carte projet.</p>
+                  <p className="text-[10px] mt-1" style={{ color: 'var(--va-text-muted)' }}>Séparés par des virgules. Affichés sur la carte projet.</p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                    style={{ color: '#4B2E9E' }}>Périmètres</label>
+                    style={{ color: 'var(--va-text-secondary)' }}>Périmètres</label>
                   <div className="flex flex-wrap gap-2 mb-2">
                     {(project?.perimeters || []).map((p: any) => (
                       <span key={p.id} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md font-medium"
-                        style={{ background: p.type === 'GEOGRAPHIC' ? 'rgba(251,191,36,0.1)' : 'rgba(167,139,250,0.1)', color: p.type === 'GEOGRAPHIC' ? '#92400E' : '#6D3FD9', border: `1px solid ${p.type === 'GEOGRAPHIC' ? 'rgba(251,191,36,0.2)' : 'rgba(167,139,250,0.2)'}` }}>
+                        style={{ background: p.type === 'GEOGRAPHIC' ? 'rgba(251,191,36,0.1)' : 'rgba(167,139,250,0.1)', color: p.type === 'GEOGRAPHIC' ? 'var(--va-warning)' : 'var(--va-accent-text)', border: `1px solid ${p.type === 'GEOGRAPHIC' ? 'rgba(251,191,36,0.2)' : 'rgba(167,139,250,0.2)'}` }}>
                         {p.type === 'GEOGRAPHIC' ? 'Géo' : 'Sectoriel'}: {p.name || p.value}
                         <button onClick={() => { if (window.confirm('Supprimer ce périmètre ?')) deletePerimeterMutation.mutate(p.id); }}
-                          style={{ color: '#B91C1C', marginLeft: 4 }} title="Supprimer">×</button>
+                          style={{ color: 'var(--va-danger)', marginLeft: 4 }} title="Supprimer">×</button>
                       </span>
                     ))}
-                    {!project?.perimeters?.length && <span className="text-xs" style={{ color: '#5F5880' }}>Aucun périmètre défini.</span>}
+                    {!project?.perimeters?.length && <span className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun périmètre défini.</span>}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                     <select value={newPerimeter.type} onChange={e => setNewPerimeter({ ...newPerimeter, type: e.target.value })} style={inputStyle}>
@@ -615,7 +615,7 @@ export default function ProjectDetailPage() {
                       onClick={() => { if (newPerimeter.name.trim() || newPerimeter.value.trim()) addPerimeterMutation.mutate({ ...newPerimeter, name: newPerimeter.name.trim() || newPerimeter.value.trim(), value: newPerimeter.value.trim() || newPerimeter.name.trim() }); }}
                       disabled={addPerimeterMutation.isPending || (!newPerimeter.name.trim() && !newPerimeter.value.trim())}
                       className="py-2.5 rounded-xl text-xs font-bold text-white"
-                      style={{ background: '#D6CBFA', opacity: addPerimeterMutation.isPending || (!newPerimeter.name.trim() && !newPerimeter.value.trim()) ? 0.5 : 1 }}
+                      style={{ background: 'var(--va-border)', opacity: addPerimeterMutation.isPending || (!newPerimeter.name.trim() && !newPerimeter.value.trim()) ? 0.5 : 1 }}
                     >
                       {addPerimeterMutation.isPending ? '...' : 'Ajouter'}
                     </button>
@@ -624,7 +624,7 @@ export default function ProjectDetailPage() {
 
                 {updateProjectMutation.isError && (
                   <div className="rounded-xl p-3 text-xs"
-                    style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C', border: '1px solid rgba(239,68,68,0.2)' }}>
+                    style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)', border: '1px solid rgba(239,68,68,0.2)' }}>
                     Erreur lors de la mise à jour du projet
                   </div>
                 )}
@@ -633,7 +633,7 @@ export default function ProjectDetailPage() {
                   <button
                     onClick={() => setShowEditModal(false)}
                     className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-                    style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}
+                    style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}
                   >
                     Fermer
                   </button>
@@ -657,13 +657,13 @@ export default function ProjectDetailPage() {
         {/* ── Stats ──────────────────────────────────────────────────────────── */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
           {[
-            { label: 'Objectifs',  count: objectives.length, color: '#4B2E9E', bg: 'rgba(165,119,255,0.1)' },
-            { label: 'Axes',       count: totalAxes,         color: '#4B2E9E', bg: 'rgba(165,119,255,0.1)'  },
-            { label: 'Hypothèses', count: totalHypotheses,   color: '#047857', bg: 'rgba(16,185,129,0.1)'  },
-            { label: 'Périmètres', count: totalPerimeters,   color: '#92400E', bg: 'rgba(251,191,36,0.1)'  },
+            { label: 'Objectifs',  count: objectives.length, color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.1)' },
+            { label: 'Axes',       count: totalAxes,         color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.1)'  },
+            { label: 'Hypothèses', count: totalHypotheses,   color: 'var(--va-success)', bg: 'rgba(16,185,129,0.1)'  },
+            { label: 'Périmètres', count: totalPerimeters,   color: 'var(--va-warning)', bg: 'rgba(251,191,36,0.1)'  },
           ].map((stat, i) => (
             <div key={i} className="p-4 rounded-2xl"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl font-bold"
                   style={{ background: stat.bg, color: stat.color }}>
@@ -671,7 +671,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest"
-                    style={{ color: '#5F5880' }}>{stat.label}</p>
+                    style={{ color: 'var(--va-text-muted)' }}>{stat.label}</p>
                   <p className="text-sm font-semibold text-white">Définis</p>
                 </div>
               </div>
@@ -713,7 +713,7 @@ export default function ProjectDetailPage() {
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
                 ? { background: 'var(--gradient-soft)', color: 'white' }
-                : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }
+                : { background: 'var(--va-surface)', color: 'var(--va-text-muted)', border: '1px solid var(--va-border)' }
               }>
               {tab.label}
             </button>
@@ -729,20 +729,20 @@ export default function ProjectDetailPage() {
             {(!evaluations || evaluations.length === 0) ? (
               <div className="rounded-2xl py-12 text-center" style={cardStyle}>
                 <p className="text-sm font-medium text-white mb-1">Aucune évaluation d'hypothèse</p>
-                <p className="text-xs" style={{ color: '#5F5880' }}>Lancez l'enrichissement IA pour générer des évaluations</p>
+                <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Lancez l'enrichissement IA pour générer des évaluations</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-5 gap-3 min-h-[400px]">
                 {[
-                  { key: 'OPEN', label: 'À évaluer', color: '#5F5880', bg: 'rgba(107,114,128,0.1)' },
-                  { key: 'NEEDS_MORE_RESEARCH', label: 'Plus de données', color: '#92400E', bg: 'rgba(251,191,36,0.1)' },
+                  { key: 'OPEN', label: 'À évaluer', color: 'var(--va-text-muted)', bg: 'rgba(107,114,128,0.1)' },
+                  { key: 'NEEDS_MORE_RESEARCH', label: 'Plus de données', color: 'var(--va-warning)', bg: 'rgba(251,191,36,0.1)' },
                   { key: 'PARTIALLY_SUPPORTED', label: 'Partiellement soutenu', color: '#9A3412', bg: 'rgba(251,146,60,0.1)' },
-                  { key: 'SUPPORTED', label: 'Soutenu', color: '#047857', bg: 'rgba(16,185,129,0.1)' },
-                  { key: 'CONTRADICTED', label: 'Contredit', color: '#B91C1C', bg: 'rgba(239,68,68,0.1)' },
+                  { key: 'SUPPORTED', label: 'Soutenu', color: 'var(--va-success)', bg: 'rgba(16,185,129,0.1)' },
+                  { key: 'CONTRADICTED', label: 'Contredit', color: 'var(--va-danger)', bg: 'rgba(239,68,68,0.1)' },
                 ].map(col => {
                   const items = evaluations.filter((e: any) => e.status === col.key);
                   return (
-                    <div key={col.key} className="rounded-xl p-3" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+                    <div key={col.key} className="rounded-xl p-3" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
                       <div className="flex items-center justify-between mb-3">
                         <p className="text-xs font-bold uppercase tracking-wider" style={{ color: col.color }}>{col.label}</p>
                         <span className="text-xs px-2 py-0.5 rounded-full font-bold"
@@ -750,7 +750,7 @@ export default function ProjectDetailPage() {
                       </div>
                       <div className="space-y-2 max-h-[600px] overflow-y-auto">
                         {items.length === 0 ? (
-                          <p className="text-xs text-center py-4" style={{ color: '#6E6794' }}>—</p>
+                          <p className="text-xs text-center py-4" style={{ color: 'var(--va-text-muted)' }}>—</p>
                         ) : items.map((ev: any) => {
                           const hyp = objectives
                             .flatMap((o: any) => o.axes || [])
@@ -758,11 +758,11 @@ export default function ProjectDetailPage() {
                             .find((h: any) => h.id === ev.hypothesis_id);
                           return (
                             <div key={ev.id} className="rounded-lg p-3 cursor-pointer transition hover:bg-white/[0.03]"
-                              style={{ background: 'rgba(91,50,180,0.02)', border: '1px solid #D6CBFA', borderLeft: `3px solid ${col.color}` }}>
+                              style={{ background: 'rgba(91,50,180,0.02)', border: '1px solid var(--va-border)', borderLeft: `3px solid ${col.color}` }}>
                               <p className="text-xs font-medium text-white mb-1 leading-relaxed">
                                 {hyp?.content || '(hypothèse supprimée)'}
                               </p>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]" style={{ color: '#5F5880' }}>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                                 <span>{ev.exploitable_evidence_count ?? 0} preuve(s) exploitable(s)</span>
                                 <span>·</span>
                                 <span>{ev.verified_evidence_count ?? ev.evidence_count ?? 0} vérifiée(s)</span>
@@ -842,10 +842,10 @@ export default function ProjectDetailPage() {
                   <div
                     onClick={() => setExpandedObjectives(p => ({ ...p, [obj.id]: !objOpen }))}
                     className="px-5 py-4 flex items-center justify-between cursor-pointer transition-colors duration-150 hover:bg-white/[0.02]"
-                    style={{ borderBottom: objOpen ? '1px solid #D6CBFA' : 'none', borderLeft: '3px solid #A577FF', borderRadius: '0 0 0 0' }}>
+                    style={{ borderBottom: objOpen ? '1px solid var(--va-border)' : 'none', borderLeft: '3px solid #A577FF', borderRadius: '0 0 0 0' }}>
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg shrink-0"
-                        style={{ background: 'rgba(165,119,255,0.15)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.2)' }}>
+                        style={{ background: 'rgba(165,119,255,0.15)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
@@ -864,12 +864,12 @@ export default function ProjectDetailPage() {
                       {axesCount > 0 && !objOpen && (
                         <>
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded mr-1"
-                            style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                            style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                             {axesCount} axe{axesCount > 1 ? 's' : ''}
                           </span>
                           <button onClick={e => { e.stopPropagation(); setExpandedObjectives(p => ({ ...p, [obj.id]: true })); }}
                             className="text-[10px] font-semibold px-2 py-0.5 rounded mr-1 transition"
-                            style={{ background: 'rgba(165,119,255,0.15)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.25)' }}>
+                            style={{ background: 'rgba(165,119,255,0.15)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.25)' }}>
                             Consulter les axes
                           </button>
                         </>
@@ -906,7 +906,7 @@ export default function ProjectDetailPage() {
                         </button>
                       )}
                       <svg className={`w-5 h-5 transition-transform duration-200 ${objOpen ? 'rotate-180' : ''}`}
-                        style={{ color: '#5F5880' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        style={{ color: 'var(--va-text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </div>
@@ -916,7 +916,7 @@ export default function ProjectDetailPage() {
                   <div className={`transition-all duration-200 overflow-hidden ${objOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}>
                     {obj.axes?.length === 0 && (
                       <div className="px-5 py-4 text-center">
-                        <p className="text-xs" style={{ color: '#6E6794' }}>Aucun axe défini</p>
+                        <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucun axe défini</p>
                       </div>
                     )}
 
@@ -925,17 +925,17 @@ export default function ProjectDetailPage() {
                       const hypCount = axe.hypotheses?.length || 0;
                       return (
                       <div key={axe.id}
-                        style={{ borderBottom: '1px solid #D6CBFA', borderLeft: '3px solid #A577FF', background: 'rgba(165,119,255,0.02)', marginLeft: '12px' }}>
+                        style={{ borderBottom: '1px solid var(--va-border)', borderLeft: '3px solid #A577FF', background: 'rgba(165,119,255,0.02)', marginLeft: '12px' }}>
 
                         {/* ── Axe header ── */}
                         <div
                           onClick={() => setExpandedAxes(p => ({ ...p, [axe.id]: !axeOpen }))}
                           className="pl-4 pr-3 py-2.5 flex items-center justify-between cursor-pointer transition-colors duration-150 hover:bg-white/[0.02]"
-                          style={{ borderBottom: axeOpen ? '1px solid #D6CBFA' : 'none' }}>
+                          style={{ borderBottom: axeOpen ? '1px solid var(--va-border)' : 'none' }}>
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
                             <div className="w-px h-4 shrink-0 self-center mr-1" style={{ background: 'linear-gradient(to bottom, #A577FF, transparent)' }} />
                             <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0"
-                              style={{ background: 'rgba(165,119,255,0.15)', color: '#4B2E9E' }}>
+                              style={{ background: 'rgba(165,119,255,0.15)', color: 'var(--va-text-secondary)' }}>
                               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 11l5-5m0 0l5 5m-5-5v12" />
                               </svg>
@@ -956,7 +956,7 @@ export default function ProjectDetailPage() {
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-medium text-white leading-snug break-words">{axe.name}</p>
                                 {axe.description && (
-                                  <p className="text-xs leading-snug break-words mt-0.5" style={{ color: '#4B2E9E' }}>{axe.description}</p>
+                                  <p className="text-xs leading-snug break-words mt-0.5" style={{ color: 'var(--va-text-secondary)' }}>{axe.description}</p>
                                 )}
                               </div>
                             )}
@@ -964,7 +964,7 @@ export default function ProjectDetailPage() {
                           <div className="flex items-center gap-1 shrink-0 ml-3">
                             {hypCount > 0 && !axeOpen && (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded mr-1"
-                                style={{ background: 'rgba(16,185,129,0.1)', color: '#047857' }}>
+                                style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--va-success)' }}>
                                 {hypCount} hyp.
                               </span>
                             )}
@@ -1000,7 +1000,7 @@ export default function ProjectDetailPage() {
                               </button>
                             )}
                             <svg className={`w-4 h-4 transition-transform duration-200 ${axeOpen ? 'rotate-180' : ''}`}
-                              style={{ color: '#5F5880' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              style={{ color: 'var(--va-text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                             </svg>
                           </div>
@@ -1010,12 +1010,12 @@ export default function ProjectDetailPage() {
                         <div className={`transition-all duration-200 overflow-hidden ${axeOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}>
                           {axe.description && (
                             <div className="px-5 py-2" style={{ marginLeft: '12px' }}>
-                              <p className="text-xs italic" style={{ color: '#4B2E9E' }}>{axe.description}</p>
+                              <p className="text-xs italic" style={{ color: 'var(--va-text-secondary)' }}>{axe.description}</p>
                             </div>
                           )}
                           {axe.hypotheses?.length === 0 && (
                             <div className="pl-6 py-2.5 text-center">
-                              <p className="text-xs" style={{ color: '#6E6794' }}>Aucune hypothèse</p>
+                              <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Aucune hypothèse</p>
                             </div>
                           )}
 
@@ -1024,17 +1024,17 @@ export default function ProjectDetailPage() {
                             const plans = hyp.collection_plans || [];
                             return (
                             <div key={hyp.id}
-                              style={{ borderBottom: '1px solid #D6CBFA', borderLeft: '3px solid #34d399', background: 'rgba(16,185,129,0.02)', marginLeft: '24px' }}>
+                              style={{ borderBottom: '1px solid var(--va-border)', borderLeft: '3px solid #34d399', background: 'rgba(16,185,129,0.02)', marginLeft: '24px' }}>
 
                               {/* ── Hypothèse header ── */}
                               <div
                                 onClick={() => setExpandedHypotheses(p => ({ ...p, [hyp.id]: !hypOpen }))}
                                 className="pl-3 pr-3 py-2 flex items-center justify-between cursor-pointer transition-colors duration-150 hover:bg-white/[0.02]"
-                                style={{ borderBottom: hypOpen ? '1px solid #D6CBFA' : 'none' }}>
+                                style={{ borderBottom: hypOpen ? '1px solid var(--va-border)' : 'none' }}>
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
                                   <div className="w-px h-3 shrink-0 self-center mr-0.5" style={{ background: 'linear-gradient(to bottom, #34d399, transparent)' }} />
                                   <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0"
-                                    style={{ background: 'rgba(16,185,129,0.15)', color: '#047857' }}>
+                                    style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--va-success)' }}>
                                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                                     </svg>
@@ -1052,7 +1052,7 @@ export default function ProjectDetailPage() {
                                 <div className="flex items-center gap-1 shrink-0 ml-3">
                                   {plans.length > 0 && !hypOpen && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded mr-1"
-                                      style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                                      style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                                       {plans.length} plan{plans.length > 1 ? 's' : ''}
                                     </span>
                                   )}
@@ -1088,7 +1088,7 @@ export default function ProjectDetailPage() {
                                     </button>
                                   )}
                                   <svg className={`w-4 h-4 transition-transform duration-200 ${hypOpen ? 'rotate-180' : ''}`}
-                                    style={{ color: '#5F5880' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    style={{ color: 'var(--va-text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                                   </svg>
                                 </div>
@@ -1098,7 +1098,7 @@ export default function ProjectDetailPage() {
                               <div className={`transition-all duration-200 overflow-hidden ${hypOpen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}>
                                 <div className="pl-8 pr-3 py-2.5 space-y-1.5">
                                   {plans.length === 0 && (
-                                    <p className="text-[11px]" style={{ color: '#6E6794' }}>
+                                    <p className="text-[11px]" style={{ color: 'var(--va-text-muted)' }}>
                                       Aucun plan de collecte
                                     </p>
                                   )}
@@ -1106,9 +1106,9 @@ export default function ProjectDetailPage() {
                                     return (
                                     <div key={plan.id}
                                       className="flex items-center justify-between px-3 py-2 rounded-lg transition-all duration-150 group"
-                                      style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', borderLeft: '2px solid #A577FF' }}>
+                                      style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', borderLeft: '2px solid #A577FF' }}>
                                       <Link to={`/projects/${id}/plans/${plan.id}`} className="flex items-center gap-2 min-w-0 flex-1" onClick={e => e.stopPropagation()}>
-                                        <svg className="w-3 h-3 shrink-0" style={{ color: '#4B2E9E' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="w-3 h-3 shrink-0" style={{ color: 'var(--va-text-secondary)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                         </svg>
                                         <p className="text-xs text-white leading-snug break-words group-hover:text-[var(--va-text-secondary)] transition-colors">
@@ -1116,7 +1116,7 @@ export default function ProjectDetailPage() {
                                         </p>
                                       </Link>
                                       <span className="text-[10px] shrink-0 ml-2 px-1.5 py-0.5 rounded"
-                                        style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                                        style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                                         {plan.frequency}
                                       </span>
                                     </div>
@@ -1158,7 +1158,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                                           Ajouter
                                         </button>
                                         <button onClick={() => { setNewPlanHypothesisId(null); setNewPlanQuestion(''); }}
-                                          className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+                                          className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
                                           Annuler
                                         </button>
                                       </div>
@@ -1166,7 +1166,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
                                   ) : (
                                     <button onClick={() => setNewPlanHypothesisId(hyp.id)}
                                       className="text-[11px] font-semibold w-full py-1.5 rounded-lg transition"
-                                      style={{ border: '1px dashed #D6CBFA', color: '#4B2E9E' }}>
+                                      style={{ border: '1px dashed var(--va-border)', color: 'var(--va-text-secondary)' }}>
                                       + Ajouter un plan de collecte
                                     </button>
                                   )}
@@ -1178,7 +1178,7 @@ Réponds uniquement au format JSON : { "options": ["Question 1", "Question 2", "
 
                         {/* ── Add hypothesis ── */}
                         {canCreateOrModify && (
-                          <div className="px-5 py-3" style={{ borderTop: '1px solid #D6CBFA', marginLeft: '12px' }}>
+                          <div className="px-5 py-3" style={{ borderTop: '1px solid var(--va-border)', marginLeft: '12px' }}>
                             {newHypothesisAxisId === axe.id ? (
                               <div className="space-y-2">
                                 <SuggestionPanel
@@ -1205,7 +1205,7 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
                                     Ajouter
                                   </button>
                                   <button onClick={() => { setNewHypothesisAxisId(null); setNewHypothesisContent(''); }}
-                                    className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+                                    className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
                                     Annuler
                                   </button>
                                 </div>
@@ -1213,7 +1213,7 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
                             ) : (
                               <button onClick={() => setNewHypothesisAxisId(axe.id)}
                                 className="text-xs font-semibold w-full py-2 rounded-lg transition"
-                                style={{ border: '1px dashed #D6CBFA', color: '#047857' }}>
+                                style={{ border: '1px dashed var(--va-border)', color: 'var(--va-success)' }}>
                                 + Ajouter une hypothèse
                               </button>
                             )}
@@ -1225,7 +1225,7 @@ Réponds uniquement au format JSON : { "options": ["Hypothèse 1", "Hypothèse 2
 
                   {/* ── Add axis ── */}
                   {canCreateOrModify && (
-                    <div className="px-5 py-3" style={{ borderTop: '1px solid #D6CBFA', marginLeft: '12px' }}>
+                    <div className="px-5 py-3" style={{ borderTop: '1px solid var(--va-border)', marginLeft: '12px' }}>
                       {newAxisObjectiveId === obj.id ? (
                         <div className="space-y-2">
                           <SuggestionPanel
@@ -1264,7 +1264,7 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
                               Ajouter
                             </button>
                             <button onClick={() => { setNewAxisObjectiveId(null); setNewAxisName(''); setNewAxisDescription(''); }}
-                              className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+                              className="px-3 py-1.5 rounded-xl text-xs" style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
                               Annuler
                             </button>
                           </div>
@@ -1272,7 +1272,7 @@ Réponds uniquement au format JSON : { "options": ["Axe 1|Description 1", "Axe 2
                       ) : (
                         <button onClick={() => setNewAxisObjectiveId(obj.id)}
                           className="text-xs font-semibold w-full py-2 rounded-lg transition"
-                          style={{ border: '1px dashed #D6CBFA', color: '#4B2E9E' }}>
+                          style={{ border: '1px dashed var(--va-border)', color: 'var(--va-text-secondary)' }}>
                           + Ajouter un axe
                         </button>
                       )}
@@ -1314,7 +1314,7 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                         {createObjectiveMutation.isPending ? '...' : 'Ajouter'}
                       </button>
                       <button onClick={() => { setShowNewObjective(false); setNewObjectiveContent(''); }}
-                        className="px-3 py-2 rounded-xl text-sm" style={{ border: '1px solid #D6CBFA', color: '#4B2E9E' }}>
+                        className="px-3 py-2 rounded-xl text-sm" style={{ border: '1px solid var(--va-border)', color: 'var(--va-text-secondary)' }}>
                         Annuler
                       </button>
                     </div>
@@ -1322,7 +1322,7 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                 ) : (
                   <button onClick={() => setShowNewObjective(true)}
                     className="text-sm font-semibold w-full py-2 rounded-xl transition"
-                    style={{ border: '1px dashed #D6CBFA', color: '#4B2E9E' }}>
+                    style={{ border: '1px dashed var(--va-border)', color: 'var(--va-text-secondary)' }}>
                     + Ajouter un objectif
                   </button>
                 )}
@@ -1343,14 +1343,14 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                 >
                   <div>
                     <p className="text-sm font-semibold text-white">Concurrents, mots-clés et seuils QCV</p>
-                    <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                       Configurez les concurrents suivis, les groupes de mots-clés et les règles de qualification/QCV
                     </p>
                   </div>
                   <Link
                     to={`/projects/${id}/qualification-config`}
                     className="text-xs font-semibold px-4 py-2 rounded-lg border"
-                    style={{ background: 'rgba(165,119,255,0.12)', color: '#4B2E9E', borderColor: 'rgba(165,119,255,0.3)' }}
+                    style={{ background: 'rgba(165,119,255,0.12)', color: 'var(--va-text-secondary)', borderColor: 'rgba(165,119,255,0.3)' }}
                   >
                     Gérer les concurrents →
                   </Link>
@@ -1368,10 +1368,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
             {stats && (
               <div className="grid grid-cols-4 gap-4">
                 {[
-                  { label: 'Total',   value: stats.total,   color: '#4B2E9E', bg: 'rgba(165,119,255,0.1)',  border: 'rgba(165,119,255,0.2)'  },
-                  { label: 'Positif', value: stats.POSITIF, color: '#047857', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)'  },
-                  { label: 'Négatif', value: stats.NEGATIF, color: '#B91C1C', bg: 'rgba(239,68,68,0.1)',   border: 'rgba(239,68,68,0.2)'   },
-                  { label: 'Neutre',  value: stats.NEUTRE,  color: '#4B2E9E', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.2)' },
+                  { label: 'Total',   value: stats.total,   color: 'var(--va-text-secondary)', bg: 'rgba(165,119,255,0.1)',  border: 'rgba(165,119,255,0.2)'  },
+                  { label: 'Positif', value: stats.POSITIF, color: 'var(--va-success)', bg: 'rgba(16,185,129,0.1)', border: 'rgba(16,185,129,0.2)'  },
+                  { label: 'Négatif', value: stats.NEGATIF, color: 'var(--va-danger)', bg: 'rgba(239,68,68,0.1)',   border: 'rgba(239,68,68,0.2)'   },
+                  { label: 'Neutre',  value: stats.NEUTRE,  color: 'var(--va-text-secondary)', bg: 'rgba(107,114,128,0.1)', border: 'rgba(107,114,128,0.2)' },
                 ].map(s => (
                   <div key={s.label} className="rounded-2xl p-4 text-center"
                     style={{ background: s.bg, border: `1px solid ${s.border}` }}>
@@ -1384,10 +1384,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
 
             {/* Lien données brutes — Sprint 3 */}
             <div className="rounded-2xl p-4 flex items-center justify-between"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div>
                 <p className="text-sm font-semibold text-white">Données brutes collectées</p>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   Voir tous les raw items collectés par les plans de collecte
                 </p>
               </div>
@@ -1400,10 +1400,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
 
             {/* ── SPRINT 4 — Lien données nettoyées ── */}
             <div className="rounded-2xl p-4 flex items-center justify-between"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div>
                 <p className="text-sm font-semibold text-white">Données nettoyées</p>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   Contenu extrait, langue détectée, bruit supprimé — prêt pour l'IA
                 </p>
               </div>
@@ -1421,10 +1421,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
 
             {/* ── T-5.7 — Lien qualification ── */}
             <div className="rounded-2xl p-4 flex items-center justify-between"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div>
                 <p className="text-sm font-semibold text-white">Qualification</p>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   Décisions KEEP / REVIEW / EXCLUDE, motifs, scores et historique
                 </p>
               </div>
@@ -1433,9 +1433,9 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                   to={`/projects/${id}/qualification-config`}
                   className="text-sm font-bold px-4 py-2 rounded-xl transition"
                   style={{
-                    background: '#F1ECFF',
-                    color: '#4B2E9E',
-                    border: '1px solid #D6CBFA',
+                    background: 'var(--va-surface-sunken)',
+                    color: 'var(--va-text-secondary)',
+                    border: '1px solid var(--va-border)',
                   }}
                 >
                   Configurer
@@ -1455,10 +1455,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
 
             {/* ── P7 / P8 — Bruit et fiabilité des sources ── */}
             <div className="rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)' }}>
               <div>
                 <p className="text-sm font-semibold text-white">Bruit et fiabilité</p>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   Taux de bruit par lot, motifs de rejet, notes de sources A–E et dérogations
                 </p>
               </div>
@@ -1482,32 +1482,32 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
 
             {/* Plans de collecte */}
             <div style={cardStyle} className="overflow-hidden">
-              <div className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+              <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Plans de collecte</h2>
-                <p className="text-xs mt-0.5" style={{ color: '#5F5880' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--va-text-muted)' }}>
                   Cliquez sur un plan pour le gérer (jobs, données, upload PDF)
                 </p>
               </div>
 
               {objectives.length === 0 ? (
                 <div className="py-12 text-center">
-                  <p className="text-sm" style={{ color: '#5F5880' }}>Aucun plan de collecte configuré</p>
+                  <p className="text-sm" style={{ color: 'var(--va-text-muted)' }}>Aucun plan de collecte configuré</p>
                 </div>
               ) : (
                 <div className="p-4 space-y-4">
                   {objectives.map((obj: any) => (
                     <div key={obj.id}>
-                      <p className="text-xs font-bold leading-relaxed break-words mb-2" style={{ color: '#4B2E9E' }}>
+                      <p className="text-xs font-bold leading-relaxed break-words mb-2" style={{ color: 'var(--va-text-secondary)' }}>
                         {obj.content}
                       </p>
                       {obj.axes?.map((axe: any) => (
                         <div key={axe.id} className="ml-4 mb-3">
-                          <p className="text-xs font-semibold mb-2" style={{ color: '#4B2E9E' }}>
+                          <p className="text-xs font-semibold mb-2" style={{ color: 'var(--va-text-secondary)' }}>
                             ↳ {axe.name}
                           </p>
                           {axe.hypotheses?.map((hyp: any) => (
                             <div key={hyp.id} className="ml-4 mb-2">
-                              <p className="text-xs font-medium leading-relaxed break-words mb-2" style={{ color: '#047857' }}>
+                              <p className="text-xs font-medium leading-relaxed break-words mb-2" style={{ color: 'var(--va-success)' }}>
                                 {hyp.content}
                               </p>
                               {hyp.collection_plans && hyp.collection_plans.length > 0 ? (
@@ -1515,10 +1515,10 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                                   {hyp.collection_plans.map((plan: any) => (
                                     <Link key={plan.id} to={`/projects/${id}/plans/${plan.id}`}
                                       className="flex items-center justify-between px-4 py-3 rounded-xl transition group"
-                                      style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
+                                      style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
                                       <div className="flex items-center gap-3 min-w-0">
                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0"
-                                          style={{ background: 'rgba(165,119,255,0.15)', color: '#4B2E9E' }}>
+                                          style={{ background: 'rgba(165,119,255,0.15)', color: 'var(--va-text-secondary)' }}>
                                           PLAN
                                         </span>
                                         <p className="text-xs font-medium text-white leading-snug break-words group-hover:text-[var(--va-text-secondary)] transition">
@@ -1527,16 +1527,16 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                                       </div>
                                       <div className="flex items-center gap-2 shrink-0 ml-3">
                                         <span className="text-[10px] px-2 py-0.5 rounded-full"
-                                          style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E' }}>
+                                          style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)' }}>
                                           {plan.frequency}
                                         </span>
-                                        <span className="text-[10px]" style={{ color: '#4B2E9E' }}>→</span>
+                                        <span className="text-[10px]" style={{ color: 'var(--va-text-secondary)' }}>→</span>
                                       </div>
                                     </Link>
                                   ))}
                                 </div>
                               ) : (
-                                <p className="ml-4 text-[10px]" style={{ color: '#6E6794' }}>
+                                <p className="ml-4 text-[10px]" style={{ color: 'var(--va-text-muted)' }}>
                                   Aucun plan de collecte pour cette hypothèse
                                 </p>
                               )}
@@ -1553,22 +1553,22 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
             {/* Résultats analyse */}
             <div className="rounded-2xl overflow-hidden" style={cardStyle}>
               <div className="p-4 flex items-center justify-between"
-                style={{ borderBottom: '1px solid #D6CBFA' }}>
+                style={{ borderBottom: '1px solid var(--va-border)' }}>
                 <h2 className="text-sm font-bold text-white">Résultats d'analyse</h2>
                 <Link to={`/analyse/${id}`}
                   className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                  style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.2)' }}>
+                  style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
                   Voir tout →
                 </Link>
               </div>
               <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
                 {!results?.data || results.data.length === 0 ? (
                   <div className="py-16 text-center">
-                    <p className="text-sm" style={{ color: '#5F5880' }}>Aucun résultat d'analyse</p>
+                    <p className="text-sm" style={{ color: 'var(--va-text-muted)' }}>Aucun résultat d'analyse</p>
                   </div>
                 ) : (
                   results.data.slice(0, 10).map((r: any) => (
-                    <div key={r.id} className="px-5 py-4" style={{ borderBottom: '1px solid #D6CBFA' }}>
+                    <div key={r.id} className="px-5 py-4" style={{ borderBottom: '1px solid var(--va-border)' }}>
                       <div className="flex items-start justify-between gap-3 mb-1.5">
                         <p className="text-sm font-medium text-white leading-snug line-clamp-2" style={{ flex: 1 }}>
                           {r.title ?? r.processed_item?.title ?? 'Sans titre'}
@@ -1582,7 +1582,7 @@ Réponds uniquement au format JSON : { "options": ["Objectif 1", "Objectif 2", "
                           )}
                         </div>
                       </div>
-                      <p className="text-xs line-clamp-2" style={{ color: '#5F5880' }}>
+                      <p className="text-xs line-clamp-2" style={{ color: 'var(--va-text-muted)' }}>
                         {r.summary ?? r.answer ?? '—'}
                       </p>
                     </div>

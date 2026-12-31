@@ -28,6 +28,7 @@ import ProjectInsightDashboardPage from './pages/projects/ProjectInsightDashboar
 import ProjectSynthesisPage from './pages/projects/ProjectSynthesisPage';
 import ProjectGuidedPage from './pages/projects/ProjectGuidedPage';
 import ProjectWorkflowPage from './pages/projects/ProjectWorkflowPage';
+import ProjectCockpitPage from './pages/projects/ProjectCockpitPage';
 import ProjectCriticalityPage from './pages/projects/ProjectCriticalityPage';
 import ProjectRisksPage from './pages/projects/ProjectRisksPage';
 import ProjectDecisionsPage from './pages/projects/ProjectDecisionsPage';
@@ -50,8 +51,8 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
   // sinon un rechargement de page renverrait systématiquement à /login.
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center " style={{ background: '#F1ECFF' }}>
-        <div className="text-sm" style={{ color: '#5F5880' }}>Chargement…</div>
+      <div className="min-h-screen flex items-center justify-center " style={{ background: 'var(--va-surface-sunken)' }}>
+        <div className="text-sm" style={{ color: 'var(--va-text-muted)' }}>Chargement…</div>
       </div>
     );
   }
@@ -95,6 +96,7 @@ export default function App() {
         <Route path="/projects/:id" element={<PrivateRoute><ProjectDetailPage /></PrivateRoute>} />
 
         {/* Sprint 3 */}
+        <Route path="/projects/:id/cockpit" element={<PrivateRoute><ProjectCockpitPage /></PrivateRoute>} />
         <Route path="/projects/:id/raw-items" element={<PrivateRoute><ProjectRawItemsPage /></PrivateRoute>} />
         <Route path="/projects/:projectId/plans/:planId" element={<PrivateRoute><CollectionPlanDetailPage /></PrivateRoute>} />
 

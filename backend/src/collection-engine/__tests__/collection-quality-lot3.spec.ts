@@ -121,10 +121,13 @@ describe('Lot 3 — CollectionManager dates et mots-clés projet', () => {
     ]);
 
     const result = await manager.runCollectionPlan('plan-1', 'user-1');
-    expect(result.collected).toBe(1);
-    expect(prisma.rawItem.create).toHaveBeenCalledTimes(1);
+    // L'exclu est écarté ; le hors mots clés est conservé et signalé.
+    expect(result.collected).toBe(2);
+    expect(prisma.rawItem.create).toHaveBeenCalledTimes(2);
+    expect(prisma.rawItem.create.mock.calls[1][0].data.metadata.outside_keywords).toBe(true);
 
     const data = prisma.rawItem.create.mock.calls[0][0].data;
+    expect(data.metadata.outside_keywords).toBeUndefined();
     expect(data.published_at.toISOString()).toBe('2026-02-01T08:00:00.000Z');
     expect(data.metadata.published_date).toMatchObject({
       raw: '2026-02-01T09:00:00+01:00',
