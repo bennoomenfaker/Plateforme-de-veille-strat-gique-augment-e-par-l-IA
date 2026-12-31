@@ -19,6 +19,7 @@ import {
   CRAAP_MONITORING_TYPES,
   CraapEffectiveStateValue,
 } from './craap.types';
+import { CraapLlmService } from './craap-llm.service';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -52,6 +53,7 @@ export class CraapController {
     private readonly craap: CraapService,
     private readonly signals: CraapSignalsService,
     private readonly craapBridge: CraapPipelineBridgeService,
+    private readonly craapLlm: CraapLlmService,
   ) {}
 
   private actor(req: any): string {
@@ -85,7 +87,9 @@ export class CraapController {
       monitoringType !== undefined &&
       !CRAAP_MONITORING_TYPES.includes(monitoringType as MonitoringType)
     ) {
-      throw new BadRequestException('monitoring_type doit être un type de veille valide');
+      throw new BadRequestException(
+        'monitoring_type doit être un type de veille valide',
+      );
     }
     return this.craap.listProjectEvaluations(p, this.actor(req), {
       page: parseInt(page, 10),
@@ -184,10 +188,17 @@ export class CraapController {
     const item = assertUuid(processedItemId, 'processedItemId');
     const payload = asObject(body);
     if (payload.projectId !== undefined && payload.projectId !== p) {
-      throw new BadRequestException('projectId du payload incohérent avec la route');
+      throw new BadRequestException(
+        'projectId du payload incohérent avec la route',
+      );
     }
-    if (payload.processedItemId !== undefined && payload.processedItemId !== item) {
-      throw new BadRequestException('processedItemId du payload incohérent avec la route');
+    if (
+      payload.processedItemId !== undefined &&
+      payload.processedItemId !== item
+    ) {
+      throw new BadRequestException(
+        'processedItemId du payload incohérent avec la route',
+      );
     }
     return this.craap.createEvaluation(
       { ...payload, projectId: p, processedItemId: item },
@@ -208,7 +219,23 @@ export class CraapController {
   ) {
     const p = assertUuid(projectId, 'projectId');
     const item = assertUuid(processedItemId, 'processedItemId');
-    return this.craapBridge.evaluateAfterQualification(p, item, this.actor(req));
+    return this.craapBridge.evaluateAfterQualification(
+      p,
+      item,
+      this.actor(req),
+    );
+  }
+
+  /** Proposition du LLM (Authority, Accuracy, Purpose), à valider ou corriger. */
+  @Post('documents/:processedItemId/evaluations/llm')
+  async proposeWithLlm(
+    @Param('projectId') projectId: string,
+    @Param('processedItemId') processedItemId: string,
+    @Request() req: any,
+  ) {
+    const p = assertUuid(projectId, 'projectId');
+    const item = assertUuid(processedItemId, 'processedItemId');
+    return this.craapLlm.propose(p, item, this.actor(req));
   }
 
   /** Validation, rejet ou correction humaine (PROPRIETAIRE / MANAGER). */
@@ -223,13 +250,17 @@ export class CraapController {
     const evalId = assertUuid(evaluationId, 'evaluationId');
     const payload = asObject(body);
     if (payload.projectId !== undefined && payload.projectId !== p) {
-      throw new BadRequestException('projectId du payload incohérent avec la route');
+      throw new BadRequestException(
+        'projectId du payload incohérent avec la route',
+      );
     }
     if (
       payload.craapEvaluationId !== undefined &&
       payload.craapEvaluationId !== evalId
     ) {
-      throw new BadRequestException('craapEvaluationId du payload incohérent avec la route');
+      throw new BadRequestException(
+        'craapEvaluationId du payload incohérent avec la route',
+      );
     }
     return this.craap.createReview(
       { ...payload, projectId: p, craapEvaluationId: evalId },

@@ -6,6 +6,7 @@ import CraapStateBadge from '../../components/craap/CraapStateBadge';
 import CraapEffectiveStateBanner from '../../components/craap/CraapEffectiveStateBanner';
 import CraapDimensionCard from '../../components/craap/CraapDimensionCard';
 import CraapReviewHistory from '../../components/craap/CraapReviewHistory';
+import CraapLlmButton from '../../components/craap/CraapLlmButton';
 import CraapReviewForm from '../../components/craap/CraapReviewForm';
 import {
   CraapErrorState,
@@ -304,6 +305,13 @@ export default function ProjectCraapDetailPage() {
                   Ouvrir l’évaluation corrigée
                 </button>
               </div>
+            )}
+
+            {canReview && (
+              <CraapLlmButton
+                projectId={projectId ?? ''}
+                processedItemId={selectedEvaluation.processedItemId}
+              />
             )}
 
             <div className="mb-6">

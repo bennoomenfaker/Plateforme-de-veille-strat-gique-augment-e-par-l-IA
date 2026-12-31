@@ -223,6 +223,7 @@ model Project {
   actionPlans   ActionPlan[]
   strategicReports StrategicReport[]
   questionAnswers WatchQuestionAnswer[]
+  informationCriticalities InformationCriticality[]
 }
 
 model ProjectObjective {
@@ -685,6 +686,7 @@ model ProcessedItem {
   qualification_reviews DocumentQualificationReview[]
   craap_evaluations CraapEvaluation[]
   craap_evaluation_reviews CraapEvaluationReview[]
+  criticality InformationCriticality?
 }
 
 model ProcessingJob {
@@ -1829,4 +1831,29 @@ model WeakSignalReviewHistory {
   weak_signal WeakSignal @relation(fields: [project_id, weak_signal_id], references: [project_id, id], onDelete: Cascade)
 
   @@index([project_id, weak_signal_id, created_at])
+}
+
+model InformationCriticality {
+  id                String    @id @default(uuid())
+  project_id        String
+  processed_item_id String
+  impact            Int
+  urgency           Int
+  nature            String    @default("NEUTRAL")
+  impact_rationale  String    @db.Text
+  urgency_rationale String    @db.Text
+  origin            String    @default("HUMAN")
+  status            String    @default("PENDING")
+  action_deadline   DateTime?
+  escalated_at      DateTime?
+  validated_by      String?
+  validated_at      DateTime?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  project       Project       @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  processedItem ProcessedItem @relation(fields: [project_id, processed_item_id], references: [project_id, id], onDelete: Cascade)
+
+  @@unique([project_id, processed_item_id])
+  @@index([project_id, status])
 }

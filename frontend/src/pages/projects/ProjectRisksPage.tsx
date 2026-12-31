@@ -1,3 +1,5 @@
+import { useCriticality, ZONES } from '../../components/criticality/criticality.data';
+import { ZonePill } from '../../components/criticality/criticality';
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +28,11 @@ const CONFIDENCE_LABEL: Record<string, string> = {
 
 export default function ProjectRisksPage() {
   const { id: projectId } = useParams<{ id: string }>();
+  const { data: criticality } = useCriticality(projectId);
+  const rankOf = (riskId: string) => {
+    const z = criticality?.risks[riskId]?.zone;
+    return z ? ZONES[z].rank : 0;
+  };
   const queryClient = useQueryClient();
 
   const [selectedCell, setSelectedCell] = useState<{ p: number; i: number } | null>(null);
@@ -359,7 +366,9 @@ export default function ProjectRisksPage() {
               </p>
             ) : (
               <div className="space-y-2 max-h-64 overflow-auto pr-1">
-                {cellRisks.map((r: any) => {
+                {[...cellRisks]
+                  .sort((a, b) => rankOf(b.id) - rankOf(a.id))
+                  .map((r: any) => {
                   const cfg = LEVEL_CFG[r.level] ?? LEVEL_CFG.LOW;
                   return (
                     <button
@@ -382,6 +391,13 @@ export default function ProjectRisksPage() {
                         P{r.probability} × I{r.impact} · {VALIDATION_LABEL[r.validation_status] ?? r.validation_status}
                         {' · '}Confiance : {CONFIDENCE_LABEL[r.information_confidence_level] ?? 'Non déterminée'}
                       </p>
+                      {criticality?.risks[r.id]?.zone && (
+                        <p className="text-[10px] mt-1">
+                          <ZonePill zone={criticality.risks[r.id].zone!} text={`Criticité source : ${ZONES[criticality.risks[r.id].zone!].label}`} />
+                          {' '}{criticality.risks[r.id].documents.length} document(s) :{' '}
+                          {criticality.risks[r.id].documents.map((d) => d.title ?? 'Sans titre').join(' ; ')}
+                        </p>
+                      )}
                     </button>
                   );
                 })}

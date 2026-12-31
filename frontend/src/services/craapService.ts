@@ -286,6 +286,15 @@ export const craapService = {
     return response.data ?? {};
   },
 
+  /** Proposition IA (Autorité, Exactitude, Objectif), à valider ou corriger. */
+  async proposeWithLlm(projectId: string, processedItemId: string): Promise<void> {
+    await api.post(
+      `/projects/${projectId}/craap/documents/${processedItemId}/evaluations/llm`,
+      undefined,
+      { timeout: 320000 },
+    );
+  },
+
   /** Signaux déterministes Currency / Relevance d'un document. */
   async getSignals(
     projectId: string,

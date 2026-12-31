@@ -31,7 +31,19 @@ export function craapGlobalScore(
   return known >= 3 ? sum / weight : null;
 }
 
-/** Dernière évaluation par document. */
+/** Une proposition IA ne compte qu'après validation ; un rejet ne compte jamais. */
+export function isTrusted(row: {
+  origin?: string;
+  reviews?: { action: string }[];
+}): boolean {
+  const action = row.reviews?.[0]?.action;
+  if (action === 'REJECTED' || action === 'CORRECTED') return false;
+  if (row.origin === 'PROPOSED_LLM' || row.origin === 'PROPOSED_MIXED')
+    return action === 'VALIDATED';
+  return true;
+}
+
+/** Dernière évaluation fiable par document. */
 export async function craapScoresByDocument(
   prisma: any,
   projectId: string,
@@ -42,10 +54,11 @@ export async function craapScoresByDocument(
   const rows = await prisma.craapEvaluation.findMany({
     where: { project_id: projectId, processed_item_id: { in: ids } },
     orderBy: { created_at: 'desc' },
+    include: { reviews: { orderBy: { created_at: 'desc' }, take: 1 } },
   });
   const seen = new Set<string>();
   for (const row of rows) {
-    if (seen.has(row.processed_item_id)) continue;
+    if (seen.has(row.processed_item_id) || !isTrusted(row)) continue;
     seen.add(row.processed_item_id);
     const score = craapGlobalScore(row);
     if (score !== null) scores.set(row.processed_item_id, score);

@@ -6,16 +6,9 @@ import { craapGlobalScore } from '../common/craap-weight';
 
 describe('Génération assistée', () => {
   it('ne note que les dimensions CRAAP connues', () => {
-    const two = {
-      currency_status: 'KNOWN',
-      currency_score: 2,
-      relevance_status: 'KNOWN',
-      relevance_score: 2,
-    };
+    const two = { currency_status: 'KNOWN', currency_score: 2, relevance_status: 'KNOWN', relevance_score: 2 };
     expect(craapGlobalScore(two)).toBeNull();
-    expect(
-      craapGlobalScore({ ...two, accuracy_status: 'KNOWN', accuracy_score: 2 }),
-    ).toBeCloseTo(2);
+    expect(craapGlobalScore({ ...two, accuracy_status: 'KNOWN', accuracy_score: 2 })).toBeCloseTo(2);
     expect(craapGlobalScore({})).toBeNull();
   });
 

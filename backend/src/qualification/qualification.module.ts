@@ -8,6 +8,8 @@ import { CraapController } from './craap/craap.controller';
 import { CraapPipelineBridgeService } from './craap/craap-pipeline-bridge.service';
 import { CraapService } from './craap/craap.service';
 import { CraapSignalsService } from './craap/craap.signals.service';
+import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
+import { CraapLlmService } from './craap/craap-llm.service';
 import { QualificationController } from './qualification.controller';
 import { QualificationExplainabilityService } from './qualification-explainability.service';
 import { QualificationReviewService } from './qualification-review.service';
@@ -50,6 +52,8 @@ import { ClassificationService } from './classification/classification.service';
     CraapService,
     CraapSignalsService,
     CraapPipelineBridgeService,
+    CraapLlmService,
+    LlmProviderService,
     EvidenceTaggingBridgeService,
     ClassificationService,
     PrismaService,

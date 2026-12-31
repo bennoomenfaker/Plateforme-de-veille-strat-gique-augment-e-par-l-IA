@@ -34,6 +34,7 @@ import { SourceRegistryModule } from './source-registry/source-registry.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { QualificationModule } from './qualification/qualification.module';
 import { NoiseModule } from './noise/noise.module';
+import { CriticalityModule } from './criticality/criticality.module';
 import { DecisionModule } from './decision/decision.module';
 import { HealthModule } from './health/health.module';
 
@@ -76,6 +77,7 @@ import { HealthModule } from './health/health.module';
     QualificationModule,
     NoiseModule,
     DecisionModule,
+    CriticalityModule,
     HealthModule,
   ],
   controllers: [AppController],

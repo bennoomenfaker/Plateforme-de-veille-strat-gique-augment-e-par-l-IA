@@ -1,3 +1,4 @@
+import { CriticalityBadge } from '../../components/criticality/criticality';
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -706,6 +707,9 @@ export default function ProjectQualificationsPage() {
                         ? ` · ${row.reasons[0].message}`
                         : ""}
                     </p>
+                    {row.decision !== "EXCLUDE" && (
+                      <CriticalityBadge projectId={projectId!} itemId={row.processed_item_id} />
+                    )}
                     {craap && (
                       <CraapBadge entry={craapByDocument.get(row.processed_item_id)} max={craap.max} min={craap.min} />
                     )}
