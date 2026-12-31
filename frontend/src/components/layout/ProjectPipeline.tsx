@@ -109,6 +109,11 @@ const phases = (id: string): Phase[] => {
       stages: ["signaux"],
       pages: [
         {
+          to: `${p}/guided`,
+          label: "Analyse guidée",
+          help: "Pour chaque hypothèse : les calculs, l’avis de l’IA expliqué, puis votre décision.",
+        },
+        {
           to: `${p}/enriched`,
           label: "Enrichissement IA",
           help: "L’IA extrait les faits et les citations des documents approuvés.",

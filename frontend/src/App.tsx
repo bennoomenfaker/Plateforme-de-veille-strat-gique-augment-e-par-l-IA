@@ -23,6 +23,7 @@ import CollectionPlanDetailPage from './pages/projects/CollectionPlanDetailPage'
 import ProjectEnrichedItemsPage from './pages/projects/ProjectEnrichedItemsPage';
 import ProjectInsightDashboardPage from './pages/projects/ProjectInsightDashboardPage';
 import ProjectSynthesisPage from './pages/projects/ProjectSynthesisPage';
+import ProjectGuidedPage from './pages/projects/ProjectGuidedPage';
 import ProjectWorkflowPage from './pages/projects/ProjectWorkflowPage';
 import ProjectCriticalityPage from './pages/projects/ProjectCriticalityPage';
 import ProjectRisksPage from './pages/projects/ProjectRisksPage';
@@ -113,6 +114,7 @@ export default function App() {
 
         {/* Sprint 5 & 6 */}
         <Route path="/projects/:id/enriched" element={<PrivateRoute><ProjectEnrichedItemsPage /></PrivateRoute>} />
+        <Route path="/projects/:id/guided" element={<PrivateRoute><ProjectGuidedPage /></PrivateRoute>} />
         <Route path="/projects/:id/synthesis" element={<PrivateRoute><ProjectSynthesisPage /></PrivateRoute>} />
         <Route path="/projects/:id/workflow" element={<PrivateRoute><ProjectWorkflowPage /></PrivateRoute>} />
         <Route path="/projects/:id/criticality" element={<PrivateRoute><ProjectCriticalityPage /></PrivateRoute>} />

@@ -1,3 +1,5 @@
+import { GuidedAnalysisController } from './guided-analysis.controller';
+import { GuidedAnalysisService } from './guided-analysis.service';
 import { Module } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiEnrichmentModule } from '../ai-enrichment/ai-enrichment.module';
@@ -8,8 +10,8 @@ import { PipelineStatusService } from './pipeline-status.service';
 
 @Module({
   imports: [AiEnrichmentModule],
-  controllers: [DecisionController],
-  providers: [PrismaService, DecisionService, PipelineStatusService, DecisionAiService],
+  controllers: [DecisionController, GuidedAnalysisController],
+  providers: [PrismaService, DecisionService, PipelineStatusService, DecisionAiService, GuidedAnalysisService],
   exports: [DecisionService],
 })
 export class DecisionModule {}

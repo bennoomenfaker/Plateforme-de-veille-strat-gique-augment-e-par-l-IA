@@ -852,6 +852,11 @@ export const insightService = {
     api.get(`/projects/${projectId}/qualifications/${qualificationId}/ai-opinion`),
   askQualificationAiOpinion: (projectId: string, qualificationId: string) =>
     api.post(`/projects/${projectId}/qualifications/${qualificationId}/ai-opinion`),
+  getGuidedAnalysis: (projectId: string) => api.get(`/projects/${projectId}/guided-analysis`),
+  analyzeHypothesis: (projectId: string, hypothesisId: string) =>
+    api.post(`/projects/${projectId}/guided-analysis/hypotheses/${hypothesisId}`, {}, { timeout: 320000 }),
+  decideProposal: (projectId: string, insightId: string, accept: boolean) =>
+    api.post(`/projects/${projectId}/guided-analysis/proposals/${insightId}`, { accept }),
   getCraapSummary: (projectId: string) => api.get(`/insight-engine/craap-summary/${projectId}`),
   getAnalysisMethods: (projectId: string) => api.get(`/insight-engine/methods/${projectId}`),
   getWeakSignalMatrix: (projectId: string) =>
