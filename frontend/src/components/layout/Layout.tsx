@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ProjectPipeline from './ProjectPipeline';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { alertsService } from '../../services/api';
@@ -61,6 +62,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileOpen]);
+
+  // Toutes les pages d'un projet affichent le même repère de parcours.
+  const projectId = location.pathname.match(/^\/(?:projects|analyse)\/([0-9a-f-]{36})/i)?.[1];
 
   const sidebarContent = (
     <>
@@ -187,6 +191,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 min-h-0 min-w-0 overflow-auto" style={{ background: 'transparent' }}>
+          {projectId && <ProjectPipeline projectId={projectId} />}
           {children}
         </main>
       </div>

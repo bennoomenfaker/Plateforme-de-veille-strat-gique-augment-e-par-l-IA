@@ -3,7 +3,6 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
-import ProjectCycleNav from '../../components/layout/ProjectCycleNav';
 import api, { objectiveService, axisService, hypothesisService, projectsService } from '../../services/api';
 import SuggestionPanel from '../../components/ai/SuggestionPanel';
 import ProjectCopilot from '../../components/ai/ProjectCopilot';
@@ -392,112 +391,6 @@ export default function ProjectDetailPage() {
 
           {/* ── Boutons action ──────────────────────────────────────────────── */}
           <div className="mt-6 space-y-3 max-w-3xl">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6E6794' }}>
-                Explorer
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <Link
-                  to={`/graph?projectId=${id}`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Arborescence
-                </Link>
-                <Link
-                  to={`/projects/${id}/raw-items`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Données brutes
-                </Link>
-                <Link
-                  to={`/projects/${id}/processed`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Données nettoyées
-                </Link>
-                <Link
-                  to={`/projects/${id}/qualifications`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Qualification
-                </Link>
-                <Link
-                  to={`/projects/${id}/review`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFF7E6', '#92400E', 'rgba(251,191,36,0.25)')}
-                >
-                  Documents à examiner
-                </Link>
-                <Link
-                  to={`/projects/${id}/qualification-config`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Configurer la qualification
-                </Link>
-                <Link
-                  to={`/projects/${id}/noise`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Bruit
-                </Link>
-                <Link
-                  to={`/projects/${id}/sources`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Fiabilité des sources
-                </Link>
-                <Link
-                  to={`/projects/${id}/craap`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  CRAAP
-                </Link>
-                <Link
-                  to={`/projects/${id}/enriched`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Enrichissement IA
-                </Link>
-                <Link
-                  to={`/projects/${id}/tags`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Étiquettes
-                </Link>
-                <Link
-                  to={`/projects/${id}/insights`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Dashboard insights
-                </Link>
-                <Link
-                  to={`/analyse/${id}`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('#FFFFFF', '#4B2E9E')}
-                >
-                  Analyse stratégique
-                </Link>
-                <Link
-                  to={`/projects/${id}/report`}
-                  className={headerBtnClass}
-                  style={headerBtnStyle('rgba(165,119,255,0.14)', '#4B2E9E', 'rgba(165,119,255,0.35)')}
-                >
-                  Rapport décisionnel
-                </Link>
-              </div>
-            </div>
-
             <div className="border-t border-[#D6CBFA] pt-3">
               <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#6E6794' }}>
                 Gérer
@@ -610,7 +503,6 @@ export default function ProjectDetailPage() {
           </div>
         </div>
 
-        {id && <ProjectCycleNav projectId={id} />}
 
         {/* Modal Modifier projet */}
         {showEditModal && (
