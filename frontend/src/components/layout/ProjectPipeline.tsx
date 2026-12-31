@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { decisionService } from "../../services/api";
@@ -201,6 +202,16 @@ export default function ProjectPipeline({ projectId }: { projectId: string }) {
   const page = phase.pages.find((item) => matches(item.to));
   const next = data?.next_steps?.[0];
 
+  // Ref stable : scrollIntoView ne doit s'exécuter qu'au changement d'étape
+  // (et seulement sur mobile, où la barre d'étapes défile horizontalement).
+  // Un ref inline relancerait le scroll à chaque re-render (refetch React Query)
+  // et ramènerait la page en haut pendant la lecture du contenu.
+  const activeStepRef = useCallback((node: HTMLLIElement | null) => {
+    if (node && window.innerWidth < 1024) {
+      node.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+  }, []);
+
   const summary = (item: Phase) => {
     const stages = (data?.stages ?? []).filter((s) =>
       item.stages.includes(s.key),
@@ -229,15 +240,7 @@ export default function ProjectPipeline({ projectId }: { projectId: string }) {
               <li
                 key={item.key}
                 // Sur mobile, garder l'étape courante visible.
-                ref={
-                  active
-                    ? (node) =>
-                        node?.scrollIntoView({
-                          block: "nearest",
-                          inline: "center",
-                        })
-                    : undefined
-                }
+                ref={active ? activeStepRef : undefined}
               >
                 <Link
                   to={item.pages[0].to}

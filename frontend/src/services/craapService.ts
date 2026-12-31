@@ -247,8 +247,10 @@ export const craapService = {
    */
   async submitReview(input: CraapReviewRequest): Promise<CraapReviewResponse> {
     const payload: Record<string, unknown> = {
+      projectId: input.projectId,
       // Exigé par le serveur, qui vérifie que l'évaluation appartient au document.
       processedItemId: input.processedItemId,
+      craapEvaluationId: input.craapEvaluationId,
       action: input.action,
       comment: input.comment?.trim() ? input.comment.trim() : undefined,
       idempotencyKey: input.idempotencyKey ?? newIdempotencyKey(),

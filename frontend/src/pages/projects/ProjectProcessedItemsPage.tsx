@@ -191,24 +191,34 @@ export default function ProjectProcessedItemsPage() {
         </p>}
 
         <section className="mb-8 space-y-4" aria-label="Classification du corpus">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Vues de classification">
             {([
-              { key: 'corpus', label: 'Corpus qualifié & classification' },
-              { key: 'dedup', label: 'Doublons & syndications' },
-            ] as const).map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={classificationView === key}
-                onClick={() => setClassificationView((current) => current === key ? null : key)}
-                className="text-xs font-semibold px-3 py-2 rounded-lg border transition"
-                style={classificationView === key
-                  ? { background: 'rgba(165,119,255,0.16)', borderColor: '#A577FF', color: '#bfdbfe' }
-                  : { background: '#FFFFFF', borderColor: '#D6CBFA', color: '#4B2E9E' }}
-              >
-                {label}
-              </button>
-            ))}
+              { key: 'corpus', label: 'Corpus qualifié & classification', hint: 'Afficher le corpus qualifié et ses classifications' },
+              { key: 'dedup', label: 'Doublons & syndications', hint: 'Afficher les doublons et syndications détectés' },
+            ] as const).map(({ key, label, hint }) => {
+              const active = classificationView === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  title={hint}
+                  aria-pressed={active}
+                  onClick={() => setClassificationView((current) => current === key ? null : key)}
+                  className={`text-xs font-semibold px-3.5 py-2 rounded-lg border inline-flex items-center gap-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6D3FD9] focus-visible:ring-offset-2 ${
+                    active
+                      ? 'shadow-[0_4px_14px_rgba(109,63,217,0.24)]'
+                      : 'hover:bg-[#F1ECFF] hover:border-[#B9AEE3]'
+                  }`}
+                  style={active
+                    ? { background: '#6D3FD9', borderColor: '#5B30C4', color: '#FFFFFF' }
+                    : { background: '#FFFFFF', borderColor: '#D6CBFA', color: '#4B2E9E' }}
+                >
+                  <span aria-hidden="true" className="inline-block w-1.5 h-1.5 rounded-full"
+                    style={{ background: active ? '#FFFFFF' : '#A577FF' }} />
+                  {label}
+                </button>
+              );
+            })}
           </div>
           {classificationView && projectId && (
             <CorpusClassificationPanel projectId={projectId} mode={classificationView} />
