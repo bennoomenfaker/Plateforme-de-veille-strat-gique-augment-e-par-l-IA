@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
+import AiSecondOpinion from '../../components/AiSecondOpinion';
 import {
   aiEnrichmentService,
   formatApiError,
@@ -697,6 +698,7 @@ export default function ProjectReviewPage() {
                     <p className="text-xs mt-1" style={{ color: '#5F5880' }}>
                       {detail.qualification.reasons?.[0]?.message || 'Aucun motif enregistré.'}
                     </p>
+                    <AiSecondOpinion projectId={projectId!} qualificationId={detail.qualification.id} />
                   </div>
                   <div style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', borderRadius: '0.75rem', padding: '0.9rem' }}>
                     <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#6E6794' }}>

@@ -109,7 +109,7 @@ describeDatabase('10. API de qualification (intégration)', () => {
     orgAccess = new OrgAccessService(prismaService);
     const reviewService = new QualificationReviewService(prismaService);
     const explainabilityService = new QualificationExplainabilityService(prismaService);
-    controller = new QualificationController(service, reviewService, explainabilityService, orgAccess);
+    controller = new QualificationController(service, reviewService, explainabilityService, orgAccess, {} as any);
 
     const owner = await prisma.user.create({
       data: {

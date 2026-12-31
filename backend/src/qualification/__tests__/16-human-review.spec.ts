@@ -178,6 +178,7 @@ describeDatabase('16. Validation humaine REVIEW (intégration)', () => {
       reviewService,
       new QualificationExplainabilityService(prismaService),
       orgAccess,
+      {} as any,
     );
 
     const owner = await prisma.user.create({

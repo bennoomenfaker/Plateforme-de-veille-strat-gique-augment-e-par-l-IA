@@ -1403,6 +1403,7 @@ model DocumentQualification {
   @@index([supersedes_id])
   reviews DocumentQualificationReview[]
   craap_evaluations CraapEvaluation[]
+  ai_proposals QualificationAiProposal[]
 }
 
 // ---------------------------------------------------------------------------
@@ -1856,4 +1857,25 @@ model InformationCriticality {
 
   @@unique([project_id, processed_item_id])
   @@index([project_id, status])
+}
+
+/// Second avis IA sur un cas ambigu : consultatif, jamais appliqué seul.
+model QualificationAiProposal {
+  id                String   @id @default(uuid())
+  project_id        String
+  processed_item_id String
+  qualification_id  String
+  proposed_decision String
+  nature            String
+  confidence        Float
+  justification     String   @db.Text
+  citations         String[]
+  prompt_version    String
+  configured_model  String
+  created_by        String
+  created_at        DateTime @default(now())
+
+  qualification DocumentQualification @relation(fields: [project_id, processed_item_id, qualification_id], references: [project_id, processed_item_id, id], onDelete: Cascade)
+
+  @@index([project_id, qualification_id, created_at])
 }

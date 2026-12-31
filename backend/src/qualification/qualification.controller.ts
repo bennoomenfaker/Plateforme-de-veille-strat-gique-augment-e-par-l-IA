@@ -1,3 +1,4 @@
+import { QualificationAiService } from './qualification-ai.service';
 import {
   Body,
   Controller,
@@ -33,6 +34,7 @@ export class QualificationController {
     private readonly review: QualificationReviewService,
     private readonly explainability: QualificationExplainabilityService,
     private readonly orgAccess: OrgAccessService,
+    private readonly ai: QualificationAiService,
   ) {}
 
   /** Liste paginée des décisions courantes (filtres decision / geo / recherche). */
@@ -87,6 +89,26 @@ export class QualificationController {
   }
 
   /** Décision humaine : approuver un document REVIEW pour l'analyse. */
+  @Get('qualifications/:qualificationId/ai-opinion')
+  async getAiOpinion(
+    @Param('projectId') projectId: string,
+    @Param('qualificationId') qualificationId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectRead(projectId, req.user.userId);
+    return this.ai.latest(projectId, qualificationId);
+  }
+
+  @Post('qualifications/:qualificationId/ai-opinion')
+  async askAiOpinion(
+    @Param('projectId') projectId: string,
+    @Param('qualificationId') qualificationId: string,
+    @Request() req: any,
+  ) {
+    await this.orgAccess.assertProjectWrite(projectId, req.user.userId);
+    return this.ai.propose(projectId, qualificationId, req.user.userId);
+  }
+
   @Post('qualifications/:qualificationId/approve')
   async approveReview(
     @Param('projectId') projectId: string,

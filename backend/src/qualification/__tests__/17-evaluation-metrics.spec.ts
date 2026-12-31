@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../../auth/jwt.guard';
 import { OrgAccessService } from '../../common/org-access.service';
 import { QualificationController } from '../qualification.controller';
 import { QualificationReviewService } from '../qualification-review.service';
+import { QualificationAiService } from '../qualification-ai.service';
 import { QualificationExplainabilityService } from '../qualification-explainability.service';
 import { QualificationService } from '../qualification.service';
 
@@ -349,6 +350,7 @@ describe('GET qualification evaluation endpoint', () => {
       providers: [
         { provide: QualificationService, useValue: {} },
         { provide: QualificationReviewService, useValue: reviewService },
+        { provide: QualificationAiService, useValue: {} },
         { provide: QualificationExplainabilityService, useValue: { explainQualification: jest.fn() } },
         { provide: OrgAccessService, useValue: orgAccess },
       ],

@@ -11,6 +11,7 @@ import { CraapSignalsService } from './craap/craap.signals.service';
 import { LlmProviderService } from '../ai-enrichment/llm-provider.service';
 import { CraapLlmService } from './craap/craap-llm.service';
 import { QualificationController } from './qualification.controller';
+import { QualificationAiService } from './qualification-ai.service';
 import { QualificationExplainabilityService } from './qualification-explainability.service';
 import { QualificationReviewService } from './qualification-review.service';
 import { QualificationService } from './qualification.service';
@@ -44,6 +45,7 @@ import { ClassificationService } from './classification/classification.service';
     ClassificationController,
   ],
   providers: [
+    QualificationAiService,
     QualificationService,
     QualificationReviewService,
     QualificationExplainabilityService,

@@ -1150,7 +1150,7 @@ function InsightsFeedWidget({ insights, anomalies }: { insights: any[]; anomalie
                       </span>
                     ) : (
                       <span className="text-[9px] font-medium" style={{ color: '#5F5880' }}>
-                        Confiance: {Math.round((item.confidence || 0) * 100)}%
+                        Confiance : {item.metadata?.confidence_assessment?.level?.toLowerCase() ?? (item.confidence ? `${Math.round(item.confidence * 100)} %` : 'non calculée')}
                       </span>
                     )}
                     <span className="text-[9px]" style={{ color: '#6E6794' }}>

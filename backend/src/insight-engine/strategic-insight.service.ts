@@ -1,3 +1,4 @@
+import { assessConfidence } from '../common/confidence';
 import {
   BadRequestException,
   Injectable,
@@ -304,6 +305,17 @@ export class StrategicInsightService {
             continue;
           }
 
+          // Les preuves d'un insight viennent d'un seul document : une seule voix.
+          const confidence = assessConfidence(
+            [...evidenceIds].map(() => ({
+              group: enriched.id,
+              sourceGrade: 'UNKNOWN',
+              accuracy: null,
+              authority: null,
+              evidence: [{ hypothesisId: '', polarity: 'SUPPORT' }],
+            })),
+          );
+
           try {
             await this.prisma.$transaction(async (tx) => {
               const created = await tx.insight.create({
@@ -318,9 +330,11 @@ export class StrategicInsightService {
                   dedup_key: dedupKey,
                   title: item.statement.slice(0, 300),
                   description: item.rationale ?? item.statement,
+                  // Pas de probabilité inventée : le niveau calculé est dans metadata.
                   confidence: 0,
                   evidence_count: evidenceIds.size,
                   metadata: {
+                    confidence_assessment: confidence,
                     statement: item.statement,
                     rationale: item.rationale,
                     factIds: item.factIds,
