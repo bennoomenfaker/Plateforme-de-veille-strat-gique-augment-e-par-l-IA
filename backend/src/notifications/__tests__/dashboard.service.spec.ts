@@ -24,6 +24,16 @@ function makeService() {
     notification: { count: jest.fn().mockResolvedValue(7) },
     deliveryHistory: { count: jest.fn().mockResolvedValue(1) },
     userNotificationPreference: { findUnique: jest.fn().mockResolvedValue(null) },
+    weakSignal: { groupBy: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+    trendPoint: { count: jest.fn().mockResolvedValue(0) },
+    documentQualificationReview: { count: jest.fn().mockResolvedValue(0) },
+    processedItem: { count: jest.fn().mockResolvedValue(0) },
+    documentQualification: { groupBy: jest.fn().mockResolvedValue([]) },
+    evidence: { count: jest.fn().mockResolvedValue(0) },
+    craapEvaluation: { aggregate: jest.fn().mockResolvedValue({ _avg: {}, _count: { _all: 0 } }) },
+    actionItem: { groupBy: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+    recommendation: { groupBy: jest.fn().mockResolvedValue([]) },
+    strategicReport: { count: jest.fn().mockResolvedValue(0) },
   };
   return { service: new DashboardService(prisma), prisma };
 }
@@ -57,7 +67,16 @@ describe('DashboardService — Phase 4 Lot 6', () => {
   it('expose la priorité pour la direction et le responsable', async () => {
     const { service } = makeService();
     const dash: any = await service.getProjectDashboard('p1', 'DIRECTION');
-    expect(dash.priority).toEqual({ criticalRisks: 1, highAlerts: 2, pendingValidation: 2, failedDeliveries: 1 });
+    expect(dash.priority).toEqual({
+      criticalRisks: 1,
+      highAlerts: 2,
+      pendingValidation: 2,
+      failedDeliveries: 1,
+      validatedRisks: 0,
+      totalRisks: 3,
+      actionsInProgress: 0,
+      overdueActions: 0,
+    });
   });
 
   it('vue utilisateur : compteurs réels et préférences non configurées explicites', async () => {
