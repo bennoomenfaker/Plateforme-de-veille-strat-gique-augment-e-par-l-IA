@@ -19,6 +19,14 @@ export class LlmProviderService {
   private readonly groqApiKey = process.env.GROQ_API_KEY || '';
   private readonly groqModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 
+  // OpenRouter API
+  private readonly openrouterApiKey = process.env.OPENROUTER_API_KEY || '';
+  private readonly openrouterModel = process.env.OPENROUTER_MODEL || 'openrouter/free';
+
+  // Z.ai API (GLM)
+  private readonly zaiApiKey = process.env.ZAI_API_KEY || '';
+  private readonly zaiModel = process.env.ZAI_MODEL || 'glm-4.7-flash';
+
   // Rate limiting
   private readonly delayMs = parseInt(process.env.LLM_DELAY_MS || '600', 10);
 
@@ -27,7 +35,11 @@ export class LlmProviderService {
       ? `mistral:${this.mistralModel}`
       : process.env.GROQ_API_KEY
         ? `groq:${this.groqModel}`
-        : `ollama:${this.ollamaModel}`;
+        : process.env.OPENROUTER_API_KEY
+          ? `openrouter:${this.openrouterModel}`
+          : process.env.ZAI_API_KEY
+            ? `zai:${this.zaiModel}`
+            : `ollama:${this.ollamaModel}`;
   }
 
   get primaryModel(): string {
@@ -78,7 +90,33 @@ export class LlmProviderService {
       }
     }
 
-    // 3. Try Ollama
+    // 3. Try OpenRouter API (with retry on 429)
+    if (this.openrouterApiKey) {
+      try {
+        const res = await this.callWithRetry(() => this.callOpenRouter(prompt), 'OpenRouter');
+        this.logger.log(`OpenRouter API responded successfully`);
+        return res;
+      } catch (e) {
+        const msg = this.describeError(e);
+        errors.push(`OpenRouter: ${msg}`);
+        this.logger.warn(`OpenRouter API unavailable, trying next...`);
+      }
+    }
+
+    // 4. Try Z.ai API (with retry on 429)
+    if (this.zaiApiKey) {
+      try {
+        const res = await this.callWithRetry(() => this.callZai(prompt), 'Z.ai');
+        this.logger.log(`Z.ai API responded successfully`);
+        return res;
+      } catch (e) {
+        const msg = this.describeError(e);
+        errors.push(`Z.ai: ${msg}`);
+        this.logger.warn(`Z.ai API unavailable, trying next...`);
+      }
+    }
+
+    // 5. Try Ollama
     try {
       const res = await this.callOllama(prompt);
       this.logger.log(`Ollama responded successfully`);
@@ -154,6 +192,26 @@ export class LlmProviderService {
     return res.data?.choices?.[0]?.message?.content || '';
   }
 
+  private async callOpenRouter(prompt: string): Promise<string> {
+    await sleep(this.delayMs);
+    const res = await axios.post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      { model: this.openrouterModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 2500 },
+      { headers: { Authorization: `Bearer ${this.openrouterApiKey}`, 'Content-Type': 'application/json', 'X-Title': 'VeilleAI' }, timeout: 120000 },
+    );
+    return res.data?.choices?.[0]?.message?.content || '';
+  }
+
+  private async callZai(prompt: string): Promise<string> {
+    await sleep(this.delayMs);
+    const res = await axios.post(
+      'https://api.z.ai/api/paas/v4/chat/completions',
+      { model: this.zaiModel, messages: [{ role: 'user', content: prompt }], temperature: 0.3, max_tokens: 2500 },
+      { headers: { Authorization: `Bearer ${this.zaiApiKey}`, 'Content-Type': 'application/json' }, timeout: 120000 },
+    );
+    return res.data?.choices?.[0]?.message?.content || '';
+  }
+
   parseJsonResponse(raw: string): any {
     try {
       const clean = raw.replace(/```json|```/g, '').trim();
@@ -164,7 +222,7 @@ export class LlmProviderService {
   }
 
   async isAvailable(): Promise<boolean> {
-    if (this.mistralApiKey || this.groqApiKey) return true;
+    if (this.mistralApiKey || this.groqApiKey || this.openrouterApiKey || this.zaiApiKey) return true;
     try {
       await axios.get(`${this.ollamaUrl}/api/tags`, { timeout: 3000 });
       return true;
