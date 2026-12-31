@@ -6,6 +6,7 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import Layout from '../../components/layout/Layout';
+import AnalysisMethodsCard from '../../components/AnalysisMethodsCard';
 import EvidenceTagPanel from '../../components/EvidenceTagPanel';
 import StrategicInsightsPanel from '../../components/StrategicInsightsPanel';
 import api, {
@@ -465,6 +466,8 @@ export default function ProjectInsightDashboardPage() {
             </div>
           </div>
         )}
+
+        {projectId && <AnalysisMethodsCard projectId={projectId} />}
 
         {/* Onglets */}
         <div className="flex flex-wrap gap-2 mb-6">

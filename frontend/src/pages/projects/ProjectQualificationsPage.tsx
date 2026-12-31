@@ -2,11 +2,22 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Layout from "../../components/layout/Layout";
-import { formatApiError, qualificationService } from "../../services/api";
+import CraapBadge, { type CraapDocumentEntry } from "../../components/CraapBadge";
+import { formatApiError, insightService, qualificationService } from "../../services/api";
 
 type Decision = "KEEP" | "REVIEW" | "EXCLUDE";
 type GeoDecision = "DIRECT" | "INDIRECT" | "OUT_OF_SCOPE" | "UNKNOWN";
 type Trigger = "MANUAL" | "COLLECTION" | "RECONFIGURATION";
+
+interface CraapSummary {
+  max: number;
+  min: number;
+  evaluated: number;
+  notScored: number;
+  belowThreshold: number;
+  mean: number | null;
+  documents: CraapDocumentEntry[];
+}
 
 interface Reason {
   code: string;
@@ -300,6 +311,16 @@ export default function ProjectQualificationsPage() {
         formatApiError(err, "Impossible de qualifier ce document."),
       ),
   });
+
+  const { data: craap } = useQuery<CraapSummary>({
+    queryKey: ["craap-summary", projectId],
+    queryFn: () => insightService.getCraapSummary(projectId!).then((r) => r.data as CraapSummary),
+    enabled: !!projectId,
+  });
+  const craapByDocument = new Map<string, CraapDocumentEntry>();
+  for (const document of craap?.documents ?? []) {
+    craapByDocument.set(document.processedItemId, document);
+  }
 
   const rows = data?.data ?? [];
   const hasFilters = !!decision || !!geo || !!search;
@@ -685,6 +706,9 @@ export default function ProjectQualificationsPage() {
                         ? ` · ${row.reasons[0].message}`
                         : ""}
                     </p>
+                    {craap && (
+                      <CraapBadge entry={craapByDocument.get(row.processed_item_id)} max={craap.max} min={craap.min} />
+                    )}
                   </div>
                   <div
                     className="text-xs"
