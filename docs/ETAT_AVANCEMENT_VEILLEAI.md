@@ -1,6 +1,28 @@
 # État d'avancement — VeilleAI
 
-> **Date de cette mise à jour** : 2026-12-29 (audit initial : 2026-12-06)
+> **Date de cette mise à jour** : 2026-12-31 (audit initial : 2026-12-06)
+>
+> **Synthèse 2026-12-31** : **méthodes stratégiques** (mise à jour bayésienne,
+> triangulation, MCDA/AHP, AMDEC/RPN — migration `20261231170000_strategic_methods_sprint2`),
+> **CRAAP/décision/cartographie** (kappa pondéré, Brier, péremption, arbre de
+> décision, pré-mortem, PESTEL/Porter/SWOT — migration `20261231180000_craap_decision_and_strategy`),
+> **hiérarchie des preuves** (Amirauté A–F × 1–6 — migration `20261231160000_admiralty_evidence_hierarchy`),
+> **audit MDDD** (contexte projet complet dans `guided-analysis-v2`, traçabilité
+> de la collecte, bruit séparé du taux d'échec technique, diversité de domaines
+> des tendances, panneau n8n frontend, alignement `Notification.isRead`),
+> **tableau de bord** refactoré en widgets (`frontend/src/components/dashboard/`)
+> avec onglets Pilotage/Exploration et KPI par rôle, **page Profil** corrigée
+> (contraste + affichage des mots de passe), **n8n** ingestion liée au droit
+> d'écriture projet, build backend OK et test `dashboard.service.spec.ts` vert.
+> **Règles et méthodes scientifiques** : consolidées dans
+> `METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md` (section 10) et
+> `METHODES_STATISTIQUES_ET_VALIDATION.md`. Les documents `LOT0`, `LOT4`,
+> `LOT8`, `LOT9` sont supprimés et fusionnés dans ces références.
+> Restent ouverts : corpus annoté absent (précision/rappel non mesurés),
+> seuils CUSUM/Mann–Kendall non calibrés, RLS non forcée, job CI MinIO sauté.
+> Commits : `92e3cd8`, `386b072`, `facbc99`, `c96d10c`.
+>
+> **Mise à jour précédente** : 2026-12-29 (CH-5 → CH-9, PR #30).
 > **Portée de la mise à jour du 2026-12-29** : complément CH-5 → CH-9 fusionné
 > en PR #30 (`main` = `dbaf4ad`), correctif DI de tests `5193e5e`, état CI réel.
 > CH-0 à CH-4 inchangés par ce complément. Les sections détaillées ci-dessous
@@ -847,4 +869,4 @@ Détail et preuves : `docs/AUDIT_SECURITE_ET_PLAN_CORRECTION_VEILLEAI.md`.
 
 **Lot 9 — couverture vérifiée.** Le test `backend/test/validation-history.e2e-spec.ts` a réussi : 4 tests HTTP couvrant 401 sans jeton, 403 sans accès au projet, 200 avec les trois journaux et plafonnement de la limite à 200. Il utilise le vrai routage Nest, la stratégie JWT, `OrgAccessService` et `DecisionService`; Prisma est simulé. Commande : `cd backend && npm run test:e2e:validation`. Les tests unitaires Lot 8 (17/17), les builds backend et frontend ont réussi. Le smoke test global de `AppModule` et la suite complète n’ont pas été exécutés dans ce contrôle ciblé.
 
-**Critères §12 en attente.** Le brief détaillant les 13 cas E2E n’est pas présent dans le checkout. Leur contenu et leur correspondance avec les tests restent inconnus; aucune certification 13/13 ou décompte 0/13 n’est déclaré. Récupérer le brief original avant d’établir la matrice d’acceptation. Détail : `docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`.
+**Critères §12 en attente.** Le brief détaillant les 13 cas E2E n’est pas présent dans le checkout. Leur contenu et leur correspondance avec les tests restent inconnus; aucune certification 13/13 ou décompte 0/13 n’est déclaré. Récupérer le brief original avant d’établir la matrice d’acceptation. Détail : `docs/METHODES_STATISTIQUES_ET_VALIDATION.md` (section 4).

@@ -485,7 +485,7 @@ npm run test:e2e    # toutes les suites e2e; le smoke test complet peut nécessi
 npm run test:e2e:validation # test HTTP ciblé, Prisma simulé, sans base de données
 ```
 
-Le test HTTP Lot 9 ne certifie pas les 13 scénarios métier du §12 : leur brief n’est pas présent dans le dépôt. Voir [`docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`](../docs/LOT9_TESTS_E2E_ET_HARMONISATION.md) pour la matrice de couverture et les limites.
+Le test HTTP Lot 9 ne certifie pas les 13 scénarios métier du §12 : leur brief n’est pas présent dans le dépôt. Voir [`docs/METHODES_STATISTIQUES_ET_VALIDATION.md`](../docs/METHODES_STATISTIQUES_ET_VALIDATION.md) (section 4) pour la matrice de couverture et les limites.
 
 ---
 

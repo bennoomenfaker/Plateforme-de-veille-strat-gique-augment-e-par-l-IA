@@ -5,6 +5,17 @@ Plateforme web de **veille stratégique augmentée par l'Intelligence Artificiel
 > **Nom de l'application** : `VeilleAI`
 > **Type** : Projet de fin d'études (PFE) — monorepo frontend + backend.
 
+> **Mise à jour du 2026-12-31** : ajout des **méthodes stratégiques** (mise à jour
+> bayésienne, triangulation, MCDA/AHP, AMDEC/RPN), de la **fiabilité CRAAP**
+> (kappa pondéré, Brier, péremption), des **outils de décision** (arbres de
+> décision à valeur attendue, pré-mortem, alertes) et de la **cartographie
+> stratégique** PESTEL/Porter/SWOT ; hiérarchie des preuves Amirauté A–F × 1–6 ;
+> tableau de bord `/dashboard` refactoré en widgets (onglets Pilotage/Exploration,
+> KPI par rôle, états erreur/vide) ; page Profil lisible (contraste + affichage
+> des mots de passe) ; documentation consolidée (`docs/METHODES_STATISTIQUES_ET_VALIDATION.md`,
+> `docs/METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md` section 10, guides
+> tableau de bord). Derniers commits : `386b072`, `facbc99`, `c96d10c`.
+
 > **Mise à jour du 2026-12-29 (PR #30 fusionnée, `main` = `dbaf4ad`)** :
 > les chantiers **CH-5 → CH-9** sont complétés sur le dernier `main`, sans
 > modification de CH-0 à CH-4. Qualification explicable (`GET
@@ -187,7 +198,10 @@ D'après la documentation technique :
 - **Copilote IA** de conception : suggestions, réécriture de questions/hypothèses, génération/correction automatique d'un projet.
 
 ### Analyse & Insights
-- **Dashboards** : KPI, camemberts de sentiment, barres d'impact, widgets configurables (persistés en `localStorage`).
+- **Tableau de bord `/dashboard`** : deux onglets **Pilotage** (sélecteur de projet global, période 7/30/90 jours ou personnalisée, bloc « À traiter maintenant », cartes KPI par rôle avec « Comment est-ce calculé ? ») et **Exploration** (séries temporelles, nuage de thèmes/entités, réseau de cooccurrences, signaux faibles, tendances, flux d'insights ; widgets masquables et réordonnables, disposition en `localStorage`). États chargement, vide et erreur avec « Réessayer » ; la gravité d'anomalie n'est pas présentée comme une confiance. Guides : [`docs/GUIDE_DASHBOARD_PILOTAGE.md`](./docs/GUIDE_DASHBOARD_PILOTAGE.md) et [`docs/GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md`](./docs/GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md).
+- **Méthodes stratégiques (2026-12-31)** : mise à jour bayésienne des hypothèses (prior 0,5, preuves traitées une fois, résultat non calibré), triangulation assistée par IA avec revue humaine `CONFIRMED`/`DISMISSED`, pondération MCDA/AHP par dimension d'impact, AMDEC/RPN (gravité × occurrence × détection) en complément de P×I. Détail : [`docs/SPRINT_2_METHODES_STRATEGIQUES.md`](./docs/SPRINT_2_METHODES_STRATEGIQUES.md).
+- **Fiabilité et décision (2026-12-31)** : kappa de Cohen pondéré CRAAP par dimension, Brier contre la revue humaine, courbes de péremption (demi-vies hypothétiques), arbre de décision à valeur attendue (`Σ p×v`, probabilités sommant à 1), pré-mortem avec notifications quotidiennes sans arrêt automatique, cartographie PESTEL/Porter/SWOT consultative. Détail : [`docs/SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md`](./docs/SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md).
+- **Hiérarchie des preuves** : provenance primaire / secondaire / tertiaire justifiée, sans inférence automatique ; Amirauté A–F (émetteur) × crédibilité 1–6 (affirmation) conservées comme dimensions ordinales séparées.
 - **Graphe ReactFlow** : arbre `Projet → Objectif → Axe → Hypothèse (+ périmètre)` et réseau d'entités.
 - **Moteur d'insights** (heuristique, sans LLM) : détection de **tendances**, **signaux faibles**, **anomalies** (pic de volume, changement de sentiment, explosion de volume) et analyse d'hypothèses. Correctifs du 2026-12-27 : scoring des signaux faibles fondé sur les corroborations indépendantes confirmées (`4576ffc`), tendance persistante seulement avec persistance mesurée des deux côtés (`d6e8b0e`), variation `null` sans période précédente, dénominateurs calendaires harmonisés et sentiment sur fenêtres 14 j/14 j (`8bdb567`) ; le Dashboard affiche les émergents sans pourcentage artificiel.
 - **Kanban des hypothèses** par statut.
@@ -500,9 +514,43 @@ CI GitHub (`.github/workflows/ci.yml`) : job **Backend** (Prisma validate/genera
 
 ---
 
+## 12 bis. Méthodes scientifiques et règles de calcul
+
+Les indicateurs sont **séparés** et affichés avec leur justification. Aucun score
+unique ne fusionne pertinence, fiabilité, crédibilité, corroboration, nouveauté,
+importance et criticité. Référentiel complet :
+[`docs/METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./docs/METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md)
+(section 10 pour l'état 2026-12-31).
+
+| Indicateur | Calcul / règle | Limite assumée |
+|---|---|---|
+| Pertinence | Score LLM 0–1 par document | Opinion du modèle, sans vérité terrain |
+| Fiabilité émetteur | Registre A–E : 0,9 / 0,75 / 0,6 / 0,4 / 0,2 ; `UNKNOWN` 0,5 | Note saisie manuellement |
+| Amirauté | A–F (émetteur) × 1–6 (affirmation), dimensions séparées, avec évaluateur, date, justification | Ordinale, jamais une probabilité |
+| Crédibilité contenu (CRAAP) | 5 dimensions distinctes notées 0–2 ; moyenne descriptive sur 2 | Descriptive, pas une probabilité |
+| Confiance QCV | `E = Σ(wᵢ·pᵢ) / Σwᵢ`, `w = fiabilité × pertinence`, `p ∈ {-1,0,1}` ; seuils `±0,4` / `±0,1` ; voix indépendantes via union-find sur `quote_hash` | Semi-déterministe ; syndication partielle |
+| Criticité risque | `P×I` (1–5 × 1–5 = 1–25) calculée par le backend, P et I justifiés séparément | Échelle ordinale, pas une perte attendue |
+| AMDEC / RPN | `gravité × occurrence × détection` (1–10 chacun, max 1000) | Ordinal ; ne change pas la classe P×I |
+| MCDA / AHP | Impact = somme pondérée des 5 dimensions, poids projet (1–5) | CR nul par construction (poids directs) |
+| Bayésien | Prior 0,5 ; vraisemblance = f(polarité, fiabilité × pertinence) ; historique par preuve | Non calibré, ne change pas le verdict QCV |
+| Tendances | Variation normalisée `f = mentions / volume du corpus` ; `±20 %` heuristique ; émergent sans pourcentage si référence nulle | Seuils non calibrés |
+| Statistiques de tendance | Mann–Kendall (≥ 8 observations), pente de Sen (IC 95 % asymptotique), CUSUM `k=0,5`, `h=5` | `UNVALIDATED_DEFAULTS` ; pas de test de saisonnalité/autocorrélation |
+| Signaux faibles | `0,3·nouveauté + 0,3·croissance + 0,25·sources croisées + 0,15·fréquence`, seuil 0,3 | Heuristique sur volumes faibles |
+| Bruit | `(doublons + incomplets + publicités + hors périmètre) / collectés`, échec technique séparé | Descriptif du lot ; détecteurs lexicaux |
+| Kappa CRAAP | Kappa de Cohen pondéré par dimension, sur documents annotés par 2 comptes distincts | Indisponible sans paire exploitable |
+| Brier | Moyenne CRAAP normalisée vs acceptation revue humaine | Mesure l'accord avec la revue, pas la vérité |
+| Valeur attendue | `EV = Σ(probabilité × valeur)`, 3 scénarios, `Σ p = 1` exigée | Ne valide pas la recommandation |
+| Métriques qualité | Précision, rappel, F1, F1 macro, kappa via `classification-metrics.ts` | **Non mesurées** : corpus annoté absent (0 item) |
+
+Règles de non-fusion : ne jamais présenter une confiance LLM comme un verdict
+QCV ; ne jamais produire de criticité sans P et I justifiés ; ne jamais publier
+précision/rappel sans dénominateur ni protocole d'annotation ; une information
+rejetée garde statut, raison et traçabilité ; CUSUM et Mann–Kendall restent des
+diagnostics statistiques (aucun risque créé automatiquement).
+
 ## 13. Documentation détaillée
 
-La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-29 (CH-5 → CH-9, PR #30) : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
+La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-31 : [`docs/README.md`](./docs/README.md) est l'index des documents maintenus (les anciens rapports/audits datés restent dans l'historique Git).
 
 - **[`backend/README.md`](./backend/README.md)** — architecture modulaire, pipeline de données, connecteurs (sync incrémentale, sitemap, pagination API), extraction et OCR, moteurs IA, sécurité, modèle de données, API, configuration.
 - **[`frontend/README.md`](./frontend/README.md)** — stack, routes/pages, authentification client, client API, composants IA (versions de règles, simulation comparée), design system et transitions UI, état & données.
@@ -511,7 +559,9 @@ La documentation est nettoyée depuis le 2026-12-26 et mise à jour le 2026-12-2
 - **[`docs/COMPRENDRE_LES_INDICATEURS_IA.md`](./docs/COMPRENDRE_LES_INDICATEURS_IA.md)** — signification réelle de `pertinence`, `confiance`, `sentiment` et `hypothesis_impact` : ce sont des estimations du LLM, pas des mesures métier. Explique aussi l'anomalie `hypothesis_id = null` et la différence avec le prototype `PFE_Veille_IA`.
 - **[`docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md`](./docs/ARCHITECTURE_FONCTIONNELLE_VEILLEAI.md)** — vision métier cible : trois niveaux (document / preuve / connaissance), cycle de veille en 15 étapes, scores distincts (bruit, pertinence, CRAAP, importance, nouveauté, urgence, criticité), extraction par paragraphe, étiquetage multi-labels, croisement et signaux faibles, questions sourcées, alertes et recommandations, modèle de données et audit de l'existant.
 - **[`docs/ROADMAP_GLOBALE_VEILLEAI.md`](./docs/ROADMAP_GLOBALE_VEILLEAI.md)** — roadmap globale et planification ; l'avancement réel reste suivi dans [`docs/ETAT_AVANCEMENT_VEILLEAI.md`](./docs/ETAT_AVANCEMENT_VEILLEAI.md).
-- **[`docs/LOT8_VALIDATION_ET_EVALUATION.md`](./docs/LOT8_VALIDATION_ET_EVALUATION.md)** et **[`docs/LOT9_TESTS_E2E_ET_HARMONISATION.md`](./docs/LOT9_TESTS_E2E_ET_HARMONISATION.md)** — validation transversale, métriques non mesurées sans corpus et couverture E2E vérifiée.
+- **[`docs/METHODES_STATISTIQUES_ET_VALIDATION.md`](./docs/METHODES_STATISTIQUES_ET_VALIDATION.md)** — tendances normalisées, Mann–Kendall, Sen, CUSUM, métriques d'évaluation (non mesurées sans corpus annoté) et limites des tests E2E (fusion des anciens lots 4, 8 et 9).
+- **[`docs/METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./docs/METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md)** — cadre méthodologique et règles (section 10 : méthodes ajoutées le 2026-12-31).
+- **[`docs/AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md`](./docs/AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md)** — audit MDDD, arbitrages sur les 12 propositions scientifiques et protocole de validation.
 - **[`docs/EXPLOITATION_CH9.md`](./docs/EXPLOITATION_CH9.md)** — healthchecks, sauvegarde/restauration (scripts existants conservés), RLS défensive et checklist de production (CH-9).
 
 ---

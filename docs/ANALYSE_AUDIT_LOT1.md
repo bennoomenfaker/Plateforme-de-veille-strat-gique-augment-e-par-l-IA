@@ -87,7 +87,7 @@ aucun LLM ne modifie une décision humaine validée.
 | 6 | Méthodes PESTEL, SWOT, Porter, benchmarking, réglementaire, technologique, prospective | `Insight` catégorisés, prompts versionnés |
 | 7 | Interface analyste unifiée + graphe de preuves | Pages existantes à fédérer |
 | 8 | Validation humaine transversale et fonctions de métriques | Livré; historiques de recommandations/insights non agrégés; corpus annoté absent. |
-| 9 | Tests E2E et harmonisation documentaire | Quatre tests HTTP ciblent l’historique transversal. Le brief §12 et ses 13 cas sont absents du checkout; aucun lien ni statut de réussite ne peut leur être attribué. Les « 26 suites » sont un décompte historique à la date de cet audit. Voir [`LOT9_TESTS_E2E_ET_HARMONISATION.md`](./LOT9_TESTS_E2E_ET_HARMONISATION.md). |
+| 9 | Tests E2E et harmonisation documentaire | Quatre tests HTTP ciblent l’historique transversal. Le brief §12 et ses 13 cas sont absents du checkout; aucun lien ni statut de réussite ne peut leur être attribué. Les « 26 suites » sont un décompte historique à la date de cet audit. Voir [`METHODES_STATISTIQUES_ET_VALIDATION.md`](./METHODES_STATISTIQUES_ET_VALIDATION.md) (section 4). |
 
 ## 5. Limites et points de vigilance
 

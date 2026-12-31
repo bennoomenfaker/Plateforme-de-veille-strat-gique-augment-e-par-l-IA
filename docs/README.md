@@ -1,9 +1,34 @@
 # Documentation VeilleAI
 
-Documentation nettoyée le 2026-12-26 (commit docs suivant `ef9c107`) et mise à jour le 2026-12-29 (CH-5 → CH-9 fusionnés en PR #30, correctif DI `5193e5e`) : le dossier ne
-contient plus que les documents de référence maintenus. Les anciens rapports d'audit,
+Documentation nettoyée le 2026-12-26 (commit docs suivant `ef9c107`), mise à jour le
+2026-12-29 (CH-5 → CH-9, PR #30) puis le **2026-12-31** (méthodes stratégiques,
+CRAAP/décision, tableau de bord par rôle, consolidation des lots 4/8/9) : le dossier
+ne contient plus que les documents de référence maintenus. Les anciens rapports d'audit,
 passations et prompts datés (décembre 2026) ont été supprimés ; ils restent consultables
-dans l'historique Git (`git log -- docs/`), notamment avant le commit de nettoyage.
+dans l'historique Git (`git log -- docs/`).
+
+## Mise à jour du 2026-12-31
+
+- **Méthodes scientifiques et règles** : [`METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md)
+  (section 10) décrit les dimensions ajoutées et leurs règles : CRAAP contenu,
+  Amirauté A–F × 1–6, criticité P×I, bruit, mise à jour bayésienne, triangulation,
+  MCDA/AHP, AMDEC/RPN, arbre de décision, pré-mortem, PESTEL/Porter/SWOT,
+  hiérarchie des preuves et protocole de validation MDDD.
+- **Statistiques et validation** : [`METHODES_STATISTIQUES_ET_VALIDATION.md`](./METHODES_STATISTIQUES_ET_VALIDATION.md)
+  fusionne les anciens documents des lots 4, 8 et 9 : tendances normalisées par le
+  volume du corpus, Mann–Kendall, pente de Sen, CUSUM, métriques d'évaluation sans
+  corpus annoté et limites des tests E2E.
+- **Tableau de bord** : [`GUIDE_DASHBOARD_PILOTAGE.md`](./GUIDE_DASHBOARD_PILOTAGE.md)
+  et [`GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md`](./GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md)
+  décrivent les onglets Pilotage/Exploration, les KPI par rôle et leurs formules.
+- **Audit MDDD** : [`AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md`](./AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md)
+  et les comptes rendus [`SPRINT_2_METHODES_STRATEGIQUES.md`](./SPRINT_2_METHODES_STRATEGIQUES.md),
+  [`SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md`](./SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md).
+- **Consolidation** : les anciens `LOT0_AUDIT_20261227.md` (audit daté superseded),
+  `LOT4_METHODES_TENDANCES_RUPTURES.md`, `LOT4_NORMALISATION_CORPUS_20261227.md`,
+  `LOT8_VALIDATION_ET_EVALUATION.md` et `LOT9_TESTS_E2E_ET_HARMONISATION.md`
+  sont supprimés et leurs contenus utiles intégrés ci-dessus et dans
+  `ETAT_AVANCEMENT_VEILLEAI.md` ; ils restent dans l'historique Git.
 
 ## Mise à jour du 2026-12-29 — CH-5 → CH-9 (PR #30, `main` = `dbaf4ad`)
 
@@ -66,13 +91,17 @@ modifié par cette intervention.
 | [`FONCTIONNEL_VEILLEAI.md`](./FONCTIONNEL_VEILLEAI.md) | Documentation fonctionnelle (état réel, datée 2026-12-05, mise à jour Lot 3 du 2026-12-15). |
 | [`ROADMAP_GLOBALE_VEILLEAI.md`](./ROADMAP_GLOBALE_VEILLEAI.md) | Roadmap globale : point d'étape du 2026-12-29 (CH-5 → CH-9) et prochaine séquence (lot réel, CRAAP contenu, PipelineRun persistant). |
 | [`EXPLOITATION_CH9.md`](./EXPLOITATION_CH9.md) | Exploitation CH-9 : healthchecks, sauvegarde/restauration, RLS défensive, secrets, observabilité, checklist production. |
-| [`METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md) | Cadre méthodologique d'analyse de l'information. |
+| [`METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md`](./METHODOLOGIE_SCIENTIFIQUE_ANALYSE_INFORMATION.md) | Cadre méthodologique d'analyse de l'information et règles des méthodes (section 10, 2026-12-31). |
+| [`METHODES_STATISTIQUES_ET_VALIDATION.md`](./METHODES_STATISTIQUES_ET_VALIDATION.md) | Tendances normalisées, Mann–Kendall, Sen, CUSUM, métriques d'évaluation et limites E2E (fusion lots 4/8/9). |
+| [`AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md`](./AUDIT_MDDD_PIPELINE_VEILLE_2026-12-31.md) | Audit MDDD du pipeline, arbitrages sur les 12 propositions scientifiques et protocole de validation. |
+| [`SPRINT_2_METHODES_STRATEGIQUES.md`](./SPRINT_2_METHODES_STRATEGIQUES.md) | Bayésien, triangulation, MCDA/AHP, AMDEC/RPN : règles et limites. |
+| [`SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md`](./SPRINTS_3_4_CRAAP_DECISION_STRATEGY.md) | Kappa CRAAP, Brier, péremption, arbre de décision, pré-mortem, PESTEL/Porter/SWOT. |
+| [`GUIDE_DASHBOARD_PILOTAGE.md`](./GUIDE_DASHBOARD_PILOTAGE.md) | Guide du tableau de bord `/dashboard` (onglets Pilotage/Exploration, filtres, calculs). |
+| [`GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md`](./GUIDE_TABLEAUX_DE_BORD_ROLES_KPI.md) | Rôles, KPI par rôle, formules, parcours par phase et limites de mesure. |
 | [`CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md`](./CONVENTION_ETIQUETAGE_ET_EVALUATION_VEILLEAI.md) | Convention d'étiquetage et d'évaluation (« le LLM propose, le backend vérifie, l'analyste valide »). |
 | [`COMPRENDRE_LES_INDICATEURS_IA.md`](./COMPRENDRE_LES_INDICATEURS_IA.md) | Signification réelle des scores LLM (pertinence, confiance, sentiment, impact). |
 | [`CORPUS_QUALIFIE_CLASSIFICATION.md`](./CORPUS_QUALIFIE_CLASSIFICATION.md) | Corpus qualifié : parcours analyste et API de classification. |
 | [`VALIDATION_HUMAINE_REVIEW.md`](./VALIDATION_HUMAINE_REVIEW.md) | Validation humaine des documents `REVIEW` (modèle append-only). |
-| [`LOT8_VALIDATION_ET_EVALUATION.md`](./LOT8_VALIDATION_ET_EVALUATION.md) | Chronologie transversale des validations et métriques sans corpus annoté inventé. |
-| [`LOT9_TESTS_E2E_ET_HARMONISATION.md`](./LOT9_TESTS_E2E_ET_HARMONISATION.md) | Tests HTTP exécutés, matrice de couverture et limite liée au brief §12 absent. |
 | [`API_CRAAP_V1.md`](./API_CRAAP_V1.md) | API d'évaluation CRAAP V1 (référencée par `frontend/src/services/craapService.ts`). |
 | [`INTEGRATION_MINIO.md`](./INTEGRATION_MINIO.md) | Stockage centralisé MinIO des documents. |
 | [`INTEGRATION_PLAYWRIGHT.md`](./INTEGRATION_PLAYWRIGHT.md) | Collecte des sites rendus en JavaScript (référencée par `backend/src/common/browser-safety.ts`). |

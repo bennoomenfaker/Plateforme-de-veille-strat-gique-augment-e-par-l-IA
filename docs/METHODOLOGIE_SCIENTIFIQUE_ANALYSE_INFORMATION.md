@@ -5,7 +5,10 @@
 > **confronter ce cadre à l'implémentation réelle** de VeilleAI. Ce document est un
 > référentiel d'audit : il distingue ce qui est mesuré, ce qui est estimé par un LLM,
 > ce qui est calculé de façon déterministe, et ce qui n'existe pas encore.
-> **Statut** : lecture seule, aucun développement.
+> **Statut** : référentiel d'audit (état constaté au 2026-12-05).
+> **Mise à jour 2026-12-31** : les évolutions depuis cette date et les règles
+> des nouvelles méthodes sont décrites en section 10. En cas de contradiction,
+> la section 10 prime.
 
 ---
 
@@ -291,3 +294,108 @@ explicites, versionnement. En revanche, la **pertinence reste une opinion LLM**,
 d'évaluation (précision/rappel/F1)** ne sont pas implémentés. La marche à franchir n'est donc
 pas de « mieux scorer », mais de **séparer les dimensions, mesurer ce qui est mesurable, et
 annoter ce qui ne l'est pas**.
+
+---
+
+## 10. Mise à jour du 2026-12-31 — méthodes implémentées et règles
+
+Depuis l'audit initial, plusieurs dimensions ont été ajoutées. Elles restent
+**séparées** : aucune n'est fusionnée dans un score unique.
+
+### 10.1 Ce qui a changé par rapport aux sections 1 à 7
+
+| Élément | État au 2026-12-31 | Règle |
+|---|---|---|
+| Crédibilité du contenu (CRAAP) | Ajoutée : 5 dimensions distinctes (0–2), évaluations et revues humaines persistées | Scores descriptifs ; une note CRAAP n'est pas une probabilité. |
+| Amirauté (fiabilité émetteur A–F × crédibilité affirmation 1–6) | Ajoutée comme dimensions ordinales séparées, avec évaluateur, date et justification | Ne pas multiplier les rangs pour simuler une probabilité. |
+| Criticité risque P×I | Ajoutée (`Risk`, calcul déterministe, explication des seuils) | `P×I` est ordinal (1–25), pas une perte attendue ; P et I affichés séparément. |
+| Bruit | Ajouté : traitement `SKIPPED` motivé, publicités mesurées sans suppression, quasi-doublons suspectés, taux de bruit et taux d'échec technique séparés | Taux descriptif du lot ; les détecteurs lexicaux peuvent produire faux positifs/négatifs. |
+| Nouvelles méthodes stratégiques | Bayésien, triangulation, MCDA/AHP, AMDEC/RPN, arbre de décision, pré-mortem, PESTEL/Porter/SWOT | Toutes sont consultatives ou non calibrées ; validation humaine obligatoire. |
+| Tendances | Normalisation par part du corpus (`f = mentions / volume`) ; Mann–Kendall, pente de Sen, CUSUM | Seuils heuristiques non calibrés ; CUSUM = candidat à vérifier. |
+
+Détail des méthodes statistiques et de la validation :
+[`METHODES_STATISTIQUES_ET_VALIDATION.md`](./METHODES_STATISTIQUES_ET_VALIDATION.md).
+
+### 10.2 Règles par méthode ajoutée
+
+**Mise à jour bayésienne** (`POST /projects/:projectId/guided-analysis/hypotheses/:hypothesisId/bayesian-update`) :
+prior initial 0,5 ; chaque preuve vérifiée est traitée une seule fois
+(contrainte unique hypothèse + preuve) ; `estimateLikelihood()` mappe polarité et
+produit fiabilité × pertinence vers des vraisemblances. Les paramètres ne
+viennent pas d'un corpus étalon : le résultat est affiché **non calibré** et ne
+modifie ni le verdict QCV ni l'état de l'hypothèse.
+
+**Triangulation** (`POST /projects/:projectId/triangulation/detect`) : compare
+au plus 80 preuves et 50 paires de domaines différents pour une même hypothèse ;
+le LLM propose similarité, sujet et posture SUPPORT / OPPOSITION / NEUTRAL ; la
+revue humaine confirme ou écarte (`CONFIRMED` / `DISMISSED`). Une posture ne
+prouve pas la véracité ; confirmer une contradiction ne modifie ni les preuves
+ni le verdict QCV ; une nouvelle détection ne remplace pas un statut déjà revu.
+
+**MCDA / AHP** (`GET/PUT /projects/:projectId/ahp`) : poids projet par
+dimension (financière, juridique, réputationnelle, opérationnelle, stratégique),
+notes 1–5, impact = somme pondérée ; l'impact arrondi alimente P×I et le score
+décimal est stocké à part. La matrice implicite `aᵢⱼ = wᵢ / wⱼ` a un ratio de
+cohérence nul par construction : ce CR ne mesure pas l'accord entre décideurs.
+
+**AMDEC / RPN** (`PATCH /projects/:projectId/risks/:riskId/amdec`) : gravité,
+occurrence, détection de 1 à 10 ; `RPN = G × O × D` (max 1000), affiché avec
+les trois axes et une sensibilité ±1. Le RPN complète P×I sans changer la
+classe ni les seuils métier. La formule `P×I×CRAAP` n'est pas une AMDEC.
+
+**CRAAP, accord et calibrage** (`GET /projects/:projectId/craap/reliability`) :
+kappa de Cohen pondéré linéairement par dimension (notes 0, 1, 2), formé
+uniquement sur un même document annoté `HUMAN_CORRECTION` par deux comptes
+distincts ; sans paire exploitable, kappa indisponible (pas de zéro inventé).
+Le Brier compare la moyenne CRAAP normalisée [0,1] à l'acceptation finale en
+revue humaine (`VALIDATED` / `REJECTED`) : il mesure l'accord avec la revue
+CRAAP, pas la vérité des informations. Les courbes de péremption sont des
+hypothèses de demi-vie par type d'information (`rétention = exp(-ln2 × âge / demi-vie)`),
+non apprises automatiquement.
+
+**Arbre de décision** (`GET/PUT /projects/:projectId/recommendations/:recommendationId/decision-tree`) :
+options à trois scénarios (optimiste, central, pessimiste), probabilités sommant
+obligatoirement à 1, valeur attendue `EV = Σ(p × v)` calculée par le backend ;
+la meilleure EV est indiquée mais ne valide ni n'exécute la recommandation.
+
+**Pré-mortem** (`GET/PUT /projects/:projectId/action-plans/:planId/pre-mortem`) :
+modes d'échec, mitigations, critères et date de revue ; génération IA
+proposée puis modifiable avant sauvegarde. La tâche quotidienne surveille
+`OVERDUE_ACTIONS`, `BLOCKED_ACTIONS`, `COMPLETION_RATIO` et notifie au plus une
+fois par 24 h par pré-mortem : elle signale, elle n'arrête jamais un plan.
+
+**Cartographie stratégique** (`POST /projects/:projectId/strategic-map/classify`) :
+le LLM classe jusqu'à 20 signaux faibles, 20 risques et 20 insights récents en
+PESTEL, cinq forces de Porter et SWOT ; catégories chevauchantes possibles,
+confiance LLM non calibrée, propositions consultatives à revoir.
+
+**Analyse guidée** : le prompt `guided-analysis-v2` reçoit le contexte projet
+complet (description, problématique, type, périmètres, objectifs, axes,
+hypothèses, questions, mots-clés, concurrents). Le contexte interprète et
+priorise ; les preuves sourcées déterminent ce qui peut être affirmé.
+
+**Hiérarchie des preuves** : provenance primaire / secondaire / tertiaire
+ajoutée avec justification, sans inférence automatique depuis un domaine ou un
+mot du titre ; une origine ambiguë part en revue. Le niveau module la
+confiance ; il n'efface pas une preuve.
+
+### 10.3 Protocole de validation MDDD
+
+1. Définir chaque indicateur avec numérateur, dénominateur, période et version
+   de règles : collecte réussie / source attendue, doublons / reçus, KEEP
+   pertinents / KEEP annotés, preuves vérifiées, sources indépendantes, risques
+   avec preuves, recommandations validées, délai signal → décision.
+2. Annoter un corpus stratifié (langue, source, type, période) avec deux
+   analystes ; mesurer accord, précision, rappel, F1 ; arbitrer les désaccords.
+3. Rejouer les mêmes documents après tout changement de requête, prompt ou
+   seuil ; comparer résultats, erreurs, coût, latence ; conserver versions et
+   snapshots de configuration.
+4. Tester la collecte sur sources représentatives : panne, 304, contenu modifié
+   à URL constante, syndication, langue, bruit, exclusions, pagination. Un statut
+   `DONE` ne prouve pas une bonne collecte.
+5. Auditer un échantillon de rapports : chaque affirmation importante remonte à
+   une preuve ; toute absence de données est explicite.
+6. Rappel des rejets d'arbitrage : une note CRAAP normalisée n'est pas une
+   probabilité ; deux tirages du même LLM ne sont pas deux annotateurs ; une
+   cooccurrence n'est pas une causalité ; une valeur attendue n'est affichée
+   que si les options, scénarios et probabilités sont explicites.
