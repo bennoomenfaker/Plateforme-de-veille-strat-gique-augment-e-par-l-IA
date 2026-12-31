@@ -41,7 +41,7 @@ export default function SuggestionPanel({ prompt, label = 'Suggestions IA', onSe
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
         style={{
           background: loading ? 'rgba(165,119,255,0.1)' : 'rgba(165,119,255,0.15)',
-          color: loading ? '#6D3FD9' : '#5B32B4',
+          color: loading ? 'var(--va-accent-text)' : 'var(--va-accent-text)',
           border: '1px solid rgba(165,119,255,0.25)',
           opacity: loading || disabled ? 0.5 : 1,
         }}>
@@ -58,15 +58,15 @@ export default function SuggestionPanel({ prompt, label = 'Suggestions IA', onSe
         )}
       </button>
 
-      {error && <p className="mt-1.5 text-xs" style={{ color: '#B91C1C' }}>{error}</p>}
+      {error && <p className="mt-1.5 text-xs" style={{ color: 'var(--va-danger)' }}>{error}</p>}
 
       {open && options.length > 0 && !loading && (
-        <div className="mt-2 rounded-xl p-2" style={{ background: '#F1ECFF', border: '1px solid rgba(165,119,255,0.2)' }}>
+        <div className="mt-2 rounded-xl p-2" style={{ background: 'var(--va-surface-sunken)', border: '1px solid rgba(165,119,255,0.2)' }}>
           <div className="flex flex-wrap gap-1.5">
             {options.map((opt, i) => (
               <button key={i} type="button" onClick={() => { onSelect(opt); setOpen(false); setOptions([]); }}
                 className="text-xs px-2.5 py-1.5 rounded-lg text-left transition hover:scale-105"
-                style={{ background: 'rgba(165,119,255,0.12)', color: '#5B32B4', border: '1px solid rgba(165,119,255,0.2)' }}>
+                style={{ background: 'rgba(165,119,255,0.12)', color: 'var(--va-accent-text)', border: '1px solid rgba(165,119,255,0.2)' }}>
                 {opt}
               </button>
             ))}

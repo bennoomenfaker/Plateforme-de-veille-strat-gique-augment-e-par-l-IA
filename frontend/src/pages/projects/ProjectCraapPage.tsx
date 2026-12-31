@@ -24,14 +24,14 @@ import {
 } from '../../utils/craap';
 
 const cardStyle: React.CSSProperties = {
-  background: '#FFFFFF',
+  background: 'var(--va-surface)',
   border: '1px solid #D6CBFA',
   borderRadius: '1rem',
   padding: '1.25rem',
 };
 
 const SELECT_STYLE: React.CSSProperties = {
-  background: '#F1ECFF',
+  background: 'var(--va-surface-sunken)',
   color: '#4B2E9E',
   border: '1px solid #D6CBFA',
 };
@@ -126,7 +126,7 @@ export default function ProjectCraapPage() {
           <div className="p-5 rounded-2xl" style={cardStyle}>
             <h2 className="text-sm font-bold" style={{ color: '#150A35' }}>Fiabilité inter-juges · kappa pondéré</h2>
             <p className="text-[11px] mt-1" style={{ color: '#5F5880' }}>Calculé sur les documents avec deux évaluations humaines par des comptes différents; les notes 0, 1, 2 sont traitées comme ordinales.</p>
-            <div className="grid grid-cols-2 gap-2 mt-3">{Object.entries(reliability?.interRater?.dimensions ?? {}).map(([name, value]: [string, any]) => <div key={name} className="p-2 rounded-lg" style={{ background: '#F1ECFF' }}><p className="text-[10px] uppercase" style={{ color: '#6E6794' }}>{name}</p><p className="text-sm font-bold" style={{ color: '#150A35' }}>{value.kappa === null ? 'Données insuffisantes' : `κ = ${Number(value.kappa).toFixed(2)}`}</p><p className="text-[10px]" style={{ color: '#5F5880' }}>{value.pairedDocuments} paire(s)</p></div>)}</div>
+            <div className="grid grid-cols-2 gap-2 mt-3">{Object.entries(reliability?.interRater?.dimensions ?? {}).map(([name, value]: [string, any]) => <div key={name} className="p-2 rounded-lg" style={{ background: 'var(--va-surface-sunken)' }}><p className="text-[10px] uppercase" style={{ color: '#6E6794' }}>{name}</p><p className="text-sm font-bold" style={{ color: '#150A35' }}>{value.kappa === null ? 'Données insuffisantes' : `κ = ${Number(value.kappa).toFixed(2)}`}</p><p className="text-[10px]" style={{ color: '#5F5880' }}>{value.pairedDocuments} paire(s)</p></div>)}</div>
             <p className="text-[10px] mt-2" style={{ color: '#6E6794' }}>Kappa moyen : {reliability?.interRater?.meanKappa == null ? 'indisponible' : Number(reliability.interRater.meanKappa).toFixed(2)} · Documents appariés : {reliability?.interRater?.pairedDocuments ?? 0}</p>
           </div>
           <div className="p-5 rounded-2xl" style={cardStyle}>
@@ -227,7 +227,7 @@ export default function ProjectCraapPage() {
         ) : (
           <div
             className="rounded-2xl overflow-hidden"
-            style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}
+            style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}
             data-testid="craap-list"
           >
             <div
@@ -236,7 +236,7 @@ export default function ProjectCraapPage() {
                 gridTemplateColumns: '2fr 1fr 1fr 120px 130px',
                 color: '#6E6794',
                 borderBottom: '1px solid #D6CBFA',
-                background: '#F1ECFF',
+                background: 'var(--va-surface-sunken)',
               }}
             >
               <span>Document</span>

@@ -579,7 +579,19 @@ export class CollectionManager {
               ],
             };
             traceByItem.set(candidate, trace as any);
-            if (evaluation.decision === 'KEEP') {
+            // Un mot clé inclus absent ne supprime plus le document : il passe en
+            // REVIEW. Les exclusions restent strictes ; `collection_unmatched:
+            // 'reject'` rétablit l'ancien filtre.
+            const outside =
+              evaluation.decision !== 'KEEP' &&
+              !evaluation.matchedExclude.length &&
+              rawConfig.collection_unmatched !== 'reject';
+            if (outside) {
+              filterSummary.review++;
+              trace.decision = 'REVIEW' as typeof trace.decision;
+              candidate.outsideKeywords = true;
+              filtered.push(candidate);
+            } else if (evaluation.decision === 'KEEP') {
               filterSummary.keep++;
               filtered.push(candidate);
             } else {
@@ -647,6 +659,7 @@ export class CollectionManager {
               item.contentHash,
             );
             const itemMetadata = {
+              ...(item.outsideKeywords ? { outside_keywords: true } : {}),
               collection_job_id: job.id,
               feedTitle: item.feedTitle || null,
               isPdf: item.isPdf || false,

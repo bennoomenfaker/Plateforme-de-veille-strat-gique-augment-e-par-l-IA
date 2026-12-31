@@ -5,13 +5,13 @@ export function TimeseriesWidget({ current }: { current: any }) {
   const ts = current?.timeseries || [];
   const topSources = current?.topSources || [];
   if (!ts.length && !topSources.length) return (
-    <div className="rounded-2xl p-6" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+    <div className="rounded-2xl p-6" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
       <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#5F5880' }}>Évolution temporelle</p>
       <p className="text-xs" style={{ color: '#5F5880' }}>Pas assez de données enrichies pour afficher des séries temporelles.</p>
     </div>
   );
   return (
-    <div className="rounded-2xl p-6" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+    <div className="rounded-2xl p-6" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
       <div className="flex items-center justify-between mb-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#5F5880' }}>Évolution temporelle</p>

@@ -40,14 +40,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
   const renderField = (label: string, value: string | undefined) => {
     if (!value) return null;
-    return <p><strong style={{ color: '#5B32B4' }}>{label} :</strong> {value}</p>;
+    return <p><strong style={{ color: 'var(--va-accent-text)' }}>{label} :</strong> {value}</p>;
   };
 
   const renderList = (label: string, items: any[] | undefined) => {
     if (!items || items.length === 0) return null;
     return (
       <div>
-        <p><strong style={{ color: '#5B32B4' }}>{label} :</strong></p>
+        <p><strong style={{ color: 'var(--va-accent-text)' }}>{label} :</strong></p>
         <ul className="list-disc pl-4 space-y-0.5">
           {items.map((item: any, i: number) => (
             <li key={i}>{typeof item === 'string' ? item : item.content || item.name || item.question || JSON.stringify(item)}</li>
@@ -77,16 +77,16 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
         {hasIssues && (
           <div className="space-y-1">
-            <p className="text-xs font-semibold" style={{ color: '#92400E' }}>Problèmes :</p>
+            <p className="text-xs font-semibold" style={{ color: 'var(--va-warning)' }}>Problèmes :</p>
             {r.issues.map((issue: string, i: number) => (
-              <p key={i} className="text-xs" style={{ color: '#B91C1C' }}>• {issue}</p>
+              <p key={i} className="text-xs" style={{ color: 'var(--va-danger)' }}>• {issue}</p>
             ))}
           </div>
         )}
 
         {hasCorrections && (
           <div className="space-y-1">
-            <p className="text-xs font-semibold" style={{ color: '#047857' }}>Corrections proposées :</p>
+            <p className="text-xs font-semibold" style={{ color: 'var(--va-success)' }}>Corrections proposées :</p>
             {r.corrections.map((c: any, i: number) => (
               <div key={i} className="flex items-start gap-2 py-1.5 px-2 rounded-lg"
                 style={{ background: 'rgba(16,185,129,0.05)' }}>
@@ -96,15 +96,15 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
                   {c.type === 'remove' ? 'SUPPR' : c.type === 'replace' ? 'REMPL' : 'MODIF'}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold" style={{ color: '#150A35' }}>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--va-text)' }}>
                     {c.element} {c.index ? `#${c.index}` : ''}
                   </p>
                   {c.original && (
-                    <p className="text-xs line-through" style={{ color: '#5F5880' }}>{c.original}</p>
+                    <p className="text-xs line-through" style={{ color: 'var(--va-text-muted)' }}>{c.original}</p>
                   )}
-                  <p className="text-xs" style={{ color: '#047857' }}>{c.correction}</p>
+                  <p className="text-xs" style={{ color: 'var(--va-success)' }}>{c.correction}</p>
                   {c.raison && (
-                    <p className="text-xs mt-0.5" style={{ color: '#92400E' }}>→ {c.raison}</p>
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--va-warning)' }}>→ {c.raison}</p>
                   )}
                 </div>
               </div>
@@ -114,9 +114,9 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
         {hasSuggestions && (
           <div className="space-y-1">
-            <p className="text-xs font-semibold" style={{ color: '#6D3FD9' }}>Suggestions :</p>
+            <p className="text-xs font-semibold" style={{ color: 'var(--va-accent-text)' }}>Suggestions :</p>
             {r.suggestions.map((s: any, i: number) => (
-              <p key={i} className="text-xs" style={{ color: '#5B32B4' }}>
+              <p key={i} className="text-xs" style={{ color: 'var(--va-accent-text)' }}>
                 • {typeof s === 'string' ? s : s.suggestion || s.correction || s.message || JSON.stringify(s)}
               </p>
             ))}
@@ -146,7 +146,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
     <div className="rounded-xl" style={{ background: 'rgba(165,119,255,0.06)', border: '1px solid rgba(165,119,255,0.15)' }}>
       <button type="button" onClick={() => setOpen(!open)}
         className="flex items-center justify-between w-full px-4 py-3 text-sm font-semibold"
-        style={{ color: '#5B32B4' }}>
+        style={{ color: 'var(--va-accent-text)' }}>
         <span className="flex items-center gap-2">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -165,7 +165,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)}
                 placeholder="Décrivez le sujet de veille en quelques phrases..."
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: 'white', resize: 'none' }} />
+                style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', color: 'var(--va-text)', resize: 'none' }} />
             </div>
           )}
 
@@ -174,7 +174,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
               <textarea rows={2} value={instruction} onChange={e => setInstruction(e.target.value)}
                 placeholder='Ex: "améliore la problématique" ou "rends les hypothèses plus simples"...'
                 className="w-full rounded-xl p-3 text-sm"
-                style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: 'white', resize: 'none' }} />
+                style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)', color: 'var(--va-text)', resize: 'none' }} />
             </div>
           )}
 
@@ -187,10 +187,10 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
             {loading ? 'Traitement...' : buttonLabel}
           </button>
 
-          {error && <p className="text-xs" style={{ color: '#B91C1C' }}>{error}</p>}
+          {error && <p className="text-xs" style={{ color: 'var(--va-danger)' }}>{error}</p>}
 
           {result && mode === 'generate' && hasContent(result) && (
-            <div className="space-y-2 text-xs" style={{ color: '#150A35' }}>
+            <div className="space-y-2 text-xs" style={{ color: 'var(--va-text)' }}>
               {renderField('Nom', result.project_name)}
               {renderField('Problématique', result.problematique)}
               {renderField('Objectif', result.objectif)}
@@ -202,14 +202,14 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
           )}
 
           {result && mode !== 'generate' && (
-            <div className="space-y-2 text-xs" style={{ color: '#150A35' }}>
+            <div className="space-y-2 text-xs" style={{ color: 'var(--va-text)' }}>
               {result.error ? (
                 <div className="p-3 rounded-xl" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                  <p className="font-semibold" style={{ color: '#B91C1C' }}>Erreur : {result.error}</p>
+                  <p className="font-semibold" style={{ color: 'var(--va-danger)' }}>Erreur : {result.error}</p>
                   {result.raw && (
                     <details className="mt-2">
-                      <summary className="text-xs cursor-pointer" style={{ color: '#4B2E9E' }}>Voir la réponse brute</summary>
-                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: '#F1ECFF', color: '#4B2E9E', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
+                      <summary className="text-xs cursor-pointer" style={{ color: 'var(--va-text-secondary)' }}>Voir la réponse brute</summary>
+                      <pre className="mt-1 p-2 rounded text-xs whitespace-pre-wrap" style={{ background: 'var(--va-surface-sunken)', color: 'var(--va-text-secondary)', maxHeight: '200px', overflow: 'auto' }}>{result.raw}</pre>
                     </details>
                   )}
                 </div>
@@ -225,7 +225,7 @@ export default function ProjectCopilot({ mode, project, onGenerated, onCorrected
 
                   {!hasContent(result) && !hasCorrections(result) && hasIssues(result) && (
                     <div className="p-3 rounded-xl" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)' }}>
-                      <p style={{ color: '#92400E' }}>
+                      <p style={{ color: 'var(--va-warning)' }}>
                         ⚠ Des problèmes ont été détectés mais aucune correction automatique n'a été générée. 
                         Utilisez le panneau "IA Assistant" pour demander une modification spécifique.
                       </p>

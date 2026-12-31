@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useCriticality } from "../criticality/criticality.data";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { decisionService } from "../../services/api";
@@ -47,6 +48,11 @@ const phases = (id: string): Phase[] => {
       goal: "Rassembler les documents",
       stages: ["collecte"],
       pages: [
+        {
+          to: `${p}/cockpit`,
+          label: "Tableau de bord",
+          help: "Voyez ce qui est arrivé et ce qui attend un traitement.",
+        },
         {
           to: `${p}/raw-items`,
           label: "Documents collectés",
@@ -217,6 +223,7 @@ export default function ProjectPipeline({ projectId }: { projectId: string }) {
     }
   }, []);
 
+  const zones = useCriticality(projectId, { limit: 1 }).data?.summary;
   const summary = (item: Phase) => {
     const stages = (data?.stages ?? []).filter((s) =>
       item.stages.includes(s.key),
@@ -272,6 +279,14 @@ export default function ProjectPipeline({ projectId }: { projectId: string }) {
                   >
                     {state.text}
                   </span>
+                  {item.key === "traitement" && zones && zones.RED + zones.ORANGE > 0 && (
+                    <span
+                      className="block text-xs font-bold"
+                      title={`Critique ${zones.RED}, élevé ${zones.ORANGE}, à valider ${zones.pending}`}
+                    >
+                      {zones.RED} urgence(s), {zones.ORANGE} alerte(s)
+                    </span>
+                  )}
                 </Link>
               </li>
             );

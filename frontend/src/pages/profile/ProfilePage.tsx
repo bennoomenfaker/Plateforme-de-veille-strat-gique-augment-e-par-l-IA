@@ -17,7 +17,7 @@ export default function ProfilePage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const inputStyle: React.CSSProperties = {
-    background: '#F1ECFF', border: '1px solid #D6CBFA',
+    background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)',
     borderRadius: '0.75rem', color: '#1F1A3D', width: '100%',
     padding: '0.625rem 1rem', fontSize: '0.875rem', outline: 'none',
   };
@@ -29,11 +29,11 @@ export default function ProfilePage() {
   const eyeButtonStyle: React.CSSProperties = {
     position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
     background: 'transparent', border: 'none', cursor: 'pointer',
-    color: '#5F5880', display: 'flex', alignItems: 'center', padding: 0,
+    color: 'var(--va-text-muted)', display: 'flex', alignItems: 'center', padding: 0,
   };
 
   const cardStyle: React.CSSProperties = {
-    background: '#FFFFFF', border: '1px solid #D6CBFA',
+    background: 'var(--va-surface)', border: '1px solid var(--va-border)',
     borderRadius: '1rem', padding: '1.5rem',
   };
 
@@ -99,9 +99,9 @@ export default function ProfilePage() {
         {/* Header */}
         <div className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-widest mb-2"
-            style={{ color: '#6D3FD9' }}>Mon compte</p>
+            style={{ color: 'var(--va-accent-text)' }}>Mon compte</p>
           <h1 className="text-2xl font-bold" style={{ color: '#1F1A3D' }}>Profil</h1>
-          <p className="text-sm mt-1" style={{ color: '#5F5880' }}>
+          <p className="text-sm mt-1" style={{ color: 'var(--va-text-muted)' }}>
             Gérez vos informations personnelles
           </p>
         </div>
@@ -109,14 +109,14 @@ export default function ProfilePage() {
         {/* Messages */}
         {msg && (
           <div className="mb-4 px-4 py-3 rounded-xl text-sm font-medium"
-            style={{ background: 'rgba(16,185,129,0.1)', color: '#047857',
+            style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--va-success)',
                      border: '1px solid rgba(16,185,129,0.2)' }}>
             ✅ {msg}
           </div>
         )}
         {error && (
           <div className="mb-4 px-4 py-3 rounded-xl text-sm font-medium"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C',
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)',
                      border: '1px solid rgba(239,68,68,0.2)' }}>
             ❌ {error}
           </div>
@@ -141,9 +141,9 @@ export default function ProfilePage() {
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
             <div>
               <p className="font-bold text-lg" style={{ color: '#1F1A3D' }}>{user?.nom}</p>
-              <p className="text-sm" style={{ color: '#5F5880' }}>{user?.email}</p>
+              <p className="text-sm" style={{ color: 'var(--va-text-muted)' }}>{user?.email}</p>
               <span className="inline-block text-xs px-2.5 py-0.5 rounded-full mt-1"
-                style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E',
+                style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)',
                          border: '1px solid rgba(165,119,255,0.2)' }}>
                 {user?.type_utilisateur}
               </span>
@@ -153,7 +153,7 @@ export default function ProfilePage() {
           <form onSubmit={handleUpdateProfile} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#4B2E9E' }}>Nom complet</label>
+                style={{ color: 'var(--va-text-secondary)' }}>Nom complet</label>
               <input
                 style={inputStyle}
                 value={nom}
@@ -163,7 +163,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#4B2E9E' }}>Email</label>
+                style={{ color: 'var(--va-text-secondary)' }}>Email</label>
               <input
                 style={{ ...inputStyle, opacity: 0.5, cursor: 'not-allowed' }}
                 value={user?.email ?? ''}
@@ -186,7 +186,7 @@ export default function ProfilePage() {
         {/* Changer mot de passe */}
         <div style={cardStyle}>
           <div className="flex items-center gap-2 mb-4">
-            <svg className="w-4 h-4" style={{ color: '#5F5880' }} fill="none"
+            <svg className="w-4 h-4" style={{ color: 'var(--va-text-muted)' }} fill="none"
               stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -197,7 +197,7 @@ export default function ProfilePage() {
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#4B2E9E' }}>Mot de passe actuel</label>
+                style={{ color: 'var(--va-text-secondary)' }}>Mot de passe actuel</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type={showCurrentPassword ? 'text' : 'password'}
@@ -231,7 +231,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5"
-                style={{ color: '#4B2E9E' }}>Nouveau mot de passe</label>
+                style={{ color: 'var(--va-text-secondary)' }}>Nouveau mot de passe</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type={showNewPassword ? 'text' : 'password'}
@@ -262,7 +262,7 @@ export default function ProfilePage() {
                   )}
                 </button>
               </div>
-              <p className="text-xs mt-1.5" style={{ color: '#5F5880' }}>{PASSWORD_HELP}</p>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--va-text-muted)' }}>{PASSWORD_HELP}</p>
             </div>
             <button
               type="submit"

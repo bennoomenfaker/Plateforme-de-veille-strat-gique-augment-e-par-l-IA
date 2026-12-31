@@ -6,10 +6,10 @@ import { formatApiError, rawItemsService, uploadService } from '../../services/a
 import type { RawItem } from '../../types';
 
 const SOURCE_TYPE_COLORS: Record<string, { bg: string; color: string; border: string }> = {
-  RSS:    { bg: 'rgba(165,119,255,0.1)',  color: '#4B2E9E', border: 'rgba(165,119,255,0.2)' },
-  WEB:    { bg: 'rgba(16,185,129,0.1)', color: '#047857', border: 'rgba(16,185,129,0.2)' },
-  PDF:    { bg: 'rgba(239,68,68,0.1)',  color: '#B91C1C', border: 'rgba(239,68,68,0.2)'  },
-  UPLOAD: { bg: 'rgba(251,191,36,0.1)', color: '#92400E', border: 'rgba(251,191,36,0.2)' },
+  RSS:    { bg: 'rgba(165,119,255,0.1)',  color: 'var(--va-text-secondary)', border: 'rgba(165,119,255,0.2)' },
+  WEB:    { bg: 'rgba(16,185,129,0.1)', color: 'var(--va-success)', border: 'rgba(16,185,129,0.2)' },
+  PDF:    { bg: 'rgba(239,68,68,0.1)',  color: 'var(--va-danger)', border: 'rgba(239,68,68,0.2)'  },
+  UPLOAD: { bg: 'rgba(251,191,36,0.1)', color: 'var(--va-warning)', border: 'rgba(251,191,36,0.2)' },
 };
 
 export default function ProjectRawItemsPage() {
@@ -71,7 +71,7 @@ export default function ProjectRawItemsPage() {
       <div className="p-4 sm:p-8 max-w-6xl mx-auto">
 
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: '#4B2E9E' }}>
+        <div className="flex items-center gap-2 mb-6 text-xs" style={{ color: 'var(--va-text-secondary)' }}>
           <Link to="/projects" className="hover:text-white transition">Projets</Link>
           <span>/</span>
           <Link to={`/projects/${projectId}`} className="hover:text-white transition">Projet</Link>
@@ -82,20 +82,23 @@ export default function ProjectRawItemsPage() {
         <div className="flex items-end justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Données brutes collectées</h1>
-            <p className="text-sm mt-1" style={{ color: '#4B2E9E' }}>
+            <p className="text-sm mt-1" style={{ color: 'var(--va-text-secondary)' }}>
               {data?.total || 0} item(s) au total
             </p>
           </div>
+          <Link to={`/projects/${projectId}/cockpit`} className="text-sm font-semibold underline ml-auto mr-3">
+            Tableau de bord et traitement
+          </Link>
           <button onClick={() => refetch()}
             className="text-sm font-semibold px-4 py-2 rounded-lg transition cursor-pointer"
-            style={{ background: 'rgba(165,119,255,0.12)', color: '#4B2E9E', border: '1px solid rgba(165,119,255,0.25)' }}>
+            style={{ background: 'rgba(165,119,255,0.12)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.25)' }}>
             Actualiser
           </button>
         </div>
 
         {previewError && (
           <div className="mb-4 px-4 py-2.5 rounded-lg text-xs border"
-            style={{ background: 'rgba(239,68,68,0.1)', color: '#B91C1C', borderColor: 'rgba(239,68,68,0.28)' }}>
+            style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--va-danger)', borderColor: 'rgba(239,68,68,0.28)' }}>
             {previewError}
           </div>
         )}
@@ -116,7 +119,7 @@ export default function ProjectRawItemsPage() {
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
                 style={filter === type
                   ? { background: '#A577FF', color: 'white' }
-                  : { background: 'var(--va-surface)', color: '#4B2E9E', border: '1px solid var(--va-border)' }
+                  : { background: 'var(--va-surface)', color: 'var(--va-text-secondary)', border: '1px solid var(--va-border)' }
                 }>
                 {type === 'ALL' ? 'Tous' : type}
               </button>
@@ -129,15 +132,15 @@ export default function ProjectRawItemsPage() {
           className="overflow-x-auto">
 
           {isLoading ? (
-            <div className="py-16 text-center text-sm" style={{ color: '#5F5880' }}>
+            <div className="py-16 text-center text-sm" style={{ color: 'var(--va-text-muted)' }}>
               Chargement…
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-16 text-center">
-              <p className="text-sm font-medium" style={{ color: '#4B2E9E' }}>
+              <p className="text-sm font-medium" style={{ color: 'var(--va-text-secondary)' }}>
                 {search || filter !== 'ALL' ? 'Aucun résultat pour ce filtre' : 'Aucune donnée collectée'}
               </p>
-              <p className="text-xs mt-1" style={{ color: '#5F5880' }}>
+              <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
                 {!search && filter === 'ALL' && 'Lancez une collecte depuis un plan pour voir les données ici.'}
               </p>
             </div>
@@ -147,7 +150,7 @@ export default function ProjectRawItemsPage() {
               <div className="grid min-w-[680px] px-5 py-3 text-[10px] font-bold uppercase tracking-widest"
                 style={{
                   gridTemplateColumns: '80px 1fr 140px 140px 110px',
-                  color: '#5F5880',
+                  color: 'var(--va-text-muted)',
                   borderBottom: '1px solid var(--va-border)',
                   background: 'var(--va-canvas)',
                 }}>
@@ -177,17 +180,23 @@ export default function ProjectRawItemsPage() {
                     <div className="min-w-0 pr-4">
                       <p className="text-sm font-semibold text-white leading-snug mb-1 line-clamp-2">
                         {item.title || 'Sans titre'}
+                        {item.metadata?.ingestion?.channel === 'N8N' && (
+                          <span className="ml-2 text-xs rounded px-1.5" style={{ border: '1px solid var(--va-border-strong)' }}>via n8n</span>
+                        )}
+                        {item.metadata?.outside_keywords && (
+                          <span className="ml-2 text-xs rounded px-1.5" style={{ border: '1px solid var(--va-warning)', color: 'var(--va-warning)' }}>hors mots clés</span>
+                        )}
                       </p>
                       {item.article_url && (
                         <a href={item.article_url} target="_blank" rel="noopener noreferrer"
                           className="text-xs truncate block hover:underline"
-                          style={{ color: '#4B2E9E' }}>
+                          style={{ color: 'var(--va-text-secondary)' }}>
                           {item.article_url}
                         </a>
                       )}
                       {hasStoredFile && (
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs truncate" style={{ color: '#4B2E9E' }}>
+                          <span className="text-xs truncate" style={{ color: 'var(--va-text-secondary)' }}>
                             {item.file_name || item.file_path?.split('/').pop()}
                           </span>
                           <button
@@ -195,19 +204,19 @@ export default function ProjectRawItemsPage() {
                             onClick={() => handleOpenDocument(item.id)}
                             disabled={openingId === item.id}
                             className="text-[11px] font-semibold px-2 py-0.5 rounded border shrink-0 cursor-pointer disabled:opacity-50"
-                            style={{ background: 'rgba(165,119,255,0.1)', color: '#4B2E9E', borderColor: 'rgba(165,119,255,0.28)' }}>
+                            style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', borderColor: 'rgba(165,119,255,0.28)' }}>
                             {openingId === item.id ? 'Ouverture…' : 'Ouvrir'}
                           </button>
                         </div>
                       )}
                     </div>
-                    <div className="text-xs" style={{ color: '#4B2E9E' }}>
+                    <div title={item.source_name ?? undefined} className="truncate min-w-0 pr-3 text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                       {item.source_name || '—'}
                     </div>
-                    <div className="text-xs" style={{ color: '#4B2E9E' }}>
+                    <div className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                       {formatDate(item.fetched_at)}
                     </div>
-                    <div className="text-xs" style={{ color: '#4B2E9E' }}>
+                    <div className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                       {formatDate(item.published_at)}
                     </div>
                   </div>
@@ -224,12 +233,12 @@ export default function ProjectRawItemsPage() {
                     className="text-xs px-3 py-1.5 rounded-lg transition cursor-pointer disabled:opacity-40"
                     style={{
                       background: 'rgba(165,119,255,0.1)',
-                      color: '#4B2E9E',
+                      color: 'var(--va-text-secondary)',
                       border: '1px solid var(--va-border)',
                     }}>
                     Précédent
                   </button>
-                  <span className="text-xs" style={{ color: '#4B2E9E' }}>
+                  <span className="text-xs" style={{ color: 'var(--va-text-secondary)' }}>
                     Page {data.page} / {data.totalPages} · {data.total} items
                   </span>
                   <button
@@ -238,7 +247,7 @@ export default function ProjectRawItemsPage() {
                     className="text-xs px-3 py-1.5 rounded-lg transition cursor-pointer disabled:opacity-40"
                     style={{
                       background: 'rgba(165,119,255,0.1)',
-                      color: '#4B2E9E',
+                      color: 'var(--va-text-secondary)',
                       border: '1px solid var(--va-border)',
                     }}>
                     Suivant

@@ -838,7 +838,7 @@ export class WeakSignalService {
     // comme périmés (ils ne déclenchent plus d'alerte).
     const detected = new Set(signals.map((s) => `${s.entityType}:${s.name}`));
     const staleIds = existing
-      .filter((row) => !row.stale_since && !detected.has(`${row.entity_type}:${row.entity_name}`))
+      .filter((row) => !row.stale_since && row.method_version !== 'criticality-v1' && !detected.has(`${row.entity_type}:${row.entity_name}`))
       .map((row) => row.id);
     if (staleIds.length) {
       await this.prisma.weakSignal.updateMany({

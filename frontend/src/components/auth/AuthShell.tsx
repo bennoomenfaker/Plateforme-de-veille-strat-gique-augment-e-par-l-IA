@@ -143,6 +143,6 @@ export const authPrimaryBtnClass =
   'w-full font-semibold py-2.5 rounded-[var(--va-radius-control)] text-sm transition disabled:opacity-50 disabled:cursor-not-allowed';
 export const authPrimaryBtnStyle = {
   background: 'var(--gradient-soft)',
-  color: '#150A35',
+  color: 'var(--va-text)',
   boxShadow: 'var(--va-shadow-accent)',
 } as const;

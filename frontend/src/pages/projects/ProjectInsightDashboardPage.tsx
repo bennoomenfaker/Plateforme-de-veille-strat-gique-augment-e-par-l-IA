@@ -32,7 +32,7 @@ const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
 
 const CHART_COLORS = ['#A577FF','#34d399','#f87171','#fbbf24','#B58DFF','#C8AAFF','#fb923c'];
 const TOOLTIP_STYLE = {
-  background: '#D6CBFA', border: '1px solid #B9AEE3',
+  background: 'var(--va-border)', border: '1px solid #B9AEE3',
   borderRadius: '0.5rem', color: '#150A35', fontSize: '0.75rem',
 };
 
@@ -252,7 +252,7 @@ export default function ProjectInsightDashboardPage() {
   }
 
   const cardStyle: React.CSSProperties = {
-    background: '#FFFFFF', border: '1px solid #D6CBFA', borderRadius: '1rem',
+    background: 'var(--va-surface)', border: '1px solid #D6CBFA', borderRadius: '1rem',
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -424,7 +424,7 @@ export default function ProjectInsightDashboardPage() {
             { label: 'Reco. / Actions', val: `${strategicDash?.overview?.recommendations_pending ?? 0} / ${strategicDash?.overview?.actions_in_progress ?? 0}`, color: '#4B2E9E', to: `/projects/${projectId}/decisions` },
           ].map((k) => (
             <Link key={k.label} to={k.to} className="p-3 rounded-xl transition hover:border-[var(--va-accent)]/40"
-              style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+              style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
               <p className="text-[10px] font-semibold" style={{ color: '#5F5880' }}>{k.label}</p>
               <p className="text-lg font-extrabold mt-0.5" style={{ color: k.color }}>{k.val}</p>
             </Link>
@@ -437,7 +437,7 @@ export default function ProjectInsightDashboardPage() {
             { label: 'Tendances historisées', value: disseminationDash?.analytical?.activeTrendPoints ?? 0, note: 'points observés', color: '#4B2E9E' },
             { label: 'Décisions documentaires', value: disseminationDash?.analytical?.documentReviewDecisions ?? 0, note: 'historique humain', color: '#047857' },
           ].map((item) => (
-            <div key={item.label} className="p-4 rounded-2xl" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+            <div key={item.label} className="p-4 rounded-2xl" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
               <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#5F5880' }}>{item.label}</p>
               <p className="text-2xl font-extrabold mt-1" style={{ color: item.color }}>{item.value}</p>
               <p className="text-[10px] mt-1" style={{ color: '#5F5880' }}>{item.note}</p>
@@ -447,7 +447,7 @@ export default function ProjectInsightDashboardPage() {
 
         {/* Historique rapide des rapports archivés */}
         {snapshots.length > 0 && (
-          <div className="mb-6 p-4 rounded-2xl" style={{ background: '#FFFFFF', border: '1px solid #D6CBFA' }}>
+          <div className="mb-6 p-4 rounded-2xl" style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA' }}>
             <p className="text-[11px] font-bold uppercase tracking-wider mb-2" style={{ color: '#5F5880' }}>
               Historique des rapports versionnés ({snapshots.length})
             </p>
@@ -458,7 +458,7 @@ export default function ProjectInsightDashboardPage() {
                   type="button"
                   onClick={() => reportsService.openSnapshotHtml(projectId!, snap.id)}
                   className="text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 transition hover:bg-violet-500/15"
-                  style={{ background: '#F1ECFF', border: '1px solid #D6CBFA', color: '#150A35' }}
+                  style={{ background: 'var(--va-surface-sunken)', border: '1px solid #D6CBFA', color: '#150A35' }}
                 >
                   <strong className="text-white">v{snap.version}</strong>
                   <span>{snap.status}</span>
@@ -604,7 +604,7 @@ export default function ProjectInsightDashboardPage() {
                           <span style={{ color: '#4B2E9E' }}>{bar.icon} {bar.label}</span>
                           <span style={{ color: bar.color }}>{bar.value.toLocaleString()} ({pct}%)</span>
                         </div>
-                        <div className="h-2 rounded-full" style={{ background: '#D6CBFA' }}>
+                        <div className="h-2 rounded-full" style={{ background: 'var(--va-border)' }}>
                           <div className="h-2 rounded-full transition-all duration-700"
                             style={{ width: `${pct}%`, background: bar.color }} />
                         </div>
@@ -661,7 +661,7 @@ export default function ProjectInsightDashboardPage() {
                         {cfg.label}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="w-14 h-1.5 rounded-full" style={{ background: '#D6CBFA' }}>
+                        <div className="w-14 h-1.5 rounded-full" style={{ background: 'var(--va-border)' }}>
                           <div className="h-1.5 rounded-full"
                             style={{ width: `${pct}%`, background: '#34d399' }} />
                         </div>
@@ -787,11 +787,11 @@ export default function ProjectInsightDashboardPage() {
                 ))}
               </ul>
               <div className="mt-6 grid grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl" style={{ background: '#F1ECFF' }}>
+                <div className="p-4 rounded-xl" style={{ background: 'var(--va-surface-sunken)' }}>
                   <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: '#5F5880' }}>Taux de traitement</p>
                   <p className="text-2xl font-bold" style={{ color: '#047857' }}>{completionPct}%</p>
                 </div>
-                <div className="p-4 rounded-xl" style={{ background: '#F1ECFF' }}>
+                <div className="p-4 rounded-xl" style={{ background: 'var(--va-surface-sunken)' }}>
                   <p className="text-[10px] uppercase tracking-widest mb-1" style={{ color: '#5F5880' }}>Taux d'enrichissement IA</p>
                   <p className="text-2xl font-bold" style={{ color: '#6D3FD9' }}>{enrichmentPct}%</p>
                 </div>
@@ -876,7 +876,7 @@ export default function ProjectInsightDashboardPage() {
                 </div>
 
                 <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-3 gap-3"
-                  style={{ borderBottom: '1px solid #D6CBFA', background: '#F1ECFF' }}>
+                  style={{ borderBottom: '1px solid #D6CBFA', background: 'var(--va-surface-sunken)' }}>
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#6E6794' }}>
                       Source
@@ -885,7 +885,7 @@ export default function ProjectInsightDashboardPage() {
                       value={sourceFilter}
                       onChange={(e) => setSourceFilter(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg text-xs outline-none"
-                      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA', color: 'white' }}
+                      style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA', color: 'white' }}
                     >
                       <option value="ALL">Toutes les sources</option>
                       {sourceOptions.map((source) => (
@@ -902,7 +902,7 @@ export default function ProjectInsightDashboardPage() {
                       value={minScore}
                       onChange={(e) => setMinScore(Number(e.target.value))}
                       className="w-full px-3 py-2 rounded-lg text-xs outline-none"
-                      style={{ background: '#FFFFFF', border: '1px solid #D6CBFA', color: 'white' }}
+                      style={{ background: 'var(--va-surface)', border: '1px solid #D6CBFA', color: 'white' }}
                     >
                       <option value={0}>0%</option>
                       <option value={20}>20%</option>
@@ -916,7 +916,7 @@ export default function ProjectInsightDashboardPage() {
                     <button
                       onClick={() => { setSourceFilter('ALL'); setMinScore(0); }}
                       className="w-full text-xs font-semibold px-3 py-2 rounded-lg transition"
-                      style={{ background: '#D6CBFA', color: '#4B2E9E', border: '1px solid #B9AEE3' }}
+                      style={{ background: 'var(--va-border)', color: '#4B2E9E', border: '1px solid #B9AEE3' }}
                     >
                       Réinitialiser
                     </button>
@@ -1124,7 +1124,7 @@ export default function ProjectInsightDashboardPage() {
                 <div className="flex flex-wrap gap-3">
                   {Object.entries(evidenceSummary?.by_grade ?? {}).map(([grade, count]) => (
                     <span key={grade} className="text-xs px-3 py-1 rounded-full"
-                      style={{ background: '#D6CBFA', color: grade === 'UNKNOWN' ? '#92400E' : '#150A35',
+                      style={{ background: 'var(--va-border)', color: grade === 'UNKNOWN' ? '#92400E' : '#150A35',
                                border: '1px solid #B9AEE3' }}>
                       {grade === 'UNKNOWN' ? 'UNKNOWN (non évaluée)' : grade} : {String(count)}
                     </span>

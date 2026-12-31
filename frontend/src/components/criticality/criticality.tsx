@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useCriticality, ZONES, type Zone } from "./criticality.data";
+import { useCriticalityBadges, ZONES, type Zone } from "./criticality.data";
 
 export function ZonePill({ zone, text }: { zone: Zone; text?: string }) {
   return (
@@ -19,9 +19,7 @@ export function CriticalityBadge({
   projectId: string;
   itemId: string;
 }) {
-  const c = useCriticality(projectId).data?.documents.find(
-    (d) => d.id === itemId,
-  )?.criticality;
+  const c = useCriticalityBadges(projectId).data?.[itemId];
   return (
     <Link
       to={`/projects/${projectId}/criticality?doc=${itemId}`}

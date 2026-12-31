@@ -231,6 +231,7 @@ model Project {
   strategicReports StrategicReport[]
   questionAnswers WatchQuestionAnswer[]
   informationCriticalities InformationCriticality[]
+  criticality_thresholds Json?
 }
 
 model ProjectObjective {
@@ -2007,6 +2008,20 @@ model InformationCriticality {
 
   @@unique([project_id, processed_item_id])
   @@index([project_id, status])
+  history InformationCriticalityHistory[]
+}
+
+model InformationCriticalityHistory {
+  id             String   @id @default(uuid())
+  criticality_id String
+  old_zone       String?
+  new_zone       String
+  changed_by     String?
+  changed_at     DateTime @default(now())
+
+  criticality InformationCriticality @relation(fields: [criticality_id], references: [id], onDelete: Cascade)
+
+  @@index([criticality_id, changed_at])
 }
 
 /// Second avis IA sur un cas ambigu : consultatif, jamais appliqué seul.

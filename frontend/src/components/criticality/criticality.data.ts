@@ -35,10 +35,22 @@ export interface CriticalityDoc {
     adjusted_score: number | null;
     adjusted_zone: Zone | null;
     weak_source: boolean;
+    action_deadline: string | null;
   };
 }
 
 export interface Overview {
+  page: number;
+  pages: number;
+  total: number;
+  thresholds: { red: number; orange: number; yellow: number };
+  cells: Record<string, number>;
+  timeline: ({ date: string } & Record<Zone, number>)[];
+  sources: string[];
+  source_reliability: { source: string; documents: number; craap: number }[];
+  executive: { last7: number; previous7: number; topics: { topic: string; documents: number }[] };
+  single_source_bias: string | null;
+  deadlines: { id: string; title: string | null; zone: Zone; at: string }[];
   documents: CriticalityDoc[];
   summary: Record<Zone, number> & { pending: number; total: number };
   risks: Record<
@@ -55,10 +67,25 @@ export interface Overview {
   >;
 }
 
-export const useCriticality = (projectId?: string) =>
+export type Query = Record<string, string | number | undefined>;
+
+export const useCriticality = (projectId?: string, params: Query = {}) =>
   useQuery({
-    queryKey: ["criticality", projectId],
+    queryKey: ["criticality", projectId, "overview", params],
+    enabled: Boolean(projectId),
+    placeholderData: (previous: Overview | undefined) => previous,
+    // Rafraîchissement périodique : les nouvelles urgences apparaissent sans recharger.
+    refetchInterval: 30_000,
+    queryFn: async () =>
+      (await api.get<Overview>(`/projects/${projectId}/criticality`, { params })).data,
+  });
+
+export const useCriticalityBadges = (projectId?: string) =>
+  useQuery({
+    queryKey: ["criticality", projectId, "badges"],
     enabled: Boolean(projectId),
     queryFn: async () =>
-      (await api.get<Overview>(`/projects/${projectId}/criticality`)).data,
+      (await api.get<Record<string, { score: number; zone: Zone; action: string }>>(
+        `/projects/${projectId}/criticality/badges`,
+      )).data,
   });

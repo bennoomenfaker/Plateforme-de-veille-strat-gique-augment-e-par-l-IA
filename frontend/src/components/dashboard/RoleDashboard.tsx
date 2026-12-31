@@ -45,21 +45,21 @@ export function RoleDashboard({ role, data, projectId, projectName }: { role: st
   return (
     <section aria-label={`Indicateurs — ${roleLabel[role] ?? 'lecteur'}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold" style={{ color: '#150A35' }}>{roleLabel[role] ?? 'Vue de consultation'}</p>
-            <p className="text-xs" style={{ color: '#5F5880' }}>Périmètre : {projectName} · état courant du projet</p>
+        <p className="text-sm font-bold" style={{ color: 'var(--va-text)' }}>{roleLabel[role] ?? 'Vue de consultation'}</p>
+            <p className="text-xs" style={{ color: 'var(--va-text-muted)' }}>Périmètre : {projectName} · état courant du projet</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <article key={card.label} className="rounded-xl p-4" style={{ background: '#F1ECFF', border: '1px solid #D6CBFA' }}>
-            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: '#5F5880' }}>{card.label}</p>
-            <p className="mt-1 text-2xl font-bold" style={{ color: '#150A35' }}>{card.value}</p>
-            <p className="mt-1 text-xs leading-relaxed" style={{ color: '#5F5880' }}>{card.interpretation}</p>
-            <details className="mt-2 text-xs" style={{ color: '#4B2E9E' }}><summary className="cursor-pointer font-semibold">Comment est-ce calculé ?</summary><p className="mt-1">{card.formula}</p></details>
-            <Link to={card.href} className="mt-3 inline-flex text-xs font-bold underline" style={{ color: '#6D3FD9' }}>Ouvrir les éléments →</Link>
+          <article key={card.label} className="rounded-xl p-4" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
+            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--va-text-muted)' }}>{card.label}</p>
+            <p className="mt-1 text-2xl font-bold" style={{ color: 'var(--va-text)' }}>{card.value}</p>
+            <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--va-text-muted)' }}>{card.interpretation}</p>
+            <details className="mt-2 text-xs" style={{ color: 'var(--va-text-secondary)' }}><summary className="cursor-pointer font-semibold">Comment est-ce calculé ?</summary><p className="mt-1">{card.formula}</p></details>
+            <Link to={card.href} className="mt-3 inline-flex text-xs font-bold underline" style={{ color: 'var(--va-accent-text)' }}>Ouvrir les éléments →</Link>
           </article>
         ))}
       </div>
-      <p className="mt-3 text-xs" style={{ color: '#6E6794' }}>
+      <p className="mt-3 text-xs" style={{ color: 'var(--va-text-muted)' }}>
         Les cartes affichent des volumes réellement enregistrés. Un taux est calculé uniquement si son dénominateur existe; les délais et taux de clic ne sont pas affichés tant que leur mesure n’est pas collectée.
       </p>
     </section>

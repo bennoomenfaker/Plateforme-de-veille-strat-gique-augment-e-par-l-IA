@@ -19,7 +19,7 @@ const IMPACT_CFG: Record<HypothesisImpact, { label: string; color: string }> = {
 };
 
 const TOOLTIP_STYLE = {
-  background: '#D6CBFA', border: '1px solid #B9AEE3',
+  background: 'var(--va-border)', border: '1px solid #B9AEE3',
   borderRadius: '0.5rem', color: '#150A35', fontSize: '0.75rem',
 };
 
@@ -88,7 +88,7 @@ export default function AnalysePage() {
   };
 
   const cardStyle: React.CSSProperties = {
-    background: '#FFFFFF', border: '1px solid #D6CBFA', borderRadius: '1rem',
+    background: 'var(--va-surface)', border: '1px solid #D6CBFA', borderRadius: '1rem',
   };
 
   return (
@@ -205,7 +205,7 @@ export default function AnalysePage() {
               className="px-4 py-2 rounded-xl text-sm font-semibold transition"
               style={activeTab === tab.key
                 ? { background: 'var(--gradient-soft)', color: 'white' }
-                : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }}>
+                : { background: 'var(--va-surface)', color: '#5F5880', border: '1px solid #D6CBFA' }}>
               {tab.label}
             </button>
           ))}
@@ -305,7 +305,7 @@ export default function AnalysePage() {
                   className="px-4 py-1.5 rounded-xl text-sm font-semibold transition"
                   style={sentFilter === f
                     ? { background: 'var(--gradient-soft)', color: 'white' }
-                    : { background: '#FFFFFF', color: '#5F5880', border: '1px solid #D6CBFA' }}>
+                    : { background: 'var(--va-surface)', color: '#5F5880', border: '1px solid #D6CBFA' }}>
                   {f === 'TOUS' ? 'Tous' : f.charAt(0) + f.slice(1).toLowerCase()}
                 </button>
               ))}
@@ -361,13 +361,13 @@ export default function AnalysePage() {
               <div className="flex items-center justify-center gap-3 mt-6">
                 <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
                   className="px-4 py-2 rounded-xl text-sm font-medium"
-                  style={{ background: '#FFFFFF', color: page === 1 ? '#6E6794' : '#4B2E9E', border: '1px solid #D6CBFA' }}>
+                  style={{ background: 'var(--va-surface)', color: page === 1 ? '#6E6794' : '#4B2E9E', border: '1px solid #D6CBFA' }}>
                   Précédent
                 </button>
                 <span className="text-sm" style={{ color: '#5F5880' }}>Page {page} / {data.totalPages}</span>
                 <button onClick={() => setPage(p => Math.min(data.totalPages, p + 1))} disabled={page === data.totalPages}
                   className="px-4 py-2 rounded-xl text-sm font-medium"
-                  style={{ background: '#FFFFFF', color: page === data.totalPages ? '#6E6794' : '#4B2E9E', border: '1px solid #D6CBFA' }}>
+                  style={{ background: 'var(--va-surface)', color: page === data.totalPages ? '#6E6794' : '#4B2E9E', border: '1px solid #D6CBFA' }}>
                   Suivant
                 </button>
               </div>

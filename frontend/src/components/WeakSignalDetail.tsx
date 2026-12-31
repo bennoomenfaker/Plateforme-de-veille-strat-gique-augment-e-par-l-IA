@@ -18,7 +18,7 @@ export default function WeakSignalDetail({ projectId, signal }: { projectId: str
   ] as const;
 
   return (
-    <div className="text-xs space-y-3 pt-3 border-t" style={{ borderColor: '#D6CBFA', color: '#150A35' }}>
+    <div className="text-xs space-y-3 pt-3 border-t" style={{ borderColor: 'var(--va-border)', color: 'var(--va-text)' }}>
       <div>
         <h4 className="font-bold">Pourquoi un signal faible</h4>
         <p>Phénomène émergent, score {signal.score} (seuil de détection 0,30). Ce n’est pas encore une tendance confirmée.</p>
@@ -36,17 +36,17 @@ export default function WeakSignalDetail({ projectId, signal }: { projectId: str
       <div>
         <h4 className="font-bold">Documents ({data.documents.length})</h4>
         {data.documents.map((d: any) => (
-          <div key={d.processed_item_id} className="py-2 border-t" style={{ borderColor: '#D6CBFA' }}>
+          <div key={d.processed_item_id} className="py-2 border-t" style={{ borderColor: 'var(--va-border)' }}>
             <p className="font-semibold">
               {d.url && /^https?:/i.test(d.url)
-                ? <a href={d.url} target="_blank" rel="noreferrer" style={{ color: '#6D3FD9' }}>{d.title || d.url}</a>
+                ? <a href={d.url} target="_blank" rel="noreferrer" style={{ color: 'var(--va-accent-text)' }}>{d.title || d.url}</a>
                 : d.title || 'Document sans titre'}
             </p>
             <p>Source : {d.source_name || 'inconnue'}, fiabilité {d.source_reliability.grade}, {d.craap ? 'évaluation CRAAP disponible' : 'pas d’évaluation CRAAP'}.</p>
             {d.evidence.map((e: any) => <p key={e.id} className="pl-2">« {e.quote} »</p>)}
           </div>
         ))}
-        {data.limitations.map((l: string) => <p key={l} style={{ color: '#92400E' }}>{l}</p>)}
+        {data.limitations.map((l: string) => <p key={l} style={{ color: 'var(--va-warning)' }}>{l}</p>)}
       </div>
     </div>
   );
