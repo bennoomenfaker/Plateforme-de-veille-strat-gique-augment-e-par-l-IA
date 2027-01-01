@@ -339,10 +339,10 @@ export default function ProjectDetailPage() {
         </div>
 
         {/* ── Header ─────────────────────────────────────────────────────────── */}
-        <div className="flex items-start justify-between mb-8">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold text-white">{project?.nom}</h1>
+        <div className="flex flex-col gap-4 mb-8">
+          <div className="max-w-3xl">
+            <div className="flex flex-wrap items-center gap-3 mb-1">
+              <h1 className="text-2xl sm:text-3xl font-bold text-white break-words min-w-0">{project?.nom}</h1>
               {project?.monitoring_type && (
                 <span className="text-xs px-2.5 py-1 rounded-full font-semibold"
                   style={{ background: 'rgba(165,119,255,0.1)', color: 'var(--va-text-secondary)', border: '1px solid rgba(165,119,255,0.2)' }}>
@@ -358,7 +358,7 @@ export default function ProjectDetailPage() {
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: 'var(--va-text-secondary)' }}>
                   Problématique
                 </p>
-                <p className="text-sm leading-relaxed" style={{ color: '#3730A3' }}>{project.problematique}</p>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--va-text)' }}>{project.problematique}</p>
               </div>
             )}
 
@@ -390,7 +390,7 @@ export default function ProjectDetailPage() {
           </div>
 
           {/* ── Boutons action ──────────────────────────────────────────────── */}
-          <div className="mt-6 space-y-3 max-w-3xl">
+          <div className="space-y-3">
             <div className="border-t border-[var(--va-border)] pt-3">
               <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--va-text-muted)' }}>
                 Gérer

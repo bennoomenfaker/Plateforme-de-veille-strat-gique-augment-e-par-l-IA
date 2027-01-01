@@ -1,3 +1,4 @@
+import Portfolio from '../../components/dashboard/Portfolio';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -308,7 +309,7 @@ Réponds en français, format concis, avec ces sections :
 
         {!validCustomPeriod && <div role="status" className="mb-5 rounded-xl border p-4 text-sm" style={{ borderColor: '#E7C88D', background: 'rgba(245,158,11,0.12)', color: '#73510B' }}>Choisis une date de début et de fin valides pour afficher cette période.</div>}
         {isError && <div role="alert" className="mb-5 rounded-xl border p-4" style={{ borderColor: '#E8A3B1', background: 'rgba(239,68,68,0.10)', color: '#7F1D31' }}><p className="font-semibold">Impossible de charger les statistiques.</p><button type="button" onClick={() => void refetch()} className="mt-2 rounded-lg border px-3 py-1.5 text-sm font-semibold">Réessayer</button></div>}
-        {activeTab === 'pilotage' && !effectiveProjectId && <div className="mb-5 rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--va-border)', background: 'var(--va-surface)', color: 'var(--va-text-secondary)' }}>Sélectionne un projet pour afficher les indicateurs à traiter. La vue statistique ci-dessous couvre tous tes projets.</div>}
+        {activeTab === 'pilotage' && !effectiveProjectId && <div className="mb-6"><Portfolio /></div>}
 
         {isLoading ? <div className="h-48 flex items-center justify-center" aria-label="Chargement des données"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--va-accent)]" /></div> : (
           <>
@@ -328,7 +329,7 @@ Réponds en français, format concis, avec ces sections :
                 </div>
               </>;
             })()}
-            <section className="rounded-xl border p-4" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold" style={{ color: 'var(--va-text)' }}>Projets récents</h2><Link to="/projects/new" className="text-sm font-semibold" style={{ color: 'var(--va-accent-text)' }}>Créer un projet →</Link></div><div className="mt-3 flex flex-wrap gap-2">{allProjects.slice(0, 5).map((project: any) => <button key={project.id} type="button" aria-pressed={effectiveProjectId === project.id} onClick={() => setInsightProjectId(project.id)} className="rounded-lg border px-3 py-2 text-sm" style={{ color: 'var(--va-text-secondary)', borderColor: effectiveProjectId === project.id ? '#6D3FD9' : 'var(--va-border)', background: effectiveProjectId === project.id ? 'var(--va-surface-sunken)' : 'var(--va-surface)' }}>{project.nom}</button>)}{!allProjects.length && <Link to="/projects/new" className="text-sm font-semibold" style={{ color: 'var(--va-accent-text)' }}>Créer le premier projet →</Link>}</div></section>
+            {effectiveProjectId && <section className="rounded-xl border p-4" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold" style={{ color: 'var(--va-text)' }}>Projets récents</h2><Link to="/projects/new" className="text-sm font-semibold" style={{ color: 'var(--va-accent-text)' }}>Créer un projet →</Link></div><div className="mt-3 flex flex-wrap gap-2">{allProjects.slice(0, 5).map((project: any) => <button key={project.id} type="button" aria-pressed={effectiveProjectId === project.id} onClick={() => setInsightProjectId(project.id)} className="rounded-lg border px-3 py-2 text-sm" style={{ color: 'var(--va-text-secondary)', borderColor: effectiveProjectId === project.id ? '#6D3FD9' : 'var(--va-border)', background: effectiveProjectId === project.id ? 'var(--va-surface-sunken)' : 'var(--va-surface)' }}>{project.nom}</button>)}{!allProjects.length && <Link to="/projects/new" className="text-sm font-semibold" style={{ color: 'var(--va-accent-text)' }}>Créer le premier projet →</Link>}</div></section>}
             <StatsWidget current={current} previous={previous} delta={delta} />
           </section>}
           {activeTab === 'pilotage' && effectiveProjectId && <div className="mt-5 rounded-2xl border p-5" style={{ background: 'var(--va-surface)', borderColor: 'var(--va-border)' }}>

@@ -94,6 +94,86 @@ export class ProjectsService {
     return project;
   }
 
+  /** Synthèse multi-projets, limitée aux projets accessibles à l'utilisateur. */
+  async getPortfolio(userId: string) {
+    // Même périmètre que getMyProjects, sans charger objectifs ni sources.
+    const memberships = await this.prisma.membreOrganisation.findMany({
+      where: { user_id: userId, statut: 'ACTIF' },
+      select: { organisation_id: true },
+    });
+    const projects = await this.prisma.project.findMany({
+      where: {
+        is_deleted: false,
+        isActive: true,
+        OR: [
+          { owner_user_id: userId, organisation_id: null },
+          { organisation_id: { in: memberships.map((m) => m.organisation_id) } },
+        ],
+      },
+      select: { id: true, nom: true, description: true, created_at: true },
+      orderBy: { created_at: 'desc' },
+    });
+    const ids = projects.map((p) => p.id);
+    const where = { project_id: { in: ids } };
+    const db = this.prisma;
+    const by = (delegate: any, extra: object = {}) =>
+      delegate
+        .groupBy({ by: ['project_id'], where: { ...where, ...extra }, _count: { _all: true } })
+        .then((rows: any[]) => new Map<string, number>(rows.map((r) => [r.project_id, r._count._all])));
+    const liveRisk = { validation_status: { not: 'REJECTED' } };
+    const [raw, n8n, processed, enriched, signals, toCheck, risks, proposedRisks, proposedRecs, highRisks, latestSignals, recommendation] =
+      await Promise.all([
+        by(db.rawItem),
+        db.rawItem.count({ where: { ...where, metadata: { path: ['ingestion', 'channel'], equals: 'N8N' } } }),
+        by(db.processedItem),
+        by(db.enrichedItem),
+        db.weakSignal.count({ where: { ...where, stale_since: null } }),
+        db.weakSignal.count({ where: { ...where, stale_since: null, review_status: { in: ['PROPOSED', 'TO_VERIFY'] } } }),
+        by(db.risk, liveRisk),
+        db.risk.count({ where: { ...where, validation_status: 'PROPOSED' } }),
+        db.recommendation.count({ where: { ...where, status: 'PROPOSED' } }),
+        db.risk.count({ where: { ...where, ...liveRisk, criticality: { gte: 10 } } as any }),
+        db.weakSignal.findMany({
+          where: { ...where, stale_since: null },
+          orderBy: { last_seen_at: 'desc' },
+          take: 3,
+          select: { id: true, project_id: true, entity_name: true, score: true, mention_count: true, last_seen_at: true, explanation: true },
+        }),
+        db.recommendation.findFirst({
+          where: { ...where, status: 'PROPOSED' },
+          orderBy: { created_at: 'desc' },
+          select: { id: true, project_id: true, title: true, proposed_action: true },
+        }),
+      ]);
+    const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    return {
+      totals: {
+        projects: projects.length,
+        new_this_month: projects.filter((p) => new Date(p.created_at) >= monthStart).length,
+        documents: sum(raw),
+        n8n,
+        signals,
+        signals_to_check: toCheck,
+        pending_decisions: proposedRisks + proposedRecs,
+        high_risks: highRisks,
+      },
+      projects: projects.map((p) => ({
+        id: p.id as string,
+        name: p.nom as string,
+        description: (p.description ?? null) as string | null,
+        // Étape atteinte : cadrage, collecte, traitement, analyse, décision.
+        stage: risks.get(p.id) ? 5 : enriched.get(p.id) ? 4 : processed.get(p.id) ? 3 : raw.get(p.id) ? 2 : 1,
+        documents: raw.get(p.id) ?? 0,
+        risks: risks.get(p.id) ?? 0,
+      })),
+      signals: latestSignals,
+      recommendation,
+    };
+  }
+
   async getMyProjects(userId: string) {
     const commonFilter = { is_deleted: false, isActive: true };
 
