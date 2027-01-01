@@ -73,6 +73,14 @@ export class NotificationsService {
     if (!pref) return true;
     if (opts.channel === 'inApp' && pref.inAppEnabled === false) return false;
     if (opts.channel === 'email' && pref.emailEnabled === false) return false;
+    if (opts.channel === 'email') {
+      // La synthèse a été demandée explicitement : seuls le canal et digestEnabled comptent.
+      if (opts.type === 'DIGEST') return true;
+      // Avec une synthèse active, l'e-mail immédiat est réservé au critique.
+      if (pref.digestEnabled && pref.frequency && pref.frequency !== 'IMMEDIATE' && opts.severity !== 'CRITICAL') {
+        return false;
+      }
+    }
     const min = SEVERITY_ORDER[pref.minSeverity ?? 'INFO'] ?? 0;
     const sev = SEVERITY_ORDER[opts.severity ?? 'INFO'] ?? 0;
     if (sev < min) return false;

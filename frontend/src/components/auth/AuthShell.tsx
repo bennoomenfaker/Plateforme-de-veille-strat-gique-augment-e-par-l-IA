@@ -94,7 +94,7 @@ export function AuthAside({ title, subtitle, advantages, children }: AuthAsidePr
     >
       <VeilleAILogo light />
       <div className="py-8">
-        <h2 className="text-[2rem] font-bold text-white mb-3 leading-snug max-w-md">{title}</h2>
+        <h2 className="text-[2rem] font-bold mb-3 leading-snug max-w-md" style={{ color: '#FFFFFF' }}>{title}</h2>
         <p className="text-sm leading-relaxed max-w-md" style={{ color: 'var(--color-soft-lavender)' }}>
           {subtitle}
         </p>
@@ -122,7 +122,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="flex-1 flex items-center justify-center p-5 sm:p-8" style={{ background: 'var(--va-canvas)' }}>
       <div
-        className="w-full max-w-md p-6 sm:p-8"
+        className="w-full max-w-md p-6 sm:p-8 min-h-[46rem] flex flex-col"
         style={{
           background: 'var(--va-surface-elevated)',
           border: '1px solid var(--va-border)',
@@ -143,6 +143,6 @@ export const authPrimaryBtnClass =
   'w-full font-semibold py-2.5 rounded-[var(--va-radius-control)] text-sm transition disabled:opacity-50 disabled:cursor-not-allowed';
 export const authPrimaryBtnStyle = {
   background: 'var(--gradient-soft)',
-  color: 'var(--va-text)',
+  color: '#FFFFFF',
   boxShadow: 'var(--va-shadow-accent)',
 } as const;

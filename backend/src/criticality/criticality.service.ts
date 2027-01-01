@@ -61,7 +61,8 @@ export class CriticalityService {
 
   private async lockItem(tx: any, projectId: string, itemId: string) {
     const key = `information-criticality:${projectId}:${itemId}`;
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    // La fonction renvoie `void`, que `$queryRaw` ne sait pas désérialiser (erreur 500).
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
   }
 
   /** Saisie humaine : validée d'emblée. Proposition IA : en attente. */

@@ -48,7 +48,7 @@ describe('Criticité de l’information', () => {
 
   it('empêche une proposition IA de remplacer une criticité déjà validée', async () => {
     const tx = {
-      $queryRaw: jest.fn(),
+      $executeRaw: jest.fn(),
       informationCriticality: {
         findUnique: jest.fn().mockResolvedValue({ status: 'VALIDATED' }),
         upsert: jest.fn(),

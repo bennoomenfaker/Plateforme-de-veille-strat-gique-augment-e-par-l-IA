@@ -140,10 +140,10 @@ export default function AlertesPage() {
 
         <aside className="mb-5 rounded-2xl border p-4" style={{ background: 'var(--va-surface-sunken)', borderColor: 'var(--va-border)' }} aria-label="Fonctionnement des alertes et e-mails">
           <h2 className="text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--va-text-secondary)' }}>Quand une alerte est-elle envoyée ?</h2>
-          <p className="mt-2 text-xs leading-relaxed" style={{ color: '#443B5C' }}>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--va-text)' }}>
             Les alertes stratégiques sont évaluées pendant l’orchestration du pipeline ou à la demande : risque critique (P×I ≥ 15), hypothèse QCV contredite, opportunité/menace validée, ou signal faible non rejeté (score ≥ 0,50 et au moins 2 sources). Les tendances seules et chaque action créée ne déclenchent pas automatiquement un e-mail.
           </p>
-          <p className="mt-2 text-xs leading-relaxed" style={{ color: '#443B5C' }}>
+          <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--va-text)' }}>
             Le contrôle horaire historique ajoute aussi des alertes simples de pertinence documentaire, mais n’envoie directement un e-mail que pour son seuil élevé (≥ 0,80). Pour les alertes stratégiques, l’e-mail dépend des préférences, de l’adresse et de la configuration SMTP. Ouvrez une alerte pour consulter l’historique de diffusion et son statut; « envoyé au fournisseur » ne garantit pas la réception dans la boîte.
           </p>
           <button type="button" onClick={() => setTab('preferences')} className="mt-2 inline-flex text-xs font-semibold underline" style={{ color: 'var(--va-text-secondary)' }}>
@@ -267,8 +267,8 @@ export default function AlertesPage() {
             <div>
               <h2 className="text-sm font-bold text-white">Mes préférences de diffusion</h2>
               <p className="text-xs mt-1" style={{ color: 'var(--va-text-muted)' }}>
-                Ces réglages filtrent les notifications internes et les e-mails. Les synthèses ne sont envoyées
-                que si « digest » est activé avec la fréquence correspondante.
+                Les notifications internes s’affichent dans l’onglet Notifications. Les e-mails demandent un serveur
+                SMTP configuré. Avec une synthèse quotidienne ou hebdomadaire activée, seul le critique part immédiatement.
               </p>
             </div>
             {!prefsToShow ? (
@@ -293,7 +293,7 @@ export default function AlertesPage() {
                   Sévérité minimale
                   <select
                     className="w-full mt-1 p-2 rounded-lg text-xs"
-                    style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: '#fff' }}
+                    style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: 'var(--va-text)' }}
                     value={prefsToShow.minSeverity ?? 'INFO'}
                     onChange={(e) => setPrefForm({ ...prefsToShow, minSeverity: e.target.value })}
                   >
@@ -304,7 +304,7 @@ export default function AlertesPage() {
                   Fréquence des synthèses
                   <select
                     className="w-full mt-1 p-2 rounded-lg text-xs"
-                    style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: '#fff' }}
+                    style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: 'var(--va-text)' }}
                     value={prefsToShow.frequency ?? 'IMMEDIATE'}
                     onChange={(e) => setPrefForm({ ...prefsToShow, frequency: e.target.value })}
                   >
@@ -313,6 +313,11 @@ export default function AlertesPage() {
                     <option value="WEEKLY">Hebdomadaire</option>
                   </select>
                 </label>
+                {prefsToShow.digestEnabled && (prefsToShow.frequency ?? 'IMMEDIATE') === 'IMMEDIATE' && (
+                  <p role="alert" className="sm:col-span-2 text-xs" style={{ color: 'var(--va-warning)' }}>
+                    Aucune synthèse ne partira : choisissez la fréquence Quotidien ou Hebdomadaire.
+                  </p>
+                )}
                 <button
                   type="button"
                   disabled={!prefForm || savePrefsMutation.isPending}

@@ -1,3 +1,4 @@
+import { dailySeries, progressOf } from './portfolio.rules';
 import {
   Injectable,
   ForbiddenException,
@@ -94,8 +95,9 @@ export class ProjectsService {
     return project;
   }
 
-  /** Synthèse multi-projets, limitée aux projets accessibles à l'utilisateur. */
-  async getPortfolio(userId: string) {
+  /** Tableau de bord multi-projets, limité aux projets accessibles à l'utilisateur. */
+  async getPortfolio(userId: string, days = 30, now = new Date()) {
+    const span = [7, 30, 90].includes(days) ? days : 30;
     // Même périmètre que getMyProjects, sans charger objectifs ni sources.
     const memberships = await this.prisma.membreOrganisation.findMany({
       where: { user_id: userId, statut: 'ACTIF' },
@@ -113,64 +115,105 @@ export class ProjectsService {
       select: { id: true, nom: true, description: true, created_at: true },
       orderBy: { created_at: 'desc' },
     });
-    const ids = projects.map((p) => p.id);
-    const where = { project_id: { in: ids } };
+    const where = { project_id: { in: projects.map((p) => p.id) } };
     const db = this.prisma;
+    const since = new Date(now.getTime() - 2 * span * 86_400_000);
     const by = (delegate: any, extra: object = {}) =>
       delegate
         .groupBy({ by: ['project_id'], where: { ...where, ...extra }, _count: { _all: true } })
         .then((rows: any[]) => new Map<string, number>(rows.map((r) => [r.project_id, r._count._all])));
+    const liveSignal = { stale_since: null };
+    const toCheck = { ...liveSignal, review_status: { in: ['PROPOSED', 'TO_VERIFY'] } };
     const liveRisk = { validation_status: { not: 'REJECTED' } };
-    const [raw, n8n, processed, enriched, signals, toCheck, risks, proposedRisks, proposedRecs, highRisks, latestSignals, recommendation] =
+
+    const [objectives, raw, unprocessed, toReview, enriched, signalsToReview, risks, pendingRisks, pendingRecs] =
       await Promise.all([
+        by(db.projectObjective),
         by(db.rawItem),
-        db.rawItem.count({ where: { ...where, metadata: { path: ['ingestion', 'channel'], equals: 'N8N' } } }),
-        by(db.processedItem),
+        by(db.rawItem, { processed_item: { is: null } }),
+        by(db.documentQualification, { decision: 'REVIEW', superseded_by: { none: {} } }),
         by(db.enrichedItem),
-        db.weakSignal.count({ where: { ...where, stale_since: null } }),
-        db.weakSignal.count({ where: { ...where, stale_since: null, review_status: { in: ['PROPOSED', 'TO_VERIFY'] } } }),
+        by(db.weakSignal, toCheck),
         by(db.risk, liveRisk),
-        db.risk.count({ where: { ...where, validation_status: 'PROPOSED' } }),
-        db.recommendation.count({ where: { ...where, status: 'PROPOSED' } }),
+        by(db.risk, { validation_status: 'PROPOSED' }),
+        by(db.recommendation, { status: 'PROPOSED' }),
+      ]);
+    const [highRisks, signals, collected, signalDates, riskDates, docDates, recent, tasks, latestSignals] =
+      await Promise.all([
         db.risk.count({ where: { ...where, ...liveRisk, criticality: { gte: 10 } } as any }),
-        db.weakSignal.findMany({
-          where: { ...where, stale_since: null },
-          orderBy: { last_seen_at: 'desc' },
-          take: 3,
-          select: { id: true, project_id: true, entity_name: true, score: true, mention_count: true, last_seen_at: true, explanation: true },
+        db.weakSignal.count({ where: { ...where, ...liveSignal } }),
+        db.rawItem.findMany({
+          where: { ...where, fetched_at: { gte: since } },
+          select: { fetched_at: true, source_type: true, metadata: true },
         }),
-        db.recommendation.findFirst({
-          where: { ...where, status: 'PROPOSED' },
-          orderBy: { created_at: 'desc' },
-          select: { id: true, project_id: true, title: true, proposed_action: true },
+        db.weakSignal.findMany({ where: { ...where, created_at: { gte: since } }, select: { created_at: true } }),
+        db.risk.findMany({ where: { ...where, created_at: { gte: since } }, select: { created_at: true } }),
+        db.processedItem.findMany({ where: { ...where, processed_at: { gte: since } }, select: { processed_at: true } }),
+        db.rawItem.findMany({
+          where,
+          orderBy: { fetched_at: 'desc' },
+          take: 6,
+          select: { id: true, project_id: true, title: true, source_name: true, fetched_at: true, processed_item: { select: { id: true } } },
+        }),
+        db.actionItem.findMany({
+          where: { ...where, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
+          orderBy: { due_date: 'asc' },
+          take: 6,
+          select: { id: true, project_id: true, title: true, due_date: true },
+        }),
+        db.weakSignal.findMany({
+          where: { ...where, ...liveSignal },
+          orderBy: { last_seen_at: 'desc' },
+          take: 5,
+          select: { id: true, project_id: true, entity_name: true, score: true, last_seen_at: true },
         }),
       ]);
+
     const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
+    const channels = new Map<string, number>();
+    const periodStart = now.getTime() - span * 86_400_000;
+    for (const item of collected) {
+      if (!item.fetched_at || item.fetched_at.getTime() < periodStart) continue;
+      const channel = (item.metadata as any)?.ingestion?.channel === 'N8N' ? 'n8n' : String(item.source_type);
+      channels.set(channel, (channels.get(channel) ?? 0) + 1);
+    }
+    const names = new Map(projects.map((p) => [p.id, p.nom]));
+
     return {
+      days: span,
       totals: {
         projects: projects.length,
-        new_this_month: projects.filter((p) => new Date(p.created_at) >= monthStart).length,
-        documents: sum(raw),
-        n8n,
         signals,
-        signals_to_check: toCheck,
-        pending_decisions: proposedRisks + proposedRecs,
+        pending_risks: sum(pendingRisks),
+        pending_recommendations: sum(pendingRecs),
         high_risks: highRisks,
       },
-      projects: projects.map((p) => ({
-        id: p.id as string,
-        name: p.nom as string,
-        description: (p.description ?? null) as string | null,
-        // Étape atteinte : cadrage, collecte, traitement, analyse, décision.
-        stage: risks.get(p.id) ? 5 : enriched.get(p.id) ? 4 : processed.get(p.id) ? 3 : raw.get(p.id) ? 2 : 1,
-        documents: raw.get(p.id) ?? 0,
-        risks: risks.get(p.id) ?? 0,
+      series: {
+        documents: dailySeries(collected.map((r) => r.fetched_at), span, now),
+        processed: dailySeries(docDates.map((r) => r.processed_at), span, now),
+        signals: dailySeries(signalDates.map((r) => r.created_at), span, now),
+        risks: dailySeries(riskDates.map((r) => r.created_at), span, now),
+      },
+      channels: [...channels].map(([channel, count]) => ({ channel, count })).sort((a, b) => b.count - a.count),
+      projects: projects.map((p) => {
+        const n = (m: Map<string, number>) => m.get(p.id) ?? 0;
+        return {
+          id: p.id,
+          name: p.nom,
+          documents: n(raw),
+          ...progressOf(p.id, {
+            objectives: n(objectives), raw: n(raw), unprocessed: n(unprocessed), toReview: n(toReview),
+            enriched: n(enriched), signalsToReview: n(signalsToReview), risks: n(risks),
+            pendingRisks: n(pendingRisks), pendingRecommendations: n(pendingRecs),
+          }),
+        };
+      }),
+      documents: recent.map((d) => ({
+        id: d.id, project_id: d.project_id, project: names.get(d.project_id), title: d.title,
+        source: d.source_name, at: d.fetched_at, processed: Boolean(d.processed_item),
       })),
-      signals: latestSignals,
-      recommendation,
+      tasks: tasks.map((t) => ({ ...t, project: names.get(t.project_id) })),
+      signals: latestSignals.map((x) => ({ ...x, project: names.get(x.project_id) })),
     };
   }
 
