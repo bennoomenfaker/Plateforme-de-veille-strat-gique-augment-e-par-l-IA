@@ -39,6 +39,7 @@ import AnalysePage from './pages/analyse/AnalysePage';
 import AdminPage from './pages/admin/AdminPage';
 import CreateProjectWizard from './pages/wizard/CreateProjectWizard';
 import ProfilePage from './pages/profile/ProfilePage';
+import OverviewPage from './pages/dashboard/OverviewPage';
 import AlertesPage from './pages/alertes/AlertesPage';
 import GraphPage from './pages/graph/GraphPage';
 import HomePage from './pages/home/HomePage';
@@ -86,7 +87,8 @@ export default function App() {
 
         {/* App */}
         <Route path="/home" element={<PrivateRoute><HomeRedirect /></PrivateRoute>} />
-        <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
+        <Route path="/dashboard" element={<PrivateRoute><OverviewPage /></PrivateRoute>} />
+        <Route path="/dashboard/analyse" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
         <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
         <Route path="/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />
 

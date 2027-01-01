@@ -9,8 +9,7 @@ import {
   Param,
   UseGuards,
   Request,
-  Res,
-} from '@nestjs/common';
+  Res, Query } from '@nestjs/common';
 import { Response } from 'express';
 import { ProjectsService } from './projects.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
@@ -39,8 +38,8 @@ export class ProjectsController {
   // GET /projects → mes projets (individuels + organisations)
   // Déclarée avant ':id' pour ne pas être lue comme un identifiant.
   @Get('portfolio')
-  async portfolio(@Request() req: any) {
-    return this.projectsService.getPortfolio(req.user.userId);
+  async portfolio(@Request() req: any, @Query('days') days?: string) {
+    return this.projectsService.getPortfolio(req.user.userId, Number(days) || 30);
   }
 
   @Get()

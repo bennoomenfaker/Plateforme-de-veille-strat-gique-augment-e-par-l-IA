@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Layout from '../../components/layout/Layout';
@@ -266,10 +266,15 @@ export default function ProjectReviewPage() {
     return counts;
   }, [rows]);
 
+  // Le motif manquant est signalé à côté du bouton, pas seulement en haut d'écran.
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const commentRef = useRef<HTMLTextAreaElement>(null);
+
   const handleDecision = (kind: 'approve' | 'reject') => {
     if (!detail) return;
     if (kind === 'reject' && !comment.trim()) {
-      notify('error', 'Un motif est obligatoire pour refuser un document.');
+      setReasonMissing(true);
+      commentRef.current?.focus();
       return;
     }
     const label = kind === 'approve' ? 'approuver' : 'refuser';
@@ -868,8 +873,14 @@ export default function ProjectReviewPage() {
                       Motif / commentaire (obligatoire pour un refus)
                     </label>
                     <textarea
+                      ref={commentRef}
+                      aria-label="Motif ou commentaire"
+                      aria-invalid={reasonMissing}
                       value={comment}
-                      onChange={(event) => setComment(event.target.value)}
+                      onChange={(event) => {
+                        setComment(event.target.value);
+                        setReasonMissing(false);
+                      }}
                       rows={3}
                       placeholder="Ex. : document pertinent pour l’hypothèse H1 malgré un score faible."
                       className="w-full text-xs px-3 py-2 rounded-xl outline-none"
@@ -907,6 +918,16 @@ export default function ProjectReviewPage() {
                         {rejectMutation.isPending ? 'Refus…' : 'Refuser'}
                       </button>
                     </div>
+                    {reasonMissing && (
+                      <p role="alert" className="text-sm mt-2" style={{ color: 'var(--va-danger)' }}>
+                        Écrivez le motif du refus dans le champ ci-dessus, puis cliquez sur « Refuser ».
+                      </p>
+                    )}
+                    {rejectMutation.isError && (
+                      <p role="alert" className="text-sm mt-2" style={{ color: 'var(--va-danger)' }}>
+                        {formatApiError(rejectMutation.error, 'Impossible de refuser ce document.')}
+                      </p>
+                    )}
                   </div>
                 )}
                 {detail.review.can_review && !canDecide && (

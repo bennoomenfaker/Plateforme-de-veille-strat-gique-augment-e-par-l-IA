@@ -36,11 +36,19 @@ export default function ProjectsPage() {
     },
   });
 
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'recent' | 'name'>('recent');
   const data = tab === 'active' ? activeData : closedData;
   const isLoading = tab === 'active' ? loadingActive : loadingClosed;
   const allProjects = tab === 'active'
     ? [...(data?.individual || []), ...(data?.organisation || [])]
     : (Array.isArray(data) ? data : []);
+
+  const shown = allProjects
+    .filter((p) => (p.nom ?? '').toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) =>
+      sort === 'name' ? String(a.nom).localeCompare(String(b.nom), 'fr') : String(b.created_at).localeCompare(String(a.created_at)),
+    );
 
   return (
     <Layout>
@@ -49,7 +57,7 @@ export default function ProjectsPage() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{color:'var(--va-accent-text)'}}>Gestion</p>
             <h1 className="text-2xl font-bold text-white">Projets de veille</h1>
-            <p className="text-sm mt-1" style={{color:'var(--va-text-muted)'}}>{allProjects.length} projet(s)</p>
+            <p className="text-sm mt-1" style={{color:'var(--va-text-muted)'}}>{shown.length} projet(s) affiché(s) sur {allProjects.length}</p>
           </div>
           {canCreateOrModify && tab === 'active' && (
             <button
@@ -84,6 +92,17 @@ export default function ProjectsPage() {
           </button>
         </div>
 
+        <div className="flex flex-wrap gap-2 mb-4">
+          <input type="search" aria-label="Rechercher un projet" placeholder="Rechercher un projet" value={search}
+            onChange={(e) => setSearch(e.target.value)} className="rounded-lg px-3 py-2 text-sm flex-1 min-w-48"
+            style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: 'var(--va-text)' }} />
+          <select aria-label="Trier" value={sort} onChange={(e) => setSort(e.target.value as 'recent' | 'name')} className="rounded-lg px-3 py-2 text-sm"
+            style={{ background: 'var(--va-surface)', border: '1px solid var(--va-border)', color: 'var(--va-text)' }}>
+            <option value="recent">Plus récents</option>
+            <option value="name">Par nom</option>
+          </select>
+        </div>
+
         {isLoading ? (
           <div className="text-center py-16 text-sm" style={{color:'var(--va-text-muted)'}}>Chargement...</div>
         ) : allProjects.length === 0 ? (
@@ -111,7 +130,7 @@ export default function ProjectsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {allProjects.map(project => (
+            {shown.map(project => (
               <div key={project.id} className="rounded-2xl overflow-hidden transition group hover:scale-[1.01]"
                 style={{background:'var(--va-surface)', border:'1px solid var(--va-border)'}}>
                 <div className="h-1" style={{background: project.isActive ? 'linear-gradient(90deg,#A577FF,#C8AAFF)' : project.end_date ? 'linear-gradient(90deg,#f59e0b,#B58DFF)' : 'linear-gradient(90deg,var(--va-border-strong),var(--va-border))'}}></div>

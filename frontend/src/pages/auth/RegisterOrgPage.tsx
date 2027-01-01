@@ -106,8 +106,13 @@ export default function RegisterOrgPage() {
             <div className="mb-7 lg:hidden">
               <VeilleAILogo />
             </div>
-            <h1 className="text-2xl font-bold mb-1.5" style={{ color: 'var(--va-text)' }}>Compte organisation</h1>
-            <p className="text-sm mb-5" style={{ color: 'var(--va-text-muted)' }}>Création ou adhésion à une équipe.</p>
+            <h1 className="text-2xl font-bold mb-1.5 text-center" style={{ color: 'var(--va-text)' }}>Créez votre compte</h1>
+            <p className="text-sm mb-5 text-center" style={{ color: 'var(--va-text-muted)' }}>Pour votre équipe : créez ou rejoignez.</p>
+            <nav aria-label="Type de compte" className="grid grid-cols-2 gap-1 mb-6 p-1 rounded-[var(--va-radius-control)] text-center text-sm font-semibold" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
+              <Link to="/register" aria-current={false ? 'page' : undefined} className="py-2 rounded-lg" style={false ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}>Individuel</Link>
+              <Link to="/register/organisation" aria-current={true ? 'page' : undefined} className="py-2 rounded-lg" style={true ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}>Organisation</Link>
+            </nav>
+
 
             <div className="flex gap-1 mb-6 p-1 rounded-[var(--va-radius-control)]" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }} role="tablist" aria-label="Mode d'inscription organisation">
               <button

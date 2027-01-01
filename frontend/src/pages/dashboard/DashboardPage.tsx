@@ -1,4 +1,3 @@
-import Portfolio from '../../components/dashboard/Portfolio';
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -309,7 +308,6 @@ Réponds en français, format concis, avec ces sections :
 
         {!validCustomPeriod && <div role="status" className="mb-5 rounded-xl border p-4 text-sm" style={{ borderColor: '#E7C88D', background: 'rgba(245,158,11,0.12)', color: '#73510B' }}>Choisis une date de début et de fin valides pour afficher cette période.</div>}
         {isError && <div role="alert" className="mb-5 rounded-xl border p-4" style={{ borderColor: '#E8A3B1', background: 'rgba(239,68,68,0.10)', color: '#7F1D31' }}><p className="font-semibold">Impossible de charger les statistiques.</p><button type="button" onClick={() => void refetch()} className="mt-2 rounded-lg border px-3 py-1.5 text-sm font-semibold">Réessayer</button></div>}
-        {activeTab === 'pilotage' && !effectiveProjectId && <div className="mb-6"><Portfolio /></div>}
 
         {isLoading ? <div className="h-48 flex items-center justify-center" aria-label="Chargement des données"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[var(--va-accent)]" /></div> : (
           <>

@@ -79,8 +79,13 @@ export default function RegisterPage() {
             <div className="mb-7 lg:hidden">
               <VeilleAILogo />
             </div>
-            <h1 className="text-2xl font-bold mb-1.5" style={{ color: 'var(--va-text)' }}>Créez votre espace de veille</h1>
-            <p className="text-sm mb-6" style={{ color: 'var(--va-text-muted)' }}>Compte individuel — usage personnel.</p>
+            <h1 className="text-2xl font-bold mb-1.5 text-center" style={{ color: 'var(--va-text)' }}>Créez votre compte</h1>
+            <p className="text-sm mb-5 text-center" style={{ color: 'var(--va-text-muted)' }}>Pour votre usage personnel.</p>
+            <nav aria-label="Type de compte" className="grid grid-cols-2 gap-1 mb-6 p-1 rounded-[var(--va-radius-control)] text-center text-sm font-semibold" style={{ background: 'var(--va-surface-sunken)', border: '1px solid var(--va-border)' }}>
+              <Link to="/register" aria-current={true ? 'page' : undefined} className="py-2 rounded-lg" style={true ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}>Individuel</Link>
+              <Link to="/register/organisation" aria-current={false ? 'page' : undefined} className="py-2 rounded-lg" style={false ? authPrimaryBtnStyle : { color: 'var(--va-text-muted)' }}>Organisation</Link>
+            </nav>
+
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
@@ -122,11 +127,6 @@ export default function RegisterPage() {
               <p style={{ color: 'var(--va-text-muted)' }}>
                 Déjà un compte ?{' '}
                 <Link to="/login" className="font-medium hover:underline" style={{ color: 'var(--va-text-secondary)' }}>Se connecter</Link>
-              </p>
-              <p>
-                <Link to="/register/organisation" className="hover:underline" style={{ color: 'var(--va-text-muted)' }}>
-                  Créer un compte organisation
-                </Link>
               </p>
             </div>
           </>
