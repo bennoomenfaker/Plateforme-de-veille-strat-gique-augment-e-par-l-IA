@@ -37,6 +37,12 @@ export class ProjectsController {
   }
 
   // GET /projects → mes projets (individuels + organisations)
+  // Déclarée avant ':id' pour ne pas être lue comme un identifiant.
+  @Get('portfolio')
+  async portfolio(@Request() req: any) {
+    return this.projectsService.getPortfolio(req.user.userId);
+  }
+
   @Get()
   async findAll(@Request() req: any) {
     return this.projectsService.getMyProjects(req.user.userId);

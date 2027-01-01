@@ -144,7 +144,7 @@ function EnrichedItemModal({ item, onClose }: { item: EnrichedItem; onClose: () 
               <div style={{ background: 'rgba(165,119,255,0.05)',
                             border: '1px solid rgba(165,119,255,0.2)',
                             borderRadius: '0.75rem', padding: '1rem' }}>
-                <p className="text-sm leading-relaxed" style={{ color: '#3730A3' }}>{item.answer}</p>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--va-text)' }}>{item.answer}</p>
               </div>
             </div>
           )}
